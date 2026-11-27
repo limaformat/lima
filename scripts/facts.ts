@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 // The existing word-count tool uses this same classic compiler API.
 // @ts-ignore — typescript-classic has no bundled declarations under this alias
 import * as ts from '../js/node_modules/typescript-classic/lib/typescript.js'
-import { loadCorpus, DEFAULT_SUITES, SUITE_DIRECTORIES, type SuiteName } from '../corpus/runner/src/loader'
+import { loadCorpus, DEFAULT_SUITES, type SuiteName } from '../corpus/runner/src/loader'
 import { parseCore } from '../js/src/core'
 import { formatFacts, reachFixedPoint, replaceFactMarkers, type FactTree } from './facts-lib'
 
@@ -163,11 +163,10 @@ const corpusFacts = () => {
 	if (legacyReferences.failures.length) throw new Error('references-1.0 corpus has load failures')
 	const loaded = loadCorpus(corpusRoot)
 	if (loaded.failures.length) throw new Error(`default corpus has ${loaded.failures.length} load failure(s)`)
-	const defaultBySuite = Object.fromEntries(DEFAULT_SUITES.map((suite) => [suite, 0])) as Record<SuiteName, number>
+	const defaultBySuite = Object.fromEntries(DEFAULT_SUITES.map((suite) => [suite, 0]))
 	for (const testCase of loaded.cases) {
-		const suite = DEFAULT_SUITES.find((candidate) =>
-			testCase.sourceFile.includes(`/corpus/${SUITE_DIRECTORIES[candidate]}/`))
-		if (!suite) throw new Error(`default corpus case is outside its suites: ${testCase.sourceFile}`)
+		const suite = `${testCase.spec}-${testCase.specVersion}`
+		if (!Object.hasOwn(defaultBySuite, suite)) throw new Error(`unexpected default corpus suite ${suite} in ${testCase.sourceFile}`)
 		defaultBySuite[suite]++
 	}
 	const coreCases = loaded.cases.filter((item) => item.spec === 'core').length
@@ -187,9 +186,9 @@ const corpusFacts = () => {
 }
 
 const differentialFacts = () => {
-	const ci = read('.github/workflows/ci.yml')
-	const match = /--seeds\s+([0-9,]+)\s+--docs\s+(\d+)/.exec(ci)
-	if (!match) throw new Error('could not find differential --seeds/--docs in .github/workflows/ci.yml')
+	const gate = read('check.sh')
+	const match = /--seeds\s+([0-9,]+)\s+--docs\s+(\d+)/.exec(gate)
+	if (!match) throw new Error('could not find differential --seeds/--docs in check.sh')
 	const seeds = match[1].split(',').length
 	const documentsPerSeed = Number(match[2])
 	const modes = 2

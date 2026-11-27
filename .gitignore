@@ -6,7 +6,6 @@ editors/lsp/dist/
 
 # Rust
 rust/target/
-rust/Cargo.lock
 
 # OS / editor
 .DS_Store

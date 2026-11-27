@@ -235,6 +235,9 @@ This is a monorepo: implementations live alongside the specification and corpus 
 
 ## Contributing
 
+Run `./check.sh` from the repository root for the same implementation and conformance checks as CI.
+Local runs report skipped toolchains up front, and CI requires them all.
+
 Issues and discussion are welcome; please read the specifications first, since they — not any single implementation — define correct Lima behaviour.
 
 The specifications were written by hand. The three implementations were built largely with AI coding assistants (Claude Code and Codex CLI) working against the specs and the conformance corpus, with the two agents alternating between implementing a unit of work and independently reviewing it, plus separate external review passes. The correctness claims rest on the normative specs, the language-neutral corpus, and that review — not on who typed the code.

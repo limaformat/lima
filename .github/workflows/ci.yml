@@ -5,137 +5,32 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
-  js:
-    name: js (build, typecheck, test)
+  check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUSTUP_TOOLCHAIN: stable
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install
-        working-directory: js
-      - run: bun run build
-        working-directory: js
-      - run: bun run typecheck
-        working-directory: js
-      - run: bun test
-        working-directory: js
-
-  corpus:
-    name: corpus (typecheck, test, conformance run)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      # The runner imports js/src directly (not the published package), so
-      # js/ needs its own dependencies installed too.
-      - run: bun install
-        working-directory: js
-      - run: bun install
-        working-directory: corpus/runner
-      - run: bun run typecheck
-        working-directory: corpus/runner
-      - run: bun test
-        working-directory: corpus/runner
-      - run: bun run run
-        working-directory: corpus/runner
-
-  rust:
-    name: rust (fmt, clippy, test + conformance corpus)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      # ubuntu-latest ships a current stable Rust toolchain with clippy and
-      # rustfmt already installed; no setup action needed.
-      - run: cargo fmt --check
-        working-directory: rust
-      - run: cargo clippy --all-targets -- -D warnings
-        working-directory: rust
-      # `cargo test` also runs tests/corpus.rs, which loads corpus/core/*.json
-      # and corpus/references-2.0/*.json via CARGO_MANIFEST_DIR/../corpus — the
-      # same shared conformance fixtures the TypeScript runner uses.
-      - run: cargo test
-        working-directory: rust
-
-  go:
-    name: go (vet, test + conformance corpus)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
         with:
-          go-version-file: go/go.mod
-      - run: go vet ./...
-        working-directory: go
-      # go/corpus_test.go loads ../corpus/{core,references,references-2.0}/*.json
-      # — the shared conformance fixtures — and count-pins each suite.
-      - run: go test ./...
-        working-directory: go
-    # NOTE: unlike the js/corpus/rust jobs, this job was added without a local
-    # Go toolchain to verify it first. If the initial run fails on `go vet`,
-    # fix the reported issue rather than dropping the step.
-
-  differential:
-    name: differential (TypeScript, Rust and Go on random documents)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-go@v5
         with:
           go-version-file: go/go.mod
-      - run: bun install
-        working-directory: js
-      - run: bun install
-        working-directory: corpus/runner
-      - run: cargo build --release --example differential
-        working-directory: rust
-      - run: go build -o "$RUNNER_TEMP/lima-differential-go" ./internal/differential
-        working-directory: go
-      # Fixed seeds: a failure here reproduces locally with the same command,
-      # and each disagreement is printed shrunk to the lines it needs.
-      - run: >-
-          bun src/differential.ts
-          --rust ../../rust/target/release/examples/differential
-          --go "$RUNNER_TEMP/lima-differential-go"
-          --seeds 1,2,3,4 --docs 25000
-        working-directory: corpus/runner
-
-  pack-smoke:
-    name: js (pack + import smoke test)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install
-        working-directory: js
-      - run: bun run build
-        working-directory: js
-      - run: bun scripts/facts.ts --check
-      # A build/test run against js/src (the two jobs above) never proves
-      # the *published* npm tarball works — package.json's `files`/`exports`
-      # fields could omit something the source tree doesn't need. Packs for
-      # real, extracts it, and imports only from the extracted package —
-      # never from js/ directly — so a missing `files` entry fails here
-      # exactly as it would for a real npm consumer.
-      - run: bun pm pack --destination /tmp/pack --quiet
-        working-directory: js
-      - run: |
-          mkdir -p /tmp/pack-test
-          tar xzf /tmp/pack/*.tgz -C /tmp/pack-test
-          cd /tmp/pack-test/package
-          bun -e "
-            import('./dist/index.js').then((m) => {
-              if (typeof m.parseCore !== 'function') throw new Error('parseCore missing from packed tarball')
-              if (typeof m.parseReferences !== 'function') throw new Error('parseReferences missing from packed tarball')
-              if (typeof m.parse !== 'function') throw new Error('parse missing from packed tarball')
-              const result = m.parse('title: Hello\ndesc: \${title}')
-              if (JSON.stringify(result) !== JSON.stringify({ title: 'Hello', desc: 'Hello' })) {
-                throw new Error('unexpected parse result: ' + JSON.stringify(result))
-              }
-              console.log('pack smoke test OK')
-            })
-          "
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy
+      - uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
+        with:
+          mise_toml: |
+            [tools]
+            gitleaks = "8.30.1"
+        env:
+          MISE_GITHUB_TOKEN: ${{ github.token }}
+      - run: ./check.sh
 
   vscode-extension:
     name: editors/vscode (typecheck, grammar tests, bundle)
@@ -173,6 +68,7 @@ jobs:
         working-directory: editors/lsp
       - run: bunx tsc --noEmit
         working-directory: editors/lsp
+      # The LSP generator rewrites tracked grammar fragments. Check the resulting diff.
       - run: bun run generate:grammar-fragments
         working-directory: editors/lsp
       - run: git diff --exit-code
