@@ -234,7 +234,7 @@ export function probeOutcomes(probe: Probe, documents: string[]): Outcome[] {
 	const run = spawnSync(command, args, { input: JSON.stringify(documents), maxBuffer: 1 << 30, timeout: 600_000 })
 	if (run.status === 0) return JSON.parse(run.stdout.toString()) as Outcome[]
 	if (documents.length === 1) {
-		const reason = (run.error?.message ?? run.stderr.toString().split('\n').find((l) => l.trim()) ?? `exit ${run.status}`)
+		const reason = (run.error?.message ?? run.stderr.toString().split(/\r?\n/).find((l) => l.trim()) ?? `exit ${run.status}`)
 		return [{ crash: reason }, { crash: reason }]
 	}
 	const half = documents.length >> 1

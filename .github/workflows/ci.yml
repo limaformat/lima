@@ -10,12 +10,19 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        node: [minimum, "26.13.1"]
+        os: [ubuntu-24.04, macos-15, windows-2025]
+        node: [minimum]
+        include:
+          - os: ubuntu-24.04
+            node: "26.13.1"
+    defaults:
+      run:
+        shell: bash
     env:
       RUSTUP_TOOLCHAIN: stable
     steps:
@@ -44,8 +51,10 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go/go.mod
-      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy
-      - run: ./check.sh
+      - name: Install Rust toolchain
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy
+      - name: Run implementation checks and three-language differential
+        run: ./check.sh
 
   vscode-extension:
     name: editors/vscode (typecheck, grammar tests, bundle)

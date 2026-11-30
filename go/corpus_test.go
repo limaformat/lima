@@ -287,7 +287,7 @@ func supersededCases(t *testing.T, suites ...string) map[string]bool {
 	t.Helper()
 	set := map[string]bool{}
 	for _, suite := range suites {
-		b, err := os.ReadFile("../corpus/manifests/" + suite + ".json")
+		b, err := os.ReadFile(filepath.Join("..", "corpus", "manifests", suite+".json"))
 		if err != nil {
 			t.Fatal(err)
 		}

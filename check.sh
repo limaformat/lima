@@ -1,7 +1,7 @@
 #!/bin/sh
 # Tools: Git, gitleaks, Bun, Node (see js/package.json) with npm, Go, Cargo with rustfmt and Clippy, and standard
-# shell utilities including tar and mktemp. CI requires every toolchain.
-# Editors have separate CI jobs.
+# shell utilities including tar and mktemp. CI requires every toolchain. Editors have separate CI jobs.
+# On Windows, run `./check.sh` in Git Bash.
 set -eu
 cd "$(dirname "$0")"
 
@@ -41,8 +41,11 @@ case "$gitleaks_pin" in
         ;;
 esac
 scan_missing=$(missing_tools git gitleaks)
+# Shell command substitution removes trailing LF. Native tools may write CRLF.
+cr=$(printf '\r')
 if command -v gitleaks >/dev/null 2>&1; then
     if installed=$(gitleaks version); then
+        installed=${installed%"$cr"}
         if [ "$installed" != "$gitleaks_pin" ]; then
             scan_missing="$scan_missing gitleaks version '$installed'"
         fi
@@ -89,8 +92,8 @@ if "$js"; then
         bun install --frozen-lockfile --ignore-scripts
         # Start with an empty dist so removed sources cannot enter the tarball.
         rm -rf dist
-        ./node_modules/.bin/tsc -p tsconfig.build.json
-        ./node_modules/.bin/tsc --noEmit
+        node node_modules/typescript/bin/tsc -p tsconfig.build.json
+        node node_modules/typescript/bin/tsc --noEmit
         npm --ignore-scripts test
         npm --ignore-scripts run test:node
         bun pm pack --ignore-scripts --destination "$tmp" --quiet
@@ -108,16 +111,16 @@ if "$js"; then
     )
     (
         set -- --noEmit --strict --target ES2022 --skipLibCheck false "$tmp/package-consumer.ts"
-        for tsc in js/node_modules/.bin/tsc js/node_modules/typescript-classic/bin/tsc; do
-            "$tsc" "$@" --module NodeNext --moduleResolution NodeNext
-            "$tsc" "$@" --module ESNext --moduleResolution Bundler
+        for compiler in typescript typescript-classic; do
+            node "js/node_modules/$compiler/bin/tsc" "$@" --module NodeNext --moduleResolution NodeNext
+            node "js/node_modules/$compiler/bin/tsc" "$@" --module ESNext --moduleResolution Bundler
         done
     )
 
     (
         cd corpus/runner
         bun install --frozen-lockfile --ignore-scripts
-        ./node_modules/.bin/tsc --noEmit
+        node node_modules/typescript/bin/tsc --noEmit
         npm --ignore-scripts test
         npm --ignore-scripts run test:node
         bun src/run.ts
@@ -125,7 +128,7 @@ if "$js"; then
     (
         cd compat
         bun install --frozen-lockfile --ignore-scripts
-        ./node_modules/.bin/tsc --noEmit
+        node node_modules/typescript/bin/tsc --noEmit
         npm --ignore-scripts test
         npm --ignore-scripts run test:node
     )
@@ -150,10 +153,13 @@ fi
 
 if "$js" && "$rust" && "$go"; then
     exe=$(go env GOEXE)
-    # Keep the probe at the path passed below even when CARGO_TARGET_DIR is set.
+    exe=${exe%"$cr"}
+    # Git Bash converts absolute shell paths passed to the native Go and Bun executables.
+    rust_probe="$PWD/rust/target/release/examples/differential$exe"
+    go_probe="$tmp/differential-go$exe"
+    # Keep the probe at the path above even when CARGO_TARGET_DIR is set.
     (cd rust && cargo build --locked --release --example differential --target-dir target)
-    (cd go && go build -mod=readonly -o "$tmp/differential-go$exe" ./internal/differential)
+    (cd go && go build -mod=readonly -o "$go_probe" ./internal/differential)
     # Fixed seeds make failures reproducible. scripts/facts.ts reads these numbers.
-    bun corpus/runner/src/differential.ts --rust "rust/target/release/examples/differential$exe" \
-        --go "$tmp/differential-go$exe" --seeds 1,2,3,4 --docs 25000
+    bun corpus/runner/src/differential.ts --rust "$rust_probe" --go "$go_probe" --seeds 1,2,3,4 --docs 25000
 fi

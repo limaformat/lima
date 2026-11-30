@@ -80,13 +80,13 @@ describe('typescriptOutcomes', () => {
 describe('probes', () => {
 	const probes = { rust: fake, go: fake }
 
-	it('pins a crash to its document', () => {
+	it('pins a crash to its document and reads its first diagnostic with CRLF', () => {
 		const outcomes = probeOutcomes(fake, ['a: 1\n', 'boom: 1\n', 'b: 2\n'])
 		assert.strictEqual(outcomes.length, 6)
 		const same = (probed: typeof outcomes, document: string) =>
 			assert.deepStrictEqual(probed.map((o) => canonical(o)), typescriptOutcomes(document).map((o) => canonical(o)))
 		same(outcomes.slice(0, 2), 'a: 1\n')
-		assert.ok('crash' in outcomes[2])
+		assert.deepStrictEqual(outcomes.slice(2, 4), [{ crash: 'probe failed' }, { crash: 'probe failed' }])
 		same(outcomes.slice(4), 'b: 2\n')
 	})
 

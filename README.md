@@ -224,6 +224,8 @@ and the differential-test size are generated in [`docs/facts.lima`](docs/facts.l
 After building `js/`, run `bun scripts/facts.ts` from the repository root to
 refresh that file and every `facts:` marker in the READMEs. Run
 `bun scripts/facts.ts --check` to verify them without updating tracked files.
+On macOS and Windows, the facts script uses the recorded Linux counts to check
+the published npm tarball sizes and ratio.
 
 ## Packages
 
@@ -246,8 +248,12 @@ mise exec -- ./check.sh
 ```
 
 With mise activated in your shell (`mise activate`), you can omit the `mise exec --` prefix.
-The CI matrix sets the newest Node.js version for the second gate job, which overrides only Node.js.
-Local runs report skipped toolchains up front, and CI requires them all.
+
+CI runs `./check.sh` on Ubuntu 24.04, macOS 15 and Windows Server 2025 at the minimum Node.js version pinned in
+`mise.toml`. An extra Ubuntu job overrides only Node.js to test the newest version.
+On Windows, run `./check.sh` in Git Bash. Exact npm tarball byte counts are measured on Linux.
+The gate runs the Go and Rust checks and the three-language differential on all three systems. Local runs report
+unavailable toolchains, and CI requires them all.
 
 From `js/`, `corpus/runner/` or `compat/`, run `bun run test` for Bun or `bun run test:node` for Node.js.
 Both runtimes execute the same TypeScript test files with `node:test` and `node:assert/strict`.

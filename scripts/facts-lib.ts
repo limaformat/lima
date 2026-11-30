@@ -1,6 +1,36 @@
 export type FactValue = string | number | FactTree
 export interface FactTree { [key: string]: FactValue }
 
+export interface TarballByteCounts {
+	lima_npm_tarball_bytes: number
+	js_yaml_npm_tarball_bytes: number
+}
+
+export const selectTarballBytes = (
+	platform: NodeJS.Platform,
+	measure: () => Promise<TarballByteCounts>,
+	readRecordedFacts: () => Record<string, unknown>,
+	report: (message: string) => void,
+): (() => Promise<TarballByteCounts>) => {
+	if (platform === 'linux') return measure
+	const name = platform === 'darwin' ? 'macOS' : platform === 'win32' ? 'Windows' : platform
+	report(`Skipping exact npm tarball byte measurements for @limaformat/lima and js-yaml on ${name}. Using the Linux measurements in docs/facts.lima.`)
+	return async () => {
+		const sizes = readRecordedFacts().package_sizes as Partial<TarballByteCounts> | null | undefined
+		const bytes = (key: keyof TarballByteCounts): number => {
+			const count = sizes?.[key]
+			if (typeof count !== 'number' || !Number.isSafeInteger(count) || count <= 0) {
+				throw new Error(`expected a positive byte count for package_sizes.${key} in docs/facts.lima`)
+			}
+			return count
+		}
+		return {
+			lima_npm_tarball_bytes: bytes('lima_npm_tarball_bytes'),
+			js_yaml_npm_tarball_bytes: bytes('js_yaml_npm_tarball_bytes'),
+		}
+	}
+}
+
 export interface MarkerDifference {
 	key: string
 	actual: string

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import * as ts from '../js/node_modules/typescript-classic/lib/typescript.js'
 import { loadCorpus, DEFAULT_SUITES, type SuiteName } from '../corpus/runner/src/loader'
 import { parseCore } from '../js/src/core'
-import { formatFacts, reachFixedPoint, replaceFactMarkers, type FactTree } from './facts-lib'
+import { formatFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes, type FactTree, type TarballByteCounts } from './facts-lib'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const check = process.argv.includes('--check')
@@ -85,20 +85,24 @@ const specVersion = (path: string, name: string): string => {
 	return match[1]
 }
 
+const commandTimeoutMinutes = 5
+
 const command = async (args: string[], cwd: string, extraEnv: Record<string, string> = {}): Promise<string> => {
-	const proc = Bun.spawn(args, { cwd, stdout: 'pipe', stderr: 'pipe', env: { ...process.env, ...extraEnv } })
+	const signal = AbortSignal.timeout(commandTimeoutMinutes * 60_000)
+	const proc = Bun.spawn(args, { cwd, stdout: 'pipe', stderr: 'pipe', env: { ...process.env, ...extraEnv }, signal })
 	const [stdout, stderr, code] = await Promise.all([
 		new Response(proc.stdout).text(),
 		new Response(proc.stderr).text(),
 		proc.exited,
 	])
+	if (signal.aborted) throw new Error(`${args.join(' ')} timed out after ${commandTimeoutMinutes} minutes`)
 	if (code !== 0) throw new Error(`${args.join(' ')} failed (${code}):\n${stderr || stdout}`)
 	return stdout
 }
 
 const wordCountBucket = async (bucket: string): Promise<{ code: number; comments: number }> => {
 	const output = await command([
-		'bun', 'run', 'scripts/wordcount.ts', '--manifest', 'scripts/wordcount.manifest.json', '--bucket', bucket,
+		process.execPath, 'run', 'scripts/wordcount.ts', '--manifest', 'scripts/wordcount.manifest.json', '--bucket', bucket,
 	], join(repoRoot, 'js'))
 	const match = /^TOTAL\s+code=(\d+)\s+comment=(\d+)\s+sum=\d+$/m.exec(output)
 	if (!match) throw new Error(`wordcount output for ${bucket} had no TOTAL line`)
@@ -140,13 +144,28 @@ const languageDesignFacts = () => {
 	return { appendixExcludedConstructs, regexLookaroundOrBackreferenceConstructs }
 }
 
-const packInfo = async (target: string): Promise<{ size: number; version: string }> => {
+const jsYamlDir = './node_modules/js-yaml'
+
+const packSize = async (target: string): Promise<number> => {
 	const output = await command(['npm', 'pack', '--ignore-scripts', '--dry-run', '--json', target], join(repoRoot, 'js'))
-	const result = JSON.parse(output) as { size: number; version: string }[]
-	if (!Array.isArray(result) || typeof result[0]?.size !== 'number' || typeof result[0]?.version !== 'string') {
+	const result = JSON.parse(output) as { size?: unknown }[]
+	const size = Array.isArray(result) && result.length === 1 ? result[0]?.size : undefined
+	if (typeof size !== 'number' || !Number.isSafeInteger(size) || size <= 0) {
 		throw new Error(`unexpected npm pack result for ${target}`)
 	}
-	return { size: result[0].size, version: result[0].version }
+	return size
+}
+
+const measureTarballByteCounts = async (): Promise<TarballByteCounts> => {
+	const [lima, jsYaml] = await Promise.all([packSize('.'), packSize(jsYamlDir)])
+	return { lima_npm_tarball_bytes: lima, js_yaml_npm_tarball_bytes: jsYaml }
+}
+
+const jsYamlVersion = (): string => {
+	const path = join('js', jsYamlDir, 'package.json')
+	const pkg = JSON.parse(read(path)) as { version?: unknown } | null
+	if (typeof pkg?.version !== 'string' || pkg.version === '') throw new Error(`expected a package version in ${path}`)
+	return pkg.version
 }
 
 const corpusFacts = () => {
@@ -197,7 +216,7 @@ const differentialFacts = () => {
 
 const compatibilityFacts = async () => {
 	const output = await command(
-		['bun', 'compat/src/run.ts', '--json'],
+		[process.execPath, 'compat/src/run.ts', '--json'],
 		repoRoot,
 		{ NODE_PATH: join(repoRoot, 'js/node_modules') },
 	)
@@ -234,8 +253,7 @@ interface Measurements {
 	referencesWords: number
 	coreImplementation: { code: number; comments: number }
 	referencesImplementation: { code: number; comments: number }
-	tarballBytes: number
-	jsYamlTarballBytes: number
+	tarballBytes: TarballByteCounts
 	jsYamlVersion: string
 	differential: ReturnType<typeof differentialFacts>
 	compatibility: Awaited<ReturnType<typeof compatibilityFacts>>
@@ -243,12 +261,18 @@ interface Measurements {
 	languageDesign: ReturnType<typeof languageDesignFacts>
 }
 
+const readTarballBytes = selectTarballBytes(
+	process.platform,
+	measureTarballByteCounts,
+	() => parseCore(read('docs/facts.lima'), { strict: true }),
+	console.log,
+)
+
 const measure = async (): Promise<Measurements> => {
-	const [coreImplementation, referencesImplementation, limaPack, jsYamlPack, compatibility] = await Promise.all([
+	const [coreImplementation, referencesImplementation, tarballBytes, compatibility] = await Promise.all([
 		wordCountBucket('lima-core-1.1'),
 		wordCountBucket('lima-references-2.0-additions'),
-		packInfo('.'),
-		packInfo('./node_modules/js-yaml'),
+		readTarballBytes(),
 		compatibilityFacts(),
 	])
 	return {
@@ -262,9 +286,8 @@ const measure = async (): Promise<Measurements> => {
 		referencesWords: countWords(read('docs/lima-references-2.0-spec.md')),
 		coreImplementation,
 		referencesImplementation,
-		tarballBytes: limaPack.size,
-		jsYamlTarballBytes: jsYamlPack.size,
-		jsYamlVersion: jsYamlPack.version,
+		tarballBytes,
+		jsYamlVersion: jsYamlVersion(),
 		differential: differentialFacts(),
 		compatibility,
 		editors: editorFacts(),
@@ -273,6 +296,14 @@ const measure = async (): Promise<Measurements> => {
 }
 
 const round = (value: number, digits = 1): number => Number(value.toFixed(digits))
+
+const packageSizeFacts = ({ lima_npm_tarball_bytes: lima, js_yaml_npm_tarball_bytes: jsYaml }: TarballByteCounts) => ({
+	lima_npm_tarball_bytes: lima,
+	lima_npm_tarball_kilobytes_decimal: round(lima / 1000),
+	js_yaml_npm_tarball_bytes: jsYaml,
+	js_yaml_npm_tarball_kilobytes_decimal: Math.round(jsYaml / 1000),
+	js_yaml_ratio_to_lima: round(jsYaml / lima),
+})
 
 const toFacts = (m: Measurements): FactTree => ({
 	packages: {
@@ -344,13 +375,7 @@ const toFacts = (m: Measurements): FactTree => ({
 			js_yaml_exposed_schemas: 4,
 		},
 	},
-	package_sizes: {
-		lima_npm_tarball_bytes: m.tarballBytes,
-		lima_npm_tarball_kilobytes_decimal: round(m.tarballBytes / 1000),
-		js_yaml_npm_tarball_bytes: m.jsYamlTarballBytes,
-		js_yaml_npm_tarball_kilobytes_decimal: Math.round(m.jsYamlTarballBytes / 1000),
-		js_yaml_ratio_to_lima: round(m.jsYamlTarballBytes / m.tarballBytes),
-	},
+	package_sizes: packageSizeFacts(m.tarballBytes),
 	differential_test: {
 		seeds: m.differential.seeds,
 		documents_per_seed: m.differential.documentsPerSeed,
