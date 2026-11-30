@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ["24", current]
+        node: ["24", "lts/*"]
     env:
       RUSTUP_TOOLCHAIN: stable
     steps:
