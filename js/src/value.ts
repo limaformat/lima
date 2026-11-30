@@ -7,7 +7,7 @@
  * later from formatting details.
  */
 
-import { LimaError } from './errors.js'
+import { LimaError } from './errors.ts'
 
 export type LimaValue =
 	| { kind: 'null' }

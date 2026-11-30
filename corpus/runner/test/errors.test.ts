@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'bun:test'
-import { LimaError, compareDiagnostic, type LimaDiagnostic } from '../src/errors'
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { LimaError, compareDiagnostic, type LimaDiagnostic } from '../src/errors.ts'
 
 describe('LimaError', () => {
 	it('carries diagnostic fields as readonly properties', () => {
@@ -10,12 +11,12 @@ describe('LimaError', () => {
 			token: '($missing)',
 		}
 		const error = new LimaError(diagnostic)
-		expect(error).toBeInstanceOf(Error)
-		expect(error.name).toBe('LimaError')
-		expect(error.message).toBe('unresolved reference')
-		expect(error.code).toBe('UNRESOLVED_REFERENCE')
-		expect(error.line).toBe(3)
-		expect(error.token).toBe('($missing)')
+		assert.ok(error instanceof Error)
+		assert.strictEqual(error.name, 'LimaError')
+		assert.strictEqual(error.message, 'unresolved reference')
+		assert.strictEqual(error.code, 'UNRESOLVED_REFERENCE')
+		assert.strictEqual(error.line, 3)
+		assert.strictEqual(error.token, '($missing)')
 	})
 })
 
@@ -28,7 +29,7 @@ describe('compareDiagnostic', () => {
 			key: 'title',
 		}
 		const mismatches = compareDiagnostic(actual, { code: 'DUPLICATE_KEY', line: 2, key: 'title' })
-		expect(mismatches).toEqual([])
+		assert.deepStrictEqual(mismatches, [])
 	})
 
 	it('ignores message text even when expected includes it', () => {
@@ -37,13 +38,13 @@ describe('compareDiagnostic', () => {
 			code: 'DUPLICATE_KEY',
 			message: 'a completely different message',
 		})
-		expect(mismatches).toEqual([])
+		assert.deepStrictEqual(mismatches, [])
 	})
 
 	it('reports a mismatch for each differing field', () => {
 		const actual: LimaDiagnostic = { code: 'DUPLICATE_KEY', message: '', line: 5, key: 'a' }
 		const mismatches = compareDiagnostic(actual, { code: 'RESOURCE_LIMIT', line: 2, key: 'a' })
-		expect(mismatches).toEqual([
+		assert.deepStrictEqual(mismatches, [
 			{ field: 'code', expected: 'RESOURCE_LIMIT', actual: 'DUPLICATE_KEY' },
 			{ field: 'line', expected: 2, actual: 5 },
 		])
@@ -52,7 +53,7 @@ describe('compareDiagnostic', () => {
 	it('does not assert fields the expectation omits', () => {
 		const actual: LimaDiagnostic = { code: 'DUPLICATE_KEY', message: '', line: 999, key: 'x' }
 		const mismatches = compareDiagnostic(actual, { code: 'DUPLICATE_KEY' })
-		expect(mismatches).toEqual([])
+		assert.deepStrictEqual(mismatches, [])
 	})
 
 	it('treats "contains" as a substring check against the message, not an exact field match', () => {
@@ -60,13 +61,13 @@ describe('compareDiagnostic', () => {
 			code: 'INVALID_ESCAPE',
 			message: 'Lima: unknown escape sequence "\\q" at line 1',
 		}
-		expect(compareDiagnostic(actual, { code: 'INVALID_ESCAPE', contains: '\\q' })).toEqual([])
+		assert.deepStrictEqual(compareDiagnostic(actual, { code: 'INVALID_ESCAPE', contains: '\\q' }), [])
 	})
 
 	it('reports a mismatch when "contains" is not found in the message', () => {
 		const actual: LimaDiagnostic = { code: 'INVALID_ESCAPE', message: 'no matching substring here' }
 		const mismatches = compareDiagnostic(actual, { code: 'INVALID_ESCAPE', contains: '\\q' })
-		expect(mismatches).toEqual([
+		assert.deepStrictEqual(mismatches, [
 			{ field: 'contains', expected: '\\q', actual: 'no matching substring here' },
 		])
 	})

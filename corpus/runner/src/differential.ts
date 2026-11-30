@@ -13,13 +13,15 @@
  * each with its input shrunk to the lines the disagreement needs.
  */
 import { spawnSync } from 'node:child_process'
-import { parseCore } from '../../../js/src/index'
-import { LimaError } from '../../../js/src/errors'
+import { parseCore } from '../../../js/src/index.ts'
+import { LimaError } from '../../../js/src/errors.ts'
 
 export type Outcome =
 	| { value: unknown; warnings: number[] }
 	| { error: string; line: number | null }
 	| { crash: string }
+
+type Probe = readonly [command: string, ...args: string[]]
 
 export type Rng = () => number
 
@@ -226,9 +228,10 @@ export function typescriptOutcomes(document: string): Outcome[] {
  * Runs a probe over `documents`, two outcomes each. A probe that crashes is run again on halves until the crash is
  * pinned to its document, which then counts as a disagreement of its own.
  */
-export function probeOutcomes(probe: string, documents: string[]): Outcome[] {
+export function probeOutcomes(probe: Probe, documents: string[]): Outcome[] {
 	if (documents.length === 0) return []
-	const run = spawnSync(probe, { input: JSON.stringify(documents), maxBuffer: 1 << 30, timeout: 600_000 })
+	const [command, ...args] = probe
+	const run = spawnSync(command, args, { input: JSON.stringify(documents), maxBuffer: 1 << 30, timeout: 600_000 })
 	if (run.status === 0) return JSON.parse(run.stdout.toString()) as Outcome[]
 	if (documents.length === 1) {
 		const reason = (run.error?.message ?? run.stderr.toString().split('\n').find((l) => l.trim()) ?? `exit ${run.status}`)
@@ -270,7 +273,7 @@ const normalizeValue = (v: unknown, typed: boolean): unknown => {
 export const canonical = (o: Outcome, typed = false): string =>
 	JSON.stringify('value' in o ? { value: normalizeValue(o.value, typed), warnings: o.warnings } : o)
 
-export interface Probes { rust: string; go: string }
+export interface Probes { rust: Probe; go: Probe }
 
 /**
  * Which implementation reads a document differently from the other two: `all` when no two agree, `type` when all
@@ -337,7 +340,7 @@ function main(argv: string[]): number {
 		console.error('usage: differential.ts --rust <probe> --go <probe> [--seeds 1,2,3|random] [--docs 25000] [--show 10]')
 		return 2
 	}
-	const probes = { rust, go }
+	const probes: Probes = { rust: [rust], go: [go] }
 	const seedArg = arg('seeds') ?? '1,2,3,4'
 	const seeds = seedArg === 'random' ? [Math.floor(Math.random() * 2 ** 31)] : seedArg.split(',').map(Number)
 	const perSeed = Number(arg('docs') ?? 25_000)

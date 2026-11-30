@@ -1,4 +1,4 @@
-import { requirePositiveInt, requireString } from './params'
+import { requirePositiveInt, requireString } from './params.ts'
 
 /**
  * `repeated-key` — a document with `count` distinct top-level keys

@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'bun:test'
-import { forEachParser } from './test-helpers.js'
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { assertLimaValue, forEachParser } from './test-helpers.ts'
 
 forEachParser((parse) => {
 
@@ -10,7 +11,7 @@ describe('arrays — block sequence (dash-prefixed)', () => {
 			  - javascript
 			  - webdev
 		`)
-		expect(result.tags).toEqual(['javascript', 'webdev'])
+		assert.deepStrictEqual(result.tags, ['javascript', 'webdev'])
 	})
 
 	it('coerces types within block arrays', () => {
@@ -20,18 +21,18 @@ describe('arrays — block sequence (dash-prefixed)', () => {
 			  - true
 			  - hello
 		`)
-		expect(result.values).toEqual([42, true, 'hello'])
+		assert.deepStrictEqual(result.values, [42, true, 'hello'])
 	})
 
 	it('consumes the complete whitespace run after a dash', () => {
 		const result = parse("values:\n  -  value\n  -   'quoted'\n  -  [1, 2]\n  -  {a: 1}\n")
 		// `[1, 2]` is found after the run: a flow sequence as an item is a nested sequence, `null` (Core 1.1 §7.2)
-		expect(result.values).toEqual(['value', 'quoted', null, { a: 1 }])
+		assertLimaValue(result.values, ['value', 'quoted', null, { a: 1 }])
 	})
 
 	it('consumes non-ASCII whitespace after a dash like /^-\\s+/', () => {
 		const result = parse('values:\n  -\u00a0\u00a0[1, 2]\n  -\u00a0\u00a0[x] done\n')
-		expect(result.values).toEqual([null, '[x] done'])
+		assert.deepStrictEqual(result.values, [null, '[x] done'])
 	})
 
 	it('parses an array of single-key objects', () => {
@@ -40,7 +41,7 @@ describe('arrays — block sequence (dash-prefixed)', () => {
 			  - name: Alice
 			  - name: Bob
 		`)
-		expect(result.authors).toEqual([{ name: 'Alice' }, { name: 'Bob' }])
+		assertLimaValue(result.authors, [{ name: 'Alice' }, { name: 'Bob' }])
 	})
 
 	it('parses an array of multi-key objects (YAML-compatible)', () => {
@@ -51,7 +52,7 @@ describe('arrays — block sequence (dash-prefixed)', () => {
 			  - name: Bob
 			    affiliation: Stanford
 		`)
-		expect(result.authors).toEqual([
+		assertLimaValue(result.authors, [
 			{ name: 'Alice', affiliation: 'MIT' },
 			{ name: 'Bob',   affiliation: 'Stanford' },
 		])
@@ -64,7 +65,7 @@ describe('arrays — block sequence (dash-prefixed)', () => {
 			    count: 42
 			    active: true
 		`)
-		expect(result.items).toEqual([{ label: 'Widget', count: 42, active: true }])
+		assertLimaValue(result.items, [{ label: 'Widget', count: 42, active: true }])
 	})
 
 	it('bare dash with no value becomes null in the array', () => {
@@ -73,7 +74,7 @@ describe('arrays — block sequence (dash-prefixed)', () => {
 			  -
 			  - hello
 		`)
-		expect(result.values).toEqual([null, 'hello'])
+		assert.deepStrictEqual(result.values, [null, 'hello'])
 	})
 
 	it('array item with a nested map value', () => {
@@ -84,7 +85,7 @@ describe('arrays — block sequence (dash-prefixed)', () => {
 			      twitter: alice
 			  - name: Bob
 		`)
-		expect(result.authors).toEqual([
+		assertLimaValue(result.authors, [
 			{ name: 'Alice', social: { twitter: 'alice' } },
 			{ name: 'Bob' },
 		])
@@ -94,19 +95,19 @@ describe('arrays — block sequence (dash-prefixed)', () => {
 		const result = parse('a:\n  - - 1\n    - 2\n  - 3\n')
 		// The entire inner sequence is consumed and represented by one null;
 		// its own lines are never reinterpreted as siblings of the outer list.
-		expect(result.a).toEqual([null, 3])
+		assert.deepStrictEqual(result.a, [null, 3])
 	})
 
 	it('throws on a nested block sequence in strict mode', () => {
-		expect(() => parse('a:\n  - - 1\n    - 2\n  - 3\n', { strict: true })).toThrow('Lima')
+		assert.throws(() => parse('a:\n  - - 1\n    - 2\n  - 3\n', { strict: true }), { message: /Lima/ })
 	})
 })
 
 describe('maps', () => {
 	it('indents by spaces only: a line indented by other whitespace is unrecognised (Core 1.1 §7.1)', () => {
 		const result = parse('a:\n  b: 1\n\u00a0\u00a0c: 2\n')
-		expect(result.a).toEqual({ b: 1 })
-		expect(() => parse('a:\n  b: 1\n\u00a0\u00a0c: 2\n', { strict: true })).toThrow('Lima')
+		assertLimaValue(result.a, { b: 1 })
+		assert.throws(() => parse('a:\n  b: 1\n\u00a0\u00a0c: 2\n', { strict: true }), { message: /Lima/ })
 	})
 
 	it('counts no ECMAScript whitespace code point but the space as indentation', () => {
@@ -121,13 +122,13 @@ describe('maps', () => {
 		for (const codePoint of whitespace) {
 			const ws = String.fromCodePoint(codePoint)
 			const result = parse(`a:\n  b: 1\n${ws}${ws}c: 2\n`)
-			expect(result.a).toEqual(codePoint === 0x20 ? { b: 1, c: 2 } : { b: 1 })
+			assertLimaValue(result.a, codePoint === 0x20 ? { b: 1, c: 2 } : { b: 1 })
 		}
 	})
 
 	it('does not silently drop a mapping after Unicode-indented blank lines', () => {
 		const result = parse('a:\n  b: 1\n\u00a0\u00a0\n  c: 2\n')
-		expect(result.a).toEqual({ b: 1, c: 2 })
+		assertLimaValue(result.a, { b: 1, c: 2 })
 	})
 
 	it('parses a key-value map', () => {
@@ -136,7 +137,7 @@ describe('maps', () => {
 			  name: Alice
 			  email: alice@example.com
 		`)
-		expect(result.author).toEqual({ name: 'Alice', email: 'alice@example.com' })
+		assertLimaValue(result.author, { name: 'Alice', email: 'alice@example.com' })
 	})
 
 	it('coerces types in map values', () => {
@@ -145,7 +146,7 @@ describe('maps', () => {
 			  count: 42
 			  active: true
 		`)
-		expect(result.stats).toEqual({ count: 42, active: true })
+		assertLimaValue(result.stats, { count: 42, active: true })
 	})
 
 	it('parses two-level nesting (map in map)', () => {
@@ -155,7 +156,7 @@ describe('maps', () => {
 			    twitter: alice
 			    github: alice-dev
 		`)
-		expect(result.params).toEqual({ social: { twitter: 'alice', github: 'alice-dev' } })
+		assertLimaValue(result.params, { social: { twitter: 'alice', github: 'alice-dev' } })
 	})
 
 	it('parses three-level nesting', () => {
@@ -164,7 +165,7 @@ describe('maps', () => {
 			  b:
 			    c: deep value
 		`)
-		expect(result.a).toEqual({ b: { c: 'deep value' } })
+		assertLimaValue(result.a, { b: { c: 'deep value' } })
 	})
 
 	it('mixes inline values and nested maps in the same block', () => {
@@ -175,7 +176,7 @@ describe('maps', () => {
 			    twitter: alice
 			  weight: 1
 		`)
-		expect(result.params).toEqual({ title: 'Hello', social: { twitter: 'alice' }, weight: 1 })
+		assertLimaValue(result.params, { title: 'Hello', social: { twitter: 'alice' }, weight: 1 })
 	})
 
 	it('nested map key with no deeper content becomes null', () => {
@@ -184,12 +185,12 @@ describe('maps', () => {
 			  empty:
 			  title: Hello
 		`)
-		expect(result.params).toEqual({ empty: null, title: 'Hello' })
+		assertLimaValue(result.params, { empty: null, title: 'Hello' })
 	})
 
 	it('trailing whitespace after parent key colon is ignored (YAML-compatible)', () => {
 		const result = parse('params:  \n  co: c/o Block\n  city: Fellbach\n')
-		expect(result.params).toEqual({ co: 'c/o Block', city: 'Fellbach' })
+		assertLimaValue(result.params, { co: 'c/o Block', city: 'Fellbach' })
 	})
 
 	it('trailing whitespace works at arbitrary nesting depth', () => {
@@ -200,7 +201,7 @@ describe('maps', () => {
 			    city: Berlin
 			  email: test@example.com
 		`)
-		expect(result.person).toEqual({
+		assertLimaValue(result.person, {
 			address: { street: 'Musterstr. 1', city: 'Berlin' },
 			email: 'test@example.com',
 		})
@@ -209,45 +210,45 @@ describe('maps', () => {
 
 describe('key syntax', () => {
 	it('accepts camelCase keys', () => {
-		expect(parse('firstName: Alice')).toEqual({ firstName: 'Alice' })
+		assertLimaValue(parse('firstName: Alice'), { firstName: 'Alice' })
 	})
 
 	it('accepts snake_case keys', () => {
-		expect(parse('first_name: Alice')).toEqual({ first_name: 'Alice' })
+		assertLimaValue(parse('first_name: Alice'), { first_name: 'Alice' })
 	})
 
 	it('accepts kebab-case keys', () => {
-		expect(parse('first-name: Alice')).toEqual({ 'first-name': 'Alice' })
+		assertLimaValue(parse('first-name: Alice'), { 'first-name': 'Alice' })
 	})
 
 	it('accepts keys starting with underscore', () => {
-		expect(parse('_draft: true')).toEqual({ _draft: true })
+		assertLimaValue(parse('_draft: true'), { _draft: true })
 	})
 
 	it('accepts keys with a digit after the first character', () => {
-		expect(parse('h1: Heading')).toEqual({ h1: 'Heading' })
+		assertLimaValue(parse('h1: Heading'), { h1: 'Heading' })
 	})
 
 	it('accepts keys starting with a digit', () => {
-		expect(parse('1st: First')).toEqual({ '1st': 'First' })
-		expect(parse('42: value')).toEqual({ '42': 'value' })
-		expect(parse('123abc: yes')).toEqual({ '123abc': 'yes' })
+		assertLimaValue(parse('1st: First'), { '1st': 'First' })
+		assertLimaValue(parse('42: value'), { '42': 'value' })
+		assertLimaValue(parse('123abc: yes'), { '123abc': 'yes' })
 	})
 
 	it('accepts uppercase keys', () => {
-		expect(parse('Title: Hello')).toEqual({ Title: 'Hello' })
+		assertLimaValue(parse('Title: Hello'), { Title: 'Hello' })
 	})
 
 	it('accepts ALL_CAPS keys', () => {
-		expect(parse('BASE_URL: https://example.com')).toEqual({ BASE_URL: 'https://example.com' })
+		assertLimaValue(parse('BASE_URL: https://example.com'), { BASE_URL: 'https://example.com' })
 	})
 
 	it('accepts namespaced keys with colon (e.g. og:title)', () => {
-		expect(parse('og:title: Hello World')).toEqual({ 'og:title': 'Hello World' })
+		assertLimaValue(parse('og:title: Hello World'), { 'og:title': 'Hello World' })
 	})
 
 	it('accepts multiple colon-separated segments', () => {
-		expect(parse('og:image:width: 1200')).toEqual({ 'og:image:width': 1200 })
+		assertLimaValue(parse('og:image:width: 1200'), { 'og:image:width': 1200 })
 	})
 
 	it('does not confuse og:title with key og and value title: ...', () => {
@@ -255,18 +256,18 @@ describe('key syntax', () => {
 			og:title: My Article
 			og: plain value
 		`)
-		expect(result['og:title']).toBe('My Article')
-		expect(result['og']).toBe('plain value')
+		assert.strictEqual(result['og:title'], 'My Article')
+		assert.strictEqual(result['og'], 'plain value')
 	})
 })
 
 describe('quoted keys', () => {
 	it('single-quoted key with a space', () => {
-		expect(parse("'first name': Alice")).toEqual({ 'first name': 'Alice' })
+		assertLimaValue(parse("'first name': Alice"), { 'first name': 'Alice' })
 	})
 
 	it('double-quoted key with a space', () => {
-		expect(parse('"first name": Alice')).toEqual({ 'first name': 'Alice' })
+		assertLimaValue(parse('"first name": Alice'), { 'first name': 'Alice' })
 	})
 
 	it('quoted key alongside unquoted keys', () => {
@@ -275,24 +276,24 @@ describe('quoted keys', () => {
 			'display name': World
 			draft: false
 		`)
-		expect(result.title).toBe('Hello')
-		expect(result['display name']).toBe('World')
-		expect(result.draft).toBe(false)
+		assert.strictEqual(result.title, 'Hello')
+		assert.strictEqual(result['display name'], 'World')
+		assert.strictEqual(result.draft, false)
 	})
 
 	it('quoted key with a colon inside — colon is not mistaken for separator', () => {
-		expect(parse("'key: with colon': value")).toEqual({ 'key: with colon': 'value' })
-		expect(parse('"key: with colon": value')).toEqual({ 'key: with colon': 'value' })
+		assertLimaValue(parse("'key: with colon': value"), { 'key: with colon': 'value' })
+		assertLimaValue(parse('"key: with colon": value'), { 'key: with colon': 'value' })
 	})
 
 	it('single-quoted key containing a raw newline is not recognised', () => {
 		// Core §15.6 excludes U+000A from single-quoted-key characters. Both
 		// physical lines are therefore unrecognised and skipped in either mode.
-		expect(parse("'a\nb': value")).toEqual({})
+		assertLimaValue(parse("'a\nb': value"), {})
 	})
 
 	it('double-quoted key with an escaped quote', () => {
-		expect(parse('"a\\"b": value')).toEqual({ 'a"b': 'value' })
+		assertLimaValue(parse('"a\\"b": value'), { 'a"b': 'value' })
 	})
 
 	it('a backslash directly followed by a real newline inside a double-quoted key is not a valid escape — the key does not match at all', () => {
@@ -300,27 +301,27 @@ describe('quoted keys', () => {
 		// matches a line terminator — a literal `\` + newline inside a
 		// double-quoted key breaks the match entirely rather than being
 		// treated as an escaped newline.
-		expect(parse('"a\\\nb": value')).toEqual({})
+		assertLimaValue(parse('"a\\\nb": value'), {})
 	})
 })
 
 describe('key with embedded colon, backtracking-dependent cases', () => {
 	it('picks the rightmost colon that still allows a valid separator to follow', () => {
-		expect(parse('a:b: value')).toEqual({ 'a:b': 'value' })
-		expect(parse('a:b:c:d: value')).toEqual({ 'a:b:c:d': 'value' })
+		assertLimaValue(parse('a:b: value'), { 'a:b': 'value' })
+		assertLimaValue(parse('a:b:c:d: value'), { 'a:b:c:d': 'value' })
 	})
 
 	it('a bare key at the end of the input is null, as it is at any nested level (Core 1.1)', () => {
 		// Until Core 1.1 this asserted {}: the top-level scanner wanted a newline or a space after the colon, where the
 		// nested parser took the end of the input for the end of the line.
-		expect(parse('key:')).toEqual({ key: null })
-		expect(parse('a: 1\nkey:', { strict: true })).toEqual({ a: 1, key: null })
+		assertLimaValue(parse('key:'), { key: null })
+		assertLimaValue(parse('a: 1\nkey:', { strict: true }), { a: 1, key: null })
 	})
 
 	it('two spaces after the colon: the separator consumes one, and the value is trimmed (§4 step 3, §5.1 example)', () => {
 		// Until errata 1.0.10 this asserted ' value': the top-level path left the extra spaces in, against §4 and the
 		// §5.1 example `title:  Hello` → 'Hello'.
-		expect(parse('key:  value')).toEqual({ key: 'value' })
+		assertLimaValue(parse('key:  value'), { key: 'value' })
 	})
 })
 
@@ -331,7 +332,7 @@ describe('quoted keys, continued', () => {
 			  - javascript
 			  - webdev
 		`)
-		expect(result['my tags']).toEqual(['javascript', 'webdev'])
+		assert.deepStrictEqual(result['my tags'], ['javascript', 'webdev'])
 	})
 
 	it('quoted key with block value (map)', () => {
@@ -340,7 +341,7 @@ describe('quoted keys, continued', () => {
 			  name: Alice
 			  email: alice@example.com
 		`)
-		expect(result['my author']).toEqual({ name: 'Alice', email: 'alice@example.com' })
+		assertLimaValue(result['my author'], { name: 'Alice', email: 'alice@example.com' })
 	})
 
 	it('quoted key as a nested map entry', () => {
@@ -349,7 +350,7 @@ describe('quoted keys, continued', () => {
 			  'display name': Alice
 			  role: editor
 		`)
-		expect(result.params).toEqual({ 'display name': 'Alice', role: 'editor' })
+		assertLimaValue(result.params, { 'display name': 'Alice', role: 'editor' })
 	})
 
 	it('quoted key as the first key of a block array object item', () => {
@@ -359,19 +360,19 @@ describe('quoted keys, continued', () => {
 			    role: editor
 			  - 'full name': Bob Smith
 		`)
-		expect(result.authors).toEqual([
+		assertLimaValue(result.authors, [
 			{ 'full name': 'Alice Doe', role: 'editor' },
 			{ 'full name': 'Bob Smith' },
 		])
 	})
 
 	it('quoted key with type-coerced value', () => {
-		expect(parse("'my count': 42")).toEqual({ 'my count': 42 })
-		expect(typeof parse("'my count': 42")['my count']).toBe('number')
+		assertLimaValue(parse("'my count': 42"), { 'my count': 42 })
+		assert.strictEqual(typeof parse("'my count': 42")['my count'], 'number')
 	})
 
 	it('quoted key with empty string value', () => {
-		expect(parse("'empty key': ''")).toEqual({ 'empty key': '' })
+		assertLimaValue(parse("'empty key': ''"), { 'empty key': '' })
 	})
 
 	it('quoted key — empty content becomes null (block value)', () => {
@@ -379,33 +380,33 @@ describe('quoted keys, continued', () => {
 			'no value':
 			title: Hello
 		`)
-		expect(result['no value']).toBeNull()
-		expect(result.title).toBe('Hello')
+		assert.strictEqual(result['no value'], null)
+		assert.strictEqual(result.title, 'Hello')
 	})
 
 	it('empty string key is preserved — not skipped', () => {
-		expect(parse("'': value")).toEqual({ '': 'value' })
+		assertLimaValue(parse("'': value"), { '': 'value' })
 	})
 
 	it('double-quoted key decodes backslash escape sequences', () => {
-		expect(parse('"back\\\\slash": value')).toEqual({ 'back\\slash': 'value' })
-		expect(parse('"tab\\there": x')).toEqual({ 'tab\there': 'x' })
+		assertLimaValue(parse('"back\\\\slash": value'), { 'back\\slash': 'value' })
+		assertLimaValue(parse('"tab\\there": x'), { 'tab\there': 'x' })
 	})
 
 	it('double-quoted key containing an escaped quote is still recognized as a key', () => {
 		// A naive [^"]* key regex stops at the first *escaped* quote too,
 		// failing to recognize the key at all (empty result). The key
 		// content decodes \" the same as a double-quoted string value.
-		expect(parse('"say \\"hi\\"": value')).toEqual({ 'say "hi"': 'value' })
+		assertLimaValue(parse('"say \\"hi\\"": value'), { 'say "hi"': 'value' })
 	})
 
 	it('non-strict: a space between a quoted key\'s closing quote and the colon is skipped as an unrecognized line', () => {
-		expect(parse('"first name" : Alice')).toEqual({})
+		assertLimaValue(parse('"first name" : Alice'), {})
 	})
 
 	it('strict: a space between a quoted key\'s closing quote and the colon throws', () => {
-		expect(() => parse('"first name" : Alice', { strict: true })).toThrow('Lima')
-		expect(() => parse("'first name' : Alice", { strict: true })).toThrow('Lima')
+		assert.throws(() => parse('"first name" : Alice', { strict: true }), { message: /Lima/ })
+		assert.throws(() => parse("'first name' : Alice", { strict: true }), { message: /Lima/ })
 	})
 })
 

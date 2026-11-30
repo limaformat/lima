@@ -1,5 +1,5 @@
-import { requirePositiveInt, requireString } from './params'
-import type { GeneratorResult } from './index'
+import { requirePositiveInt, requireString } from './params.ts'
+import type { GeneratorResult } from './index.ts'
 
 /**
  * `result-node-expansion` — `topLevelKeys` top-level keys, each a pure

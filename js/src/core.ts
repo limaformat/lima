@@ -19,30 +19,30 @@
  * and mappings) — this file is the orchestrator that ties them together.
  */
 
-import { type LimaValue } from './value.js'
+import type { LimaValue } from './value.ts'
 import {
 	type ParseContext, type Diagnostic, checkKeyLength, byteLength,
 	DOCUMENT_SIZE_LIMIT, TOP_LEVEL_KEY_LIMIT, NESTING_DEPTH_LIMIT,
-} from './normalize.js'
-import { validateDocument } from './document.js'
+} from './normalize.ts'
+import { validateDocument } from './document.ts'
 import {
 	type PositionedValue, unescapeDQ, stripComment, stripCommentKeepEscapes, positionedBuilder,
 	NO_SPAN_VALUE, parseSimpleScalarSpan, isEmptyInlineValue,
-} from './scalars.js'
-import { isTrimWhitespace, trimEndWhitespace } from './chars.js'
-import { parseFlowOrScalarValue } from './flow.js'
-import { parseBlockRange, type BlockDepthRisk } from './block.js'
-import { buildBlockScalar } from './block-scalar.js'
-import { LimaError, type LimaDiagnostic } from './errors.js'
-import { KeyCursor, scanKeys } from './scanner.js'
-import { checkRangeLines, isBlockScalarMarker } from './structure.js'
-import type { ValueBuilder } from './builder.js'
-import type { ReferenceToken2 } from './reference-tokens2.js'
+} from './scalars.ts'
+import { isTrimWhitespace, trimEndWhitespace } from './chars.ts'
+import { parseFlowOrScalarValue } from './flow.ts'
+import { parseBlockRange, type BlockDepthRisk } from './block.ts'
+import { buildBlockScalar } from './block-scalar.ts'
+import { LimaError, type LimaDiagnostic } from './errors.ts'
+import { KeyCursor, scanKeys } from './scanner.ts'
+import { checkRangeLines, isBlockScalarMarker } from './structure.ts'
+import type { ValueBuilder } from './builder.ts'
+import type { ReferenceToken2 } from './reference-tokens2.ts'
 
-export type { Diagnostic, ParseContext } from './normalize.js'
-export { NESTING_DEPTH_LIMIT, SCALAR_LENGTH_LIMIT } from './normalize.js'
-export type { PositionedValue, InsertedAt } from './scalars.js'
-export { toPlainValue } from './scalars.js'
+export type { Diagnostic, ParseContext } from './normalize.ts'
+export { NESTING_DEPTH_LIMIT, SCALAR_LENGTH_LIMIT } from './normalize.ts'
+export type { PositionedValue, InsertedAt } from './scalars.ts'
+export { toPlainValue } from './scalars.ts'
 
 type Meta = Record<string, unknown>
 

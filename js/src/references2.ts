@@ -3,21 +3,21 @@ import {
 	type LimaValue, canonicalString, codepointLength, countNodes, ingestPartialValue,
 	PARTIAL_COUNT_LIMIT, PARTIAL_NAME_LENGTH_LIMIT, PARTIAL_NODE_LIMIT,
 	RESOLUTION_COPY_LIMIT, RESULT_NODE_LIMIT, SCALAR_LENGTH_LIMIT,
-} from './value.js'
-import { isValidUnquotedKey } from './key-grammar.js'
-import { validateDocument } from './document.js'
+} from './value.ts'
+import { isValidUnquotedKey } from './key-grammar.ts'
+import { validateDocument } from './document.ts'
 import {
 	NESTING_DEPTH_LIMIT, parseCoreValidated, parseCoreWithPositions, toPlainValue,
 	type CoreOptions, type Diagnostic, type InsertedAt, type PositionedReferenceParse,
 	type PositionedValue,
-} from './core.js'
-import { hasActiveReferences2 } from './scalars.js'
-import { LimaError, type LimaDiagnostic } from './errors.js'
+} from './core.ts'
+import { hasActiveReferences2 } from './scalars.ts'
+import { LimaError, type LimaDiagnostic } from './errors.ts'
 import {
 	collectAllParticipants, deepCopyPositioned, earliestParticipant, emptyMapping,
 	finalizePositioned, partialToPositioned,
-} from './positioned-tree.js'
-import { type ReferenceToken2 } from './reference-tokens2.js'
+} from './positioned-tree.ts'
+import type { ReferenceToken2 } from './reference-tokens2.ts'
 
 type Meta = Record<string, unknown>
 

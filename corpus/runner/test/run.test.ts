@@ -1,33 +1,34 @@
-import { describe, it, expect } from 'bun:test'
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { runCorpus } from '../src/run'
+import { runCorpus } from '../src/run.ts'
 
-const corpusRoot = join(import.meta.dir, '..', '..')
+const corpusRoot = join(import.meta.dirname, '..', '..')
 
 describe('runCorpus', () => {
 	it('loads and classifies every case with zero load failures', () => {
 		const { outcomes, loadFailures } = runCorpus(corpusRoot)
-		expect(loadFailures).toEqual([])
-		expect(outcomes).toHaveLength(806)
+		assert.deepStrictEqual(loadFailures, [])
+		assert.strictEqual(outcomes.length, 806)
 	})
 
 	it('gives every case a definite classification and, for FAIL/BLOCKED, at least one reason', () => {
 		const { outcomes } = runCorpus(corpusRoot)
 		for (const outcome of outcomes) {
-			expect(['PASS', 'FAIL', 'BLOCKED']).toContain(outcome.classification)
+			assert.ok(['PASS', 'FAIL', 'BLOCKED'].includes(outcome.classification))
 			if (outcome.classification !== 'PASS') {
-				expect(outcome.reasons.length).toBeGreaterThan(0)
+				assert.ok(outcome.reasons.length > 0)
 			}
 		}
 	})
 
 	it('passes the complete References 2.0 suite through the local adapter', () => {
 		const { outcomes, loadFailures } = runCorpus(corpusRoot, ['references-2.0'])
-		expect(loadFailures).toEqual([])
-		expect(outcomes).toHaveLength(136)
-		expect(outcomes.filter((outcome) => outcome.classification === 'PASS')).toHaveLength(136)
-		expect(outcomes.filter((outcome) => outcome.classification === 'BLOCKED')).toHaveLength(0)
-		expect(outcomes.filter((outcome) => outcome.classification === 'FAIL')).toHaveLength(0)
+		assert.deepStrictEqual(loadFailures, [])
+		assert.strictEqual(outcomes.length, 136)
+		assert.strictEqual(outcomes.filter((outcome) => outcome.classification === 'PASS').length, 136)
+		assert.strictEqual(outcomes.filter((outcome) => outcome.classification === 'BLOCKED').length, 0)
+		assert.strictEqual(outcomes.filter((outcome) => outcome.classification === 'FAIL').length, 0)
 	})
 
 	it('cross-checks every Core case against parse() — success value and error alike (CR-M4)', () => {
@@ -41,8 +42,8 @@ describe('runCorpus', () => {
 		const crossCheckFailures = outcomes.filter(
 			(o) => o.classification === 'FAIL' && o.reasons.some((r) => r.startsWith('parse()')),
 		)
-		expect(crossCheckFailures).toEqual([])
-		expect(outcomes.every((o) => o.classification === 'PASS')).toBe(true)
+		assert.deepStrictEqual(crossCheckFailures, [])
+		assert.strictEqual(outcomes.every((o) => o.classification === 'PASS'), true)
 	})
 
 	it('does not cross-check a Core case that deliberately carries literal reference syntax against parse() (FR-6)', () => {
@@ -52,8 +53,8 @@ describe('runCorpus', () => {
 		// reason (parseCore -> {x:"${a}"}, parse -> {x:1}).
 		const { outcomes } = runCorpus(corpusRoot, ['core-1.0'])
 		const literalRef = outcomes.find((o) => o.id === 'core.references-syntax.literal-document-reference')
-		expect(literalRef?.classification).toBe('PASS')
-		expect(literalRef?.reasons.some((r) => r.startsWith('parse()'))).toBe(false)
+		assert.strictEqual(literalRef?.classification, 'PASS')
+		assert.strictEqual(literalRef?.reasons.some((r) => r.startsWith('parse()')), false)
 	})
 
 	/**
@@ -527,7 +528,7 @@ describe('runCorpus', () => {
 		for (const o of outcomes) counts[o.classification]++
 		// Core 1.2 / References 2.1 add 148 cases to the 472-case target: Unicode keys and documents, and the lines of §7.1.
 		// Core 1.3 replaces 3 of them and adds 167, and References 2.1 under Core 1.3 another 12.
-		expect(counts).toEqual({ PASS: 806, FAIL: 0, BLOCKED: 0 })
+		assert.deepStrictEqual(counts, { PASS: 806, FAIL: 0, BLOCKED: 0 })
 	})
 
 	it('no longer has any case failing solely on the prototype-free binding check', () => {
@@ -540,7 +541,7 @@ describe('runCorpus', () => {
 				o.reasons.length === 1 &&
 				o.reasons[0].includes('prototype-free')
 		)
-		expect(onlyBindingIssue).toEqual([])
+		assert.deepStrictEqual(onlyBindingIssue, [])
 	})
 
 	it('normalizes a standalone CR and preserves tabs inside scalar content', () => {
@@ -552,7 +553,7 @@ describe('runCorpus', () => {
 			'core.normalization.line-endings.standalone-cr',
 			'core.normalization.tabs.preserved-in-scalar',
 		]) {
-			expect(outcomes.find((o) => o.id === id)?.classification).toBe('PASS')
+			assert.strictEqual(outcomes.find((o) => o.id === id)?.classification, 'PASS')
 		}
 	})
 
@@ -564,6 +565,6 @@ describe('runCorpus', () => {
 		// target, so load it explicitly.
 		const { outcomes } = runCorpus(corpusRoot, ['references-1.0'])
 		const outcome = outcomes.find((o) => o.id === 'references.interpolation.mapping.error')
-		expect(outcome?.classification).toBe('PASS')
+		assert.strictEqual(outcome?.classification, 'PASS')
 	})
 })

@@ -14,11 +14,11 @@
  * The lines a block mapping or a `|` scalar owns are checked where they are parsed. Non-strict mode skips all of
  * these lines, as Core 1.0 did in both modes.
  */
-import { isTrimWhitespace } from './chars.js'
-import { LimaError, MULTILINE_VALUE_HINT, printableLine } from './errors.js'
-import { isValidUnquotedKey } from './key-grammar.js'
-import { KEY_GRAMMAR_HINT, specificKeyHint } from './key-hints.js'
-import { separatorIndex } from './scalars.js'
+import { isTrimWhitespace } from './chars.ts'
+import { LimaError, MULTILINE_VALUE_HINT, printableLine } from './errors.ts'
+import { isValidUnquotedKey } from './key-grammar.ts'
+import { KEY_GRAMMAR_HINT, specificKeyHint } from './key-hints.ts'
+import { separatorIndex } from './scalars.ts'
 
 /**
  * What the lines after a key belong to: nothing (`none`, before the first key; `inline`, after an inline value), a

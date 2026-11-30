@@ -1,5 +1,19 @@
-import { describe } from 'bun:test'
-import { parseReferencesV1 as parseIndex, type ParseOptions } from './references.js'
+import { describe } from 'node:test'
+import assert from 'node:assert/strict'
+import { parseReferencesV1 as parseIndex, type ParseOptions } from '../src/references.ts'
+
+// The JavaScript binding represents every Lima mapping with a null prototype.
+function expectedLimaValue(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map(expectedLimaValue)
+	if (value === null || typeof value !== 'object' || value instanceof Date) return value
+	return Object.setPrototypeOf(Object.fromEntries(
+		Object.entries(value).map(([key, child]) => [key, expectedLimaValue(child)]),
+	), null)
+}
+
+export function assertLimaValue(actual: unknown, expected: unknown): void {
+	assert.deepStrictEqual(actual, expectedLimaValue(expected))
+}
 
 /**
  * Strips common leading whitespace from template literals so tests can be

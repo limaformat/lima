@@ -1,15 +1,13 @@
-import { describe, expect, it } from 'bun:test'
-import { parse, parseCore, parseReferences } from './index.js'
-import { __parseWithoutResolveCacheForTest, resolveDocumentReferenceTarget } from './references2.js'
-import { LimaError } from './errors.js'
-import { parseCoreWithPositionedReferences, parseCoreWithPositions } from './core.js'
-import { hasActiveReferences2 } from './scalars.js'
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { parse, parseCore, parseReferences } from '../src/index.ts'
+import { __parseWithoutResolveCacheForTest, resolveDocumentReferenceTarget } from '../src/references2.ts'
+import { LimaError } from '../src/errors.ts'
+import { parseCoreWithPositionedReferences, parseCoreWithPositions } from '../src/core.ts'
+import { hasActiveReferences2 } from '../src/scalars.ts'
 import { join } from 'node:path'
-
-// Keep the corpus loader out of js's TypeScript compilation graph: test files
-// are excluded from the package build, while `tsc --noEmit` checks them.
-const corpusLoaderPath: string = '../../corpus/runner/src/loader.ts'
-const { loadCorpus } = await import(corpusLoaderPath)
+import { loadCorpus } from '../../corpus/runner/src/loader.ts'
+import { assertLimaValue } from './test-helpers.ts'
 
 type CapturedParse =
 	| { kind: 'value'; value: unknown; warnings: unknown[] }
@@ -65,73 +63,68 @@ const generatedCacheDocuments = (): string[] => {
 
 describe('References 2.0 public API', () => {
 	it('matches an uncached resolver oracle across the corpus and generated dependency graphs', () => {
-		const corpusRoot = join(import.meta.dir, '..', '..', 'corpus')
+		const corpusRoot = join(import.meta.dirname, '..', '..', 'corpus')
 		const loaded = loadCorpus(corpusRoot, ['references-2.0'])
-		expect(loaded.failures).toEqual([])
+		assert.deepStrictEqual(loaded.failures, [])
 		for (const testCase of loaded.cases) {
 			const options = {
 				strict: testCase.options.strict,
 				...(testCase.options.partialsSupplied ? { partials: testCase.options.partials } : {}),
 			}
-			expect(captureParse(__parseWithoutResolveCacheForTest, testCase.input, options), testCase.id)
-				.toEqual(captureParse(parse, testCase.input, options))
+			assert.deepStrictEqual(captureParse(__parseWithoutResolveCacheForTest, testCase.input, options), captureParse(parse, testCase.input, options), testCase.id)
 		}
 		for (const [index, input] of generatedCacheDocuments().entries()) {
 			for (const strict of [false, true]) {
-				expect(captureParse(__parseWithoutResolveCacheForTest, input, { strict }), `generated ${index}, strict=${strict}`)
-					.toEqual(captureParse(parse, input, { strict }))
+				assert.deepStrictEqual(captureParse(__parseWithoutResolveCacheForTest, input, { strict }), captureParse(parse, input, { strict }), `generated ${index}, strict=${strict}`)
 			}
 		}
 	})
 
 	it('parse resolves document and partial references with the 2.0 syntax', () => {
-		expect(parse('name: Ada\nlabel: Hello ${name} from $(place.city)', {
+		assertLimaValue(parse('name: Ada\nlabel: Hello ${name} from $(place.city)', {
 			partials: { place: { city: 'London' } },
-		})).toEqual({ name: 'Ada', label: 'Hello Ada from London' })
+		}), { name: 'Ada', label: 'Hello Ada from London' })
 	})
 
 	it('resolves a sibling under the same top-level key', () => {
-		expect(parse('a:\n  x: 42\n  y: ${a.x}\n')).toEqual({ a: { x: 42, y: 42 } })
+		assertLimaValue(parse('a:\n  x: 42\n  y: ${a.x}\n'), { a: { x: 42, y: 42 } })
 	})
 
 	it('resolves another branch under the same top-level key', () => {
-		expect(parse('a:\n  b:\n    x: 42\n  c: ${a.b.x}\n'))
-			.toEqual({ a: { b: { x: 42 }, c: 42 } })
+		assertLimaValue(parse('a:\n  b:\n    x: 42\n  c: ${a.b.x}\n'), { a: { b: { x: 42 }, c: 42 } })
 	})
 
 	it('continues to resolve across different top-level keys', () => {
-		expect(parse('a:\n  x: 42\nb: ${a.x}\n')).toEqual({ a: { x: 42 }, b: 42 })
+		assertLimaValue(parse('a:\n  x: 42\nb: ${a.x}\n'), { a: { x: 42 }, b: 42 })
 	})
 
 	it('parseReferences is an exact compatibility alias', () => {
-		expect(parseReferences).toBe(parse)
+		assert.strictEqual(parseReferences, parse)
 	})
 
 	it('core mode dispatches to the reference-unaware Core result', () => {
 		const input = 'copy: ${source}\nsource: 42'
-		expect(parse(input, { mode: 'core' })).toEqual(parseCore(input))
+		assert.deepStrictEqual(parse(input, { mode: 'core' }), parseCore(input))
 	})
 
 	it('rejects partials in core mode before parsing', () => {
-		expect(() => parse('not valid Lima', { mode: 'core', partials: {} })).toThrow(TypeError)
+		assert.throws(() => parse('not valid Lima', { mode: 'core', partials: {} }), TypeError)
 	})
 
 	it('rejects an unsupported runtime mode', () => {
-		expect(() => parse('value: 1', { mode: 'legacy' } as never)).toThrow(TypeError)
+		assert.throws(() => parse('value: 1', { mode: 'legacy' } as never), TypeError)
 	})
 
 	it('keeps References 1.0 tokens literal', () => {
-		expect(parse('old: ($source)\nsource: 42')).toEqual({ old: '($source)', source: 42 })
+		assertLimaValue(parse('old: ($source)\nsource: 42'), { old: '($source)', source: 42 })
 	})
 
 	it('treats the briefly published partial syntax as literal', () => {
-		expect(parse('old: $(:source)\nsource: 42', { strict: true }))
-			.toEqual({ old: '$(:source)', source: 42 })
+		assertLimaValue(parse('old: $(:source)\nsource: 42', { strict: true }), { old: '$(:source)', source: 42 })
 	})
 
 	it('interprets $(key) as a partial rather than a document reference', () => {
-		expect(parse('source: document\ncopy: $(source)', { partials: { source: 'partial' } }))
-			.toEqual({ source: 'document', copy: 'partial' })
+		assertLimaValue(parse('source: document\ncopy: $(source)', { partials: { source: 'partial' } }), { source: 'document', copy: 'partial' })
 	})
 
 	it('refuses an unrelated document target when even a shadowed partial makes limits unverifiable', () => {
@@ -139,35 +132,35 @@ describe('References 2.0 public API', () => {
 		const giant = Array.from({ length: 4097 }, () => null)
 		try {
 			parse(input, { partials: { giant } })
-			expect.unreachable()
+			assert.fail('Expected an exception')
 		} catch (error) {
-			expect(error).toBeInstanceOf(LimaError)
-			expect((error as LimaError).code).toBe('INVALID_PARTIAL')
+			assert.ok(error instanceof LimaError)
+			assert.strictEqual((error as LimaError).code, 'INVALID_PARTIAL')
 		}
 
 		const parsed = parseCoreWithPositionedReferences(input, { strict: false })
-		expect(resolveDocumentReferenceTarget(parsed, 'safe')).toEqual({ status: 'unverifiable-partials' })
+		assert.deepStrictEqual(resolveDocumentReferenceTarget(parsed, 'safe'), { status: 'unverifiable-partials' })
 	})
 
 	it('records the source line of an active token inside a block scalar', () => {
 		try {
 			parse('description: |\n  first line\n  ${missing}\n', { strict: true })
-			expect.unreachable()
+			assert.fail('Expected an exception')
 		} catch (error) {
-			expect(error).toBeInstanceOf(LimaError)
-			expect((error as LimaError).line).toBe(3)
-			expect((error as LimaError).token).toBe('${missing}')
+			assert.ok(error instanceof LimaError)
+			assert.strictEqual((error as LimaError).line, 3)
+			assert.strictEqual((error as LimaError).token, '${missing}')
 		}
 	})
 
 	it('preserves a token physical line across a block-scalar continuation', () => {
 		try {
 			parse('description: |\n  first line\n  ^^${missing}\n', { strict: true })
-			expect.unreachable()
+			assert.fail('Expected an exception')
 		} catch (error) {
-			expect(error).toBeInstanceOf(LimaError)
-			expect((error as LimaError).line).toBe(3)
-			expect((error as LimaError).token).toBe('${missing}')
+			assert.ok(error instanceof LimaError)
+			assert.strictEqual((error as LimaError).line, 3)
+			assert.strictEqual((error as LimaError).token, '${missing}')
 		}
 	})
 
@@ -194,13 +187,13 @@ outer:
                         v: \${middle}`
 		try {
 			parse(input)
-			expect.unreachable()
+			assert.fail('Expected an exception')
 		} catch (error) {
-			expect(error).toBeInstanceOf(LimaError)
-			expect((error as LimaError).code).toBe('RESOURCE_LIMIT')
-			expect((error as LimaError).line).toBe(1)
-			expect((error as LimaError).column).toBe(9)
-			expect((error as LimaError).token).toBe('${base}')
+			assert.ok(error instanceof LimaError)
+			assert.strictEqual((error as LimaError).code, 'RESOURCE_LIMIT')
+			assert.strictEqual((error as LimaError).line, 1)
+			assert.strictEqual((error as LimaError).column, 9)
+			assert.strictEqual((error as LimaError).token, '${base}')
 		}
 	})
 
@@ -209,13 +202,13 @@ outer:
 		for (let i = 15; i >= 0; i--) deep = { [`n${i}`]: deep }
 		try {
 			parse('outer:\n  v: $(deep)', { partials: { deep } })
-			expect.unreachable()
+			assert.fail('Expected an exception')
 		} catch (error) {
-			expect(error).toBeInstanceOf(LimaError)
-			expect((error as LimaError).code).toBe('RESOURCE_LIMIT')
-			expect((error as LimaError).line).toBe(2)
-			expect((error as LimaError).column).toBe(6)
-			expect((error as LimaError).token).toBe('$(deep)')
+			assert.ok(error instanceof LimaError)
+			assert.strictEqual((error as LimaError).code, 'RESOURCE_LIMIT')
+			assert.strictEqual((error as LimaError).line, 2)
+			assert.strictEqual((error as LimaError).column, 6)
+			assert.strictEqual((error as LimaError).token, '$(deep)')
 		}
 	})
 
@@ -224,9 +217,8 @@ outer:
 			'inert:\n  nested:\n    value: literal\nactive:\n  nested:\n    value: ${source}\nsource: 42\n',
 			{ strict: false },
 		)
-		expect(hasActiveReferences2(tree.get('inert')!)).toBe(false)
-		expect(hasActiveReferences2(tree.get('active')!)).toBe(true)
-		expect(parse('inert:\n  nested:\n    value: literal\nactive:\n  nested:\n    value: ${source}\nsource: 42\n'))
-			.toEqual({ inert: { nested: { value: 'literal' } }, active: { nested: { value: 42 } }, source: 42 })
+		assert.strictEqual(hasActiveReferences2(tree.get('inert')!), false)
+		assert.strictEqual(hasActiveReferences2(tree.get('active')!), true)
+		assertLimaValue(parse('inert:\n  nested:\n    value: literal\nactive:\n  nested:\n    value: ${source}\nsource: 42\n'), { inert: { nested: { value: 'literal' } }, active: { nested: { value: 42 } }, source: 42 })
 	})
 })

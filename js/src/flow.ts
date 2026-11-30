@@ -1,13 +1,13 @@
 /** Core §15.8 flow collections: `[...]` sequences and `{...}` mappings. */
 
-import { checkKeyLength, checkDuplicateKey, type ParseContext } from './normalize.js'
+import { checkKeyLength, checkDuplicateKey, type ParseContext } from './normalize.ts'
 import {
 	parseQuotedOrTyped, parseScalarValue, stripKeyQuotes, closingQuoteIndex, isValidKey, separatorIndex,
-} from './scalars.js'
-import { LimaError } from './errors.js'
-import type { SourcePositions, ValueBuilder } from './builder.js'
-import type { ReferenceSource } from './reference-tokens2.js'
-import { isTrimWhitespace } from './chars.js'
+} from './scalars.ts'
+import { LimaError } from './errors.ts'
+import type { SourcePositions, ValueBuilder } from './builder.ts'
+import type { ReferenceSource } from './reference-tokens2.ts'
+import { isTrimWhitespace } from './chars.ts'
 
 /**
  * Maps a UTF-16 offset in the decoded container `val` to the corresponding
@@ -75,10 +75,14 @@ export class FlowCursor {
 	itemEnd = 0
 	/** The item's end before trimming: its comma, or the end of the container. */
 	itemRawEnd = 0
+	private readonly source: string
+	private readonly end: number
 	private nextStart: number
 	private done = false
 
-	constructor(private readonly source: string, start: number, private readonly end: number) {
+	constructor(source: string, start: number, end: number) {
+		this.source = source
+		this.end = end
 		this.nextStart = start
 	}
 

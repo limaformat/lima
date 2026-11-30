@@ -10,7 +10,7 @@
  * by hand, to reduce that risk.
  */
 
-import schemaDoc from '../../schema/case.schema.json'
+import schemaDoc from '../../schema/case.schema.json' with { type: 'json' }
 
 type JsonSchemaDoc = typeof schemaDoc
 

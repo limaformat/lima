@@ -7,8 +7,8 @@
  * `compareDiagnostic`) that have no meaning outside the conformance runner.
  */
 
-export { type LimaDiagnosticCode, type LimaDiagnostic, LimaError } from '../../../js/src/errors'
-import type { LimaDiagnostic, LimaDiagnosticCode } from '../../../js/src/errors'
+export { type LimaDiagnosticCode, type LimaDiagnostic, LimaError } from '../../../js/src/errors.ts'
+import type { LimaDiagnostic, LimaDiagnosticCode } from '../../../js/src/errors.ts'
 
 /**
  * The subset of diagnostic fields a corpus case may assert on. Only fields

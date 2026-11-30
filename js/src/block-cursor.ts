@@ -1,6 +1,6 @@
-import { isTrimWhitespace } from './chars.js'
-import { commentStart } from './scalars.js'
-import type { SourcePositions } from './builder.js'
+import { isTrimWhitespace } from './chars.ts'
+import { commentStart } from './scalars.ts'
+import type { SourcePositions } from './builder.ts'
 
 /**
  * Allocation-free physical-line cursor over one top-level block extent.
@@ -19,13 +19,15 @@ export class BlockCursor {
 	valid = false
 	maxIndent = 0
 
+	readonly source: string
+	readonly rangeStart: number
+	readonly rangeEnd: number
 	private nextStart: number
 
-	constructor(
-		readonly source: string,
-		readonly rangeStart: number,
-		readonly rangeEnd: number,
-	) {
+	constructor(source: string, rangeStart: number, rangeEnd: number) {
+		this.source = source
+		this.rangeStart = rangeStart
+		this.rangeEnd = rangeEnd
 		this.nextStart = rangeStart
 	}
 
@@ -98,11 +100,13 @@ export class BlockCursor {
 
 /** Reports comments only as lines are consumed, never inside a scalar body. */
 export class SourceBlockCursor extends BlockCursor {
+	private readonly positions: SourcePositions
 	private commentFrom = 0
 	private scalar = false
 
-	constructor(source: string, start: number, end: number, private readonly positions: SourcePositions) {
+	constructor(source: string, start: number, end: number, positions: SourcePositions) {
 		super(source, start, end)
+		this.positions = positions
 	}
 
 	/** Exclude comment markers before this normalized UTF-16 offset on the current line. */

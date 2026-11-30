@@ -1,5 +1,5 @@
-import { requirePositiveInt, requireString } from './params'
-import type { GeneratorResult } from './index'
+import { requirePositiveInt, requireString } from './params.ts'
+import type { GeneratorResult } from './index.ts'
 
 /**
  * `partial-count` — `count` distinct partial names (`p0`, `p1`, ...), each

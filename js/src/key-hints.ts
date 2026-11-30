@@ -1,5 +1,5 @@
-import { isTrimWhitespace } from './chars.js'
-import { isValidUnquotedKey } from './key-grammar.js'
+import { isTrimWhitespace } from './chars.ts'
+import { isValidUnquotedKey } from './key-grammar.ts'
 
 export const KEY_GRAMMAR_HINT = ' (an unquoted key starts with a Unicode letter or number or "_", then has letters, marks, numbers, "_", ":", "-", "*" and "·"; quote any other)'
 

@@ -9,19 +9,19 @@
  * never resolves a reference in the first place).
  */
 
-import { type ParseContext, checkKeyLength, checkDuplicateKey, NESTING_DEPTH_LIMIT } from './normalize.js'
+import { type ParseContext, checkKeyLength, checkDuplicateKey, NESTING_DEPTH_LIMIT } from './normalize.ts'
 import {
 	stripKeyQuotes, stripComment, stripCommentKeepEscapes,
 	parseQuotedOrTyped, closingQuoteIndex, isValidKey, isEmptyInlineValue, separatorIndex,
-} from './scalars.js'
-import { KEY_GRAMMAR_HINT, specificKeyHint } from './key-hints.js'
-import { parseFlowOrScalarValue, parseFlowSequence, flowValueReader } from './flow.js'
-import { buildBlockScalar } from './block-scalar.js'
-import { LimaError, MULTILINE_VALUE_HINT, printableLine } from './errors.js'
-import type { SourcePositions, ValueBuilder } from './builder.js'
-import type { ReferenceSource } from './reference-tokens2.js'
-import { isTrimWhitespace, trimEndWhitespace } from './chars.js'
-import { BlockCursor, SourceBlockCursor } from './block-cursor.js'
+} from './scalars.ts'
+import { KEY_GRAMMAR_HINT, specificKeyHint } from './key-hints.ts'
+import { parseFlowOrScalarValue, parseFlowSequence, flowValueReader } from './flow.ts'
+import { buildBlockScalar } from './block-scalar.ts'
+import { LimaError, MULTILINE_VALUE_HINT, printableLine } from './errors.ts'
+import type { SourcePositions, ValueBuilder } from './builder.ts'
+import type { ReferenceSource } from './reference-tokens2.ts'
+import { isTrimWhitespace, trimEndWhitespace } from './chars.ts'
+import { BlockCursor, SourceBlockCursor } from './block-cursor.ts'
 
 const DASH_PREFIX_RE = /^-\s+/
 

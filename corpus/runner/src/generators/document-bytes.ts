@@ -1,4 +1,4 @@
-import { requirePositiveInt, requireString } from './params'
+import { requirePositiveInt, requireString } from './params.ts'
 
 const encoder = new TextEncoder()
 

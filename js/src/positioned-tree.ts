@@ -3,8 +3,8 @@
 import {
 	toNativeFromPositioned,
 	type InsertedAt, type NativeValue, type PositionedValue,
-} from './core.js'
-import { type LimaValue } from './value.js'
+} from './core.ts'
+import type { LimaValue } from './value.ts'
 
 type Meta = Record<string, unknown>
 

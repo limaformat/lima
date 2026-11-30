@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,9 +9,9 @@ import {
 	regenerateManifest,
 	verifyFrozenManifest,
 	type SuiteManifest,
-} from '../src/manifests'
+} from '../src/manifests.ts'
 
-const corpusRoot = join(import.meta.dir, '..', '..')
+const corpusRoot = join(import.meta.dirname, '..', '..')
 const suites = ['core-1.0', 'core-1.1', 'core-1.3', 'references-1.0'] as const
 const loadManifest = (name: string): SuiteManifest =>
 	JSON.parse(readFileSync(join(corpusRoot, 'manifests', `${name}.json`), 'utf8'))
@@ -19,34 +20,34 @@ describe('frozen Lima corpus manifests', () => {
 	it('core-1.1 supersedes only Core 1.0 cases, which keep their place in the frozen 1.0 baseline', () => {
 		const core10 = new Set(loadManifest('core-1.0').cases.map((c) => c.id))
 		const { supersedes } = loadManifest('core-1.1')
-		expect(supersedes?.length).toBe(8)
-		for (const id of supersedes ?? []) expect(core10.has(id)).toBe(true)
+		assert.strictEqual(supersedes?.length, 8)
+		for (const id of supersedes ?? []) assert.strictEqual(core10.has(id), true)
 	})
 
 	it('regenerating core-1.1 keeps what it supersedes', () => {
 		const prior = loadManifest('core-1.1')
-		expect(regenerateManifest(corpusRoot, prior, prior.specVersion).supersedes).toEqual(prior.supersedes)
+		assert.deepStrictEqual(regenerateManifest(corpusRoot, prior, prior.specVersion).supersedes, prior.supersedes)
 	})
 
 	it('core-1.3 supersedes only cases of core-1.0 and core-1.1, which keep their place in their baselines', () => {
 		const earlier = new Set(['core-1.0', 'core-1.1'].flatMap((name) => loadManifest(name).cases.map((c) => c.id)))
 		const { supersedes } = loadManifest('core-1.3')
-		expect(supersedes).toEqual([
+		assert.deepStrictEqual(supersedes, [
 			'core.block-scalar.chomping-indicator.strict',
 			'core.block-scalar.folded-marker.strict',
 			'core.comments.whitespace-boundary.nel-is-content',
 		])
-		for (const id of supersedes ?? []) expect(earlier.has(id)).toBe(true)
+		for (const id of supersedes ?? []) assert.strictEqual(earlier.has(id), true)
 	})
 
 	for (const name of suites) {
 		it(`${name} files, IDs, and contents are unchanged`, () => {
-			expect(verifyFrozenManifest(corpusRoot, loadManifest(name))).toEqual([])
+			assert.deepStrictEqual(verifyFrozenManifest(corpusRoot, loadManifest(name)), [])
 		})
 
 		it(`${name} baseline fingerprint matches the pinned digest`, () => {
 			const manifest = loadManifest(name)
-			expect(baselineFingerprint(manifest.cases, manifest.baselineVersion)).toBe(BASELINE_DIGESTS[name])
+			assert.strictEqual(baselineFingerprint(manifest.cases, manifest.baselineVersion), BASELINE_DIGESTS[name])
 		})
 	}
 })
@@ -58,8 +59,8 @@ describe('regenerateManifest — the baseline is add-only', () => {
 			const next = regenerateManifest(corpusRoot, prior, prior.specVersion)
 			const baselineOf = (m: SuiteManifest) =>
 				m.cases.filter((c) => c.since === m.baselineVersion)
-			expect(baselineOf(next)).toEqual(baselineOf(prior))
-			expect(next.baselineCaseCount).toBe(prior.baselineCaseCount)
+			assert.deepStrictEqual(baselineOf(next), baselineOf(prior))
+			assert.strictEqual(next.baselineCaseCount, prior.baselineCaseCount)
 		}
 	})
 
@@ -76,8 +77,8 @@ describe('regenerateManifest — the baseline is add-only', () => {
 			doc.description = `${doc.description ?? ''} (tampered)`
 			writeFileSync(victimPath, JSON.stringify(doc, null, 2) + '\n')
 
-			expect(() => regenerateManifest(dir, prior, '1.0.5')).toThrow(
-				/baseline case changed on disk/,
+			assert.throws(() => regenerateManifest(dir, prior, '1.0.5'),
+				{ message: /baseline case changed on disk/ },
 			)
 		} finally {
 			rmSync(dir, { recursive: true, force: true })
@@ -92,8 +93,8 @@ describe('regenerateManifest — the baseline is add-only', () => {
 				i === 0 ? { ...c, sha256: 'deadbeef'.repeat(8) } : c,
 			),
 		}
-		expect(() => regenerateManifest(corpusRoot, tampered, '1.0.5')).toThrow(
-			/baseline case changed on disk|baseline fingerprint/,
+		assert.throws(() => regenerateManifest(corpusRoot, tampered, '1.0.5'),
+			{ message: /baseline case changed on disk|baseline fingerprint/ },
 		)
 	})
 })
@@ -110,6 +111,6 @@ describe('verifyFrozenManifest — pinned baseline digest', () => {
 			),
 		}
 		const errors = verifyFrozenManifest(corpusRoot, doctored)
-		expect(errors.some((e) => /baseline fingerprint .* does not match the pinned digest/.test(e))).toBe(true)
+		assert.strictEqual(errors.some((e) => /baseline fingerprint .* does not match the pinned digest/.test(e)), true)
 	})
 })

@@ -5,7 +5,8 @@
   "description": "Loader and runner for the Lima conformance corpus — not published.",
   "type": "module",
   "scripts": {
-    "test": "bun test",
+    "test": "bun test ./test",
+    "test:node": "node --test \"test/**/*.test.ts\"",
     "run": "bun src/run.ts",
     "run:core-1": "bun src/run.ts --suite core-1.0",
     "run:references-1": "bun src/run.ts --suite references-1.0",

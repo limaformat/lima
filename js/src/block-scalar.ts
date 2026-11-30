@@ -9,9 +9,9 @@
  * `builder.ts`), like the rest of the Core grammar.
  */
 
-import { LString } from './value.js'
-import { type ParseContext, checkScalarLimit } from './normalize.js'
-import type { ValueBuilder } from './builder.js'
+import { LString } from './value.ts'
+import { type ParseContext, checkScalarLimit } from './normalize.ts'
+import type { ValueBuilder } from './builder.ts'
 
 /** Leading U+0020 count. "Indentation" in §6.1.5 is spaces, measured from column 0. */
 export const leadingSpaces = (line: string): number => {

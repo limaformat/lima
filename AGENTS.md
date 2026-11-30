@@ -32,7 +32,8 @@
 - **Readable code before line count.** A budget cuts scope, never clarity.
 - **The gate guards against mistakes, not against circumvention.** CI, developers and isolated runners use
   `./check.sh` to check the implementations, conformance and generated facts without writing tracked files.
-  The editors have their own CI jobs.
+  It checks the test-file convention on the working tree, including ignored files and excluding `node_modules/`,
+  `.git/` and the top-level `editors/`. The editors have their own CI jobs.
 - **A comparison with the previous release accepts a change;** it is not kept as a permanent gate.
 - **This repository is public and holds nothing private:** no names, paths or texts from outside it, from the material
   a task brings along, or from the sites that use it.
@@ -42,7 +43,11 @@
 
 ## Development environment
 
-- Use Bun as runtime, package manager, and test runner.
+- Use Bun as the package manager, the runtime for repository scripts, and one of the two test runners.
+  The npm package and the Node checks require Node.js 24 or newer.
+- In `js/`, `corpus/runner/` and `compat/`, use `node:test` and `node:assert/strict` in
+  `<package>/test/**/*.test.ts`. The gate reports dot-prefixed test files, test files in dot directories, and
+  directory symlinks under the test roots. Run `bun run test` for Bun and `bun run test:node` for Node.
 - Run relevant tests after every meaningful change.
 
 ## Git

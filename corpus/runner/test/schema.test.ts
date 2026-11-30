@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'bun:test'
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { validateCase } from '../src/schema'
+import { validateCase } from '../src/schema.ts'
 
 const baseCase = {
 	id: 'core.numbers.safe-integer.maximum',
@@ -14,30 +15,30 @@ const baseCase = {
 
 describe('validateCase — structural rules', () => {
 	it('accepts a minimal valid case', () => {
-		expect(validateCase(baseCase)).toEqual({ valid: true, errors: [] })
+		assert.deepStrictEqual(validateCase(baseCase), { valid: true, errors: [] })
 	})
 
 	it('rejects a non-object document', () => {
-		expect(validateCase('not an object').valid).toBe(false)
+		assert.strictEqual(validateCase('not an object').valid, false)
 	})
 
 	it('rejects an unexpected top-level property', () => {
 		const result = validateCase({ ...baseCase, bogus: true })
-		expect(result.valid).toBe(false)
-		expect(result.errors.some((e) => e.includes('bogus'))).toBe(true)
+		assert.strictEqual(result.valid, false)
+		assert.strictEqual(result.errors.some((e) => e.includes('bogus')), true)
 	})
 
 	it('rejects a missing required property', () => {
 		const { description, ...rest } = baseCase
-		expect(validateCase(rest).valid).toBe(false)
+		assert.strictEqual(validateCase(rest).valid, false)
 	})
 
 	it('rejects an id that does not match the id pattern', () => {
-		expect(validateCase({ ...baseCase, id: 'not-a-valid-id' }).valid).toBe(false)
+		assert.strictEqual(validateCase({ ...baseCase, id: 'not-a-valid-id' }).valid, false)
 	})
 
 	it('rejects an unknown spec value', () => {
-		expect(validateCase({ ...baseCase, spec: 'unknown' }).valid).toBe(false)
+		assert.strictEqual(validateCase({ ...baseCase, spec: 'unknown' }).valid, false)
 	})
 
 	it('accepts References 2.0 only with a References-2 ID and spec', () => {
@@ -47,9 +48,9 @@ describe('validateCase — structural rules', () => {
 			spec: 'references',
 			specVersion: '2.0',
 		}
-		expect(validateCase(valid)).toEqual({ valid: true, errors: [] })
-		expect(validateCase({ ...valid, spec: 'core' }).valid).toBe(false)
-		expect(validateCase({ ...valid, specVersion: '3.0' }).valid).toBe(false)
+		assert.deepStrictEqual(validateCase(valid), { valid: true, errors: [] })
+		assert.strictEqual(validateCase({ ...valid, spec: 'core' }).valid, false)
+		assert.strictEqual(validateCase({ ...valid, specVersion: '3.0' }).valid, false)
 	})
 
 	it('validates References 2.0 parse API options', () => {
@@ -60,27 +61,27 @@ describe('validateCase — structural rules', () => {
 			specVersion: '2.0',
 			api: 'parse',
 		}
-		expect(validateCase({ ...v2, options: { mode: 'core' } }).valid).toBe(true)
-		expect(validateCase({ ...v2, options: { mode: 'core', partials: {} } }).valid).toBe(false)
-		expect(validateCase({ ...v2, options: { mode: 'unknown' } }).valid).toBe(false)
+		assert.strictEqual(validateCase({ ...v2, options: { mode: 'core' } }).valid, true)
+		assert.strictEqual(validateCase({ ...v2, options: { mode: 'core', partials: {} } }).valid, false)
+		assert.strictEqual(validateCase({ ...v2, options: { mode: 'unknown' } }).valid, false)
 	})
 
 	it('requires exactly one of input, inputFile, generator', () => {
 		const { input, ...withoutInput } = baseCase
-		expect(validateCase(withoutInput).valid).toBe(false)
+		assert.strictEqual(validateCase(withoutInput).valid, false)
 
 		const both = { ...baseCase, inputFile: 'case.lima' }
-		expect(validateCase(both).valid).toBe(false)
+		assert.strictEqual(validateCase(both).valid, false)
 	})
 
 	it('accepts inputFile matching the filename pattern', () => {
 		const { input, ...rest } = baseCase
-		expect(validateCase({ ...rest, inputFile: 'case-name.lima' }).valid).toBe(true)
+		assert.strictEqual(validateCase({ ...rest, inputFile: 'case-name.lima' }).valid, true)
 	})
 
 	it('rejects an inputFile containing a path separator', () => {
 		const { input, ...rest } = baseCase
-		expect(validateCase({ ...rest, inputFile: 'dir/case.lima' }).valid).toBe(false)
+		assert.strictEqual(validateCase({ ...rest, inputFile: 'dir/case.lima' }).valid, false)
 	})
 
 	it('accepts a generator case without input', () => {
@@ -89,7 +90,7 @@ describe('validateCase — structural rules', () => {
 			...rest,
 			generator: { name: 'repeated-scalar', parameters: { key: 'value', codePoint: 'x', length: 5 } },
 		})
-		expect(result).toEqual({ valid: true, errors: [] })
+		assert.deepStrictEqual(result, { valid: true, errors: [] })
 	})
 
 	it('rejects an unknown generator name', () => {
@@ -98,24 +99,22 @@ describe('validateCase — structural rules', () => {
 			...rest,
 			generator: { name: 'not-a-generator', parameters: {} },
 		})
-		expect(result.valid).toBe(false)
+		assert.strictEqual(result.valid, false)
 	})
 
 	it('requires exactly one of expect.result, expect.error', () => {
-		expect(validateCase({ ...baseCase, expect: {} }).valid).toBe(false)
-		expect(
-			validateCase({ ...baseCase, expect: { result: {}, error: { code: 'DUPLICATE_KEY' } } }).valid
-		).toBe(false)
+		assert.strictEqual(validateCase({ ...baseCase, expect: {} }).valid, false)
+		assert.strictEqual(validateCase({ ...baseCase, expect: { result: {}, error: { code: 'DUPLICATE_KEY' } } }).valid, false)
 	})
 
 	it('accepts an error expectation with a valid diagnostic code', () => {
 		const result = validateCase({ ...baseCase, expect: { error: { code: 'RESOURCE_LIMIT' } } })
-		expect(result).toEqual({ valid: true, errors: [] })
+		assert.deepStrictEqual(result, { valid: true, errors: [] })
 	})
 
 	it('rejects an invalid diagnostic code', () => {
 		const result = validateCase({ ...baseCase, expect: { error: { code: 'NOT_A_CODE' } } })
-		expect(result.valid).toBe(false)
+		assert.strictEqual(result.valid, false)
 	})
 
 	it('accepts warnings alongside a result', () => {
@@ -123,7 +122,7 @@ describe('validateCase — structural rules', () => {
 			...baseCase,
 			expect: { result: {}, warnings: [{ code: 'DUPLICATE_KEY', line: 2, key: 'title' }] },
 		})
-		expect(result).toEqual({ valid: true, errors: [] })
+		assert.deepStrictEqual(result, { valid: true, errors: [] })
 	})
 
 	it('accepts typed corpus value markers in the result', () => {
@@ -135,36 +134,36 @@ describe('validateCase — structural rules', () => {
 				},
 			},
 		})
-		expect(result).toEqual({ valid: true, errors: [] })
+		assert.deepStrictEqual(result, { valid: true, errors: [] })
 	})
 
 	it('accepts int and float result markers only for the Core API', () => {
-		expect(validateCase({
+		assert.deepStrictEqual(validateCase({
 			...baseCase,
 			expect: { result: { i: { $type: 'int', value: 42 }, f: { $type: 'float', value: 42 } } },
-		})).toEqual({ valid: true, errors: [] })
-		expect(validateCase({
+		}), { valid: true, errors: [] })
+		assert.strictEqual(validateCase({
 			...baseCase,
 			spec: 'references',
 			api: 'parse',
 			expect: { result: { x: { $type: 'float', value: 1 } } },
-		}).valid).toBe(false)
+		}).valid, false)
 	})
 
 	it('rejects non-integral int markers', () => {
-		expect(validateCase({
+		assert.strictEqual(validateCase({
 			...baseCase,
 			expect: { result: { x: { $type: 'int', value: 1.5 } } },
-		}).valid).toBe(false)
+		}).valid, false)
 	})
 
 	it('rejects int and float markers in partial inputs', () => {
-		expect(validateCase({
+		assert.strictEqual(validateCase({
 			...baseCase,
 			spec: 'references',
 			api: 'parse',
 			options: { partials: { x: { $type: 'int', value: 1 } } },
-		}).valid).toBe(false)
+		}).valid, false)
 	})
 
 	it('rejects extra properties on every marker object', () => {
@@ -176,8 +175,8 @@ describe('validateCase — structural rules', () => {
 			{ $type: 'float', value: 1, extra: true },
 		]) {
 			const result = validateCase({ ...baseCase, expect: { result: { x: marker } } })
-			expect(result.valid).toBe(false)
-			expect(result.errors).toContain('expect.result.x: marker object must have only $type and value')
+			assert.strictEqual(result.valid, false)
+			assert.ok(result.errors.includes('expect.result.x: marker object must have only $type and value'))
 		}
 	})
 
@@ -186,7 +185,7 @@ describe('validateCase — structural rules', () => {
 			...baseCase,
 			expect: { result: { published: { $type: 'instant', value: 'not-a-date' } } },
 		})
-		expect(result.valid).toBe(false)
+		assert.strictEqual(result.valid, false)
 	})
 
 	it('accepts each host-date sentinel', () => {
@@ -195,7 +194,7 @@ describe('validateCase — structural rules', () => {
 				...baseCase,
 				options: { partials: { bad: { $type: 'host-date', value } } },
 			})
-			expect(result).toEqual({ valid: true, errors: [] })
+			assert.deepStrictEqual(result, { valid: true, errors: [] })
 		}
 	})
 
@@ -204,34 +203,34 @@ describe('validateCase — structural rules', () => {
 			...baseCase,
 			options: { partials: { bad: { $type: 'host-date', value: '2024-03-01T00:00:00Z' } } },
 		})
-		expect(result.valid).toBe(false)
+		assert.strictEqual(result.valid, false)
 	})
 
 	it('rejects duplicate tags', () => {
 		const result = validateCase({ ...baseCase, tags: ['limit', 'limit'] })
-		expect(result.valid).toBe(false)
+		assert.strictEqual(result.valid, false)
 	})
 
 	it('accepts a spec: "core" case with an explicit api: "core"', () => {
-		expect(validateCase({ ...baseCase, api: 'core' }).valid).toBe(true)
+		assert.strictEqual(validateCase({ ...baseCase, api: 'core' }).valid, true)
 	})
 
 	it('rejects a spec: "core" case with api: "parse" or api: "references"', () => {
-		expect(validateCase({ ...baseCase, api: 'parse' }).valid).toBe(false)
-		expect(validateCase({ ...baseCase, api: 'references' }).valid).toBe(false)
+		assert.strictEqual(validateCase({ ...baseCase, api: 'parse' }).valid, false)
+		assert.strictEqual(validateCase({ ...baseCase, api: 'references' }).valid, false)
 	})
 })
 
 describe('validateCase — real corpus fixtures', () => {
-	const corpusRoot = join(import.meta.dir, '..', '..')
+	const corpusRoot = join(import.meta.dirname, '..', '..')
 	for (const area of ['core', 'references']) {
 		const dir = join(corpusRoot, area)
 		for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
 			it(`${area}/${file} validates against the schema`, () => {
 				const doc = JSON.parse(readFileSync(join(dir, file), 'utf-8'))
 				const result = validateCase(doc)
-				expect(result.errors).toEqual([])
-				expect(result.valid).toBe(true)
+				assert.deepStrictEqual(result.errors, [])
+				assert.strictEqual(result.valid, true)
 			})
 		}
 	}

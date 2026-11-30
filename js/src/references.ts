@@ -25,16 +25,16 @@ import {
 	type LimaValue, countNodes, canonicalString, codepointLength,
 	ingestPartialValue, PARTIAL_COUNT_LIMIT, PARTIAL_NAME_LENGTH_LIMIT, PARTIAL_NODE_LIMIT,
 	RESULT_NODE_LIMIT, SCALAR_LENGTH_LIMIT,
-} from './value.js'
+} from './value.ts'
 import {
 	parseCoreWithPositions, toPlainValue, NESTING_DEPTH_LIMIT,
 	type PositionedValue, type Diagnostic, type InsertedAt,
-} from './core.js'
-import { LimaError, type LimaDiagnostic } from './errors.js'
+} from './core.ts'
+import { LimaError, type LimaDiagnostic } from './errors.ts'
 import {
 	collectAllParticipants, deepCopyPositioned, earliestParticipant, emptyMapping,
 	finalizePositioned, partialToPositioned, type FinalizedValue,
-} from './positioned-tree.js'
+} from './positioned-tree.ts'
 
 type Meta = Record<string, unknown>
 

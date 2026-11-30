@@ -5,12 +5,12 @@
  * array/map items) builds on.
  */
 
-import { type LimaValue, LNull, LBool, LFloat, LInt, LString, LInstant } from './value.js'
-import { type ParseContext, checkStringLimit } from './normalize.js'
-import { LimaError } from './errors.js'
-import type { ValueBuilder } from './builder.js'
-import { scanReferenceTokens2, type ReferenceSource, type ReferenceToken2 } from './reference-tokens2.js'
-import { isTrimWhitespace, trimEndWhitespace } from './chars.js'
+import { type LimaValue, LNull, LBool, LFloat, LInt, LString, LInstant } from './value.ts'
+import { type ParseContext, checkStringLimit } from './normalize.ts'
+import { LimaError } from './errors.ts'
+import type { ValueBuilder } from './builder.ts'
+import { scanReferenceTokens2, type ReferenceSource, type ReferenceToken2 } from './reference-tokens2.ts'
+import { isTrimWhitespace, trimEndWhitespace } from './chars.ts'
 
 /**
  * `insertedAt` is never set by Core — it's a References-only annotation
@@ -358,7 +358,7 @@ export const closingQuoteIndex = (s: string, singleQuoteEscape = true): number =
  * Kept byte-for-byte identical to `scanner.ts`'s `isKeyStartChar` /
  * `isKeyContinueChar`, which enforce the same grammar at the top level.
  */
-import { isValidUnquotedKey } from './key-grammar.js'
+import { isValidUnquotedKey } from './key-grammar.ts'
 
 const isAsciiUnquotedKeyStart = (c: number): boolean =>
 	(c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c === 95

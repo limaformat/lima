@@ -1,10 +1,10 @@
-import { repeatedScalar } from './repeated-scalar'
-import { documentBytes } from './document-bytes'
-import { nestedMappings } from './nested-mappings'
-import { repeatedKey } from './repeated-key'
-import { partialCount } from './partial-count'
-import { partialNodeTree } from './partial-node-tree'
-import { resultNodeExpansion } from './result-node-expansion'
+import { repeatedScalar } from './repeated-scalar.ts'
+import { documentBytes } from './document-bytes.ts'
+import { nestedMappings } from './nested-mappings.ts'
+import { repeatedKey } from './repeated-key.ts'
+import { partialCount } from './partial-count.ts'
+import { partialNodeTree } from './partial-node-tree.ts'
+import { resultNodeExpansion } from './result-node-expansion.ts'
 
 /**
  * A generator's full output: the `.lima` input text plus, for generators

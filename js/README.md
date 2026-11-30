@@ -6,6 +6,8 @@
 A deliberate, focused subset of YAML: the part frontmatter actually needs,
 with well-defined types, no surprises, and zero runtime dependencies.
 
+Use Bun or Node.js 24 or newer.
+
 ```bash
 npm install @limaformat/lima
 # or

@@ -5,8 +5,8 @@
  * `block.ts`, `core.ts`) sits above this one.
  */
 
-import { type LimaValue, SCALAR_LENGTH_LIMIT, codepointLength } from './value.js'
-import { LimaError, type LimaDiagnostic } from './errors.js'
+import { type LimaValue, SCALAR_LENGTH_LIMIT, codepointLength } from './value.ts'
+import { LimaError, type LimaDiagnostic } from './errors.ts'
 
 export { SCALAR_LENGTH_LIMIT }
 

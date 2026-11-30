@@ -1,9 +1,9 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
-import { validateCase } from './schema'
-import { materialize } from './corpus-values'
-import { runGenerator } from './generators'
-import type { DiagnosticExpectation } from './errors'
+import { validateCase } from './schema.ts'
+import { materialize } from './corpus-values.ts'
+import { runGenerator } from './generators/index.ts'
+import type { DiagnosticExpectation } from './errors.ts'
 
 export interface LoadedCase {
 	id: string

@@ -12,6 +12,10 @@ carry their own.
 
 ## [Unreleased]
 
+- Require Node.js 24 or newer.
+- Published declarations use relative `.ts` specifiers. TypeScript 5.9.3 and 7.0.2 read them with
+  `nodenext` or `bundler` resolution and the default `allowImportingTsExtensions` setting.
+
 ## [0.9.0] — 2026-11-16
 
 Lima Core 1.3: Lima reads five forms as YAML front matter writes

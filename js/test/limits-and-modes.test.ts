@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'bun:test'
-import { forEachParser, dedent } from './test-helpers.js'
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { assertLimaValue, forEachParser, dedent } from './test-helpers.ts'
 
 forEachParser((parse) => {
 
@@ -9,7 +10,7 @@ describe('duplicate keys', () => {
 			title: First
 			title: Second
 		`))
-		expect(result.title).toBe('Second')
+		assert.strictEqual(result.title, 'Second')
 	})
 
 	it('emits a duplicate-key warning via onWarning, with message and line', () => {
@@ -18,9 +19,9 @@ describe('duplicate keys', () => {
 			title: First
 			title: Second
 		`), { onWarning: (d) => warnings.push(d) })
-		expect(warnings).toHaveLength(1)
-		expect(warnings[0].message).toContain('duplicate key "title"')
-		expect(warnings[0].line).toBe(2)
+		assert.strictEqual(warnings.length, 1)
+		assert.ok(warnings[0].message.includes('duplicate key "title"'))
+		assert.strictEqual(warnings[0].line, 2)
 	})
 
 	it('never emits warnings to console.warn (Core §11.2: only via onWarning)', () => {
@@ -32,85 +33,85 @@ describe('duplicate keys', () => {
 			title: Second
 		`))
 		console.warn = orig
-		expect(called).toBe(false)
+		assert.strictEqual(called, false)
 	})
 
 	it('throws on duplicate key in strict mode', () => {
-		expect(() => parse(dedent(`
+		assert.throws(() => parse(dedent(`
 			title: First
 			title: Second
-		`), { strict: true })).toThrow('duplicate key "title"')
+		`), { strict: true }), { message: /duplicate key "title"/ })
 	})
 
 	it('duplicate key error includes line number in strict mode', () => {
-		expect(() => parse(dedent(`
+		assert.throws(() => parse(dedent(`
 			a: 1
 			b: 2
 			a: 3
-		`), { strict: true })).toThrow('at line 3')
+		`), { strict: true }), { message: /at line 3/ })
 	})
 
 	it('warns and last-value-wins for a duplicate key in a nested block mapping', () => {
 		const warnings: { message: string; line: number }[] = []
 		const result = parse('author:\n  name: Alice\n  name: Bob', { onWarning: (d) => warnings.push(d) })
-		expect(result.author).toEqual({ name: 'Bob' })
-		expect(warnings).toHaveLength(1)
-		expect(warnings[0].message).toContain('duplicate key "name"')
-		expect(warnings[0].line).toBe(3)
+		assertLimaValue(result.author, { name: 'Bob' })
+		assert.strictEqual(warnings.length, 1)
+		assert.ok(warnings[0].message.includes('duplicate key "name"'))
+		assert.strictEqual(warnings[0].line, 3)
 	})
 
 	it('throws on a duplicate key in a nested block mapping in strict mode', () => {
-		expect(() => parse('author:\n  name: Alice\n  name: Bob', { strict: true })).toThrow(
-			'at line 3'
+		assert.throws(() => parse('author:\n  name: Alice\n  name: Bob', { strict: true }),
+			{ message: /at line 3/ }
 		)
 	})
 
 	it('warns and last-value-wins for a duplicate key in a flow mapping', () => {
 		const warnings: { message: string; line: number }[] = []
 		const result = parse('author: {name: Alice, name: Bob}', { onWarning: (d) => warnings.push(d) })
-		expect(result.author).toEqual({ name: 'Bob' })
-		expect(warnings).toHaveLength(1)
-		expect(warnings[0].message).toContain('duplicate key "name"')
+		assertLimaValue(result.author, { name: 'Bob' })
+		assert.strictEqual(warnings.length, 1)
+		assert.ok(warnings[0].message.includes('duplicate key "name"'))
 	})
 
 	it('throws on a duplicate key in a flow mapping in strict mode', () => {
-		expect(() => parse('author: {name: Alice, name: Bob}', { strict: true })).toThrow(
-			'duplicate key "name"'
+		assert.throws(() => parse('author: {name: Alice, name: Bob}', { strict: true }),
+			{ message: /duplicate key "name"/ }
 		)
 	})
 })
 
 describe('strict mode', () => {
 	it('throws on unresolved pure ($key) reference', () => {
-		expect(() => parse('count: ($missing)', { strict: true })).toThrow('Lima')
+		assert.throws(() => parse('count: ($missing)', { strict: true }), { message: /Lima/ })
 	})
 
 	it('throws on unresolved (%key) partial reference', () => {
-		expect(() => parse('author: (%unknown)', { strict: true })).toThrow('Lima')
+		assert.throws(() => parse('author: (%unknown)', { strict: true }), { message: /Lima/ })
 	})
 
 	it('throws on unresolved reference in interpolation', () => {
-		expect(() => parse('title: Hello ($ghost)!', { strict: true })).toThrow('Lima')
+		assert.throws(() => parse('title: Hello ($ghost)!', { strict: true }), { message: /Lima/ })
 	})
 
 	it('throws on invalid flow mapping item', () => {
-		expect(() => parse('note: {just some text}', { strict: true })).toThrow('Lima')
+		assert.throws(() => parse('note: {just some text}', { strict: true }), { message: /Lima/ })
 	})
 
 	it('throws on non-whitespace content after a closing quote', () => {
-		expect(() => parse('title: "Hello" trailing', { strict: true })).toThrow('Lima')
+		assert.throws(() => parse('title: "Hello" trailing', { strict: true }), { message: /Lima/ })
 	})
 
 	it('does not throw on non-whitespace content after a closing quote in non-strict mode', () => {
-		expect(parse('title: "Hello" trailing')).toEqual({ title: '"Hello" trailing' })
+		assertLimaValue(parse('title: "Hello" trailing'), { title: '"Hello" trailing' })
 	})
 
 	it('error messages include line number', () => {
-		expect(() => parse('note: {just some text}', { strict: true })).toThrow('at line 1')
-		expect(() => parse(dedent(`
+		assert.throws(() => parse('note: {just some text}', { strict: true }), { message: /at line 1/ })
+		assert.throws(() => parse(dedent(`
 			title: Hello
 			note: {bad}
-		`), { strict: true })).toThrow('at line 2')
+		`), { strict: true }), { message: /at line 2/ })
 	})
 
 	it('a strict-mode failure is at minimum a plain Error with a message (Core §11.3)', () => {
@@ -120,19 +121,18 @@ describe('strict mode', () => {
 		} catch (e) {
 			caught = e
 		}
-		expect(caught).toBeInstanceOf(Error)
-		expect(typeof (caught as Error).message).toBe('string')
-		expect((caught as Error).message.length).toBeGreaterThan(0)
+		assert.ok(caught instanceof Error)
+		assert.strictEqual(typeof (caught as Error).message, 'string')
+		assert.ok((caught as Error).message.length > 0)
 	})
 
 	it('does NOT throw on valid partials when passed via options', () => {
-		expect(() =>
-			parse('author: (%known)', { partials: { known: 'Alice' }, strict: true })
-		).not.toThrow()
+		assert.doesNotThrow(() =>
+			parse('author: (%known)', { partials: { known: 'Alice' }, strict: true }))
 	})
 
 	it('does NOT throw for valid references in non-strict mode', () => {
-		expect(parse('count: ($missing)')).toEqual({ count: '($missing)' })
+		assertLimaValue(parse('count: ($missing)'), { count: '($missing)' })
 	})
 
 	it('supports forward references in strict mode — throws only for genuinely missing keys', () => {
@@ -141,14 +141,14 @@ describe('strict mode', () => {
 			b: ($a)
 			a: hello
 		`), { strict: true })
-		expect(result.b).toBe('hello')
+		assert.strictEqual(result.b, 'hello')
 	})
 
 	it('throws in strict mode when a forward-ref key does not exist at all', () => {
-		expect(() => parse(dedent(`
+		assert.throws(() => parse(dedent(`
 			b: ($a)
 			a: ($c)
-		`), { strict: true })).toThrow('Lima')
+		`), { strict: true }), { message: /Lima/ })
 	})
 })
 
@@ -162,66 +162,66 @@ describe('resource limits', () => {
 
 	it('accepts a scalar exactly at the 16,384-code-point limit', () => {
 		const result = parse(`value: ${'x'.repeat(16384)}`)
-		expect((result.value as string).length).toBe(16384)
+		assert.strictEqual((result.value as string).length, 16384)
 	})
 
 	it('rejects a scalar one code point over the limit', () => {
-		expect(() => parse(`value: ${'x'.repeat(16385)}`)).toThrow('Lima')
+		assert.throws(() => parse(`value: ${'x'.repeat(16385)}`), { message: /Lima/ })
 	})
 
 	it('rejects an oversized scalar inside a flow sequence', () => {
-		expect(() => parse(`tags: [${'x'.repeat(16385)}]`)).toThrow('Lima')
+		assert.throws(() => parse(`tags: [${'x'.repeat(16385)}]`), { message: /Lima/ })
 	})
 
 	it('rejects an oversized scalar inside a flow mapping', () => {
-		expect(() => parse(`author: {name: ${'x'.repeat(16385)}}`)).toThrow('Lima')
+		assert.throws(() => parse(`author: {name: ${'x'.repeat(16385)}}`), { message: /Lima/ })
 	})
 
 	it('rejects an oversized scalar inside a block array item', () => {
-		expect(() => parse(`tags:\n  - ${'x'.repeat(16385)}`)).toThrow('Lima')
+		assert.throws(() => parse(`tags:\n  - ${'x'.repeat(16385)}`), { message: /Lima/ })
 	})
 
 	it('rejects an oversized | block scalar', () => {
-		expect(() => parse(`description: |\n  ${'x'.repeat(16385)}`)).toThrow('Lima')
+		assert.throws(() => parse(`description: |\n  ${'x'.repeat(16385)}`), { message: /Lima/ })
 	})
 
 	it('accepts a key exactly at the 128-code-point limit', () => {
 		const key = 'k'.repeat(128)
-		expect(parse(`${key}: value`)[key]).toBe('value')
+		assert.strictEqual(parse(`${key}: value`)[key], 'value')
 	})
 
 	it('rejects a key exceeding the 128-code-point limit', () => {
-		expect(() => parse(`${'k'.repeat(129)}: value`)).toThrow('Lima')
+		assert.throws(() => parse(`${'k'.repeat(129)}: value`), { message: /Lima/ })
 	})
 
 	it('accepts exactly 128 top-level key entries', () => {
 		const doc = Array.from({ length: 128 }, (_, i) => `k${i}: v`).join('\n')
-		expect(Object.keys(parse(doc))).toHaveLength(128)
+		assert.strictEqual(Object.keys(parse(doc)).length, 128)
 	})
 
 	it('rejects more than 128 top-level key entries', () => {
 		const doc = Array.from({ length: 129 }, (_, i) => `k${i}: v`).join('\n')
-		expect(() => parse(doc)).toThrow('Lima')
+		assert.throws(() => parse(doc), { message: /Lima/ })
 	})
 
 	it('rejects a document exceeding the 64 KB size limit', () => {
-		expect(() => parse('k: ' + 'x'.repeat(70000))).toThrow('Lima')
+		assert.throws(() => parse('k: ' + 'x'.repeat(70000)), { message: /Lima/ })
 	})
 
 	it('keeps the UTF-16 length shortcut below the 64 KB UTF-8 limit', () => {
-		expect(() => parse('\u0800'.repeat(21845))).not.toThrow()
+		assert.doesNotThrow(() => parse('\u0800'.repeat(21845)))
 	})
 
 	it('still measures UTF-8 bytes immediately above the safe shortcut bound', () => {
-		expect(() => parse('\u0800'.repeat(21846))).toThrow('Lima')
+		assert.throws(() => parse('\u0800'.repeat(21846)), { message: /Lima/ })
 	})
 
 	it('accepts nesting exactly at the 16-level limit', () => {
-		expect(() => parse(nestedDoc(16))).not.toThrow()
+		assert.doesNotThrow(() => parse(nestedDoc(16)))
 	})
 
 	it('rejects nesting one level deeper than the limit', () => {
-		expect(() => parse(nestedDoc(17))).toThrow('Lima')
+		assert.throws(() => parse(nestedDoc(17)), { message: /Lima/ })
 	})
 })
 

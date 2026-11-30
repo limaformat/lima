@@ -1,6 +1,7 @@
-import { expect, test } from 'bun:test'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { UNICODE_KEY_RANGES } from '../src/unicode-key-table'
+import { UNICODE_KEY_RANGES } from '../src/unicode-key-table.ts'
 
 const tables = [
 	['rust/src/unicode_key_table.rs', /UNICODE_KEY_RANGES: &\[u32\] = &\[([^\]]*)\];/],
@@ -19,6 +20,6 @@ for (const [path, declaration] of tables) {
 			}
 			return Number(literal)
 		})
-		expect(values).toEqual(Array.from(UNICODE_KEY_RANGES))
+		assert.deepStrictEqual(values, Array.from(UNICODE_KEY_RANGES))
 	})
 }

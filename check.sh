@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tools: Git, gitleaks, Bun, Node/npm, Go, Cargo with rustfmt and Clippy, and standard
+# Tools: Git, gitleaks, Bun, Node (see js/package.json) with npm, Go, Cargo with rustfmt and Clippy, and standard
 # shell utilities including tar and mktemp. CI requires every toolchain.
 # Editors have separate CI jobs.
 set -eu
@@ -19,10 +19,10 @@ available() {
 }
 
 fatal=false
-available "gate" "$(missing_tools tar mktemp)" || fatal=true
+available "gate" "$(missing_tools node tar mktemp)" || fatal=true
 js=true
-available "JS install/build/typecheck/tests, pack, runner install/typecheck/tests/conformance, facts and differential" \
-    "$(missing_tools bun node npm)" || js=false
+available "JS install/build/typecheck/tests and pack, runner and compat install/typecheck/tests, conformance, facts and differential" \
+    "$(missing_tools bun npm)" || js=false
 go=true
 available "go vet, go test and differential build/run" "$(missing_tools go)" || go=false
 
@@ -47,6 +47,11 @@ if command -v gitleaks >/dev/null 2>&1; then
 fi
 scan=true
 available "gitleaks $gitleaks_pin on commits and locally staged changes" "$scan_missing" || scan=false
+
+if command -v node >/dev/null 2>&1; then
+    node js/scripts/check-node-version.cjs
+    node js/scripts/check-test-files.ts
+fi
 
 ci=${CI:-false}
 if [ -n "$problems" ]; then
@@ -80,21 +85,43 @@ if "$js"; then
         rm -rf dist
         ./node_modules/.bin/tsc -p tsconfig.build.json
         ./node_modules/.bin/tsc --noEmit
-        bun test
+        npm --ignore-scripts test
+        npm --ignore-scripts run test:node
         bun pm pack --ignore-scripts --destination "$tmp" --quiet
     )
     tar -xzf "$tmp"/*.tgz -C "$tmp"
-    # Exercise the same public entry points as the JS suite, inside the tarball.
-    mkdir -p "$tmp/package/test"
-    cp js/test/package-export.test.ts "$tmp/package/test/"
-    (cd "$tmp/package" && bun test ./test/package-export.test.ts)
+    # Exercise the tarball through the public package name from a clean consumer.
+    mkdir -p "$tmp/node_modules/@limaformat"
+    mv "$tmp/package" "$tmp/node_modules/@limaformat/lima"
+    printf '%s\n' '{"type":"module"}' > "$tmp/package.json"
+    cp js/test/package-export.test.ts js/test/package-consumer.ts "$tmp/"
+    (
+        cd "$tmp"
+        bun test ./package-export.test.ts
+        node --test ./package-export.test.ts
+    )
+    (
+        set -- --noEmit --strict --target ES2022 --skipLibCheck false "$tmp/package-consumer.ts"
+        for tsc in js/node_modules/.bin/tsc js/node_modules/typescript-classic/bin/tsc; do
+            "$tsc" "$@" --module NodeNext --moduleResolution NodeNext
+            "$tsc" "$@" --module ESNext --moduleResolution Bundler
+        done
+    )
 
     (
         cd corpus/runner
         bun install --frozen-lockfile --ignore-scripts
         ./node_modules/.bin/tsc --noEmit
-        bun test
+        npm --ignore-scripts test
+        npm --ignore-scripts run test:node
         bun src/run.ts
+    )
+    (
+        cd compat
+        bun install --frozen-lockfile --ignore-scripts
+        ./node_modules/.bin/tsc --noEmit
+        npm --ignore-scripts test
+        npm --ignore-scripts run test:node
     )
     bun scripts/facts.ts --check
 fi

@@ -21,11 +21,9 @@
 
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { parseCore } from '../../js/src/index'
+import { parseCore } from '../../js/src/index.ts'
 import { load, YAML11_SCHEMA } from 'js-yaml'
-import { corpusValuesEqual, diffCorpusValues } from '../../corpus/runner/src/normalize'
-
-const JSON_OUTPUT = Bun.argv.includes('--json')
+import { corpusValuesEqual, diffCorpusValues } from '../../corpus/runner/src/normalize.ts'
 
 export type Classification = 'MATCH' | 'DIVERGE' | 'LIMA_ONLY_FAILS' | 'YAML_ONLY_FAILS' | 'BOTH_FAIL'
 
@@ -89,10 +87,10 @@ export function countByClassification(reports: SampleReport[]): Record<Classific
 
 // CLI entry point: `bun src/run.ts` (or `bun run run` via package.json).
 if (import.meta.main) {
-	const fixturesDir = join(import.meta.dir, '..', '..', 'fixtures', 'frontmatter-samples')
+	const fixturesDir = join(import.meta.dirname, '..', '..', 'fixtures', 'frontmatter-samples')
 	const reports = runCompat(fixturesDir)
 
-	if (JSON_OUTPUT) {
+	if (process.argv.includes('--json')) {
 		console.log(JSON.stringify(reports, null, 2))
 	} else {
 		for (const r of reports) {

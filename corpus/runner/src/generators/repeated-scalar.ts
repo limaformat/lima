@@ -1,4 +1,4 @@
-import { requirePositiveInt, requireString } from './params'
+import { requirePositiveInt, requireString } from './params.ts'
 
 /**
  * `repeated-scalar` — a document with a single key whose scalar value is

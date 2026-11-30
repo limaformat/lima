@@ -147,22 +147,22 @@ Small as a consequence, not as the goal — and measured rather than claimed. Wo
 
 | | Lima Core <!-- facts:language.core_version -->1.3<!-- /facts --> | js-yaml <!-- facts:word_counts.implementations.js_yaml_version -->5.2.3<!-- /facts --> `load()` path |
 |---|---:|---:|
-| Code | <!-- facts:word_counts.implementations.lima_core_code -->9,498<!-- /facts --> words | <!-- facts:word_counts.implementations.js_yaml_code -->11,787<!-- /facts --> words |
+| Code | <!-- facts:word_counts.implementations.lima_core_code -->9,527<!-- /facts --> words | <!-- facts:word_counts.implementations.js_yaml_code -->11,787<!-- /facts --> words |
 | Comments | <!-- facts:word_counts.implementations.lima_core_comments -->5,991<!-- /facts --> words | <!-- facts:word_counts.implementations.js_yaml_comments -->2,144<!-- /facts --> words |
 
 **Published npm package:**
 
 | | `@limaformat/lima` <!-- facts:packages.version -->0.9.0<!-- /facts --> | `js-yaml` <!-- facts:word_counts.implementations.js_yaml_version -->5.2.3<!-- /facts --> |
 |---|---:|---:|
-| Packed tarball | <!-- facts:package_sizes.lima_npm_tarball_kilobytes_decimal -->84.1<!-- /facts --> KB | <!-- facts:package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> KB |
+| Packed tarball | <!-- facts:package_sizes.lima_npm_tarball_kilobytes_decimal -->84.3<!-- /facts --> KB | <!-- facts:package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> KB |
 
 Both figures count the committed TypeScript source — not the bundled, minified, or generated `dist/` output that ships — measured from code transitively reachable from the relevant public entry point rather than by whole-file boundaries. The js-yaml measurement covers its actual `load()` parse path (parser, constructor, schema, and tag resolvers), not serialization. Package size is necessarily measured for the complete published packages: Core and References always ship together in `@limaformat/lima`, so the Lima package figure is a conservative comparison against the Core-only implementation measurement.
 
 The Lima Core <!-- facts:language.core_version -->1.3<!-- /facts --> spec is **~<!-- facts:word_counts.specifications.yaml_ratio_to_lima_core -->1.8<!-- /facts -->× shorter** than YAML 1.2.2 (<!-- facts:word_counts.specifications.lima_core -->12,300<!-- /facts --> words vs. <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts -->) and about <!-- facts:word_counts.specifications.lima_core_ratio_to_json -->3.1<!-- /facts -->× JSON's or <!-- facts:word_counts.specifications.lima_core_ratio_to_toml -->2.9<!-- /facts -->× TOML's — it still documents type coercion, date parsing, resource limits, and a full strict-mode error catalogue that the simpler formats skip, and it still reads in one sitting.
 
-js-yaml's `load()` path is ~<!-- facts:word_counts.implementations.js_yaml_code -->11,787<!-- /facts --> words of TypeScript because it also contains support for anchors and aliases, merge keys (`<<`), multi-document streams, `%YAML`/`%TAG` directives, and <!-- facts:word_counts.implementations.js_yaml_tag_implementations -->21<!-- /facts --> tag implementations across its <!-- facts:word_counts.implementations.js_yaml_exposed_schemas -->4<!-- /facts --> exposed schemas. Ordinary frontmatter does not require those features; tags and anchors/aliases are also the constructs implicated in the two concrete CVEs discussed below. Lima Core is about **<!-- facts:word_counts.implementations.lima_core_code -->9,498<!-- /facts --> words of code** for the subset that's actually left, plus about **<!-- facts:word_counts.implementations.lima_core_comments -->5,991<!-- /facts --> words of comments** — comments are roughly <!-- facts:word_counts.implementations.lima_core_comment_percentage -->38.7<!-- /facts -->% of the counted committed source, and many tie an implementation detail directly to a spec section. Being smaller is the easy part to measure; the part that matters is that the machinery that isn't there can't misbehave.
+js-yaml's `load()` path is ~<!-- facts:word_counts.implementations.js_yaml_code -->11,787<!-- /facts --> words of TypeScript because it also contains support for anchors and aliases, merge keys (`<<`), multi-document streams, `%YAML`/`%TAG` directives, and <!-- facts:word_counts.implementations.js_yaml_tag_implementations -->21<!-- /facts --> tag implementations across its <!-- facts:word_counts.implementations.js_yaml_exposed_schemas -->4<!-- /facts --> exposed schemas. Ordinary frontmatter does not require those features; tags and anchors/aliases are also the constructs implicated in the two concrete CVEs discussed below. Lima Core is about **<!-- facts:word_counts.implementations.lima_core_code -->9,527<!-- /facts --> words of code** for the subset that's actually left, plus about **<!-- facts:word_counts.implementations.lima_core_comments -->5,991<!-- /facts --> words of comments** — comments are roughly <!-- facts:word_counts.implementations.lima_core_comment_percentage -->38.6<!-- /facts -->% of the counted committed source, and many tie an implementation detail directly to a spec section. Being smaller is the easy part to measure; the part that matters is that the machinery that isn't there can't misbehave.
 
-The complete `@limaformat/lima` <!-- facts:packages.version -->0.9.0<!-- /facts --> tarball — Core *and* References <!-- facts:language.references_version -->2.1<!-- /facts --> — is **~<!-- facts:package_sizes.js_yaml_ratio_to_lima -->4<!-- /facts -->× smaller** than js-yaml <!-- facts:word_counts.implementations.js_yaml_version -->5.2.3<!-- /facts --> (<!-- facts:package_sizes.lima_npm_tarball_kilobytes_decimal -->84.1<!-- /facts --> KB vs. <!-- facts:package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> KB); part of that is scope, part is that js-yaml also ships pre-built browser bundles.
+The complete `@limaformat/lima` <!-- facts:packages.version -->0.9.0<!-- /facts --> tarball — Core *and* References <!-- facts:language.references_version -->2.1<!-- /facts --> — is **~<!-- facts:package_sizes.js_yaml_ratio_to_lima -->4<!-- /facts -->× smaller** than js-yaml <!-- facts:word_counts.implementations.js_yaml_version -->5.2.3<!-- /facts --> (<!-- facts:package_sizes.lima_npm_tarball_kilobytes_decimal -->84.3<!-- /facts --> KB vs. <!-- facts:package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> KB); part of that is scope, part is that js-yaml also ships pre-built browser bundles.
 
 This isn't a case of counting favourably: separating "Core" from "References" in the implementation requires following actual imports, not just file boundaries. Shared files are divided by what each public entry point actually reaches — for instance, four References 2.0 §2.4 source-position helpers (`stripCommentKeepEscapes`, `commentStart`, `physicalRaw`, `rawOffsetOf`) that `parseCore` never executes count as References even though they live in shared parser files. The internally isolated, briefly-published References 1.0 code is excluded except for helpers actually imported by References 2.0. Generated `dist/`, tests, benchmarks, and dead code are excluded from both sides.
 
@@ -229,7 +229,7 @@ refresh that file and every `facts:` marker in the READMEs. Run
 
 This is a monorepo: implementations live alongside the specification and corpus they are validated against.
 
-- [`js/`](js/) — [`@limaformat/lima`](https://www.npmjs.com/package/@limaformat/lima) on npm.
+- [`js/`](js/) — [`@limaformat/lima`](https://www.npmjs.com/package/@limaformat/lima) on npm, for Bun and Node.js 24 or newer.
 - [`rust/`](rust/) — [`lima`](https://crates.io/crates/lima) on crates.io.
 - [`go/`](go/) — [`github.com/limaformat/lima/go`](https://pkg.go.dev/github.com/limaformat/lima/go) on pkg.go.dev.
 
@@ -237,6 +237,12 @@ This is a monorepo: implementations live alongside the specification and corpus 
 
 Run `./check.sh` from the repository root for the same implementation and conformance checks as CI.
 Local runs report skipped toolchains up front, and CI requires them all.
+
+From `js/`, `corpus/runner/` or `compat/`, run `bun run test` for Bun or `bun run test:node` for Node.js 24 or newer.
+Both runtimes execute the same TypeScript test files with `node:test` and `node:assert/strict`.
+Place tests in `<package>/test/**/*.test.ts`. The gate reports dot-prefixed test files, test files in dot
+directories, and directory symlinks under the test roots. The scan includes ignored files and skips `.git/`,
+`node_modules/`, and the top-level `editors/`.
 
 Issues and discussion are welcome; please read the specifications first, since they — not any single implementation — define correct Lima behaviour.
 

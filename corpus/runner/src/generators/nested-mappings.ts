@@ -1,4 +1,4 @@
-import { requireNonNegativeInt, requireString } from './params'
+import { requireNonNegativeInt, requireString } from './params.ts'
 
 /**
  * `nested-mappings` — a document nested exactly `depth` levels deep, using

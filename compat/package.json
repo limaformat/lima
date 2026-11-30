@@ -5,7 +5,8 @@
   "description": "YAML/Lima divergence report on realistic frontmatter — not a conformance check, not published.",
   "type": "module",
   "scripts": {
-    "test": "bun test",
+    "test": "bun test ./test",
+    "test:node": "node --test \"test/**/*.test.ts\"",
     "run": "bun src/run.ts",
     "typecheck": "tsc --noEmit"
   },

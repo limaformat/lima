@@ -37,7 +37,7 @@ export type ReferenceToken2 = {
  */
 export type ReferenceSource = { raw?: string; line: number; col: number; tabAdjust?: number[] }
 
-import { isKeyCharacterCodePoint, isKeyInitialCodePoint } from './key-grammar.js'
+import { isKeyCharacterCodePoint, isKeyInitialCodePoint } from './key-grammar.ts'
 const NO_TOKENS: ReferenceToken2[] = []
 
 const isAsciiReferenceInitial = (c: number): boolean =>

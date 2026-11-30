@@ -12,9 +12,9 @@
  * retained as its deprecated compatibility alias.
  */
 
-export { parseCore, type CoreOptions, type Diagnostic } from './core.js'
-export { LimaError, type LimaDiagnostic, type LimaDiagnosticCode } from './errors.js'
-export { parseReferences, parse, type ParseMode, type ParseOptions } from './references2.js'
-export type ReferencesOptions = import('./references2.js').ParseOptions
+export { parseCore, type CoreOptions, type Diagnostic } from './core.ts'
+export { LimaError, type LimaDiagnostic, type LimaDiagnosticCode } from './errors.ts'
+export { parseReferences, parse, type ParseMode, type ParseOptions } from './references2.ts'
+export type ReferencesOptions = import('./references2.ts').ParseOptions
 
-export { outline, type LimaPoint, type LimaSpan, type LimaOutlineKey, type LimaOutline } from './outline.js'
+export { outline, type LimaPoint, type LimaSpan, type LimaOutlineKey, type LimaOutline } from './outline.ts'

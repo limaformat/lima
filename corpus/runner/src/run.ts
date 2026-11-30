@@ -2,14 +2,14 @@ import { join } from 'node:path'
 import {
 	DEFAULT_SUITES, loadCorpus, SUITE_DIRECTORIES,
 	type LoadedCase, type LoadedCorpus, type SuiteName,
-} from './loader'
-import { corpusValuesEqual, diffCorpusValues, hasOnlySafeOwnDataProperties } from './normalize'
-import { compareDiagnostic, type LimaDiagnostic } from './errors'
-import { parse, parseCore, parseReferences } from '../../../js/src/index'
-import { parseCoreWithPositions, toPlainValue } from '../../../js/src/core'
-import type { LimaValue } from '../../../js/src/value'
-import { parseReferencesV1 } from '../../../js/src/references'
-import { LimaError } from '../../../js/src/errors'
+} from './loader.ts'
+import { corpusValuesEqual, diffCorpusValues, hasOnlySafeOwnDataProperties } from './normalize.ts'
+import { compareDiagnostic, type LimaDiagnostic } from './errors.ts'
+import { parse, parseCore, parseReferences } from '../../../js/src/index.ts'
+import { parseCoreWithPositions, toPlainValue } from '../../../js/src/core.ts'
+import type { LimaValue } from '../../../js/src/value.ts'
+import { parseReferencesV1 } from '../../../js/src/references.ts'
+import { LimaError } from '../../../js/src/errors.ts'
 
 export type AdaptedDiagnostic =
 	| { mapped: true; diagnostic: LimaDiagnostic }
@@ -316,7 +316,7 @@ export function runCorpus(
 
 // CLI entry point: `bun src/run.ts` (or `bun run run` via package.json).
 if (import.meta.main) {
-	const corpusRoot = join(import.meta.dir, '..', '..')
+	const corpusRoot = join(import.meta.dirname, '..', '..')
 	const args = process.argv.slice(2)
 	const suites: SuiteName[] = []
 	for (let i = 0; i < args.length; i++) {

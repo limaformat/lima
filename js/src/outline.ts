@@ -1,16 +1,16 @@
-import type { SourcePositions, ValueBuilder } from './builder.js'
-import { SourceBlockCursor } from './block-cursor.js'
-import { parseBlockRange, parseInlineValue } from './block.js'
-import { parseCore } from './core.js'
-import { LimaError, type LimaDiagnostic } from './errors.js'
-import { flowValueReader } from './flow.js'
+import type { SourcePositions, ValueBuilder } from './builder.ts'
+import { SourceBlockCursor } from './block-cursor.ts'
+import { parseBlockRange, parseInlineValue } from './block.ts'
+import { parseCore } from './core.ts'
+import { LimaError, type LimaDiagnostic } from './errors.ts'
+import { flowValueReader } from './flow.ts'
 import {
 	NESTING_DEPTH_LIMIT, checkKeyLength, checkDuplicateKey, type ParseContext,
-} from './normalize.js'
-import { parse } from './references2.js'
-import { scanKeys } from './scanner.js'
-import { isEmptyInlineValue, stripCommentKeepEscapes, stripKeyQuotes } from './scalars.js'
-import { isBlockScalarMarker } from './structure.js'
+} from './normalize.ts'
+import { parse } from './references2.ts'
+import { scanKeys } from './scanner.ts'
+import { isEmptyInlineValue, stripCommentKeepEscapes, stripKeyQuotes } from './scalars.ts'
+import { isBlockScalarMarker } from './structure.ts'
 
 export interface LimaPoint {
 	/** One-based source line. */

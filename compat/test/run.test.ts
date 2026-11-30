@@ -1,13 +1,14 @@
-import { describe, it, expect } from 'bun:test'
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { runCompat, countByClassification } from '../src/run'
+import { runCompat, countByClassification } from '../src/run.ts'
 
-const fixturesDir = join(import.meta.dir, '..', '..', 'fixtures', 'frontmatter-samples')
+const fixturesDir = join(import.meta.dirname, '..', '..', 'fixtures', 'frontmatter-samples')
 
 describe('yaml-compat', () => {
 	it('loads every fixture without a load-time error', () => {
 		const reports = runCompat(fixturesDir)
-		expect(reports.length).toBeGreaterThan(0)
+		assert.ok(reports.length > 0)
 	})
 
 	/**
@@ -31,7 +32,7 @@ describe('yaml-compat', () => {
 	it('matches the known MATCH/DIVERGE baseline for the current fixture set', () => {
 		const reports = runCompat(fixturesDir)
 		const counts = countByClassification(reports)
-		expect(counts).toEqual({
+		assert.deepStrictEqual(counts, {
 			MATCH: 14,
 			DIVERGE: 2,
 			LIMA_ONLY_FAILS: 0,

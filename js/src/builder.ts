@@ -24,7 +24,7 @@
  * is compile-time-only: generics are erased, so the emitted JS — and
  * therefore performance — is identical either way, verified by benchmark.
  */
-import type { ReferenceSource } from './reference-tokens2.js'
+import type { ReferenceSource } from './reference-tokens2.ts'
 
 /**
  * Reader events for structural editor output. All positions are UTF-16 offsets

@@ -1,4 +1,4 @@
-import { UNICODE_KEY_RANGES } from './unicode-key-table.js'
+import { UNICODE_KEY_RANGES } from './unicode-key-table.ts'
 
 const unicodeKeyCategory = (codePoint: number): number => {
 	let low = 0

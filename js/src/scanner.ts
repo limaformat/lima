@@ -51,7 +51,7 @@
  *     resolved at decode time.
  */
 
-import { isKeyCharacterCodePoint, isKeyInitialCodePoint } from './key-grammar.js'
+import { isKeyCharacterCodePoint, isKeyInitialCodePoint } from './key-grammar.ts'
 
 const isAsciiKeyStart = (c: number): boolean =>
 	(c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c === 95
@@ -202,10 +202,13 @@ export class KeyCursor {
 	keyEnd = 0
 	keyKind = 0
 	isBlock = false
+	private readonly source: string
 	private pos = 0
 	private line = 1
 
-	constructor(private readonly source: string) {}
+	constructor(source: string) {
+		this.source = source
+	}
 
 	next(): boolean {
 		while (this.pos <= this.source.length) {

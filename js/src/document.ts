@@ -1,4 +1,4 @@
-import { LimaError } from './errors.js'
+import { LimaError } from './errors.ts'
 
 /** Core §1: a document is a sequence of Unicode scalar values. */
 export const validateDocument = (document: string): void => {
