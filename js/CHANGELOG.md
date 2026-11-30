@@ -12,7 +12,7 @@ carry their own.
 
 ## [Unreleased]
 
-- Require Node.js 24 or newer.
+- Require Node.js 24.18.0 or later and test that minimum in CI.
 - Published declarations use relative `.ts` specifiers. TypeScript 5.9.3 and 7.0.2 read them with
   `nodenext` or `bundler` resolution and the default `allowImportingTsExtensions` setting.
 

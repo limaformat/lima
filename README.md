@@ -229,16 +229,27 @@ refresh that file and every `facts:` marker in the READMEs. Run
 
 This is a monorepo: implementations live alongside the specification and corpus they are validated against.
 
-- [`js/`](js/) — [`@limaformat/lima`](https://www.npmjs.com/package/@limaformat/lima) on npm, for Bun and Node.js 24 or newer.
+- [`js/`](js/) — [`@limaformat/lima`](https://www.npmjs.com/package/@limaformat/lima) on npm, for Bun and Node.js 24.18.0 or later.
 - [`rust/`](rust/) — [`lima`](https://crates.io/crates/lima) on crates.io.
 - [`go/`](go/) — [`github.com/limaformat/lima/go`](https://pkg.go.dev/github.com/limaformat/lima/go) on pkg.go.dev.
 
 ## Contributing
 
-Run `./check.sh` from the repository root for the same implementation and conformance checks as CI.
+Start from the repository root. [`mise.toml`](mise.toml) pins Bun, Node.js and gitleaks.
+
+```sh
+mise install
+cd js
+mise exec -- bun install --frozen-lockfile
+cd ..
+mise exec -- ./check.sh
+```
+
+With mise activated in your shell (`mise activate`), you can omit the `mise exec --` prefix.
+The CI matrix sets the newest Node.js version for the second gate job, which overrides only Node.js.
 Local runs report skipped toolchains up front, and CI requires them all.
 
-From `js/`, `corpus/runner/` or `compat/`, run `bun run test` for Bun or `bun run test:node` for Node.js 24 or newer.
+From `js/`, `corpus/runner/` or `compat/`, run `bun run test` for Bun or `bun run test:node` for Node.js.
 Both runtimes execute the same TypeScript test files with `node:test` and `node:assert/strict`.
 Place tests in `<package>/test/**/*.test.ts`. The gate reports dot-prefixed test files, test files in dot
 directories, and directory symlinks under the test roots. The scan includes ignored files and skips `.git/`,

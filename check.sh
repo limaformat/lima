@@ -33,7 +33,13 @@ cargo-clippy clippy --version >/dev/null 2>&1 || rust_missing="$rust_missing Cli
 rust=true
 available "Rust formatting, Clippy, tests and differential build/run" "$rust_missing" || rust=false
 
-gitleaks_pin=8.30.1
+gitleaks_pin=$(sed -En 's/^gitleaks = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' mise.toml)
+case "$gitleaks_pin" in
+    ''|*[!0-9.]*)
+        printf 'Expected one exact gitleaks version in mise.toml\n' >&2
+        exit 1
+        ;;
+esac
 scan_missing=$(missing_tools git gitleaks)
 if command -v gitleaks >/dev/null 2>&1; then
     if installed=$(gitleaks version); then

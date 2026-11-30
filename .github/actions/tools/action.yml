@@ -1,0 +1,10 @@
+name: Repository tools
+description: Install the tools pinned in mise.toml
+runs:
+  using: composite
+  steps:
+    - uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
+      with:
+        version: 2026.8.5
+      env:
+        MISE_GITHUB_TOKEN: ${{ github.token }}

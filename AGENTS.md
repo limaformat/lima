@@ -43,8 +43,10 @@
 
 ## Development environment
 
+- `mise.toml` pins Bun, Node.js and gitleaks for local development and CI. The minimum Node.js version in
+  `js/package.json` matches the pin in `mise.toml`. The CI matrix sets the newest Node.js version for the second
+  `./check.sh` job, which overrides only Node.js.
 - Use Bun as the package manager, the runtime for repository scripts, and one of the two test runners.
-  The npm package and the Node checks require Node.js 24 or newer.
 - In `js/`, `corpus/runner/` and `compat/`, use `node:test` and `node:assert/strict` in
   `<package>/test/**/*.test.ts`. The gate reports dot-prefixed test files, test files in dot directories, and
   directory symlinks under the test roots. Run `bun run test` for Bun and `bun run test:node` for Node.

@@ -12,6 +12,8 @@ on:
       - "corpus/references-2.0/**"
       - "corpus/references-2.1/**"
       - "corpus/runner/src/generators/**"
+      - "mise.toml"
+      - ".github/actions/tools/action.yml"
       - ".github/workflows/tree-sitter-lima.yml"
   pull_request:
     paths:
@@ -23,6 +25,8 @@ on:
       - "corpus/references-2.0/**"
       - "corpus/references-2.1/**"
       - "corpus/runner/src/generators/**"
+      - "mise.toml"
+      - ".github/actions/tools/action.yml"
       - ".github/workflows/tree-sitter-lima.yml"
 
 jobs:
@@ -34,6 +38,6 @@ jobs:
         working-directory: editors/tree-sitter-lima
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: ./.github/actions/tools
       - run: bun install --frozen-lockfile
       - run: bun run ci
