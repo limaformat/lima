@@ -237,7 +237,7 @@ This is a monorepo: implementations live alongside the specification and corpus 
 
 ## Contributing
 
-Start from the repository root. [`mise.toml`](mise.toml) pins Bun, Node.js and gitleaks.
+Start from the repository root. [`mise.toml`](mise.toml) pins Bun, Node.js, Go and gitleaks.
 
 ```sh
 mise install

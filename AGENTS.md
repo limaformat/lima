@@ -43,7 +43,8 @@
 
 ## Development environment
 
-- `mise.toml` pins Bun, Node.js and gitleaks for local development and CI. The minimum Node.js version in
+- `mise.toml` pins Bun, Node.js, Go and gitleaks for local development and CI; Go at the newest patch of the
+  minimum in `go/go.mod`. The minimum Node.js version in
   `js/package.json` matches the pin in `mise.toml`. CI runs `./check.sh` at that version on Linux, macOS and Windows
   (in Git Bash). The extra Linux job overrides only Node.js to test the newest version.
 - Use Bun as the package manager, the runtime for repository scripts, and one of the two test runners.

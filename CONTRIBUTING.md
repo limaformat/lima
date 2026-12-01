@@ -23,8 +23,8 @@ mise exec -- ./check.sh
 With mise activated in your shell (`mise activate`), you can omit the `mise exec --` prefix. On Windows, run
 `./check.sh` in Git Bash.
 
-[`mise.toml`](mise.toml) pins Bun, Node.js and gitleaks for local development and CI; the TypeScript package requires
-Node.js 24.18.0 or later. The gate also needs Go and Cargo with rustfmt and Clippy. Without one of them it skips the
+[`mise.toml`](mise.toml) pins Bun, Node.js, Go and gitleaks for local development and CI; the TypeScript package
+requires Node.js 24.18.0 or later. The gate also needs Cargo with rustfmt and Clippy. Without a toolchain it skips the
 checks that need it and says so; CI requires every toolchain. The editors in `editors/` have their own CI jobs and
 releases.
 

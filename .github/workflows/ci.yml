@@ -48,9 +48,6 @@ jobs:
             printf 'Expected Node.js v%s, found %s on PATH\n' "$NODE_VERSION" "$installed" >&2
             exit 1
           fi
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go/go.mod
       - name: Install Rust toolchain
         run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy
       - name: Run implementation checks and three-language differential
