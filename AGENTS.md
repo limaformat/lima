@@ -26,6 +26,14 @@
 - **Look at how established tools solve it.** Before building a mechanism of your own, name the class of problem and
   how two or three leading tools of the same domain solve it; follow the proven pattern unless the difference is the
   point, and say which.
+- **Every difference from the baseline earns its place.** The project names its baseline and keeps a table of where it
+  differs, each row with what authors or users gain. A difference without a gain takes the baseline's behaviour.
+- **A guarantee names its price.** Before a guarantee goes into the specification or the contract (a canonical form,
+  an error instead of a fallback, linear work), say what it costs in speed, code and text, and measure it once it is
+  built.
+- **Order, precedence and state are written as procedures,** and an independent reference (its own small
+  implementation, sharing no code with the one under test) checks each procedure against the implementation from the
+  first build on.
 - **When fixes keep growing in one place, the design is wrong.** A second round of findings in the same place, or a fix
   that only works around a cause (a compatibility promise kept by a workaround is one), means stop, step back, and
   prefer the redesign that deletes code.
