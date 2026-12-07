@@ -334,6 +334,15 @@ test("the document cache invalidates on version and strictness", () => {
   ).not.toBeNull();
 });
 
+test("hover shows the value kind after clipping or stripping a single reference", () => {
+  const text = [
+    "count: 2", "clip: |", "  ${count}", "strip: |-", "  ${count}",
+    "a: ${clip}", "b: ${strip}",
+  ].join("\n");
+  expect(referenceAtPosition(text, { line: 5, character: 5 })?.hover).toContain("Target `clip` (string)");
+  expect(referenceAtPosition(text, { line: 6, character: 5 })?.hover).toContain("Target `strip` (integer)");
+});
+
 test("escape hover covers both dollars and leaves the following braces literal", () => {
   const text = "body: |\n  echo $${home}";
   for (const character of [7, 8]) {

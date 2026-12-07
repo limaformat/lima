@@ -8,7 +8,7 @@ Syntax highlighting, live diagnostics, and reference navigation for
 ### Highlighting
 
 - **`.lima` files** — a full TextMate grammar: keys, comments, block (`-`)
-  and flow (`[ ]`, `{ }`) collections, `|` literal block scalars and `^^`
+  and flow (`[ ]`, `{ }`) collections, `|` and `|-` literal block scalars and `^^`
   continuation lines, scalar types (string, number, boolean, null, date in
   ISO date or zoned timestamp form), and single/double-quoted
   strings with their real escape rules.
@@ -51,7 +51,7 @@ available in Lima frontmatter in Markdown and MDX.
 
 ## Not part of Lima (and so not highlighted)
 
-- `>` folded block scalars — use `|` plus `^^`.
+- `>` folded block scalars — use `|` or `|-` with `^^` to join lines.
 - YAML anchors, aliases, tags, merge keys, directives, multi-document
   streams.
 - References **1.0** `($key)` / `(%key)` syntax — in Lima 2.0 these

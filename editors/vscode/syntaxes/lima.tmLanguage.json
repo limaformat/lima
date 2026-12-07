@@ -23,7 +23,7 @@
     },
 
     "line-continuation": {
-      "comment": "Lima §5.3: inside a `|` block, a line beginning with `^^` continues the previous line.",
+      "comment": "Lima §5.3: inside a `|` or `|-` block, a line beginning with `^^` continues the previous line.",
       "match": "^(\\s*)(\\^\\^)",
       "captures": {
         "2": { "name": "keyword.operator.line-continuation.lima" }
@@ -32,7 +32,7 @@
 
     "mapping-key": {
       "comment": "Lima §§3 and 5.1. A mapping key, its separator and an optional block scalar header or comment. GENERATED:textmate-mapping-key",
-      "match": "^ *(?:(-)[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]+)?([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*|'(?:''|[^'])*'|\"(?:\\\\.|[^\"\\\\])*\")[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*(:)(?:$|[ \\t][\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*(?:(\\|)[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*$|((#).*))?)",
+      "match": "^ *(?:(-)[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]+)?([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*|'(?:''|[^'])*'|\"(?:\\\\.|[^\"\\\\])*\")[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*(:)(?:$|[ \\t][\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*(?:(\\|-?)[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*$|((#).*))?)",
       "captures": {
         "1": { "name": "punctuation.definition.list.begin.lima" },
         "2": { "name": "entity.name.tag.lima" },

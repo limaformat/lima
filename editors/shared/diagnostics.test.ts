@@ -69,7 +69,7 @@ test("YAML node properties and block scalar headers name their cure", () => {
   ]);
   // the header's own line, not its first indented line
   expect(check("body: >\n  folded\n")).toMatchObject([
-    { code: "UNSUPPORTED_YAML", line: 1, message: expect.stringContaining("Use a mapping key with |") },
+    { code: "UNSUPPORTED_YAML", line: 1, message: expect.stringContaining("| or |- for multiline text and ^^") },
   ]);
   // non-strict mode reads them as strings
   expect(check("note: *new*\nbody: >\n", { strict: false })).toEqual([]);

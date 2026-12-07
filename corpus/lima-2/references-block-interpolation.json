@@ -4,5 +4,6 @@
   "rules": ["9.1/step-2/in-each-eligible-span"],
   "from": ["references-2.interpolation.block-scalar.basic"],
   "input": "author: Alice\ndescription: |\n  Written by ${author}.\n",
-  "expect": {"both": {"result": {"author": "Alice", "description": "Written by Alice."}}}
+  "expect": {"both": {"result": {"author": "Alice", "description": "Written by Alice.\n"}}},
+  "rewritten": true
 }

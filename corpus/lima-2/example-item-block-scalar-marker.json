@@ -1,5 +1,5 @@
 {
   "id": "example-item-block-scalar-marker",
   "examples": ["12/example-7"],
-  "rules": ["5.2/step-4/without-a-separator-read", "10/core-18/bare-block-scalar-marker", "10.1/source-10/bare-or-another-yaml"]
+  "rules": ["5.2/step-4/without-a-separator-read", "10/core-18/bare-block-scalar-marker", "10.1/source-10/bare-block-scalar-item"]
 }

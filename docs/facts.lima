@@ -89,19 +89,19 @@ compatibility_samples:
   diverging: 2
 typescript_2:
   corpus:
-    cases: 896
+    cases: 902
     rules: 190
-    examples: 176
+    examples: 181
   implementation_words:
-    code: 9054
+    code: 9090
     comments: 1010
   package_sizes:
-    lima_npm_tarball_bytes: 41473
-    lima_npm_tarball_kilobytes_decimal: 41.5
+    lima_npm_tarball_bytes: 41621
+    lima_npm_tarball_kilobytes_decimal: 41.6
     js_yaml_npm_tarball_bytes: 338050
     js_yaml_npm_tarball_kilobytes_decimal: 338
-    js_yaml_ratio_to_lima: 8.2
+    js_yaml_ratio_to_lima: 8.1
   compatibility_samples:
     samples: 16
-    matching: 15
-    diverging: 1
+    matching: 16
+    diverging: 0

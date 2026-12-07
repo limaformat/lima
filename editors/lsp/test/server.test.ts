@@ -280,7 +280,7 @@ test("diagnostics and references survive the LSP round trip", async () => {
         {
           code: "UNSUPPORTED_YAML",
           severity: 1,
-          message: expect.stringContaining("Use a mapping key with |"),
+          message: expect.stringContaining("| or |- for multiline text and ^^"),
           range: { start: { line: 1, character: 0 } },
         },
       ],

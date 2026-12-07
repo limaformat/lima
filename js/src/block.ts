@@ -1,5 +1,5 @@
 import { blockScalar, type Cursor } from './block-scalar.ts'
-import { lookAhead, skipSpace, trimEnd, white } from './chars.ts'
+import { lookAhead, skipSpace, white } from './chars.ts'
 import { documentLines, type Line } from './document.ts'
 import { LimaError, lineMessage, quotePreview, recover } from './errors.ts'
 import { readInline, scanInline } from './flow.ts'
@@ -42,6 +42,10 @@ interface BlockReader extends Cursor {
 	ctx: Reader
 }
 
+function isBlockScalarHeader(text: string): text is '|' | '|-' {
+	return text === '|' || text === '|-'
+}
+
 // §5.1 step 1. Consume trivia without changing the owner of the next line.
 function peek(state: BlockReader): Line | undefined {
 	const { ctx } = state
@@ -65,21 +69,21 @@ function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column
 	const recordDefinition = ctx.editor?.key(line, key, name)
 	ctx.editor?.path.push(name)
 	const start = skipSpace(text, key.colon + 1, text.length)
+	const scan = scanInline(line, start, ctx)
+	const spelling = text.slice(start, scan.end)
 	let value: Value | undefined
-	if (lookAhead(text, start) === '|' && trimEnd(text, start, text.length) === start + 1)
-		value = blockScalar(state, column, line, ctx)
-	else {
-		const scan = scanInline(line, start, ctx)
-		if (text[start] === '|' && scan.end === start + 1)
+	if (isBlockScalarHeader(spelling)) {
+		if (scan.hasComment) {
 			recover(ctx, 'UNSUPPORTED_YAML', line.number, 'comment after block scalar header',
 				{ warn: true, hint: blockScalarHint })
-		if (scan.start < scan.end) value = readInline(ctx, line, scan)
-		else {
-			const next = peek(state)
-			if (next && next.indent > column) value = block(state, next.indent)
-			else if (next && next.indent === column && dash(next.text, column))
-				value = block(state, column, sequence(ctx), true)
-		}
+			value = plain(ctx, line, start, scan.end, spelling)
+		} else value = blockScalar(state, column, line, ctx, spelling)
+	} else if (scan.start < scan.end) value = readInline(ctx, line, scan)
+	else {
+		const next = peek(state)
+		if (next && next.indent > column) value = block(state, next.indent)
+		else if (next && next.indent === column && dash(next.text, column))
+			value = block(state, column, sequence(ctx), true)
 	}
 	parent.entries[name] = value ?? nil(ctx)
 	recordDefinition?.(parent.entries[name])
@@ -93,7 +97,7 @@ function skipped(state: BlockReader, line: Line, unrecognised = false, key?: Key
 		if (unrecognised) recover(ctx, 'UNRECOGNIZED_LINE', line.number, `unrecognised line: ${spelling}`,
 			{ hint: keyHint(key?.spelling ?? line.text.slice(line.indent), key !== undefined) })
 		else recover(ctx, 'INVALID_INDENTATION', line.number, `unexpected indentation: ${spelling}`,
-			{ hint: keyHint(line.text.slice(line.indent), false) ?? 'Use a mapping key with | for multiline text' })
+			{ hint: keyHint(line.text.slice(line.indent), false) ?? 'Use a mapping key with | or |- for multiline text' })
 	}
 	if (ctx.editor) scanInline(line, line.contentStart, ctx)
 }
@@ -157,9 +161,9 @@ function item(state: BlockReader, line: Line): Value | undefined {
 		return plain(ctx, line, scan.start, scan.end)
 	}
 	const scan = scanInline(line, start, ctx)
-	if (lookAhead(text, start) === '|' && scan.end === start + 1)
+	if (isBlockScalarHeader(text.slice(start, scan.end)))
 		recover(ctx, 'UNSUPPORTED_YAML', line.number, `bare block scalar in sequence item: ${quotePreview(text.slice(line.indent, scan.end))}`,
-			{ warn: true, hint: 'Put multiline text under a mapping key with |, or quote a one-line string' })
+			{ warn: true, hint: 'Put multiline text under a mapping key with | or |-, or quote a one-line string' })
 	return readInline(ctx, line, scan)
 }
 

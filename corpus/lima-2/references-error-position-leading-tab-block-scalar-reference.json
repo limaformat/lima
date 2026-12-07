@@ -7,6 +7,6 @@
   "input": "d: |\n\t${x}\n",
   "expect": {
     "strict": {"error": {"line": 2, "token": "${x}", "code": "UNRESOLVED_REFERENCE", "column": 2}},
-    "nonStrict": {"result": {"d": "\t${x}"}}
+    "nonStrict": {"result": {"d": "\t${x}\n"}}
   }
 }

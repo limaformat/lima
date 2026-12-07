@@ -5,5 +5,6 @@
   "from": ["core.lines.scalar-ends-at-key-column-3"],
   "api": "parseCore",
   "input": "p:\n  k: |\n    one\nb: 2\n",
-  "expect": {"both": {"result": {"p": {"k": "one"}, "b": 2}}}
+  "expect": {"both": {"result": {"p": {"k": "one\n"}, "b": 2}}},
+  "rewritten": true
 }

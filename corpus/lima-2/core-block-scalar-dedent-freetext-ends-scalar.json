@@ -10,6 +10,7 @@
   "input": "note: |\n  kept\nloose freetext\nafter: value\n",
   "expect": {
     "strict": {"error": {"line": 3, "code": "UNRECOGNIZED_LINE"}},
-    "nonStrict": {"result": {"note": "kept", "after": "value"}}
-  }
+    "nonStrict": {"result": {"note": "kept\n", "after": "value"}}
+  },
+  "rewritten": true
 }

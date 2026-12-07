@@ -5,5 +5,6 @@
   "from": ["core.block-scalar.continuation.first-line-strips-marker"],
   "api": "parseCore",
   "input": "description: |\n  ^^First line is actually first.\n  Second line.\n",
-  "expect": {"both": {"result": {"description": "First line is actually first.\nSecond line."}}}
+  "expect": {"both": {"result": {"description": "First line is actually first.\nSecond line.\n"}}},
+  "rewritten": true
 }

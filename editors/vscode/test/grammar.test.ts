@@ -309,23 +309,19 @@ test("a reference inside a double-quoted string stays literal", async () => {
   expect(t.some(([x, s]) => x.includes("${title}") && s.some((y) => y.includes("string.quoted.double")))).toBe(true);
 });
 
-test("literal block scalar marker is |, folded > is not a marker", async () => {
-  const t = await scopesFor("one: |\ntwo:  |\nfour:    |\ntab:\t |\ntrailing: |\u00a0\n");
-  expect(
-    t.filter(
-      ([text, scopes]) =>
-        text === "|" &&
-        scopes.some((scope) => scope.includes("keyword.operator.block-scalar.lima")),
-    ),
-  ).toHaveLength(5);
-  const folded = await scopesFor("text: >\n  body line\n");
-  expect(has(folded, ">", "keyword.operator.block-scalar.lima")).toBe(false);
-});
-
-test("key: | # note is the string |, followed by a comment", async () => {
-  const t = await scopesFor("body: | # note\nmore: |x\n");
-  expect(has(t, "|", "keyword.operator.block-scalar.lima")).toBe(false);
-  expect(has(t, " note", "comment.line.number-sign.lima")).toBe(true);
+test("only complete keyed | and |- headers get the block scalar scope", async () => {
+  const scope = "keyword.operator.block-scalar.lima";
+  for (const header of ["|", "|-"]) {
+    const tokens = await scopesFor(`one: ${header}\ntwo:  ${header}\nfour:    ${header}\ntab:\t ${header}\ntrailing: ${header}\u00a0\n`);
+    expect(tokens.filter(([text, scopes]) => text === header && carries(scopes, scope))).toHaveLength(5);
+    const commented = await scopesFor(`body: ${header} # note\n`);
+    expect(has(commented, " note", "comment.line.number-sign.lima")).toBe(true);
+    expect(commented.some(([, scopes]) => carries(scopes, scope))).toBe(false);
+  }
+  for (const value of ["|x", "|+", "|2", "|-2", ">", ">-"]) {
+    const tokens = await scopesFor(`text: ${value}\n`);
+    expect(tokens.some(([, scopes]) => carries(scopes, scope))).toBe(false);
+  }
 });
 
 test("scalars match whole words only", async () => {

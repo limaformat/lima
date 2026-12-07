@@ -3,5 +3,5 @@
   "specVersion": "2.0",
   "rules": ["5.3/step-3/start-an-empty-list"],
   "input": "a: |\n  ^",
-  "expect": {"both": {"result": {"a": "^"}}}
+  "expect": {"both": {"result": {"a": "^\n"}}}
 }

@@ -1,12 +1,10 @@
 {
   "id": "core-yaml-header-strip",
   "specVersion": "2.0",
-  "rules": ["6/step-1/if-the-first-character"],
+  "rules": ["5.3/step-4/remove-trailing-zero-length"],
   "from": ["core.yaml-header.strip.strict", "core.yaml-header.strip"],
   "api": "parseCore",
   "input": "k: |-\n",
-  "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {"result": {"k": "|-"}}
-  }
+  "expect": {"both": {"result": {"k": ""}}},
+  "rewritten": true
 }

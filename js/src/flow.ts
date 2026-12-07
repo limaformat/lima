@@ -29,8 +29,9 @@ export function scanInline(line: Line, start: number, ctx: Reader) {
 		tail = flow.tail
 	} else if (quote(opener)) tail = quoteEnd(text, start, text.length)
 	const end = commentStart(text, start, tail)
-	if (end < text.length) ctx.editor?.comment(line, end)
-	return { start, end: trimEnd(text, start, end), flow }
+	const hasComment = end < text.length
+	if (hasComment) ctx.editor?.comment(line, end)
+	return { start, end: trimEnd(text, start, end), flow, hasComment }
 }
 
 function open(text: string, stack: Frame[], frames: Map<number, Frame>, i: number, collection: boolean) {
@@ -93,7 +94,7 @@ function read(state: FlowReader, start: number, end: number, level: number, mapp
 		if (close !== end - 1) {
 			const detail = close === end ? 'unclosed quoted value' : 'text after closing quote'
 			recover(ctx, 'INVALID_QUOTE', line.number, `${detail}: ${quotePreview(text.slice(start, end))}`,
-				{ hint: 'Close quoted values on the same line. Use a mapping key with | for multiline text' })
+				{ hint: 'Close quoted values on the same line. Use a mapping key with | or |- for multiline text' })
 			return plain(ctx, line, start, end)
 		}
 		const value = decode(text, start, end - 1, ctx, line.number)

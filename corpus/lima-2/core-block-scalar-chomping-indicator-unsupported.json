@@ -9,7 +9,8 @@
   "api": "parseCore",
   "input": "a: |-\n  Hello\nb: |+\n  World\n",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {"result": {"a": "|-", "b": "|+"}}
-  }
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 3}},
+    "nonStrict": {"result": {"a": "Hello", "b": "|+"}}
+  },
+  "rewritten": true
 }

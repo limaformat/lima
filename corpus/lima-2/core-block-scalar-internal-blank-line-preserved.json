@@ -5,5 +5,6 @@
   "from": ["core.block-scalar.internal-blank-line-preserved"],
   "api": "parseCore",
   "input": "description: |\n  Line one.\n\n  Line two.\n",
-  "expect": {"both": {"result": {"description": "Line one.\n\nLine two."}}}
+  "expect": {"both": {"result": {"description": "Line one.\n\nLine two.\n"}}},
+  "rewritten": true
 }

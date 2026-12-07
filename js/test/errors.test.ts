@@ -96,10 +96,11 @@ describe('diagnostic messages', () => {
 		['INVALID_FLOW_SYNTAX', 'a: [1,]', 'trailing comma in "[1,]"'],
 		['INVALID_FLOW_SYNTAX', 'a: {no colon, k: 1}', '"no colon"'],
 		['INVALID_FLOW_SYNTAX', 'a:\n  - [1, 2]', '"[1, 2]"'],
-		['UNSUPPORTED_YAML', 'a: | # comment', 'Use a mapping key with | for multiline text and ^^'],
+		['UNSUPPORTED_YAML', 'a: |- # comment', 'Use a mapping key with | or |- for multiline text and ^^'],
+		['UNSUPPORTED_YAML', 'a: | # comment', 'Use a mapping key with | or |- for multiline text and ^^'],
 		['UNSUPPORTED_YAML', 'a: False', "Quote the value or use Lima's spelling"],
 		['INVALID_NUMBER', 'a: -9007199254740992', 'Quote the value'],
-		['UNSUPPORTED_YAML', 'a: >-', '">-" at line 1. Use a mapping key with | for multiline text and ^^'],
+		['UNSUPPORTED_YAML', 'a: >-', '">-" at line 1. Use a mapping key with | or |- for multiline text and ^^'],
 		['RESOURCE_LIMIT', 'a: ' + 'x'.repeat(16385), `string length exceeds 16384: "${'x'.repeat(120)}…"`],
 		['RESOURCE_LIMIT', 'k'.repeat(129) + ': 1', `key length exceeds 128: "${'k'.repeat(120)}…"`],
 	]

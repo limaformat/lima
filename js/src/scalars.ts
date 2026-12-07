@@ -8,8 +8,8 @@ const date = /^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2}(?::[0-9]{2})?(?:Z
 const timestampShape = /^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}([Tt]|[ \t]+)[0-9]{1,2}:[0-9]{2}(:[0-9]{2}(\.[0-9]*)?)?([ \t]*([Zz]|[+-]([0-9]{1,2}(:[0-9]{2})?|[0-9]{4})))?$/
 // YAML 1.2.2 §10.3.2, after Lima's null, boolean and decimal conversions.
 const yamlScalar = /^(?:True|TRUE|False|FALSE|Null|NULL|0o[0-7]+|0x[0-9a-fA-F]+|[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|[+-]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$/
-export const blockScalarHint = 'Use a mapping key with | for multiline text and ^^ to join lines, or quote a one-line string'
-const unsupported = /^(?:[&*!]|(?:>|[|>](?:[+-][1-9]?|[1-9][+-]?))$)/
+export const blockScalarHint = 'Use a mapping key with | or |- for multiline text and ^^ to join lines, or quote a one-line string'
+const unsupported = /^(?:[&*!]|(?:>[+-]?|\|\+|[|>](?:[+-]?[1-9]|[1-9][+-]))$)/
 
 function daysBeforeYear(year: number): number {
 	const y = year - 1

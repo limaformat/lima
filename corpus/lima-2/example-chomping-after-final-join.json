@@ -1,0 +1,5 @@
+{
+  "id": "example-chomping-after-final-join",
+  "examples": ["5.3/example-13"],
+  "rules": ["5.3/step-3/start-an-empty-list", "5.3/step-4/remove-trailing-zero-length"]
+}

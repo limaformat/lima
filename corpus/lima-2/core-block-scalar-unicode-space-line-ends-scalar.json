@@ -7,6 +7,7 @@
   "input": "x: |\n  a\n \n  b\ny: z\n",
   "expect": {
     "strict": {"error": {"code": "INVALID_INDENTATION", "line": 4}},
-    "nonStrict": {"result": {"x": "a", "y": "z"}}
-  }
+    "nonStrict": {"result": {"x": "a\n", "y": "z"}}
+  },
+  "rewritten": true
 }

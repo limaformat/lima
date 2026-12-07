@@ -8,5 +8,6 @@
   ],
   "api": "parseCore",
   "input": "k: |\n  &x\n",
-  "expect": {"both": {"result": {"k": "&x"}}}
+  "expect": {"both": {"result": {"k": "&x\n"}}},
+  "rewritten": true
 }

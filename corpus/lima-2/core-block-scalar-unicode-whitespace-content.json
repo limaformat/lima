@@ -8,5 +8,6 @@
   ],
   "api": "parseCore",
   "input": "a: |\n   text\n",
-  "expect": {"both": {"result": {"a": " text"}}}
+  "expect": {"both": {"result": {"a": " text\n"}}},
+  "rewritten": true
 }

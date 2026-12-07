@@ -6,6 +6,7 @@
   "input": "a: |\n  first\n  ^^second\n  ^^third\n  ^^${missing1} fourth\nb: Value ${missing2}\n",
   "expect": {
     "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 5, "token": "${missing1}", "column": 5}},
-    "nonStrict": {"result": {"a": "first second third ${missing1} fourth", "b": "Value ${missing2}"}}
-  }
+    "nonStrict": {"result": {"a": "first second third ${missing1} fourth\n", "b": "Value ${missing2}"}}
+  },
+  "rewritten": true
 }

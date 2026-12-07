@@ -5,5 +5,6 @@
   "from": ["core.errata.tab-after-nbsp-kept.strict", "core.errata.tab-after-nbsp-kept"],
   "api": "parseCore",
   "input": "k: |\n   \tx\n",
-  "expect": {"both": {"result": {"k": " \tx"}}}
+  "expect": {"both": {"result": {"k": " \tx\n"}}},
+  "rewritten": true
 }

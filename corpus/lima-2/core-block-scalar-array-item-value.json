@@ -5,5 +5,6 @@
   "from": ["core.block-scalar.array-item-value"],
   "api": "parseCore",
   "input": "items:\n  - entry: |\n      first\n      second\n",
-  "expect": {"both": {"result": {"items": [{"entry": "first\nsecond"}]}}}
+  "expect": {"both": {"result": {"items": [{"entry": "first\nsecond\n"}]}}},
+  "rewritten": true
 }

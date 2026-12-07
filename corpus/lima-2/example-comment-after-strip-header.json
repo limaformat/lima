@@ -1,0 +1,5 @@
+{
+  "id": "example-comment-after-strip-header",
+  "examples": ["4.1/example-5"],
+  "rules": ["4.1/step-1/at-a-block-mapping", "10/core-34/comment-after-keyed-block"]
+}

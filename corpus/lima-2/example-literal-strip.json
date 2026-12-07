@@ -1,0 +1,5 @@
+{
+  "id": "example-literal-strip",
+  "examples": ["12/example-55"],
+  "rules": ["5.4/rhs", "5.3/step-4/remove-trailing-zero-length"]
+}

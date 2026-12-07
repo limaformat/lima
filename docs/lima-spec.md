@@ -14,7 +14,7 @@ A **physical line** ends at CRLF, CR, LF or end of input. The first three each c
 
 **Whitespace** comprises U+0009, U+000A–U+000D, U+0020, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF. **Space** means U+0020. **Trim** removes whitespace at both ends of a slice. A **blank line** contains only whitespace, possibly none. An **empty line** contains only spaces and tabs, possibly none. A **comment line** has `#` as its first non-whitespace character. **Indentation** is the number of consecutive spaces at the beginning of a line.
 
-**Block form** expresses a mapping or sequence by line position and indentation. **Flow form** expresses one on a single line using brackets or braces. A **block scalar** is a string drawn from the lines following a mapping value written with `|`.
+**Block form** expresses a mapping or sequence by line position and indentation. **Flow form** expresses one on a single line using brackets or braces. A **block scalar** is a string drawn from the lines following a mapping value written with `|` or `|-`.
 
 An **entry** is a key and separator (§3) followed by its value. An entry with an empty inline value after comment removal and trimming is **bare**. An **item** in block form begins with a dash followed by whitespace or line end. An **object item** is a mapping with its first entry on the dash line. A **structural line** is a nonblank, non-comment line outside a block scalar body. Its content begins immediately after its indentation. An **other line** is a structural line that supplies neither an entry nor an item.
 
@@ -106,7 +106,7 @@ hex4          = hex hex hex hex ;
 
 Apply this procedure once to the whole value after an entry separator or item prefix. For an object item first identify its key under §§3 and 5.2. Retain the source slices, including whitespace after colons inside flow collections.
 
-1. At a block mapping entry (including an object item's key), trim the raw value to **test** for exactly `|`. If it matches, read §5.3 immediately. If only removing a comment leaves exactly `|`, report `UNSUPPORTED_YAML` with the block scalar hint. In non-strict mode warn and read the string `|`. No other context takes a block scalar body.
+1. At a block mapping entry (including an object item's key), trim the raw value to **test** for exactly `|` or `|-`. If either matches, read §5.3 immediately. If only removing a comment leaves one of these headers, report `UNSUPPORTED_YAML` with the block scalar hint. In non-strict mode warn and read the header as a string. No other context takes a block scalar body.
 2. Scan left to right, initially at the start of a value. A quote opens a region only as the first non-whitespace character of the whole value, of an item after a flow opener or comma, or of a flow-mapping value after its first separator. Pass over the entire quoted region by §3.1, through line end if unclosed. After it, stay outside quotes until a new start. A quote encountered within plain text has no effect. Use §4.2 to recognise flow boundaries. Outside a flow collection a comma, colon or bracket in plain text creates no new start.
 3. Outside a quoted region, the first `#` at the start of the entire value or physically preceded by whitespace ends the slice. Discard it and the rest of the line. Evaluate the preceding character **before** trimming and only once, also for flow items. A backslash is an ordinary character outside double quotes.
 4. Trim the surviving whole slice. An empty slice leaves an entry bare or an item null. Otherwise dispatch on its first character. A leading quote requires a matching close at the end of the trimmed slice. A missing close or trailing text takes the quote error/recovery of §10 before any escape decoding. For a complete quoted slice return the string decoded by §3.1. A leading `[` or `{` selects §4.2. Otherwise convert the entire unquoted scalar by §6. Apply this dispatch to already delimited flow values without a second comment scan. Empty flow-mapping values are null.
@@ -114,10 +114,11 @@ Apply this procedure once to the whole value after an entry separator or item pr
 
 | Document (JSON string) | Result |
 | --- | --- |
-| `"k: \u007c\t\n  text"` | `{"k":"text"}` |
+| `"k: \u007c\t\n  text"` | `{"k":"text\n"}` |
 | `"k: \u007c # note"` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"k":"\u007c"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
 | `"x: [#x,a#b]"` | `{"x":["#x","a#b"]}` |
 | `"x: [a, #x]"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"[a,"}` |
+| `"k: \u007c- # note"` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"k":"\u007c-"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
 
 ### 4.2 Closing and splitting flow collections
 
@@ -193,7 +194,7 @@ The indentation increment may be any positive number of spaces.
 1. After the dash, pass over all intervening whitespace, preserving source offsets. End of line or a comment at that point gives a null item.
 2. If the first character is `[` or `{`, match the outer collection and check trailing text by §4.2 steps 1–3. For a complete `[...]`, strict mode reports the nested sequence and non-strict mode inserts one null. Neither mode interprets or measures its contents. Otherwise apply §4, including whole-string recovery for a malformed opener or trailing text. A second item prefix introduces a forbidden nested block sequence. On recovery insert one null. §5.1 skips deeper lines.
 3. Otherwise look for a physical block separator as in §3, before trimming the item or removing a comment. A leading quoted region protects a colon inside it. If there is a separator, a valid key starts an object item. Read that entry exactly as a block mapping entry, including a bare key, compact sequence or block scalar, and resume at §5.1 step 3. Count every code point between the dash and the key, including any tab or U+3000. If the candidate key is invalid, reject the item in strict mode. On recovery warn and keep the trimmed, comment-stripped item text as one string. Quoting the key makes an object item. Quoting the entire item makes a scalar string.
-4. Without a separator, read an inline value. An item whose trimmed, comment-stripped spelling is exactly `|` is unsupported even at end of input. On recovery warn and keep the string `|`. It opens no body. Any following lines are processed by §5.1.
+4. Without a separator, read an inline value. An item whose trimmed, comment-stripped spelling is exactly `|` or `|-` is unsupported even at end of input. On recovery warn and keep that spelling as a string. It opens no body. Any following lines are processed by §5.1.
 
 | Document (JSON string) | Result |
 | --- | --- |
@@ -207,22 +208,24 @@ The header's key offset *k* applies also to the first key of an object item. Con
 1. Starting on the line after the header, take consecutive empty lines and lines whose indentation exceeds *k*. Also take a nonempty line with exactly *k* leading spaces whose next character is a tab. That tab starts the text. Stop before any other line, even a comment. This admits a tab at the start of the body of a top-level key. On a nonempty line a tab following fewer than *k* spaces belongs to the enclosing reader. A tab before text in a body line survives dedenting.
 2. Represent each collected empty line by the empty string. If any nonempty lines were collected, find their minimum indentation and remove that many leading spaces from each of them. Normalisation in §2 already removed trailing spaces. All remaining tabs and other whitespace are content.
 3. Start an empty list of output strings. Visit the dedented strings in order. If a string does not start with the two characters `^^`, append it to the list, including when its length is zero. Otherwise remove the two characters. Discard a zero-length remainder. For a positive-length remainder, if the last output string exists and has positive length, append one space and the remainder to it. Otherwise append the remainder as a new output string. Do not trim again.
-4. Remove trailing zero-length output strings. Join the rest with one LF between adjacent lines. Preserve each retained source character's physical position for §9.1.
+4. Remove trailing zero-length output strings. If the list is empty, return the empty string for either header. Otherwise join the lines with one LF between adjacent lines. For `|` (clip), append one final LF, including at end of input without a physical line break. If the last line was joined with `^^`, the LF follows the joined text. For `|-` (strip), append nothing. Preserve each retained source character's physical position for §9.1.
 
 | Document (JSON string) | Result |
 | --- | --- |
-| `"d: \u007c\n  ^^\n  next"` | `{"d":"next"}` |
-| `"d: \u007c\n\n  ^^first"` | `{"d":"\nfirst"}` |
-| `"d: \u007c\n  first\n\n  ^^second"` | `{"d":"first\n\nsecond"}` |
-| `"d: \u007c\n  first\n  ^^\n  ^^\t"` | `{"d":"first \t"}` |
-| `"d: \u007c\n    ^^literal\n  end\n"` | `{"d":"  ^^literal\nend"}` |
-| `"d: \u007c\n  first\n\tsecond"` | `{"d":"  first\n\tsecond"}` |
-| `"d: \u007c\n  first\n\t"` | `{"d":"first"}` |
-| `"a:\n  d: \u007c\n    one\n\t\n    two"` | `{"a":{"d":"one\n\ntwo"}}` |
-| `"k: \u007c\n  one\n  \u00a0\n  two"` | `{"k":"one\n\u00a0\ntwo"}` |
-| `"k: \u007c\n  one\n  \u3000"` | `{"k":"one\n\u3000"}` |
-| `"k: \u007c\n    \u00a0\n  one"` | `{"k":"  \u00a0\none"}` |
-| `"k: \u007c\n  one\n\u00a0\n  two"` | Strict error `{"code":"INVALID_INDENTATION","line":4}`<br>Non-strict `{"k":"one"}` |
+| `"d: \u007c\n  ^^\n  next"` | `{"d":"next\n"}` |
+| `"d: \u007c\n\n  ^^first"` | `{"d":"\nfirst\n"}` |
+| `"d: \u007c\n  first\n\n  ^^second"` | `{"d":"first\n\nsecond\n"}` |
+| `"d: \u007c\n  first\n  ^^\n  ^^\t"` | `{"d":"first \t\n"}` |
+| `"d: \u007c\n    ^^literal\n  end\n"` | `{"d":"  ^^literal\nend\n"}` |
+| `"d: \u007c\n  first\n\tsecond"` | `{"d":"  first\n\tsecond\n"}` |
+| `"d: \u007c\n  first\n\t"` | `{"d":"first\n"}` |
+| `"a:\n  d: \u007c\n    one\n\t\n    two"` | `{"a":{"d":"one\n\ntwo\n"}}` |
+| `"k: \u007c\n  one\n  \u00a0\n  two"` | `{"k":"one\n\u00a0\ntwo\n"}` |
+| `"k: \u007c\n  one\n  \u3000"` | `{"k":"one\n\u3000\n"}` |
+| `"k: \u007c\n    \u00a0\n  one"` | `{"k":"  \u00a0\none\n"}` |
+| `"k: \u007c\n  one\n\u00a0\n  two"` | Strict error `{"code":"INVALID_INDENTATION","line":4}`<br>Non-strict `{"k":"one\n"}` |
+| `"clip: \u007c\n  one\n  ^^two\n\nstrip: \u007c-\n  one\n  ^^two\n\n"` | `{"clip":"one two\n","strip":"one two"}` |
+| `"clip: \u007c\n\n  ^^\nstrip: \u007c-\n  ^^\n\n"` | `{"clip":"","strip":""}` |
 
 The marker has meaning only at the beginning of a dedented block scalar line. There is no escape for two literal carets in that position. A quoted string can represent such text.
 
@@ -233,7 +236,7 @@ The grammar below is parameterised by offsets. `at(k)` consumes the leading spac
 ```ebnf
 document      = { at(0) entry(0) } EOF ;
 entry(k)      = key gap block-sep rhs(k) ;
-rhs(k)        = gap "|" gap line-end body(k)
+rhs(k)        = gap ( "|" | "|-" ) gap line-end body(k)
               | gap [ comment ] line-end [ child(k) ]
               | gap inline gap [ comment ] line-end ;
 child(k)      = mapping(b) | sequence(b) | compact(k) ;
@@ -282,12 +285,12 @@ yaml-core-scalar = null-word | boolean | "Null" | "NULL" | "True" | "TRUE" | "Fa
                  | ".nan" | ".NaN" | ".NAN" ;
 octal         = ? ASCII "0" through "7" ? ;
 indicator     = "+" | "-" ;
-yaml-header   = ">" | ( "|" | ">" ) ( indicator [ nonzero ] | nonzero [ indicator ] ) ;
+yaml-header   = ">" [ indicator ] | "|+" | ( "|" | ">" ) ( [ indicator ] nonzero | nonzero indicator ) ;
 ```
 
 Apply these steps to a trimmed unquoted scalar, including a member of a flow collection. A match in this section consumes the whole slice unless a rule explicitly tests its first character.
 
-1. If the first character is `&`, `*` or `!`, or the slice matches `yaml-header`, this is unsupported YAML. Strict mode reports the header or prefix at the value's line (§10). Non-strict mode reads the string unchanged. A plain `|` takes only the context-specific rules of §§4–5.
+1. If the first character is `&`, `*` or `!`, or the slice matches `yaml-header`, this is unsupported YAML. Strict mode reports the header or prefix at the value's line (§10). Non-strict mode reads the string unchanged. The spellings `|` and `|-` take the context-specific rules of §§4–5. In flow collections both are strings.
 2. Read `null-word` as null and `boolean` as its boolean value.
 3. For `number` without fraction or exponent, return an integer exactly in the range −(2⁵³−1) through 2⁵³−1. Outside it report `INVALID_NUMBER` with a hint to quote the value. Non-strict mode warns and returns its spelling. With a fraction or exponent convert the exact decimal value to IEEE 754 binary64, round to nearest, ties to even. Overflow to infinity or rounding a mathematically nonzero value to zero is a number error. Subnormal nonzero results are allowed. Normalise either numeric kind's zero to positive zero.
 4. For `date` validate the year 0001–9999, month 01–12 and day against the proleptic Gregorian calendar. February has 29 days in years divisible by four except century years indivisible by 400. A day alone represents that calendar day at 00:00:00 UTC. Read its year, month and day through the instant's UTC fields. For a date-time, hours are 00–23 and minutes and seconds 00–59. An omitted second is zero. Offset hours are 00–14 and minutes 00–59, with zero minutes required at hour 14. Subtract the signed offset to obtain UTC. `Z`, `+00:00` and `-00:00` each have offset zero. An invalid component or resulting UTC year outside 0001–9999 takes the component/range row of §10 (`INVALID_DATE`). Otherwise return the UTC Instant.
@@ -374,11 +377,11 @@ A continuation line reports the position on that physical line, even after deden
 | --- | --- |
 | `"n: 2\ns:\n  - Step ${n}: Preheat"` | Strict error `{"code":"UNRECOGNIZED_LINE","line":3}`<br>Non-strict `{"n":2,"s":["Step 2: Preheat"]}`<br>Warning `{"code":"UNRECOGNIZED_LINE","line":3}` |
 | `"tag: x\nv: {title: [${tag}] my post}\n"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":2}`<br>Non-strict `{"tag":"x","v":{"title":"[x] my post"}}` |
-| `"count: 2\npure: \u007c\n  ${count}\ntext: \u007c\n\n  ${count}"` | `{"count":2,"pure":2,"text":"\n2"}` |
+| `"count: 2\npure: \u007c-\n  ${count}\ntext: \u007c\n  ${count}"` | `{"count":2,"pure":2,"text":"2\n"}` |
 | `"count: 2\nx: [${count}"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":2}`<br>Non-strict `{"count":2,"x":"[2"}` |
 | `"count: 2\nx: \"${count}\" extra"` | Strict error `{"code":"INVALID_QUOTE","line":2}`<br>Non-strict `{"count":2,"x":"\"2\" extra"}` |
 | `"a: 2\nliteral: \"${a}\"\npure: ${a} # note\ntext: ${a}#note\nold: [($name), (%name), ($old)]"` | `{"a":2,"literal":"${a}","pure":2,"text":"2#note","old":["($name)","(%name)","($old)"]}` |
-| `"shell: \u007c\n  echo $${HOME}\nprice: $$"` | `{"shell":"echo ${HOME}","price":"$"}` |
+| `"shell: \u007c\n  echo $${HOME}\nprice: $$"` | `{"shell":"echo ${HOME}\n","price":"$"}` |
 
 ### 9.2 Selecting and copying a value
 
@@ -474,7 +477,7 @@ A diagnostic's `line` is the physical line of the occurrence identified in the t
 | Item looking like an entry, separator present but invalid key | `UNRECOGNIZED_LINE` | `line`, dash | **Warn**, keep item as string | §5.2 step 3 |
 | Nested block sequence introduced by second dash | `INVALID_INDENTATION` | `line`, outer dash | One null for nested sequence and its body | §5.2 step 2 |
 | Flow sequence as a block sequence item | `INVALID_FLOW_SYNTAX` | `line`, dash | One null | §5.2 step 2 |
-| Bare block scalar marker as a block sequence item | `UNSUPPORTED_YAML` | `line`, dash, whether or not further lines follow | **Warn**, keep marker as string | §5.2 step 4 |
+| Bare block scalar marker (`\|` or `\|-`) as a block sequence item | `UNSUPPORTED_YAML` | `line`, dash, whether or not further lines follow | **Warn**, keep marker as string | §5.2 step 4 |
 | Unclosed value quote or text after closing quote | `INVALID_QUOTE` | `line`, opening quote | String | §4.1 step 4 |
 | Invalid double-quoted escape in key or value, including any surrogate | `INVALID_ESCAPE` | `line`, escape | Preserve escape (§3.1) | §3.1 |
 | Mismatched or missing flow closer, or trailing content after the outer close | `INVALID_FLOW_SYNTAX` | `line`, outer opener | Whole value as string | §4.2 step 3 |
@@ -490,7 +493,7 @@ A diagnostic's `line` is the physical line of the occurrence identified in the t
 | Other `timestamp-shape` (§6 step 5), including a date-time without a zone | `INVALID_DATE` | `line`, date-time | **Warn**, string | §6 step 5 |
 | Integer outside the safe range | `INVALID_NUMBER` | `line`, number | **Warn**, string | §6 step 3 |
 | YAML core scalar spelling outside Lima’s grammar | `UNSUPPORTED_YAML` | `line`, scalar | **Warn**, string | §6 step 6 |
-| Comment after keyed block scalar marker | `UNSUPPORTED_YAML` | `line`, header | **Warn**, string | §4.1 step 1 |
+| Comment after keyed block scalar marker (`\|` or `\|-`) | `UNSUPPORTED_YAML` | `line`, header | **Warn**, string | §4.1 step 1 |
 
 For the other-line rows a malformed key candidate is a line beginning at the content offset with a quote, or containing a block separator before a comment without a valid key. A remaining unrecognised line at a non-root **sequence** base is a wrong-kind/other line (invalid indentation), since no mapping key is expected there. A block awaiting its first member can accept a key. At a wrong indentation the indentation row applies first.
 
@@ -516,12 +519,12 @@ Implementations SHOULD include the applicable hint in errors and warnings for th
 | A valid unquoted key followed by U+FF1A FULLWIDTH COLON in place of its separator | Use U+003A followed by space, tab or line end. | §3 |
 | Spaced key, dotted key, or YAML merge key `<<` | Quote a spaced key. For dotted structure show the first component as a key and the next indented below it. Identify a YAML merge key as unsupported. | §3 |
 | Directive beginning with `%` or document marker `---` or `...` as an unrecognised line | Identify the directive or marker. Strip surrounding front matter delimiters before parsing. | §5.1 |
-| An inline scalar followed by an unowned deeper text line, or an unterminated quoted value | For multiline text write a mapping key with `\|`. Quoted values close on their physical line. | §4.1, §5.1 |
+| An inline scalar followed by an unowned deeper text line, or an unterminated quoted value | For multiline text write a mapping key with `\|` or `\|-`. Quoted values close on their physical line. | §4.1, §5.1 |
 | Text after a matched collection in a value or item | Quote the entire value to keep the trailing text. | §4.2 |
 | Unclosed inline collection | Close it on the line. For a multiline sequence write dash items, for a mapping write indented entries. | §4.2 |
 | Initial `&`, `*` or `!` in a scalar | Quote the value to keep its text. | §6 step 1 |
-| Folded, chomping or explicit indentation header, or a comment after a keyed header | Use a keyed `\|` for multiline text and `^^` to join lines. | §4.1, §6 |
-| Bare `- \|` or another YAML header after a dash or in flow position | Put multiline text under a mapping key with `\|`, or quote a one-line string. | §5.2, §6 |
+| Folded header, keep indicator (`\|+`), explicit indentation, or a comment after a keyed header | Use a keyed `\|` or `\|-` for multiline text and `^^` to join lines. | §4.1, §6 |
+| Bare block scalar item (`- \|` or `- \|-`), or an unsupported YAML header after a dash or in flow position | Put multiline text under a mapping key with `\|` or `\|-`, or quote a one-line string. | §5.2, §6 |
 | Surrogate escape, including a pair of `\u` escapes | Write the scalar literally or with one eight-digit `\U` escape. | §3.1 |
 | `\0` | Use `\u0000` for U+0000. | §3.1 |
 | Date-time spelling rejected by §6 step 5 | Write the date and time with `T` and a zone such as `Z` or `+01:00`, or quote the value for text. | §6 step 5 |
@@ -534,12 +537,12 @@ Lima has one version number for Core and References. An implementation carries t
 2. When the text left behaviour open, a minor version may decide it. No reading previously guaranteed by the language changes.
 3. When the text made a decision and that decision proves wrong, collect its replacement for the next major version. A minor version may warn that a particular document will read differently in that major.
 
-The baseline is YAML as used for front matter. A new form must see use in real front matter, add no second spelling of something Lima already provides, and introduce no new concept. This excludes block scalar chomping indicators, block scalar items in sequences, surrogate-pair `\u` escapes and a space separator in ISO date-time. Diagnostics for excluded forms are specified in §10.
+The baseline is YAML as used for front matter. A new form must see use in real front matter, add no second spelling of something Lima already provides, and introduce no new concept. Authors use `|-` in real front matter to strip the final line break. With `|` keeping one break, the two headers express distinct values using the same literal body. Lima takes clip and strip from YAML 1.2.2 §8.1.1.2. The keep indicator (`|+`), explicit indentation indicators, folded headers, block scalar items in sequences, surrogate-pair `\u` escapes and a space separator in ISO date-time remain excluded. Diagnostics for excluded forms are specified in §10.
 
 | Difference from the baseline | What an author or consumer gains |
 | --- | --- |
 | Single document mapping, bounded keys, explicit indentation and restricted flow nesting | A small metadata tree with predictable ownership and finite resource bounds |
-| One stripped block scalar form, with opt-in `^^` joins | Multiline field values with explicit join sites and no implicit final newline |
+| Literal block scalars (`\|`, `\|-`) with opt-in `^^` joins | Authors choose which lines to join and whether the value ends with a line break |
 | Fixed scalar grammar, calendar days at UTC midnight and date-times with explicit zones | Portable values independent of locale and local time zone. YAML 1.2 core scalar spellings outside Lima’s grammar are diagnosed. In strict mode a YAML 1.1 timestamp gives the same instant or a date error. |
 | Zoned ISO instant with seconds omitted (§6) | Authors can express minute precision directly. YAML 1.1's timestamp type requires seconds. |
 | No tags, anchors, merge keys, sequence spreading or general expression evaluation | Values can be read without constructing host objects, executing code or retaining aliases |
@@ -569,7 +572,7 @@ Correcting an implementation that deviated from the earlier specifications does 
 | A final backslash in a single-quoted value (§3.1) | `"x: 'end\\'"` | Strict error `{"code":"INVALID_QUOTE","line":1}`<br>Non-strict `{"x":"'end\\'"}` | `{"x":"end\\"}` |
 | Unquoted backslash before a hash (§4.1) | `"a: part\\#one"` | `{"a":"part#one"}` | `{"a":"part\\#one"}` |
 | Tab in structural indentation (§5.1) | `"a:\n\tk: 1"` | `{"a":{"k":1}}` | Strict error `{"code":"INVALID_INDENTATION","line":2}`<br>Non-strict `{"a":null}`<br>Warning `{"code":"INVALID_INDENTATION","line":2}` |
-| Tab before text in a scalar body (§5.3) | `"d: \u007c\n  first\n\tsecond"` | `{"d":"first\nsecond"}` | `{"d":"  first\n\tsecond"}` |
+| Tab before text in a scalar body (§5.3) | `"d: \u007c\n  first\n\tsecond"` | `{"d":"first\nsecond"}` | `{"d":"  first\n\tsecond\n"}` |
 | German dates and times (§6) | `"x: [01.02.2024, 1.2.2024, 01.02.2024 03:04:05]"` | `{"x":[{"$instant":"2024-02-01T00:00:00Z"},{"$instant":"2024-02-01T00:00:00Z"},{"$instant":"2024-02-01T03:04:05Z"}]}` | `{"x":["01.02.2024","1.2.2024","01.02.2024 03:04:05"]}` |
 | Slash dates and times (§6) | `"x: [2024/03/01, 2024/03/01 03:04]"` | `{"x":[{"$instant":"2024-03-01T00:00:00Z"},{"$instant":"2024-03-01T03:04:00Z"}]}` | `{"x":["2024/03/01","2024/03/01 03:04"]}` |
 | A date-time without a zone (§6) | `"d: 2024-03-01T09:00"` | `{"d":{"$instant":"2024-03-01T09:00:00Z"}}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01T09:00"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
@@ -592,7 +595,7 @@ Correcting an implementation that deviated from the earlier specifications does 
 | An open quoted region hides a closer (§4.2) | `"x: [a, \"b]"` | Strict error `{"code":"INVALID_QUOTE","line":1}`<br>Non-strict `{"x":["a","\"b"]}` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"[a, \"b]"}` |
 | An unmatched inner opener leaves the outer collection unclosed (§4.2) | `"x: [[x]"` | `{"x":["[x"]}` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"[[x]"}` |
 | An inner closer must match its opener (§4.2) | `"x: {k: a]}"` | `{"x":{"k":"a]"}}` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"{k: a]}"}` |
-| An empty line interrupts a join (§5.3) | `"d: \u007c\n  one\n\n  ^^two"` | `{"d":"one\n two"}` | `{"d":"one\n\ntwo"}` |
+| An empty line interrupts a join (§5.3) | `"d: \u007c\n  one\n\n  ^^two"` | `{"d":"one\n two"}` | `{"d":"one\n\ntwo\n"}` |
 | A path through a pure reference no longer forms a cycle with the container being copied (§9.2) | `"copy: ${record}\nrecord:\n  number: 7\n  label: ${copy.number}\n"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":7,"token":"${record}"}`<br>Non-strict `{"copy":"${record}","record":{"number":7,"label":"${copy.number}"}}` | `{"copy":{"number":7,"label":7},"record":{"number":7,"label":7}}` |
 | A path through a pure reference can pass an unresolved sibling (§9.2) | `"r:\n  n: 7\n  m: ${absent}\nc: ${r}\nx: ${c.n}"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":3,"column":6,"token":"${absent}"}`<br>Non-strict `{"r":{"n":7,"m":"${absent}"},"c":"${r}","x":"${c.n}"}` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":3,"column":6,"token":"${absent}"}`<br>Non-strict `{"r":{"n":7,"m":"${absent}"},"c":"${r}","x":7}` |
 | A hard failure blocks a dependent token (§9.2) | `"a: ${b}\nb: see ${m}\nm:\n  k: 1\n"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${b}"}`<br>Non-strict error `{"code":"INVALID_INTERPOLATION","line":2,"column":8,"token":"${m}"}` | Error `{"code":"INVALID_INTERPOLATION","line":2,"column":8,"token":"${m}"}` |
@@ -608,6 +611,8 @@ Correcting an implementation that deviated from the earlier specifications does 
 | Document spelling in interpolation through a copy (§9.3) | `"d: 2024-03-01\nv: 1.10\ncopy: ${v}\ns: on ${d} for ${copy}"` | `{"d":{"$instant":"2024-03-01T00:00:00Z"},"v":1.1,"copy":1.1,"s":"on 2024-03-01T00:00:00Z for 1.1"}` | `{"d":{"$instant":"2024-03-01T00:00:00Z"},"v":1.1,"copy":1.1,"s":"on 2024-03-01 for 1.10"}` |
 | Four-edge dependency (§7) | `"a: ${b}\nb: ${c}\nc: ${d}\nd: ${e}\ne: 7"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${b}"}`<br>Non-strict `{"a":"${b}","b":7,"c":7,"d":7,"e":7}` | `{"a":7,"b":7,"c":7,"d":7,"e":7}` |
 | Complete forbidden sequence skips its contents (§5.2) | `"s:\n  - [[1]]"` | Error `{"code":"INVALID_FLOW_SYNTAX","line":2}` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":2}`<br>Non-strict `{"s":[null]}` |
+| Clip the literal body (§5.3) | `"k: \u007c\n  text\n"` | `{"k":"text"}` | `{"k":"text\n"}` |
+| Strip the literal body (§5.3) | `"k: \u007c-\n  text\n"` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"k":"\u007c-"}` | `{"k":"text"}` |
 
 ### 12.1 Calls and diagnostics
 

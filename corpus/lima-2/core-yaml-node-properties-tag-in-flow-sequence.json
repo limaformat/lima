@@ -1,7 +1,7 @@
 {
   "id": "core-yaml-node-properties-tag-in-flow-sequence",
   "specVersion": "2.0",
-  "rules": ["6/step-1/if-the-first-character", "10.1/source-10/bare-or-another-yaml"],
+  "rules": ["6/step-1/if-the-first-character", "10.1/source-10/bare-block-scalar-item"],
   "from": [
     "core.yaml-node-properties.tag-in-flow-sequence.strict",
     "core.yaml-node-properties.tag-in-flow-sequence"

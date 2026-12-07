@@ -71,6 +71,9 @@ test("entries take a space or a tab after the colon, and may hold a comment", ()
   expect(entry("body: |")?.[4]).toBe("|");
   expect(entry("body: |\u00a0")?.[4]).toBe("|");
   expect(entry("body: | # note")?.[4]).toBeUndefined();
+  expect(entry("body: |-|")?.[4]).toBeUndefined();
+  expect(entry("  - body: |-\t")?.[4]).toBe("|-");
+  expect(entry("body: |- # note")?.[4]).toBeUndefined();
   expect(entry("body: |x")?.[4]).toBeUndefined();
 
   const item = (line: string) => regExp(ARRAY_DASH).exec(line);

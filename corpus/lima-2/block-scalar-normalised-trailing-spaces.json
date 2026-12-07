@@ -3,5 +3,5 @@
   "specVersion": "2.0",
   "rules": ["5.3/step-2/represent-each-collected-empty", "2/step-3/validate-the-original-text"],
   "input": "v: |\n  a   \n  b\t  ",
-  "expect": {"both": {"result": {"v": "a\nb\t"}}}
+  "expect": {"both": {"result": {"v": "a\nb\t\n"}}}
 }

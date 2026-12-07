@@ -11,13 +11,12 @@ describe('yaml-compat', () => {
 		assert.ok(reports.length > 0)
 	})
 
-	// Doubled quotes now agree with YAML. Block-scalar trailing newlines still differ.
 	it('matches the known MATCH/DIVERGE baseline for the current fixture set', () => {
 		const reports = runCompat(fixturesDir)
 		const counts = countByClassification(reports)
 		assert.deepStrictEqual(counts, {
-			MATCH: 15,
-			DIVERGE: 1,
+			MATCH: 16,
+			DIVERGE: 0,
 			LIMA_ONLY_FAILS: 0,
 			YAML_ONLY_FAILS: 0,
 			BOTH_FAIL: 0,

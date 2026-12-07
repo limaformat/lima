@@ -1,0 +1,33 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { load } from 'js-yaml'
+import { parseCore } from '../src/api.ts'
+
+test('literal block chomping agrees with js-yaml', () => {
+	for (const header of ['|', '|-']) {
+		for (const body of ['', '\n', '  a', '\n  a\n\n    b']) {
+			for (const ending of ['', '\n', '\n\n\n', '\nnext: field']) {
+				const source = 'value: ' + header + '\n' + body + ending
+				assert.deepEqual({ ...parseCore(source) }, load(source), source)
+			}
+		}
+	}
+})
+
+test('the final LF counts toward the block scalar length limit', () => {
+	const full = 'x'.repeat(16384)
+	assert.equal(parseCore('value: |-\n  ' + full).value, full)
+	assert.equal(parseCore('value: |\n  ' + full.slice(1)).value, full.slice(1) + '\n')
+	for (const strict of [true, false]) {
+		assert.throws(() => parseCore('title: test\nvalue: |\n  ' + full, { strict }),
+			{ code: 'RESOURCE_LIMIT', line: 2 })
+	}
+})
+
+test('keep, folded and explicit indentation headers report the literal alternatives', () => {
+	for (const header of ['|+', '|2', '|-2', '|2-', '>', '>-', '>+', '>2', '>+2', '>2-']) {
+		const source = 'value: ' + header + '\n  body'
+		assert.throws(() => parseCore(source), { code: 'UNSUPPORTED_YAML', line: 1, message: /\| or \|-.*\^\^/ })
+		assert.equal(parseCore(source, { strict: false }).value, header)
+	}
+})

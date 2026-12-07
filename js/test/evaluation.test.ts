@@ -46,7 +46,7 @@ test('pure scalar chains agree with independent path walks', () => {
 
 test('block interpolation keeps source slices and diagnostic columns across supplementary characters', () => {
 	const input = '𐐀: yes\ns: |\n  🌱\n  ^^🌳 ${𐐀} 🌲 ${absent}!'
-	assert.equal(parse(input, { strict: false }).s, '🌱 🌳 yes 🌲 ${absent}!')
+	assert.equal(parse(input, { strict: false }).s, '🌱 🌳 yes 🌲 ${absent}!\n')
 	assert.throws(() => parse(input), { code: 'UNRESOLVED_REFERENCE', line: 4, column: 14, token: '${absent}' })
 })
 

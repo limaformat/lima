@@ -5,5 +5,6 @@
   "from": ["core.block-scalar.continuation.basic"],
   "api": "parseCore",
   "input": "description: |\n  This is long\n  ^^and continues.\n",
-  "expect": {"both": {"result": {"description": "This is long and continues."}}}
+  "expect": {"both": {"result": {"description": "This is long and continues.\n"}}},
+  "rewritten": true
 }

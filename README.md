@@ -211,7 +211,7 @@ The specifications are self-contained; no design-history documents are part of t
 
 ## Conformance corpus
 
-TypeScript runs the <!-- facts:typescript_2.corpus.cases -->896<!-- /facts -->-case [Lima 2.0 suite](corpus/lima-2/).
+TypeScript runs the <!-- facts:typescript_2.corpus.cases -->902<!-- /facts -->-case [Lima 2.0 suite](corpus/lima-2/).
 Rust and Go read the earlier suites directly until they implement Lima 2.0. Those suites contain
 <!-- facts:corpus.default.core_cases -->650<!-- /facts --> Core <!-- facts:language.core_version -->1.3<!-- /facts --> and
 <!-- facts:corpus.default.references_cases -->156<!-- /facts --> References <!-- facts:language.references_version -->2.1<!-- /facts --> conformance cases after applying the manifest supersessions. [Corpus design and coverage](docs/corpus-design/README.md)

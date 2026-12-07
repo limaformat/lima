@@ -5,5 +5,6 @@
   "from": ["core.block-scalar.dedent-comment-ends-scalar"],
   "api": "parseCore",
   "input": "description: |\n  Text\n# top-level comment\ntitle: Hello\n",
-  "expect": {"both": {"result": {"description": "Text", "title": "Hello"}}}
+  "expect": {"both": {"result": {"description": "Text\n", "title": "Hello"}}},
+  "rewritten": true
 }
