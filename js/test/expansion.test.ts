@@ -51,7 +51,7 @@ test('checking the logical size of repeated copies visits their backing collecti
 	const root = sequence(ids)
 	const insertions = new Map<number, Insertion>()
 	const text = '$(p)'
-	const [site] = scanTokens(text, { text, raw: text, number: 1, indent: 0, contentStart: 0, offset: 0 }, 0)
+	const [site] = scanTokens(text, { text, number: 1, indent: 0, contentStart: 0, offset: 0 }, 0)
 	for (let i = 0; i < 16; i++) {
 		const copy = { ...source, id: ids.nextId++ }
 		root.items.push(copy)

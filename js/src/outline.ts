@@ -84,7 +84,7 @@ export function outline(input: string): LimaOutline {
 		rewind: ([keyCount, tokenCount]) => { keys.length = keyCount; tokens.length = tokenCount },
 		key(line, key, name) {
 			const start = point(line, key.colon)
-			const units = separator(line.raw, key.colon) ? 2 : 1
+			const units = separator(line.text, key.colon) ? 2 : 1
 			const entry = { key: name, path: [...editor.path, name],
 				span: { start: point(line, key.start), end: point(line, key.end) },
 				separator: { start, end: { ...start, column: start.column + units, offset: start.offset + units } } }
@@ -92,7 +92,7 @@ export function outline(input: string): LimaOutline {
 			return value => { definitions.set(value, entry) }
 		},
 		comment(line, start) {
-			comments.push({ start: point(line, start), end: point(line, line.raw.length) })
+			comments.push({ start: point(line, start), end: point(line, line.text.length) })
 		},
 	}
 	const ctx = { nextId: 0, strict: false, onWarning: report, references: true, editor }

@@ -3,9 +3,11 @@ import assert from 'node:assert/strict'
 import { load } from 'js-yaml'
 import { parseCore } from '../src/api.ts'
 
-test('literal block chomping agrees with js-yaml', () => {
+test('literal block whitespace and chomping agree with js-yaml', () => {
 	for (const header of ['|', '|-']) {
-		for (const body of ['', '\n', '  a', '\n  a\n\n    b']) {
+		assert.deepEqual({ ...parseCore('value: ' + header + '\n   ') }, load('value: ' + header + '\n   '))
+		for (const body of ['', '\n', '  \t  ', '  a  ', '\n  a\t \n\n    b',
+			'  a\n    ', '  a\n \n  \t\n    \n  b  ', '  \t \n    b']) {
 			for (const ending of ['', '\n', '\n\n\n', '\nnext: field']) {
 				const source = 'value: ' + header + '\n' + body + ending
 				assert.deepEqual({ ...parseCore(source) }, load(source), source)
@@ -21,6 +23,8 @@ test('the final LF counts toward the block scalar length limit', () => {
 	for (const strict of [true, false]) {
 		assert.throws(() => parseCore('title: test\nvalue: |\n  ' + full, { strict }),
 			{ code: 'RESOURCE_LIMIT', line: 2 })
+		assert.throws(() => parseCore('value: |-\n  ' + full + ' ', { strict }),
+			{ code: 'RESOURCE_LIMIT', line: 1 })
 	}
 })
 

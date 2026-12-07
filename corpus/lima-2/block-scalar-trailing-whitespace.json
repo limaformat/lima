@@ -1,0 +1,7 @@
+{
+  "id": "block-scalar-trailing-whitespace",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-2/find-the-minimum-indentation", "2/step-3/validate-the-original-text"],
+  "input": "v: |   \r\n  a   \r\n    \r\n  \t \r\n \r\n  ^^  \r\nlast: |-\n  b\t  ",
+  "expect": {"both": {"result": {"v": "a   \n  \n\t \n\n  \n", "last": "b\t  "}}}
+}

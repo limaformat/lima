@@ -20,7 +20,7 @@ The copy caps each indexed `for` or `while` loop at 131,072 iterations per invoc
 
 | Behaviour checked | Case |
 | --- | --- |
-| A literal body loses trailing spaces and keeps a preceding tab. | [block-scalar-normalised-trailing-spaces](../corpus/lima-2/block-scalar-normalised-trailing-spaces.json) |
+| A literal body keeps spaces and tabs beyond its indentation. | [block-scalar-trailing-whitespace](../corpus/lima-2/block-scalar-trailing-whitespace.json) |
 | A self alias stays unresolved when a field lookup needs its outer kind. | [cyclic-alias-as-field-owner](../corpus/lima-2/cyclic-alias-as-field-owner.json) |
 | Invalid local or offset components recover as strings, including an offset that crosses the UTC year limit. | [date-components-validated-before-offset](../corpus/lima-2/date-components-validated-before-offset.json) |
 | The string limit applies to the decoded apostrophes in a quoted scalar. | [decoded-quoted-string-over-limit](../corpus/lima-2/decoded-quoted-string-over-limit.json) |

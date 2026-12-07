@@ -9,7 +9,6 @@ export interface Line {
 	indent: number
 	contentStart: number
 	offset: number
-	raw: string
 	topKey?: Key
 }
 
@@ -48,18 +47,16 @@ export function documentLines(input: string): Line[] {
 	const parts = input.split(lineBreak)
 	let offset = 0, count = 0
 	for (let i = 0; i < parts.length; i += 2) {
-		const raw = parts[i]
-		let end = raw.length
-		while (end > 0 && raw[end - 1] === ' ') end--
-		const text = raw.slice(0, end)
+		// Structural readers trim their slices. Literal bodies need the physical text.
+		const text = parts[i]
 		let indent = 0
 		while (lookAhead(text, indent) === ' ') indent++
-		const contentStart = skipSpace(text, indent, end)
+		const contentStart = skipSpace(text, indent, text.length)
 		// §2 step 4. Speed only: reuse the lexical key in the block reader.
 		const topKey = contentStart === 0 ? blockKey(text, 0) : undefined
 		if (topKey?.valid && ++count > TOP_ENTRIES) limit('top-level entries', TOP_ENTRIES, 1)
-		lines.push({ topKey, text, number: lines.length + 1, indent, raw, offset, contentStart })
-		if (i + 1 < parts.length) offset += raw.length + parts[i + 1].length
+		lines.push({ topKey, text, number: lines.length + 1, indent, offset, contentStart })
+		if (i + 1 < parts.length) offset += text.length + parts[i + 1].length
 	}
 	return lines
 }

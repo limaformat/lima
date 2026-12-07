@@ -1,7 +1,7 @@
 {
   "id": "core-block-scalar-smallest-indentation-removed",
   "specVersion": "2.0",
-  "rules": ["5.3/step-2/represent-each-collected-empty"],
+  "rules": ["5.3/step-2/find-the-minimum-indentation"],
   "from": ["core.block-scalar.smallest-indentation-removed"],
   "api": "parseCore",
   "input": "description: |\n    Line one.\n      Line two indented more.\n",
