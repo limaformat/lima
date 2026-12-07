@@ -1,0 +1,12 @@
+{
+  "id": "core-block-sequence-flow-sequence-item",
+  "specVersion": "2.0",
+  "rules": ["5.2/step-2/if-the-first-character", "10/core-17/flow-sequence-as-a"],
+  "from": ["core.block-sequence.flow-sequence-item.strict"],
+  "api": "parseCore",
+  "input": "l:\n  - [a, b]\n  - c\n",
+  "expect": {
+    "strict": {"error": {"line": 2, "code": "INVALID_FLOW_SYNTAX"}},
+    "nonStrict": {"result": {"l": [null, "c"]}}
+  }
+}

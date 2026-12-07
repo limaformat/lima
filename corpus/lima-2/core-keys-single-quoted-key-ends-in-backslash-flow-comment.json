@@ -1,0 +1,13 @@
+{
+  "id": "core-keys-single-quoted-key-ends-in-backslash-flow-comment",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-1/start-immediately-after-the"],
+  "from": [
+    "core.keys.single-quoted-key-ends-in-backslash-flow-comment.strict",
+    "core.keys.single-quoted-key-ends-in-backslash-flow-comment"
+  ],
+  "rewritten": true,
+  "api": "parseCore",
+  "input": "k: {'a\\': 1} # c\n",
+  "expect": {"both": {"result": {"k": {"a\\": 1}}}}
+}

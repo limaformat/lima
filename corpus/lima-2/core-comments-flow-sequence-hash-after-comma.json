@@ -1,0 +1,12 @@
+{
+  "id": "core-comments-flow-sequence-hash-after-comma",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region"],
+  "from": [
+    "core.comments.flow-sequence-hash-after-comma.strict",
+    "core.comments.flow-sequence-hash-after-comma"
+  ],
+  "api": "parseCore",
+  "input": "k: [a,#x]\nj: [#x]\n",
+  "expect": {"both": {"result": {"k": ["a", "#x"], "j": ["#x"]}}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "example-array-hole",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-4/for-a-container-reject"],
+  "examples": ["12.1/example-12"],
+  "input": "",
+  "jsOptions": "{partials: {p: Array(1)}}",
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p[0]"}}}
+}

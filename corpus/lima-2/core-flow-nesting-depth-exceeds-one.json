@@ -1,0 +1,9 @@
+{
+  "id": "core-flow-nesting-depth-exceeds-one",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-6/check-nesting-only-on"],
+  "from": ["core.flow-nesting.depth-exceeds-one.non-strict", "core.flow-nesting.depth-exceeds-one.strict"],
+  "api": "parseCore",
+  "input": "matrix: [[1, 2], [3, 4]]",
+  "expect": {"both": {"error": {"line": 1, "code": "INVALID_FLOW_SYNTAX"}}}
+}

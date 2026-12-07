@@ -1,0 +1,10 @@
+{
+  "id": "continuation-supplementary-token-position",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-4/remove-trailing-zero-length", "9.1/step-2/in-each-eligible-span"],
+  "input": "s: |\r\n   intro\r   ^^😀\t${absent}",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 3, "column": 8, "token": "${absent}"}},
+    "nonStrict": {"result": {"s": "intro 😀\t${absent}"}}
+  }
+}

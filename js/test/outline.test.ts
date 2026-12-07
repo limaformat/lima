@@ -4,7 +4,7 @@ import { globSync } from 'node:fs'
 import { join } from 'node:path'
 import { outline, parse, parseCore, LimaError } from '../src/index.ts'
 import { stripKeyQuotes } from '../src/scalars.ts'
-import { loadCase } from '../../corpus/runner/src/loader.ts'
+import { loadCase, SUITE_DIRECTORIES } from '../../corpus/runner/src/loader.ts'
 
 const paths = (source: string) => outline(source).keys.map((key) => key.path)
 const written = (source: string) => {
@@ -235,7 +235,8 @@ describe('outline', () => {
 
 const corpusRoot = join(import.meta.dirname, '..', '..', 'corpus')
 const corpusInputs: { id: string; input: string }[] = []
-for (const file of globSync('*/*.json', { cwd: corpusRoot, exclude: ['manifests/**', 'schema/**', 'runner/**'] })) {
+const suites = Object.values(SUITE_DIRECTORIES).map(directory => directory + '/*.json')
+for (const file of globSync(suites, { cwd: corpusRoot })) {
 	const loaded = loadCase(join(corpusRoot, file))
 	if (!loaded.ok) throw new Error(`${loaded.sourceFile}: ${loaded.errors.join(', ')}`)
 	const { id, input } = loaded.case

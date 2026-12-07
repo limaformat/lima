@@ -1,0 +1,8 @@
+{
+  "id": "references-dotted-path-same-top-level",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-1/select-the-first-component"],
+  "from": ["references-2.dotted-path.same-top-level"],
+  "input": "a:\n  x: 42\n  y: ${a.x}\n  b:\n    x: 43\n  c: ${a.b.x}\n",
+  "expect": {"both": {"result": {"a": {"x": 42, "y": 42, "b": {"x": 43}, "c": 43}}}}
+}

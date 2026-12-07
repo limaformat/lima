@@ -1,0 +1,15 @@
+{
+  "id": "core-yaml-node-properties-anchor-in-flow-mapping",
+  "specVersion": "2.0",
+  "rules": ["6/step-1/if-the-first-character"],
+  "from": [
+    "core.yaml-node-properties.anchor-in-flow-mapping.strict",
+    "core.yaml-node-properties.anchor-in-flow-mapping"
+  ],
+  "api": "parseCore",
+  "input": "k: {a: &x}\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"k": {"a": "&x"}}}
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "id": "example-partial-name-order",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-1/after-2-has-checked", "8.1/step-2/visit-values-in-that"],
+  "examples": ["12.1/example-14"],
+  "input": "",
+  "jsOptions": "{partials: {b: NaN, a: NaN}}",
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "a", "path": "a"}}}
+}

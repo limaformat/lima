@@ -1,0 +1,12 @@
+{
+  "id": "core-keys-single-quoted-key-ends-in-backslash-block-contexts",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-1/start-immediately-after-the"],
+  "from": [
+    "core.keys.single-quoted-key-ends-in-backslash-block-contexts.strict",
+    "core.keys.single-quoted-key-ends-in-backslash-block-contexts"
+  ],
+  "api": "parseCore",
+  "input": "m:\n  'a\\': # c\n    y: 1\ns:\n  - 'a\\': x # c\n    'b\\': # c\n      y: 1\n",
+  "expect": {"both": {"result": {"m": {"a\\": {"y": 1}}, "s": [{"a\\": "x", "b\\": {"y": 1}}]}}}
+}

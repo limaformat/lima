@@ -1,0 +1,9 @@
+{
+  "id": "core-errata-trim-nbsp-before-comment-line",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region"],
+  "from": ["core.errata.trim-nbsp-before-comment-line.strict", "core.errata.trim-nbsp-before-comment-line"],
+  "api": "parseCore",
+  "input": "draft: false \n# note\n",
+  "expect": {"both": {"result": {"draft": false}}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "core-lines-scalar-ends-at-key-column-1",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-1/starting-on-the-line"],
+  "from": ["core.lines.scalar-ends-at-key-column-1"],
+  "api": "parseCore",
+  "input": "k: |\n  one\n# c\nb: 2\n",
+  "expect": {"both": {"result": {"k": "one", "b": 2}}}
+}

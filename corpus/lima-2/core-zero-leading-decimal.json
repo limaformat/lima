@@ -1,0 +1,17 @@
+{
+  "id": "core-zero-leading-decimal",
+  "specVersion": "2.0",
+  "rules": ["6/step-3/for-number-without-fraction"],
+  "from": ["core.scalars.zero-leading-decimal"],
+  "api": "parseCore",
+  "input": "a: .0\nb: -.0\nc: .0e5\n",
+  "expect": {
+    "both": {
+      "result": {
+        "a": {"$type": "float", "value": 0},
+        "b": {"$type": "float", "value": 0},
+        "c": {"$type": "float", "value": 0}
+      }
+    }
+  }
+}

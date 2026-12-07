@@ -1,0 +1,9 @@
+{
+  "id": "references-priority-partial-validation-before-document-parsing",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-3/accept-null-booleans-finite"],
+  "from": ["references-2.priority.partial-validation-before-document-parsing"],
+  "input": "value: a perfectly ordinary document",
+  "options": {"partials": {"bad": {"$type": "host-number", "value": "nan"}}},
+  "expect": {"both": {"error": {"partial": "bad", "path": "bad", "code": "INVALID_PARTIAL"}}}
+}

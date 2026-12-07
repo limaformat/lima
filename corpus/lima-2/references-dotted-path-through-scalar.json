@@ -1,0 +1,13 @@
+{
+  "id": "references-dotted-path-through-scalar",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-1/select-the-first-component"],
+  "from": ["references-2.dotted-path.unresolved-intermediate.strict"],
+  "input": "site:\n  other: hello\nc: ${site.other.claim}\n",
+  "expect": {
+    "strict": {
+      "error": {"line": 3, "token": "${site.other.claim}", "code": "UNRESOLVED_REFERENCE", "column": 4}
+    },
+    "nonStrict": {"result": {"site": {"other": "hello"}, "c": "${site.other.claim}"}}
+  }
+}

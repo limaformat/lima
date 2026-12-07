@@ -1,0 +1,11 @@
+{
+  "id": "references-error-ordering-flow-sequence-token-offset",
+  "specVersion": "2.0",
+  "rules": ["9.4/step-5/put-these-errors-and"],
+  "from": ["references-2.error-ordering.flow-sequence-token-offset"],
+  "input": "items: [prefix ${missA}, ${missB}]\n",
+  "expect": {
+    "strict": {"error": {"line": 1, "token": "${missA}", "code": "UNRESOLVED_REFERENCE", "column": 16}},
+    "nonStrict": {"result": {"items": ["prefix ${missA}", "${missB}"]}}
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "id": "references-partial-slash",
+  "specVersion": "2.0",
+  "rules": ["8/partial-name"],
+  "from": ["references-2.partials.slash-key.literal"],
+  "input": "author: $(persons/alice)\n",
+  "options": {"partials": {"persons/alice": {"name": "Alice"}}},
+  "expect": {"both": {"result": {"author": {"name": "Alice"}}}}
+}

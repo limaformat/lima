@@ -1,0 +1,15 @@
+{
+  "id": "example-balanced-opener-in-key",
+  "specVersion": "2.0",
+  "rules": [
+    "4.2/step-5/for-each-nonempty-sequence",
+    "10/core-27/invalid-flow-mapping-key",
+    "4.2/step-2/outside-quote-regions-push"
+  ],
+  "examples": ["4.2/example-16"],
+  "input": "x: {[a]: 1, b: 2}",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
+    "nonStrict": {"result": {"x": {"b": 2}}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}]}
+  }
+}

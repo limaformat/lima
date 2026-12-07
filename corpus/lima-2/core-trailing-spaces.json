@@ -1,0 +1,9 @@
+{
+  "id": "core-trailing-spaces",
+  "specVersion": "2.0",
+  "rules": ["2/step-3/validate-the-original-text"],
+  "from": ["core.normalization.trailing-spaces.stripped"],
+  "api": "parseCore",
+  "input": "title: Hello   \n",
+  "expect": {"both": {"result": {"title": "Hello"}}}
+}

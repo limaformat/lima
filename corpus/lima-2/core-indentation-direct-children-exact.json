@@ -1,0 +1,9 @@
+{
+  "id": "core-indentation-direct-children-exact",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-4/in-any-other-block"],
+  "from": ["core.indentation.direct-children-exact"],
+  "api": "parseCore",
+  "input": "a:\n   x: 1\n   y: 2\n",
+  "expect": {"both": {"result": {"a": {"x": 1, "y": 2}}}}
+}

@@ -1,0 +1,8 @@
+{
+  "id": "example-tab-at-header-offset",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-1/starting-on-the-line"],
+  "examples": ["5.3/example-6", "12/example-15"],
+  "input": "d: |\n  first\n\tsecond",
+  "expect": {"both": {"result": {"d": "  first\n\tsecond"}}}
+}

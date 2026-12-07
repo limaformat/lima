@@ -1,0 +1,9 @@
+{
+  "id": "references-value-model-invalid-date-rejected",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-3/accept-null-booleans-finite"],
+  "from": ["references-2.value-model.invalid-date-rejected"],
+  "input": "a: $(d)",
+  "options": {"partials": {"d": {"$type": "host-date", "value": "invalid"}}},
+  "expect": {"both": {"error": {"partial": "d", "path": "d", "code": "INVALID_PARTIAL"}}}
+}

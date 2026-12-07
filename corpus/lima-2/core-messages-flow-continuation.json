@@ -1,0 +1,12 @@
+{
+  "id": "core-messages-flow-continuation",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-3/a-closer-must-match", "10.1/source-7/unclosed-inline-collection"],
+  "from": ["core.messages.flow-continuation.strict"],
+  "api": "parseCore",
+  "input": "k: [a,\n  b]\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
+    "nonStrict": {"result": {"k": "[a,"}}
+  }
+}

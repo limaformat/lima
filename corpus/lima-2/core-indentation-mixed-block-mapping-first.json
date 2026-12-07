@@ -1,0 +1,15 @@
+{
+  "id": "core-indentation-mixed-block-mapping-first",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": [
+    "core.indentation.mixed-block.mapping-first.strict",
+    "core.indentation.mixed-block.mapping-first"
+  ],
+  "api": "parseCore",
+  "input": "root:\n  a: v\n  - item\n  b: w\n",
+  "expect": {
+    "strict": {"error": {"line": 3, "code": "INVALID_INDENTATION"}},
+    "nonStrict": {"result": {"root": {"a": "v", "b": "w"}}}
+  }
+}

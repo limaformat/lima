@@ -1,0 +1,8 @@
+{
+  "id": "partial-ancestor-cycle",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-4/for-a-container-reject"],
+  "input": "",
+  "jsOptions": "partial-cycle",
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p.self"}}}
+}

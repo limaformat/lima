@@ -1,0 +1,11 @@
+{
+  "id": "references-unresolved",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-1/select-the-first-component"],
+  "from": ["references-2.unresolved.document.strict"],
+  "input": "value: ${missing}\n",
+  "expect": {
+    "strict": {"error": {"line": 1, "token": "${missing}", "code": "UNRESOLVED_REFERENCE", "column": 8}},
+    "nonStrict": {"result": {"value": "${missing}"}}
+  }
+}

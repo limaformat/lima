@@ -1,0 +1,10 @@
+{
+  "id": "core-comments-escaped-hash",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region"],
+  "from": ["core.comments.escaped-hash.strict", "core.comments.escaped-hash"],
+  "rewritten": true,
+  "api": "parseCore",
+  "input": "k: \\#x\nj: \\\\#x\n",
+  "expect": {"both": {"result": {"k": "\\#x", "j": "\\\\#x"}}}
+}

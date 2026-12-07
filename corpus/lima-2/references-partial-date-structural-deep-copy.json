@@ -1,0 +1,16 @@
+{
+  "id": "references-partial-date-structural-deep-copy",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-4/a-successful-pure-reference"],
+  "from": ["references-2.partial.date-structural-deep-copy"],
+  "input": "a: $(p)\nb: $(p)\n",
+  "options": {"partials": {"p": {"d": {"$type": "instant", "value": "2024-01-01T00:00:00Z"}}}},
+  "expect": {
+    "both": {
+      "result": {
+        "a": {"d": {"$type": "instant", "value": "2024-01-01T00:00:00Z"}},
+        "b": {"d": {"$type": "instant", "value": "2024-01-01T00:00:00Z"}}
+      }
+    }
+  }
+}

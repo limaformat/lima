@@ -1,0 +1,18 @@
+{
+  "id": "example-fractional-seconds",
+  "specVersion": "2.0",
+  "rules": [
+    "6/step-5/for-a-value-matching",
+    "6/timestamp-shape",
+    "6/day-time-sep",
+    "6/clock-shape",
+    "6/short-field",
+    "10.1/source-13/date-time-spelling-rejected"
+  ],
+  "examples": ["12/example-23"],
+  "input": "d: 2024-03-01T09:00:00.5Z",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_DATE", "line": 1}},
+    "nonStrict": {"result": {"d": "2024-03-01T09:00:00.5Z"}, "warnings": [{"code": "INVALID_DATE", "line": 1}]}
+  }
+}

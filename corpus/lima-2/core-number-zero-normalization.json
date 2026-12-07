@@ -1,0 +1,9 @@
+{
+  "id": "core-number-zero-normalization",
+  "specVersion": "2.0",
+  "rules": ["6/step-3/for-number-without-fraction"],
+  "from": ["core.numbers.zero-normalization"],
+  "api": "parseCore",
+  "input": "a: -0\nb: -0.0\n",
+  "expect": {"both": {"result": {"a": 0, "b": {"$type": "float", "value": 0}}}}
+}

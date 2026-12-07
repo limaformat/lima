@@ -124,6 +124,7 @@ if "$js"; then
         npm --ignore-scripts test
         npm --ignore-scripts run test:node
         bun src/run.ts
+        bun src/lima-2.ts
     )
     (
         cd compat

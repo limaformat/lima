@@ -1,0 +1,12 @@
+{
+  "id": "core-block-sequence-nested-sequence",
+  "specVersion": "2.0",
+  "rules": ["5.2/step-2/if-the-first-character"],
+  "from": ["core.block-sequence.nested-sequence.non-strict", "core.block-sequence.nested-sequence.strict"],
+  "api": "parseCore",
+  "input": "a:\n  - - 1\n    - 2\n  - 3\n",
+  "expect": {
+    "strict": {"error": {"line": 2, "code": "INVALID_INDENTATION"}},
+    "nonStrict": {"result": {"a": [null, 3]}}
+  }
+}

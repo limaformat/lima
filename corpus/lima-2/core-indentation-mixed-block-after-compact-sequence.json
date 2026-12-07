@@ -1,0 +1,15 @@
+{
+  "id": "core-indentation-mixed-block-after-compact-sequence",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": [
+    "core.indentation.mixed-block.after-compact-sequence.strict",
+    "core.indentation.mixed-block.after-compact-sequence"
+  ],
+  "api": "parseCore",
+  "input": "m:\n  tags:\n  - a\n  b: 1\n  - c\n",
+  "expect": {
+    "strict": {"error": {"line": 5, "code": "INVALID_INDENTATION"}},
+    "nonStrict": {"result": {"m": {"tags": ["a"], "b": 1}}}
+  }
+}

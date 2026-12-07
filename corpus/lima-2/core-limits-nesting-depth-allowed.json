@@ -1,0 +1,25 @@
+{
+  "id": "core-limits-nesting-depth-allowed",
+  "specVersion": "2.0",
+  "rules": ["2/step-5/read-core-structure-5", "7/quantity-5/container-depth"],
+  "from": ["core.limits.nesting-depth.allowed"],
+  "api": "parseCore",
+  "generator": {"name": "nested-mappings", "parameters": {"depth": 16}},
+  "expect": {
+    "both": {
+      "result": {
+        "k": {
+          "k": {
+            "k": {
+              "k": {
+                "k": {
+                  "k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": "v"}}}}}}}}}}}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

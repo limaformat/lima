@@ -1,0 +1,10 @@
+{
+  "id": "core-messages-doubled-quote",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-1/start-immediately-after-the"],
+  "from": ["core.messages.doubled-quote.strict"],
+  "rewritten": true,
+  "api": "parseCore",
+  "input": "k: 'It''s'\n",
+  "expect": {"both": {"result": {"k": "It's"}}}
+}

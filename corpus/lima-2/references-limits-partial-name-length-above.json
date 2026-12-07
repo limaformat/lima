@@ -1,0 +1,20 @@
+{
+  "id": "references-limits-partial-name-length-above",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-1/after-2-has-checked"],
+  "from": ["references-2.limits.partial-name-length.above"],
+  "input": "a: 1",
+  "options": {
+    "partials": {
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": "v"
+    }
+  },
+  "expect": {
+    "both": {
+      "error": {
+        "partial": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "code": "INVALID_PARTIAL"
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "core-block-scalar-unicode-whitespace-content",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-2/represent-each-collected-empty"],
+  "from": [
+    "core.block-scalar.unicode-whitespace-content.strict",
+    "core.block-scalar.unicode-whitespace-content"
+  ],
+  "api": "parseCore",
+  "input": "a: |\n   text\n",
+  "expect": {"both": {"result": {"a": " text"}}}
+}

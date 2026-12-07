@@ -1,0 +1,9 @@
+{
+  "id": "references-partial-name-dot-invalid",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-1/after-2-has-checked"],
+  "from": ["references-2.partials.name.dot-invalid"],
+  "input": "value: ok\n",
+  "options": {"partials": {"author.profile": "Ada"}},
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "author.profile"}}}
+}

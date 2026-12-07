@@ -1,0 +1,33 @@
+{
+  "id": "core-number-grammar-forms",
+  "specVersion": "2.0",
+  "rules": [
+    "6/step-3/for-number-without-fraction",
+    "6/number",
+    "6/whole",
+    "6/fraction",
+    "6/exponent",
+    "3/digit",
+    "3/nonzero"
+  ],
+  "from": ["core.numbers.grammar-forms"],
+  "api": "parseCore",
+  "input": "a: 42\nb: -1\nc: 0\nd: 3.14\ne: -0.5\nf: .5\ng: -.5\nh: 1e3\ni: 1E+3\nj: .5e2\nk: 1.5e-2\n",
+  "expect": {
+    "both": {
+      "result": {
+        "a": 42,
+        "b": -1,
+        "c": 0,
+        "d": {"$type": "float", "value": 3.14},
+        "e": {"$type": "float", "value": -0.5},
+        "f": {"$type": "float", "value": 0.5},
+        "g": {"$type": "float", "value": -0.5},
+        "h": {"$type": "float", "value": 1000},
+        "i": {"$type": "float", "value": 1000},
+        "j": {"$type": "float", "value": 50},
+        "k": {"$type": "float", "value": 0.015}
+      }
+    }
+  }
+}

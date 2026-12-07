@@ -1,0 +1,8 @@
+{
+  "id": "example-trailing-tab-only-line",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-4/remove-trailing-zero-length"],
+  "examples": ["5.3/example-7"],
+  "input": "d: |\n  first\n\t",
+  "expect": {"both": {"result": {"d": "first"}}}
+}

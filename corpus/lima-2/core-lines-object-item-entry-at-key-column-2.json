@@ -1,0 +1,9 @@
+{
+  "id": "core-lines-object-item-entry-at-key-column-2",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-3/in-an-object-item"],
+  "from": ["core.lines.object-item-entry-at-key-column-2"],
+  "api": "parseCore",
+  "input": "s:\n  - meta:\n    a: 1\n",
+  "expect": {"both": {"result": {"s": [{"meta": null, "a": 1}]}}}
+}

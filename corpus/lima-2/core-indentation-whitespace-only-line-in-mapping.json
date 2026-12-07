@@ -1,0 +1,12 @@
+{
+  "id": "core-indentation-whitespace-only-line-in-mapping",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-1/an-open-block-scalar"],
+  "from": [
+    "core.indentation.whitespace-only-line-in-mapping.strict",
+    "core.indentation.whitespace-only-line-in-mapping"
+  ],
+  "api": "parseCore",
+  "input": "a:\n  b: 1\n   \n  c: 2\n",
+  "expect": {"both": {"result": {"a": {"b": 1, "c": 2}}}}
+}

@@ -1,0 +1,13 @@
+{
+  "id": "references-limits-partial-name-length-allowed",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-1/after-2-has-checked"],
+  "from": ["references-2.limits.partial-name-length.allowed"],
+  "input": "a: $(xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)",
+  "options": {
+    "partials": {
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": "ok"
+    }
+  },
+  "expect": {"both": {"result": {"a": "ok"}}}
+}

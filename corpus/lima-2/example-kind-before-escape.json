@@ -1,0 +1,11 @@
+{
+  "id": "example-kind-before-escape",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry", "2/step-5/read-core-structure-5", "10/core-11/entry-item-of-wrong"],
+  "examples": ["5.1/example-3"],
+  "input": "p:\n  - x\n  \"\\q\": 1",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": 3}},
+    "nonStrict": {"result": {"p": ["x"]}}
+  }
+}

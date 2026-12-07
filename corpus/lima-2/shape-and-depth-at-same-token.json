@@ -1,0 +1,22 @@
+{
+  "id": "shape-and-depth-at-same-token",
+  "specVersion": "2.0",
+  "rules": [
+    "9.4/step-3/examine-the-logical-result",
+    "9.4/step-4/check-final-depth-and",
+    "9.4/step-5/put-these-errors-and"
+  ],
+  "input": "s:\n- $(p)",
+  "options": {
+    "partials": {
+      "p": [
+        {
+          "k": {
+            "k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {}}}}}}}}}}}}}
+          }
+        }
+      ]
+    }
+  },
+  "expect": {"both": {"error": {"code": "INVALID_REFERENCE_SHAPE", "line": 2, "column": 3, "token": "$(p)"}}}
+}

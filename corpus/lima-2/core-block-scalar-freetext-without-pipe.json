@@ -1,0 +1,15 @@
+{
+  "id": "core-block-scalar-freetext-without-pipe",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": [
+    "core.block-scalar.freetext-without-pipe.non-strict",
+    "core.block-scalar.freetext-without-pipe.strict"
+  ],
+  "api": "parseCore",
+  "input": "value:\n  freetext\n",
+  "expect": {
+    "strict": {"error": {"line": 2, "code": "INVALID_INDENTATION"}},
+    "nonStrict": {"result": {"value": null}}
+  }
+}

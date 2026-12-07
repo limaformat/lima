@@ -1,0 +1,9 @@
+{
+  "id": "core-flow-sequence-empty-and-flat",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-4/for-a-matched-frame"],
+  "from": ["core.flow-sequence.empty-and-flat"],
+  "api": "parseCore",
+  "input": "a: []\nb: [x, y, z]\n",
+  "expect": {"both": {"result": {"a": [], "b": ["x", "y", "z"]}}}
+}

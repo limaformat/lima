@@ -1,0 +1,12 @@
+{
+  "id": "core-yaml-anchor-alias-tag-unsupported",
+  "specVersion": "2.0",
+  "rules": ["6/step-1/if-the-first-character"],
+  "from": ["core.appendix-a.yaml-anchor-alias-tag-unsupported"],
+  "api": "parseCore",
+  "input": "a: &anchor Alice\nb: *anchor\nc: !!str 42\nd: !!int \"42\"\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"a": "&anchor Alice", "b": "*anchor", "c": "!!str 42", "d": "!!int \"42\""}}
+  }
+}

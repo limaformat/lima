@@ -1,0 +1,12 @@
+{
+  "id": "core-unicode-version-boundary",
+  "specVersion": "2.0",
+  "rules": ["3/step-2/take-the-source-before"],
+  "from": ["core.keys.unicode-version-boundary"],
+  "api": "parseCore",
+  "input": "𠀀: supplementary\n࢏: unicode17\n՘: unicode18\n𞀇: unassigned\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 4}},
+    "nonStrict": {"result": {"𠀀": "supplementary", "࢏": "unicode17", "՘": "unicode18"}}
+  }
+}

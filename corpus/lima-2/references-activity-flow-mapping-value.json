@@ -1,0 +1,8 @@
+{
+  "id": "references-activity-flow-mapping-value",
+  "specVersion": "2.0",
+  "rules": ["9.1/step-1/during-syntactic-reading-associate"],
+  "from": ["references-2.activity.flow-mapping-value"],
+  "input": "a: hello\nmap: {x: ${a}}\n",
+  "expect": {"both": {"result": {"a": "hello", "map": {"x": "hello"}}}}
+}

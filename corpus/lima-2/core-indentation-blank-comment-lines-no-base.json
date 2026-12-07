@@ -1,0 +1,9 @@
+{
+  "id": "core-indentation-blank-comment-lines-no-base",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-1/an-open-block-scalar"],
+  "from": ["core.indentation.blank-comment-lines-no-base"],
+  "api": "parseCore",
+  "input": "a:\n\n  # comment\n  x: 1\n  y: 2\n",
+  "expect": {"both": {"result": {"a": {"x": 1, "y": 2}}}}
+}

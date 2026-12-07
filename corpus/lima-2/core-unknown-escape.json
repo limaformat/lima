@@ -1,0 +1,12 @@
+{
+  "id": "core-unknown-escape",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-3/after-x-u-or"],
+  "from": ["core.strings.unknown-escape.non-strict", "core.strings.unknown-escape.strict"],
+  "api": "parseCore",
+  "input": "value: \"hello\\qworld\"\n",
+  "expect": {
+    "strict": {"error": {"line": 1, "code": "INVALID_ESCAPE"}},
+    "nonStrict": {"result": {"value": "hello\\qworld"}}
+  }
+}

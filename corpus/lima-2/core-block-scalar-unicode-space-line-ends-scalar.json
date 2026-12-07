@@ -1,0 +1,12 @@
+{
+  "id": "core-block-scalar-unicode-space-line-ends-scalar",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-1/starting-on-the-line"],
+  "from": ["core.block-scalar.unicode-space-line-ends-scalar"],
+  "api": "parseCore",
+  "input": "x: |\n  a\n \n  b\ny: z\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": 4}},
+    "nonStrict": {"result": {"x": "a", "y": "z"}}
+  }
+}

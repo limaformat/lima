@@ -1,0 +1,9 @@
+{
+  "id": "core-lines-block-other-kind-at-base-4",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": ["core.lines.block-other-kind-at-base-4-strict", "core.lines.block-other-kind-at-base-4"],
+  "api": "parseCore",
+  "input": "- x\na: 1\n",
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}}, "nonStrict": {"result": {"a": 1}}}
+}

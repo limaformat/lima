@@ -1,0 +1,16 @@
+{
+  "id": "core-keys-single-quoted-key-no-escape-item",
+  "specVersion": "2.0",
+  "rules": ["5.2/step-3/otherwise-look-for-a"],
+  "from": [
+    "core.keys.single-quoted-key-no-escape-item.strict",
+    "core.keys.single-quoted-key-no-escape-item"
+  ],
+  "rewritten": true,
+  "api": "parseCore",
+  "input": "k:\n  - 'a\\'b': x # c\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 2}},
+    "nonStrict": {"result": {"k": ["'a\\'b': x"]}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 2}]}
+  }
+}

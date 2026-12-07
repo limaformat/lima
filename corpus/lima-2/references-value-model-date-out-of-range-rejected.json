@@ -1,0 +1,9 @@
+{
+  "id": "references-value-model-date-out-of-range-rejected",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-3/accept-null-booleans-finite"],
+  "from": ["references-2.value-model.date-out-of-range-rejected"],
+  "input": "a: $(d)",
+  "options": {"partials": {"d": {"$type": "host-date", "value": "year-overflow"}}},
+  "expect": {"both": {"error": {"partial": "d", "path": "d", "code": "INVALID_PARTIAL"}}}
+}

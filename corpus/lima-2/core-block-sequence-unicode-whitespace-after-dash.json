@@ -1,0 +1,12 @@
+{
+  "id": "core-block-sequence-unicode-whitespace-after-dash",
+  "specVersion": "2.0",
+  "rules": ["5.2/step-1/after-the-dash-pass"],
+  "from": [
+    "core.block-sequence.unicode-whitespace-after-dash.strict",
+    "core.block-sequence.unicode-whitespace-after-dash"
+  ],
+  "api": "parseCore",
+  "input": "l:\n  - a\n",
+  "expect": {"both": {"result": {"l": ["a"]}}}
+}

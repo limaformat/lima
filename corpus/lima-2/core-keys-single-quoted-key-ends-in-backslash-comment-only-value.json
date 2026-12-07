@@ -1,0 +1,12 @@
+{
+  "id": "core-keys-single-quoted-key-ends-in-backslash-comment-only-value",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-1/start-immediately-after-the"],
+  "from": [
+    "core.keys.single-quoted-key-ends-in-backslash-comment-only-value.strict",
+    "core.keys.single-quoted-key-ends-in-backslash-comment-only-value"
+  ],
+  "api": "parseCore",
+  "input": "k:\n  - 'a\\': # c\n      x: 1\n",
+  "expect": {"both": {"result": {"k": [{"a\\": {"x": 1}}]}}}
+}

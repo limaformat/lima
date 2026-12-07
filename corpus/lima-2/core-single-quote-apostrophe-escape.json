@@ -1,0 +1,13 @@
+{
+  "id": "core-single-quote-apostrophe-escape",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-1/start-immediately-after-the"],
+  "from": ["core.strings.single-quote.apostrophe-escape"],
+  "rewritten": true,
+  "api": "parseCore",
+  "input": "v: 'it\\'s'",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_QUOTE", "line": 1}},
+    "nonStrict": {"result": {"v": "'it\\'s'"}}
+  }
+}

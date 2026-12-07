@@ -1,0 +1,8 @@
+{
+  "id": "partial-shared-literal-members",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-5/copy-every-accepted-value"],
+  "input": "x: 4\ncopy: $(p)",
+  "jsOptions": "shared-partial",
+  "expect": {"both": {"result": {"x": 4, "copy": [{"text": "${x}"}, {"text": "${x}"}]}}}
+}

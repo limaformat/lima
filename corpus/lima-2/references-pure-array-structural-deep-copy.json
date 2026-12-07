@@ -1,0 +1,8 @@
+{
+  "id": "references-pure-array-structural-deep-copy",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-4/a-successful-pure-reference"],
+  "from": ["references-2.pure.array-structural-deep-copy"],
+  "input": "tags: [a, b]\ncopy: ${tags}\n",
+  "expect": {"both": {"result": {"tags": ["a", "b"], "copy": ["a", "b"]}}}
+}

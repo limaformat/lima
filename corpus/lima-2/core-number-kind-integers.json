@@ -1,0 +1,16 @@
+{
+  "id": "core-number-kind-integers",
+  "specVersion": "2.0",
+  "rules": ["6/step-3/for-number-without-fraction"],
+  "from": ["core.number-kind.integers"],
+  "api": "parseCore",
+  "input": "plain: 42\nsafe_max: 9007199254740991",
+  "expect": {
+    "both": {
+      "result": {
+        "plain": {"$type": "int", "value": 42},
+        "safe_max": {"$type": "int", "value": 9007199254740991}
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "id": "example-core-balances-token-braces",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-2/outside-quote-regions-push"],
+  "examples": ["4.2/example-2"],
+  "api": "parseCore",
+  "input": "x: {n: ${n}}",
+  "expect": {"both": {"result": {"x": {"n": "${n}"}}}}
+}

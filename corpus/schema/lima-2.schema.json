@@ -1,0 +1,535 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lima.dev/schema/lima-2.schema.json",
+  "title": "Lima 2.0 conformance case",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "examples": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "from": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "rewritten": {
+      "const": true
+    },
+    "api": {
+      "enum": [
+        "parse",
+        "parseCore",
+        "parseReferences"
+      ]
+    },
+    "input": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "inputFile": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*\\.(lima|bin)$"
+    },
+    "generator": {
+      "$ref": "#/$defs/generator"
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "$ref": "conformance-case.schema.json#/$defs/corpusValue"
+        },
+        "partials": {
+          "$ref": "conformance-case.schema.json#/$defs/corpusValue"
+        },
+        "strict": {
+          "$ref": "conformance-case.schema.json#/$defs/corpusValue"
+        },
+        "onWarning": {
+          "$ref": "conformance-case.schema.json#/$defs/corpusValue"
+        }
+      }
+    },
+    "jsOptions": {
+      "type": "string"
+    },
+    "inheritedMode": {
+      "const": "core"
+    },
+    "expect": {
+      "$ref": "#/$defs/expect"
+    },
+    "specVersion": {
+      "const": "2.0"
+    }
+  },
+  "required": [
+    "id",
+    "specVersion",
+    "rules",
+    "expect"
+  ],
+  "oneOf": [
+    {
+      "required": [
+        "input"
+      ]
+    },
+    {
+      "required": [
+        "inputFile"
+      ]
+    },
+    {
+      "required": [
+        "generator"
+      ]
+    }
+  ],
+  "not": {
+    "required": [
+      "options",
+      "jsOptions"
+    ]
+  },
+  "$defs": {
+    "expect": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "asCalled": {
+              "$ref": "#/$defs/outcome"
+            }
+          },
+          "required": [
+            "asCalled"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "both": {
+              "$ref": "#/$defs/outcome"
+            }
+          },
+          "required": [
+            "both"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "strict": {
+              "$ref": "#/$defs/outcome"
+            },
+            "nonStrict": {
+              "$ref": "#/$defs/outcome"
+            },
+            "asCalled": {
+              "$ref": "#/$defs/outcome"
+            }
+          },
+          "required": [
+            "strict",
+            "nonStrict"
+          ]
+        }
+      ]
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "result": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        "callError": {
+          "const": true
+        },
+        "error": {
+          "$ref": "#/$defs/diagnostic"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/warning"
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "result"
+          ]
+        },
+        {
+          "required": [
+            "error"
+          ]
+        },
+        {
+          "required": [
+            "callError"
+          ]
+        }
+      ]
+    },
+    "diagnostic": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "enum": [
+                "INVALID_DOCUMENT",
+                "RESOURCE_LIMIT",
+                "INVALID_INDENTATION",
+                "UNRECOGNIZED_LINE",
+                "INVALID_QUOTE",
+                "INVALID_ESCAPE",
+                "INVALID_FLOW_SYNTAX",
+                "UNSUPPORTED_YAML",
+                "INVALID_NUMBER",
+                "INVALID_DATE"
+              ]
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "code",
+            "line"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "enum": [
+                "DUPLICATE_KEY"
+              ]
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "line",
+            "key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "enum": [
+                "UNRESOLVED_REFERENCE",
+                "INVALID_INTERPOLATION",
+                "INVALID_REFERENCE_SHAPE",
+                "RESOURCE_LIMIT"
+              ]
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "column": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "token": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "line",
+            "column",
+            "token"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "enum": [
+                "INVALID_PARTIAL"
+              ]
+            }
+          },
+          "required": [
+            "code"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "enum": [
+                "INVALID_PARTIAL"
+              ]
+            },
+            "partial": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "partial"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "enum": [
+                "INVALID_PARTIAL"
+              ]
+            },
+            "partial": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "partial",
+            "path"
+          ]
+        }
+      ]
+    },
+    "warning": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "enum": [
+                "DUPLICATE_KEY"
+              ]
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "line",
+            "key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "enum": [
+                "INVALID_INDENTATION",
+                "UNRECOGNIZED_LINE",
+                "UNSUPPORTED_YAML",
+                "INVALID_FLOW_SYNTAX",
+                "INVALID_DATE"
+              ]
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "code",
+            "line"
+          ]
+        }
+      ]
+    },
+    "value": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "$type": {
+              "const": "instant"
+            },
+            "value": {
+              "type": "string",
+              "pattern": "^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+            }
+          },
+          "required": [
+            "$type",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "$type": {
+              "const": "float"
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "$type",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "$type": {
+              "const": "int"
+            },
+            "value": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "$type",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "$type": {
+              "const": "mapping"
+            },
+            "value": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/value"
+              }
+            }
+          },
+          "required": [
+            "$type",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "not": {
+              "const": "$type"
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          }
+        }
+      ]
+    },
+    "generator": {
+      "$ref": "conformance-case.schema.json#/$defs/generator",
+      "properties": {
+        "parameters": {
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 131072
+              },
+              {
+                "type": "string",
+                "maxLength": 256
+              }
+            ]
+          },
+          "properties": {
+            "depth": {
+              "type": "integer",
+              "maximum": 256
+            }
+          }
+        }
+      }
+    }
+  }
+}

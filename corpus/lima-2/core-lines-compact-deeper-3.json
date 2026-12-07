@@ -1,0 +1,12 @@
+{
+  "id": "core-lines-compact-deeper-3",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-3/in-an-object-item"],
+  "from": ["core.lines.compact-deeper-3-strict", "core.lines.compact-deeper-3"],
+  "api": "parseCore",
+  "input": "k:\n- name: A\n    role: x\n  age: 3\nb: 2\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": 3}},
+    "nonStrict": {"result": {"k": [{"name": "A", "age": 3}], "b": 2}}
+  }
+}

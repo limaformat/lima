@@ -1,0 +1,9 @@
+{
+  "id": "references-partial-mapping-path",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-1/select-the-first-component"],
+  "from": ["references-2.partials.mapping-path.traversal"],
+  "input": "name: $(author.profile.name)\n",
+  "options": {"partials": {"author": {"profile": {"name": "Ada"}}}},
+  "expect": {"both": {"result": {"name": "Ada"}}}
+}

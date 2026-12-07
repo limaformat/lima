@@ -1,0 +1,14 @@
+{
+  "id": "references-interpolation-unresolved",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-3/for-interpolation-check-the"],
+  "from": [
+    "references-2.interpolation.unresolved.non-strict",
+    "references-2.interpolation.unresolved.strict"
+  ],
+  "input": "b: Hello ${missing}!\n",
+  "expect": {
+    "strict": {"error": {"line": 1, "token": "${missing}", "code": "UNRESOLVED_REFERENCE", "column": 10}},
+    "nonStrict": {"result": {"b": "Hello ${missing}!"}}
+  }
+}

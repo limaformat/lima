@@ -1,0 +1,11 @@
+{
+  "id": "example-hard-and-unresolved-dependencies",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-5/an-invalid-interpolation-or"],
+  "examples": ["9.2/example-5", "12/example-42"],
+  "input": "a: ${b}\nb:\n  x: ${missing}\n  y: see ${m}\nm:\n  k: 1\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 3, "column": 6, "token": "${missing}"}},
+    "nonStrict": {"error": {"code": "INVALID_INTERPOLATION", "line": 4, "column": 10, "token": "${m}"}}
+  }
+}

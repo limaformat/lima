@@ -1,0 +1,12 @@
+{
+  "id": "core-indentation-before-first-key",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-4/in-any-other-block"],
+  "from": ["core.indentation.before-first-key.non-strict", "core.indentation.before-first-key.strict"],
+  "api": "parseCore",
+  "input": "  stray\ntitle: A\n",
+  "expect": {
+    "strict": {"error": {"line": 1, "code": "INVALID_INDENTATION"}},
+    "nonStrict": {"result": {"title": "A"}}
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "core-indentation-unicode-whitespace-object-item",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-3/in-an-object-item"],
+  "from": [
+    "core.indentation.unicode-whitespace.object-item.strict",
+    "core.indentation.unicode-whitespace.object-item"
+  ],
+  "api": "parseCore",
+  "input": "l:\n  - a: 1\n    　b: 2\n    c: 3\n",
+  "expect": {
+    "strict": {"error": {"line": 3, "code": "UNRECOGNIZED_LINE"}},
+    "nonStrict": {"result": {"l": [{"a": 1, "c": 3}]}}
+  }
+}

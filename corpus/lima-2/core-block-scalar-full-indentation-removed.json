@@ -1,0 +1,9 @@
+{
+  "id": "core-block-scalar-full-indentation-removed",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-2/represent-each-collected-empty"],
+  "from": ["core.block-scalar.full-indentation-removed"],
+  "api": "parseCore",
+  "input": "a: |\n        deep one\n        deep two\n",
+  "expect": {"both": {"result": {"a": "deep one\ndeep two"}}}
+}

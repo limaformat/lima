@@ -1,0 +1,15 @@
+{
+  "id": "core-yaml-node-properties-tag-in-flow-sequence",
+  "specVersion": "2.0",
+  "rules": ["6/step-1/if-the-first-character", "10.1/source-10/bare-or-another-yaml"],
+  "from": [
+    "core.yaml-node-properties.tag-in-flow-sequence.strict",
+    "core.yaml-node-properties.tag-in-flow-sequence"
+  ],
+  "api": "parseCore",
+  "input": "k: [!x]\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"k": ["!x"]}}
+  }
+}

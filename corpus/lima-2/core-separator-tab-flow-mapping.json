@@ -1,0 +1,9 @@
+{
+  "id": "core-separator-tab-flow-mapping",
+  "specVersion": "2.0",
+  "rules": ["3/step-1/at-the-key-s"],
+  "from": ["core.separator.tab-flow-mapping.strict", "core.separator.tab-flow-mapping"],
+  "api": "parseCore",
+  "input": "k: {a:\t1}\n",
+  "expect": {"both": {"result": {"k": {"a": 1}}}}
+}

@@ -1,0 +1,10 @@
+{
+  "id": "example-array-element-insertion-site",
+  "specVersion": "2.0",
+  "rules": ["9.4/step-3/examine-the-logical-result", "10/references-6/array-directly-inserted-as"],
+  "examples": ["9.4/example-4"],
+  "input": "mid: ${array}\narray: [1]\nl:\n  - ${mid}",
+  "expect": {
+    "both": {"error": {"code": "INVALID_REFERENCE_SHAPE", "line": 4, "column": 5, "token": "${mid}"}}
+  }
+}

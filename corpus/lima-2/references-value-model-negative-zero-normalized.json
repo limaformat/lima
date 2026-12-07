@@ -1,0 +1,9 @@
+{
+  "id": "references-value-model-negative-zero-normalized",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-3/accept-null-booleans-finite"],
+  "from": ["references-2.value-model.negative-zero-normalized"],
+  "input": "a: $(n)",
+  "options": {"partials": {"n": {"$type": "host-number", "value": "-0"}}},
+  "expect": {"both": {"result": {"a": {"$type": "float", "value": 0}}}}
+}

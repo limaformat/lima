@@ -1,0 +1,13 @@
+{
+  "id": "core-limits-document-bytes-above",
+  "specVersion": "2.0",
+  "rules": [
+    "2/step-3/validate-the-original-text",
+    "7/quantity-1/original-document",
+    "10/core-2/original-document-byte-limit"
+  ],
+  "from": ["core.limits.document-bytes.above"],
+  "api": "parseCore",
+  "generator": {"name": "document-bytes", "parameters": {"length": 65537}},
+  "expect": {"both": {"error": {"line": 1, "code": "RESOURCE_LIMIT"}}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "core-lines-bare-key-first-item-deeper-1",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose"],
+  "from": ["core.lines.bare-key-first-item-deeper-1"],
+  "api": "parseCore",
+  "input": "k:\n  - x\n",
+  "expect": {"both": {"result": {"k": ["x"]}}}
+}

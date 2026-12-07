@@ -1,0 +1,8 @@
+{
+  "id": "references-core-1-3-token-before-hash",
+  "specVersion": "2.0",
+  "rules": ["9.1/step-1/during-syntactic-reading-associate"],
+  "from": ["references-2.core-1-3.token-before-hash.strict", "references-2.core-1-3.token-before-hash"],
+  "input": "a: 42\nb: ${a}#x\n",
+  "expect": {"both": {"result": {"a": 42, "b": "42#x"}}}
+}

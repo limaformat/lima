@@ -1,0 +1,12 @@
+{
+  "id": "references-api-parse-references-deprecated-alias-diagnostic",
+  "specVersion": "2.0",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "from": ["references-2.api.parse-references.deprecated-alias-diagnostic"],
+  "api": "parseReferences",
+  "input": "value: ${missing}\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 1, "token": "${missing}", "column": 8}},
+    "nonStrict": {"result": {"value": "${missing}"}}
+  }
+}

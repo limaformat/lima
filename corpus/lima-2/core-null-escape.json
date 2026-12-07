@@ -1,0 +1,12 @@
+{
+  "id": "core-null-escape",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-3/after-x-u-or", "10.1/source-12/0"],
+  "from": ["core.strings.null-escape.non-strict", "core.strings.null-escape.strict"],
+  "api": "parseCore",
+  "input": "a: \"x\\0y\"\n",
+  "expect": {
+    "strict": {"error": {"line": 1, "code": "INVALID_ESCAPE"}},
+    "nonStrict": {"result": {"a": "x\\0y"}}
+  }
+}

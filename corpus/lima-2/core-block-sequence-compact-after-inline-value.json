@@ -1,0 +1,15 @@
+{
+  "id": "core-block-sequence-compact-after-inline-value",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-4/in-any-other-block"],
+  "from": [
+    "core.block-sequence.compact.after-inline-value.strict",
+    "core.block-sequence.compact.after-inline-value"
+  ],
+  "api": "parseCore",
+  "input": "tags: x\n- a\n",
+  "expect": {
+    "strict": {"error": {"line": 2, "code": "UNRECOGNIZED_LINE"}},
+    "nonStrict": {"result": {"tags": "x"}}
+  }
+}

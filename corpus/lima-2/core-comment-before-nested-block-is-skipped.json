@@ -1,0 +1,9 @@
+{
+  "id": "core-comment-before-nested-block-is-skipped",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose"],
+  "from": ["core.document.comment-before-nested-block-is-skipped"],
+  "api": "parseCore",
+  "input": "key:\n# comment\n  nested: value\n",
+  "expect": {"both": {"result": {"key": {"nested": "value"}}}}
+}

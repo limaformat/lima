@@ -1,0 +1,7 @@
+{
+  "id": "leading-bom-before-key",
+  "specVersion": "2.0",
+  "rules": ["2/step-3/validate-the-original-text", "3/step-2/take-the-source-before"],
+  "input": "﻿a: 1\nb: 2",
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}}, "nonStrict": {"result": {"b": 2}}}
+}

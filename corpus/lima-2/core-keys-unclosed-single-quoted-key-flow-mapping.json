@@ -1,0 +1,15 @@
+{
+  "id": "core-keys-unclosed-single-quoted-key-flow-mapping",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-3/a-closer-must-match"],
+  "from": [
+    "core.keys.unclosed-single-quoted-key-flow-mapping.strict",
+    "core.keys.unclosed-single-quoted-key-flow-mapping"
+  ],
+  "api": "parseCore",
+  "input": "k: {'a: }\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
+    "nonStrict": {"result": {"k": "{'a: }"}}
+  }
+}

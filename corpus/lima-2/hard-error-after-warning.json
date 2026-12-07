@@ -1,0 +1,13 @@
+{
+  "id": "hard-error-after-warning",
+  "specVersion": "2.0",
+  "rules": ["9.4/step-5/put-these-errors-and", "3/step-3/decode-a-quoted-key"],
+  "input": "a: 0\na: 1\nm: {}\nx: text ${m}",
+  "expect": {
+    "strict": {"error": {"code": "DUPLICATE_KEY", "line": 2, "key": "a"}},
+    "nonStrict": {
+      "error": {"code": "INVALID_INTERPOLATION", "line": 4, "column": 9, "token": "${m}"},
+      "warnings": [{"code": "DUPLICATE_KEY", "line": 2, "key": "a"}]
+    }
+  }
+}

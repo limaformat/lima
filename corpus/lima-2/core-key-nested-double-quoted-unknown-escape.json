@@ -1,0 +1,12 @@
+{
+  "id": "core-key-nested-double-quoted-unknown-escape",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-3/after-x-u-or"],
+  "from": ["core.keys.nested.double-quoted-unknown-escape.strict"],
+  "api": "parseCore",
+  "input": "outer:\n  \"bad\\q\": value\n",
+  "expect": {
+    "strict": {"error": {"line": 2, "code": "INVALID_ESCAPE"}},
+    "nonStrict": {"result": {"outer": {"bad\\q": "value"}}}
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "id": "core-key-nested-double-quoted-escaped-quote",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-1/start-immediately-after-the"],
+  "from": ["core.keys.nested.double-quoted-escaped-quote"],
+  "api": "parseCore",
+  "input": "outer:\n  \"say \\\"hi\\\"\": value\n",
+  "expect": {"both": {"result": {"outer": {"say \"hi\"": "value"}}}}
+}

@@ -1,0 +1,13 @@
+{
+  "id": "example-first-excess-partial-container",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-4/for-a-container-reject", "10/references-3/invalid-host-value-property"],
+  "examples": ["8.1/example-3"],
+  "input": "",
+  "jsOptions": "{partials: {p: Array.from({length: 16}).reduce(v => ({k: v}), {})}}",
+  "expect": {
+    "both": {
+      "error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p.k.k.k.k.k.k.k.k.k.k.k.k.k.k.k.k"}
+    }
+  }
+}

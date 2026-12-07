@@ -1,0 +1,13 @@
+{
+  "id": "core-number-kind-zero-normalization",
+  "specVersion": "2.0",
+  "rules": ["6/step-3/for-number-without-fraction"],
+  "from": ["core.number-kind.zero-normalization"],
+  "api": "parseCore",
+  "input": "integer_zero: -0\nfloat_zero: -0.0",
+  "expect": {
+    "both": {
+      "result": {"integer_zero": {"$type": "int", "value": 0}, "float_zero": {"$type": "float", "value": 0}}
+    }
+  }
+}

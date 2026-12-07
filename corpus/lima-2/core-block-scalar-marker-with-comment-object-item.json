@@ -1,0 +1,12 @@
+{
+  "id": "core-block-scalar-marker-with-comment-object-item",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-1/at-a-block-mapping"],
+  "from": [
+    "core.block-scalar.marker-with-comment-object-item.strict",
+    "core.block-scalar.marker-with-comment-object-item"
+  ],
+  "api": "parseCore",
+  "input": "l:\n  - a: | # c\n    b: | # c\n",
+  "expect": {"both": {"result": {"l": [{"a": "|", "b": "|"}]}}}
+}

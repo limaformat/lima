@@ -1,0 +1,12 @@
+{
+  "id": "core-hash-escape-in-quotes-does-not-block-comment",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-3/after-x-u-or"],
+  "from": ["core.strings.hash-escape.in-quotes-does-not-block-comment"],
+  "api": "parseCore",
+  "input": "x: \"a\\#b\" # real comment\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_ESCAPE", "line": 1}},
+    "nonStrict": {"result": {"x": "a\\#b"}}
+  }
+}

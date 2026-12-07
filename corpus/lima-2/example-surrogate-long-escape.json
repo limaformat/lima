@@ -1,0 +1,11 @@
+{
+  "id": "example-surrogate-long-escape",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-3/after-x-u-or"],
+  "examples": ["12/example-31"],
+  "input": "x: \"\\U0000D800\"",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_ESCAPE", "line": 1}},
+    "nonStrict": {"result": {"x": "\\U0000D800"}}
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "id": "core-lines-blank-and-comment-lines-2",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-1/an-open-block-scalar"],
+  "from": ["core.lines.blank-and-comment-lines-2"],
+  "api": "parseCore",
+  "input": "p:\n  q:\n    a: 1\n   # c\n    b: 2\n",
+  "expect": {"both": {"result": {"p": {"q": {"a": 1, "b": 2}}}}}
+}

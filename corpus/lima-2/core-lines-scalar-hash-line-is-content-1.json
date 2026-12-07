@@ -1,0 +1,9 @@
+{
+  "id": "core-lines-scalar-hash-line-is-content-1",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-1/starting-on-the-line"],
+  "from": ["core.lines.scalar-hash-line-is-content-1"],
+  "api": "parseCore",
+  "input": "k: |\n  one\n  # not a comment\nb: 2\n",
+  "expect": {"both": {"result": {"k": "one\n# not a comment", "b": 2}}}
+}

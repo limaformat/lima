@@ -1,0 +1,12 @@
+{
+  "id": "core-indentation-after-quoted-value",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-4/in-any-other-block"],
+  "from": ["core.indentation.after-quoted-value.strict"],
+  "api": "parseCore",
+  "input": "title: \"A\"\n  more\n",
+  "expect": {
+    "strict": {"error": {"line": 2, "code": "INVALID_INDENTATION"}},
+    "nonStrict": {"result": {"title": "A"}}
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "references-unicode-key-references",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-1/select-the-first-component"],
+  "from": ["references-2.keys.unicode"],
+  "input": "größe: groß\nautor*in: Alex\na: ${größe}\nb: ${autor*in}\nc: $(personen/zoë)\nd: $(personen/zoë.name)\n",
+  "options": {"partials": {"personen/zoë": {"name": "Zoë"}}},
+  "expect": {
+    "both": {
+      "result": {
+        "größe": "groß",
+        "autor*in": "Alex",
+        "a": "groß",
+        "b": "Alex",
+        "c": {"name": "Zoë"},
+        "d": "Zoë"
+      }
+    }
+  }
+}

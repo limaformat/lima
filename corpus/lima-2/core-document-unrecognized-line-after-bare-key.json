@@ -1,0 +1,12 @@
+{
+  "id": "core-document-unrecognized-line-after-bare-key",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": ["core.document.unrecognized-line.after-bare-key.strict"],
+  "api": "parseCore",
+  "input": "root:\ntext\n",
+  "expect": {
+    "strict": {"error": {"line": 2, "code": "UNRECOGNIZED_LINE"}},
+    "nonStrict": {"result": {"root": null}}
+  }
+}

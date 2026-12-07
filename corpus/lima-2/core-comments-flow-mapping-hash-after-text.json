@@ -1,0 +1,12 @@
+{
+  "id": "core-comments-flow-mapping-hash-after-text",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region"],
+  "from": [
+    "core.comments.flow-mapping-hash-after-text.strict",
+    "core.comments.flow-mapping-hash-after-text"
+  ],
+  "api": "parseCore",
+  "input": "k: {a: x#y}\n",
+  "expect": {"both": {"result": {"k": {"a": "x#y"}}}}
+}

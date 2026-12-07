@@ -1,0 +1,12 @@
+{
+  "id": "core-yaml-header-folded-with-lines",
+  "specVersion": "2.0",
+  "rules": ["6/step-1/if-the-first-character"],
+  "from": ["core.yaml-header.folded-with-lines.strict", "core.yaml-header.folded-with-lines"],
+  "api": "parseCore",
+  "input": "k: >\n  text\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"k": ">"}}
+  }
+}

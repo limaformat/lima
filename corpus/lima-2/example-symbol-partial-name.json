@@ -1,0 +1,9 @@
+{
+  "id": "example-symbol-partial-name",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-1/after-2-has-checked", "10/references-1/partial-count-or-combined"],
+  "examples": ["12.1/example-10"],
+  "input": "",
+  "jsOptions": "{partials: {[Symbol()]: 0}}",
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL"}}}
+}

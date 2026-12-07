@@ -1,0 +1,9 @@
+{
+  "id": "core-flow-mapping-nested-sequence",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-6/check-nesting-only-on"],
+  "from": ["core.flow-mapping.nesting-forbidden.strict"],
+  "api": "parseCore",
+  "input": "a: {b: [1, 2]}",
+  "expect": {"both": {"error": {"line": 1, "code": "INVALID_FLOW_SYNTAX"}}}
+}

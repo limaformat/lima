@@ -1,0 +1,9 @@
+{
+  "id": "core-date-offset",
+  "specVersion": "2.0",
+  "rules": ["6/step-4/for-date-validate-the"],
+  "from": ["core.dates.iso-offset.utc-conversion"],
+  "api": "parseCore",
+  "input": "published: 2024-03-01T09:00:00+02:00\n",
+  "expect": {"both": {"result": {"published": {"$type": "instant", "value": "2024-03-01T07:00:00Z"}}}}
+}

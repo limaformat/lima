@@ -1,0 +1,11 @@
+{
+  "id": "example-unindented-nonbreaking-space",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-1/starting-on-the-line"],
+  "examples": ["5.3/example-12"],
+  "input": "k: |\n  one\n \n  two",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": 4}},
+    "nonStrict": {"result": {"k": "one"}}
+  }
+}

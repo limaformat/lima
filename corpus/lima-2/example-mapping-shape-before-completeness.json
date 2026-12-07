@@ -1,0 +1,11 @@
+{
+  "id": "example-mapping-shape-before-completeness",
+  "specVersion": "2.0",
+  "rules": ["9.3/step-1/expose-the-selected-value", "10/references-5/mapping-or-nonscalar-array"],
+  "examples": ["9.3/example-2", "12/example-43"],
+  "input": "m:\n  a: ${missing}\nx: see ${m}\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 2, "column": 6, "token": "${missing}"}},
+    "nonStrict": {"error": {"code": "INVALID_INTERPOLATION", "line": 3, "column": 8, "token": "${m}"}}
+  }
+}

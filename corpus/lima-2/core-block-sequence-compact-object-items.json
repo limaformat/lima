@@ -1,0 +1,9 @@
+{
+  "id": "core-block-sequence-compact-object-items",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose"],
+  "from": ["core.block-sequence.compact.object-items.strict", "core.block-sequence.compact.object-items"],
+  "api": "parseCore",
+  "input": "authors:\n- name: Alice\n  role: editor\n- name: Bob\n",
+  "expect": {"both": {"result": {"authors": [{"name": "Alice", "role": "editor"}, {"name": "Bob"}]}}}
+}

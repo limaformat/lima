@@ -1,0 +1,12 @@
+{
+  "id": "core-bare-key-comment-only-value-compact-sequence",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose"],
+  "from": [
+    "core.bare-key.comment-only-value-compact-sequence.strict",
+    "core.bare-key.comment-only-value-compact-sequence"
+  ],
+  "api": "parseCore",
+  "input": "k: #c\n- x\n",
+  "expect": {"both": {"result": {"k": ["x"]}}}
+}

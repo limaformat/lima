@@ -1,0 +1,19 @@
+{
+  "id": "example-rounded-subnormal-and-exponents",
+  "specVersion": "2.0",
+  "rules": ["6/step-3/for-number-without-fraction"],
+  "examples": ["6/example-3"],
+  "input": "x: [3e-324, .5, -.5E+2, 1e3]",
+  "expect": {
+    "both": {
+      "result": {
+        "x": [
+          {"$type": "float", "value": 5e-324},
+          {"$type": "float", "value": 0.5},
+          {"$type": "float", "value": -50},
+          {"$type": "float", "value": 1000}
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "id": "fallback-before-escape",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-4/trim-the-surviving-whole", "3.1/step-2/decode-only-a-complete"],
+  "input": "x: \"\\q\" extra",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_QUOTE", "line": 1}},
+    "nonStrict": {"result": {"x": "\"\\q\" extra"}}
+  }
+}

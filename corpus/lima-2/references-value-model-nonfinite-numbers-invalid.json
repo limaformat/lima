@@ -1,0 +1,9 @@
+{
+  "id": "references-value-model-nonfinite-numbers-invalid",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-3/accept-null-booleans-finite"],
+  "from": ["references-2.value-model.nonfinite-numbers-invalid"],
+  "input": "a: $(n)",
+  "options": {"partials": {"n": {"$type": "host-number", "value": "nan"}}},
+  "expect": {"both": {"error": {"partial": "n", "path": "n", "code": "INVALID_PARTIAL"}}}
+}

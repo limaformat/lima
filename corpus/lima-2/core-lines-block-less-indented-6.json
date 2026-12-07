@@ -1,0 +1,12 @@
+{
+  "id": "core-lines-block-less-indented-6",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-4/in-any-other-block"],
+  "from": ["core.lines.block-less-indented-6-strict", "core.lines.block-less-indented-6"],
+  "api": "parseCore",
+  "input": "p:\n  a: 1\nhello\nb: 2\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 3}},
+    "nonStrict": {"result": {"p": {"a": 1}, "b": 2}}
+  }
+}

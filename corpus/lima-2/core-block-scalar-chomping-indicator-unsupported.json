@@ -1,0 +1,15 @@
+{
+  "id": "core-block-scalar-chomping-indicator-unsupported",
+  "specVersion": "2.0",
+  "rules": ["6/step-1/if-the-first-character"],
+  "from": [
+    "core.block-scalar.chomping-indicator-unsupported.non-strict",
+    "core.yaml-header.chomping-indicator.strict"
+  ],
+  "api": "parseCore",
+  "input": "a: |-\n  Hello\nb: |+\n  World\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"a": "|-", "b": "|+"}}
+  }
+}

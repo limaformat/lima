@@ -1,0 +1,9 @@
+{
+  "id": "core-crlf-line-endings",
+  "specVersion": "2.0",
+  "rules": ["2/step-3/validate-the-original-text"],
+  "from": ["core.normalization.line-endings.crlf"],
+  "api": "parseCore",
+  "input": "title: Hello\r\ncount: 42\r\n",
+  "expect": {"both": {"result": {"title": "Hello", "count": 42}}}
+}

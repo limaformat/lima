@@ -1,0 +1,11 @@
+{
+  "id": "first-successful-interpolation-for-limit",
+  "specVersion": "2.0",
+  "rules": ["9.4/step-2/record-an-invalid-interpolation", "9.4/step-5/put-these-errors-and"],
+  "input": "x: ${missing} $(p) $(p)",
+  "jsOptions": "{partials: {p: \"x\".repeat(9000)}}",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 4, "token": "${missing}"}},
+    "nonStrict": {"error": {"code": "RESOURCE_LIMIT", "line": 1, "column": 15, "token": "$(p)"}}
+  }
+}

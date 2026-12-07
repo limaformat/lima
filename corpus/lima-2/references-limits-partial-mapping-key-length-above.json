@@ -1,0 +1,16 @@
+{
+  "id": "references-limits-partial-mapping-key-length-above",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-2/visit-values-in-that"],
+  "from": ["references-2.limits.partial-mapping-key-length.above"],
+  "rewritten": true,
+  "input": "a: $(m)",
+  "options": {
+    "partials": {
+      "m": {
+        "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": "v"
+      }
+    }
+  },
+  "expect": {"both": {"error": {"partial": "m", "code": "INVALID_PARTIAL", "path": "m"}}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "example-ill-formed-partial-key",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-2/visit-values-in-that"],
+  "examples": ["12.1/example-9"],
+  "input": "",
+  "options": {"partials": {"p": {"\ud800": 0}}},
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p"}}}
+}

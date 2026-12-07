@@ -1,0 +1,9 @@
+{
+  "id": "core-unicode-key-length-over-limit",
+  "specVersion": "2.0",
+  "rules": ["3/step-3/decode-a-quoted-key"],
+  "from": ["core.keys.unicode-key-length-over-limit"],
+  "api": "parseCore",
+  "input": "題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題: over\n",
+  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": 1}}}
+}

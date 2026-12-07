@@ -1,0 +1,9 @@
+{
+  "id": "core-lines-compact-deeper-1",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-3/in-an-object-item"],
+  "from": ["core.lines.compact-deeper-1"],
+  "api": "parseCore",
+  "input": "k:\n- name: A\n  role: x\n- name: B\nb: 2\n",
+  "expect": {"both": {"result": {"k": [{"name": "A", "role": "x"}, {"name": "B"}], "b": 2}}}
+}

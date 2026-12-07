@@ -1,0 +1,9 @@
+{
+  "id": "references-value-model-nested-arrays-invalid",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-4/for-a-container-reject"],
+  "from": ["references-2.value-model.nested-arrays-invalid"],
+  "input": "a: $(arr)",
+  "options": {"partials": {"arr": [[1, 2], [3, 4]]}},
+  "expect": {"both": {"error": {"partial": "arr", "code": "INVALID_PARTIAL", "path": "arr[0]"}}}
+}

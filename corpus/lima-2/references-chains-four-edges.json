@@ -1,0 +1,14 @@
+{
+  "id": "references-chains-four-edges",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-1/select-the-first-component", "7/quantity-9/chain-of-references"],
+  "from": [
+    "references-2.chains.maximum.four-edges.nonstrict",
+    "references-2.chains.maximum.four-edges.strict"
+  ],
+  "input": "a: ${b}\nb: ${c}\nc: ${d}\nd: ${e}\ne: 42\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 1, "token": "${b}", "column": 4}},
+    "nonStrict": {"result": {"a": "${b}", "b": 42, "c": 42, "d": 42, "e": 42}}
+  }
+}

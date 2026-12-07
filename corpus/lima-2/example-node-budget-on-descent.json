@@ -1,0 +1,9 @@
+{
+  "id": "example-node-budget-on-descent",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-2/visit-values-in-that"],
+  "examples": ["12.1/example-15"],
+  "input": "",
+  "jsOptions": "{partials: {a: Array(4096).fill(0), b: NaN}}",
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL"}}}
+}

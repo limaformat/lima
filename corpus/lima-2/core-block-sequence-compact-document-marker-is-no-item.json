@@ -1,0 +1,15 @@
+{
+  "id": "core-block-sequence-compact-document-marker-is-no-item",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose"],
+  "from": [
+    "core.block-sequence.compact.document-marker-is-no-item.strict",
+    "core.block-sequence.compact.document-marker-is-no-item"
+  ],
+  "api": "parseCore",
+  "input": "tags:\n---\n",
+  "expect": {
+    "strict": {"error": {"line": 2, "code": "UNRECOGNIZED_LINE"}},
+    "nonStrict": {"result": {"tags": null}}
+  }
+}

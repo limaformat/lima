@@ -1,0 +1,15 @@
+{
+  "id": "references-partial-mapping-path-unresolved",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-1/select-the-first-component"],
+  "from": [
+    "references-2.partials.mapping-path.invalid-intermediate.nonstrict",
+    "references-2.partials.mapping-path.invalid-intermediate.strict"
+  ],
+  "input": "name: $(author.name)\n",
+  "options": {"partials": {"author": "Ada"}},
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 1, "token": "$(author.name)", "column": 7}},
+    "nonStrict": {"result": {"name": "$(author.name)"}}
+  }
+}

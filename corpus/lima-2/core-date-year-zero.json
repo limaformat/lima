@@ -1,0 +1,12 @@
+{
+  "id": "core-date-year-zero",
+  "specVersion": "2.0",
+  "rules": ["6/step-4/for-date-validate-the"],
+  "from": ["core.dates.year-zero.non-strict", "core.dates.year-zero.strict"],
+  "api": "parseCore",
+  "input": "d: 0000-01-01\n",
+  "expect": {
+    "strict": {"error": {"line": 1, "code": "INVALID_DATE"}},
+    "nonStrict": {"result": {"d": "0000-01-01"}}
+  }
+}

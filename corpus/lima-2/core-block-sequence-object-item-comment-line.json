@@ -1,0 +1,12 @@
+{
+  "id": "core-block-sequence-object-item-comment-line",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-3/in-an-object-item"],
+  "from": [
+    "core.block-sequence.object-item.comment-line.strict",
+    "core.block-sequence.object-item.comment-line"
+  ],
+  "api": "parseCore",
+  "input": "l:\n  - a: 1\n    # note\n    b: 2\n",
+  "expect": {"both": {"result": {"l": [{"a": 1, "b": 2}]}}}
+}

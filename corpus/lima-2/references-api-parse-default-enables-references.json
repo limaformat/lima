@@ -1,0 +1,8 @@
+{
+  "id": "references-api-parse-default-enables-references",
+  "specVersion": "2.0",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "from": ["references-2.api.parse.default-enables-references"],
+  "input": "copy: ${source}\nsource: 42\n",
+  "expect": {"both": {"result": {"copy": 42, "source": 42}}}
+}

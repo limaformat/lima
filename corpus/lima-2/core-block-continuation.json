@@ -1,0 +1,9 @@
+{
+  "id": "core-block-continuation",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-3/start-an-empty-list", "5.4/body"],
+  "from": ["core.block-scalar.continuation.basic"],
+  "api": "parseCore",
+  "input": "description: |\n  This is long\n  ^^and continues.\n",
+  "expect": {"both": {"result": {"description": "This is long and continues."}}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "core-number-invalid-exponent-forms",
+  "specVersion": "2.0",
+  "rules": ["6/step-3/for-number-without-fraction"],
+  "from": ["core.numbers.invalid-exponent-forms"],
+  "api": "parseCore",
+  "input": "a: 1e\nb: 1e+\nc: .5E\nd: 1e-\n",
+  "expect": {"both": {"result": {"a": "1e", "b": "1e+", "c": ".5E", "d": "1e-"}}}
+}

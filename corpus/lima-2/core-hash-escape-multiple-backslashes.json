@@ -1,0 +1,10 @@
+{
+  "id": "core-hash-escape-multiple-backslashes",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region"],
+  "from": ["core.strings.unquoted.hash-escape.multiple-backslashes"],
+  "rewritten": true,
+  "api": "parseCore",
+  "input": "value: text\\\\\\#rest",
+  "expect": {"both": {"result": {"value": "text\\\\\\#rest"}}}
+}

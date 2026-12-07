@@ -1,0 +1,12 @@
+{
+  "id": "core-block-sequence-compact-in-object-item",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose"],
+  "from": [
+    "core.block-sequence.compact.in-object-item.strict",
+    "core.block-sequence.compact.in-object-item"
+  ],
+  "api": "parseCore",
+  "input": "items:\n  - tags:\n    - a\n    - b\n    name: x\n",
+  "expect": {"both": {"result": {"items": [{"tags": ["a", "b"], "name": "x"}]}}}
+}

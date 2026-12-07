@@ -1,0 +1,12 @@
+{
+  "id": "core-number-float-underflow",
+  "specVersion": "2.0",
+  "rules": ["6/step-3/for-number-without-fraction"],
+  "from": ["core.numbers.float-underflow.non-strict", "core.numbers.float-underflow.strict"],
+  "api": "parseCore",
+  "input": "v: 1e-400\n",
+  "expect": {
+    "strict": {"error": {"line": 1, "code": "INVALID_NUMBER"}},
+    "nonStrict": {"result": {"v": "1e-400"}}
+  }
+}

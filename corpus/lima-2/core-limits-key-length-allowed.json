@@ -1,0 +1,15 @@
+{
+  "id": "core-limits-key-length-allowed",
+  "specVersion": "2.0",
+  "rules": ["3/step-3/decode-a-quoted-key", "7/quantity-3/key-or-partial-name"],
+  "from": ["core.limits.key-length.allowed"],
+  "api": "parseCore",
+  "input": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk: v",
+  "expect": {
+    "both": {
+      "result": {
+        "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": "v"
+      }
+    }
+  }
+}

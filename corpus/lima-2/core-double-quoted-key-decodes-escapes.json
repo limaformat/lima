@@ -1,0 +1,9 @@
+{
+  "id": "core-double-quoted-key-decodes-escapes",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-1/start-immediately-after-the"],
+  "from": ["core.keys.quoted.double-quoted-decodes-escapes"],
+  "api": "parseCore",
+  "input": "\"say \\\"hi\\\"\": value",
+  "expect": {"both": {"result": {"say \"hi\"": "value"}}}
+}

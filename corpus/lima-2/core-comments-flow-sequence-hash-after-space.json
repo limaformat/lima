@@ -1,0 +1,15 @@
+{
+  "id": "core-comments-flow-sequence-hash-after-space",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region"],
+  "from": [
+    "core.comments.flow-sequence-hash-after-space.strict",
+    "core.comments.flow-sequence-hash-after-space"
+  ],
+  "api": "parseCore",
+  "input": "k: [a, #x]\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
+    "nonStrict": {"result": {"k": "[a,"}}
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "core-date-utc-range",
+  "specVersion": "2.0",
+  "rules": ["6/step-4/for-date-validate-the"],
+  "from": ["core.dates.utc-range.non-strict"],
+  "api": "parseCore",
+  "input": "a: 0001-01-01T00:00+14:00\nb: 9999-12-31T23:59-14:00\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_DATE", "line": 1}},
+    "nonStrict": {"result": {"a": "0001-01-01T00:00+14:00", "b": "9999-12-31T23:59-14:00"}}
+  }
+}

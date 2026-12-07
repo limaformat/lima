@@ -1,0 +1,12 @@
+{
+  "id": "core-lines-block-other-line-at-base-2",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": ["core.lines.block-other-line-at-base-2-strict", "core.lines.block-other-line-at-base-2"],
+  "api": "parseCore",
+  "input": "s:\n  - x\n  hello\n  - y\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": 3}},
+    "nonStrict": {"result": {"s": ["x", "y"]}}
+  }
+}

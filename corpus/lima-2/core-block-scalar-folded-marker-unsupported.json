@@ -1,0 +1,15 @@
+{
+  "id": "core-block-scalar-folded-marker-unsupported",
+  "specVersion": "2.0",
+  "rules": ["6/step-1/if-the-first-character"],
+  "from": [
+    "core.block-scalar.folded-marker-unsupported.non-strict",
+    "core.yaml-header.folded-marker.strict"
+  ],
+  "api": "parseCore",
+  "input": "desc: >\n  Hello\n  World\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"desc": ">"}}
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "id": "core-block-scalar-continuation-first-line-strips-marker",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-3/start-an-empty-list"],
+  "from": ["core.block-scalar.continuation.first-line-strips-marker"],
+  "api": "parseCore",
+  "input": "description: |\n  ^^First line is actually first.\n  Second line.\n",
+  "expect": {"both": {"result": {"description": "First line is actually first.\nSecond line."}}}
+}

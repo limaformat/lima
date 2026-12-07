@@ -1,0 +1,11 @@
+{
+  "id": "references-options-partials-defaults-to-empty",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-1/select-the-first-component"],
+  "from": ["references-2.options.partials-defaults-to-empty"],
+  "input": "a: hello\nb: $(missing)\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 2, "token": "$(missing)", "column": 4}},
+    "nonStrict": {"result": {"a": "hello", "b": "$(missing)"}}
+  }
+}

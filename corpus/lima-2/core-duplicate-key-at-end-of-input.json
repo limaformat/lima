@@ -1,0 +1,15 @@
+{
+  "id": "core-duplicate-key-at-end-of-input",
+  "specVersion": "2.0",
+  "rules": ["3/step-3/decode-a-quoted-key"],
+  "from": ["core.keys.duplicate.strict-throws-with-key-and-line", "core.keys.duplicate.top-level-warning"],
+  "api": "parseCore",
+  "input": "title: First\ntitle: Second",
+  "expect": {
+    "strict": {"error": {"line": 2, "key": "title", "code": "DUPLICATE_KEY"}},
+    "nonStrict": {
+      "result": {"title": "Second"},
+      "warnings": [{"code": "DUPLICATE_KEY", "line": 2, "key": "title"}]
+    }
+  }
+}

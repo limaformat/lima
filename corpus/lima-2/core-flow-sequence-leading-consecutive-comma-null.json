@@ -1,0 +1,12 @@
+{
+  "id": "core-flow-sequence-leading-consecutive-comma-null",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-4/for-a-matched-frame", "10/core-24/leading-or-interior-empty"],
+  "from": ["core.flow-sequence.leading-consecutive-comma-null"],
+  "api": "parseCore",
+  "input": "a: [, x,, y]",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
+    "nonStrict": {"result": {"a": [null, "x", null, "y"]}}
+  }
+}

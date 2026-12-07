@@ -1,0 +1,23 @@
+{
+  "id": "references-limits-partial-mapping-key-length-allowed",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-2/visit-values-in-that"],
+  "from": ["references-2.limits.partial-mapping-key-length.allowed"],
+  "input": "a: $(m)",
+  "options": {
+    "partials": {
+      "m": {
+        "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": "ok"
+      }
+    }
+  },
+  "expect": {
+    "both": {
+      "result": {
+        "a": {
+          "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": "ok"
+        }
+      }
+    }
+  }
+}

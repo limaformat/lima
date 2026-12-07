@@ -1,0 +1,9 @@
+{
+  "id": "core-block-mapping-nested-arbitrary-depth",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose", "5.4/child", "5.4/mapping"],
+  "from": ["core.block-mapping.nested-arbitrary-depth"],
+  "api": "parseCore",
+  "input": "params:\n  social:\n    twitter: alice\n    github: alice-dev\n",
+  "expect": {"both": {"result": {"params": {"social": {"twitter": "alice", "github": "alice-dev"}}}}}
+}

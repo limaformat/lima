@@ -1,0 +1,8 @@
+{
+  "id": "references-limits-resolution-copy-budget",
+  "specVersion": "2.0",
+  "rules": ["9.4/step-4/check-final-depth-and"],
+  "from": ["references-2.limits.resolution-copy-budget"],
+  "inputFile": "references-limits-resolution-copy-budget.lima",
+  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": 13, "token": "${b}", "column": 7}}}
+}

@@ -1,0 +1,8 @@
+{
+  "id": "references-chains-source-order-independent",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-4/a-successful-pure-reference"],
+  "from": ["references-2.chains.source-order.independent"],
+  "input": "c: ${d}\na: ${b}\nd: 42\nb: ${c}\n",
+  "expect": {"both": {"result": {"c": 42, "a": 42, "d": 42, "b": 42}}}
+}

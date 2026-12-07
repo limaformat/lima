@@ -1,0 +1,9 @@
+{
+  "id": "core-block-scalar-empty-at-end-of-input",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-1/starting-on-the-line"],
+  "from": ["core.block-scalar.empty-at-end-of-input.strict", "core.block-scalar.empty-at-end-of-input"],
+  "api": "parseCore",
+  "input": "a: |",
+  "expect": {"both": {"result": {"a": ""}}}
+}

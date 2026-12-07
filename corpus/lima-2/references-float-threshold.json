@@ -1,0 +1,18 @@
+{
+  "id": "references-float-threshold",
+  "specVersion": "2.0",
+  "rules": ["9.3/step-3/after-the-shape-passes"],
+  "from": ["references-2.interpolation.float.thresholds"],
+  "input": "small: 0.000001\ntiny: 1e-7\nlarge: 1e20\nhuge: 1e21\nlabel: ${small}|${tiny}|${large}|${huge}\n",
+  "expect": {
+    "both": {
+      "result": {
+        "small": {"$type": "float", "value": 1e-06},
+        "tiny": {"$type": "float", "value": 1e-07},
+        "large": {"$type": "float", "value": 100000000000000000000},
+        "huge": {"$type": "float", "value": 1e+21},
+        "label": "0.000001|1e-7|100000000000000000000|1e21"
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "core-yaml-node-properties-tag-nested",
+  "specVersion": "2.0",
+  "rules": ["6/step-1/if-the-first-character"],
+  "from": ["core.yaml-node-properties.tag-nested.strict", "core.yaml-node-properties.tag-nested"],
+  "api": "parseCore",
+  "input": "m:\n  k: !!str 1\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}},
+    "nonStrict": {"result": {"m": {"k": "!!str 1"}}}
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "references-numeric-kind-document-int-vs-float",
+  "specVersion": "2.0",
+  "rules": ["9.3/step-3/after-the-shape-passes"],
+  "from": ["references-2.numeric-kind.document-int-vs-float"],
+  "input": "i: 1000\nf: 1000.0\nlabel: ${i}|${f}\n",
+  "expect": {"both": {"result": {"i": 1000, "f": {"$type": "float", "value": 1000}, "label": "1000|1000"}}}
+}

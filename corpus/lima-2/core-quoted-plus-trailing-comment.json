@@ -1,0 +1,9 @@
+{
+  "id": "core-quoted-plus-trailing-comment",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region"],
+  "from": ["core.document.inline-pipeline.quoted-plus-trailing-comment"],
+  "api": "parseCore",
+  "input": "title: \"Hello\" # comment",
+  "expect": {"both": {"result": {"title": "Hello"}}}
+}

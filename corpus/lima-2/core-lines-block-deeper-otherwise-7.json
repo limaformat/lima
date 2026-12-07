@@ -1,0 +1,12 @@
+{
+  "id": "core-lines-block-deeper-otherwise-7",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-4/in-any-other-block"],
+  "from": ["core.lines.block-deeper-otherwise-7-strict", "core.lines.block-deeper-otherwise-7"],
+  "api": "parseCore",
+  "input": "  a: 1\nb: 2\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": 1}},
+    "nonStrict": {"result": {"b": 2}}
+  }
+}

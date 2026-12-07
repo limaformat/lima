@@ -1,0 +1,15 @@
+{
+  "id": "example-unclosed-quote-hides-closer",
+  "specVersion": "2.0",
+  "rules": [
+    "4.2/step-3/a-closer-must-match",
+    "10/core-21/mismatched-or-missing-flow",
+    "10.1/source-7/unclosed-inline-collection"
+  ],
+  "examples": ["4.2/example-8", "12/example-35"],
+  "input": "x: [a, \"b]",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
+    "nonStrict": {"result": {"x": "[a, \"b]"}}
+  }
+}

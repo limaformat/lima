@@ -1,0 +1,12 @@
+{
+  "id": "core-lines-bare-key-first-other-deeper-4",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose"],
+  "from": ["core.lines.bare-key-first-other-deeper-4-strict", "core.lines.bare-key-first-other-deeper-4"],
+  "api": "parseCore",
+  "input": "k:\n  x y: 1\n  a: 2\nb: 3\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 2}},
+    "nonStrict": {"result": {"k": {"a": 2}, "b": 3}}
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "partial-array-accessor",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-4/for-a-container-reject"],
+  "input": "",
+  "jsOptions": "partial-array-accessor",
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p[0]"}}}
+}

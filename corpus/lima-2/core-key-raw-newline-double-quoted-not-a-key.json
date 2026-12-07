@@ -1,0 +1,12 @@
+{
+  "id": "core-key-raw-newline-double-quoted-not-a-key",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": [
+    "core.keys.quoted.raw-newline-double-quoted-not-a-key",
+    "core.keys.quoted.raw-newline-double-quoted.strict"
+  ],
+  "api": "parseCore",
+  "input": "\"a\nb\": value\n",
+  "expect": {"strict": {"error": {"line": 1, "code": "UNRECOGNIZED_LINE"}}, "nonStrict": {"result": {}}}
+}

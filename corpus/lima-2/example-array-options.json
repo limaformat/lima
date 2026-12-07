@@ -1,0 +1,10 @@
+{
+  "id": "example-array-options",
+  "specVersion": "2.0",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "examples": ["12.1/example-1"],
+  "api": "parseCore",
+  "input": "a: 1",
+  "jsOptions": "[]",
+  "expect": {"asCalled": {"callError": true}}
+}

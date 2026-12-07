@@ -1,0 +1,12 @@
+{
+  "id": "core-bare-key-null-is-no-bare-key",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose"],
+  "from": ["core.bare-key.null-is-no-bare-key.strict", "core.bare-key.null-is-no-bare-key"],
+  "api": "parseCore",
+  "input": "k: null\n  a: 1\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": 2}},
+    "nonStrict": {"result": {"k": null}}
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "references-block-scalar-continuation-same-line-offset",
+  "specVersion": "2.0",
+  "rules": ["9.1/step-2/in-each-eligible-span"],
+  "from": ["references-2.block-scalar.continuation.same-line-offset-order"],
+  "input": "description: |\n  intro\n  ^^${missingA} then ${missingB}\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 3, "token": "${missingA}", "column": 5}},
+    "nonStrict": {"result": {"description": "intro ${missingA} then ${missingB}"}}
+  }
+}

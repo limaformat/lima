@@ -1,0 +1,9 @@
+{
+  "id": "core-block-scalar-smallest-indentation-removed",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-2/represent-each-collected-empty"],
+  "from": ["core.block-scalar.smallest-indentation-removed"],
+  "api": "parseCore",
+  "input": "description: |\n    Line one.\n      Line two indented more.\n",
+  "expect": {"both": {"result": {"description": "Line one.\n  Line two indented more."}}}
+}

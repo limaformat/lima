@@ -1,0 +1,11 @@
+{
+  "id": "example-unclosed-flow-stays-active",
+  "specVersion": "2.0",
+  "rules": ["9.1/step-1/during-syntactic-reading-associate", "4.1/step-5/keep-the-original-positions"],
+  "examples": ["9.1/example-4"],
+  "input": "count: 2\nx: [${count}",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 2}},
+    "nonStrict": {"result": {"count": 2, "x": "[2"}}
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "core-lines-object-item-item-or-other-at-key-column-2",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-3/in-an-object-item"],
+  "from": [
+    "core.lines.object-item-item-or-other-at-key-column-2-strict",
+    "core.lines.object-item-item-or-other-at-key-column-2"
+  ],
+  "api": "parseCore",
+  "input": "s:\n  - name: A\n    hello\n    role: y\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": 3}},
+    "nonStrict": {"result": {"s": [{"name": "A", "role": "y"}]}}
+  }
+}

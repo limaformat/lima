@@ -1,0 +1,13 @@
+{
+  "id": "core-single-quote-unterminated-escaped-quote",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-1/start-immediately-after-the"],
+  "from": [
+    "core.strings.single-quote.unterminated-escaped-quote.non-strict",
+    "core.strings.single-quote.unterminated-escaped-quote.strict"
+  ],
+  "rewritten": true,
+  "api": "parseCore",
+  "input": "v: 'abc\\'\n",
+  "expect": {"both": {"result": {"v": "abc\\"}}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "core-lines-object-item-deeper-after-bare-key-1",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose"],
+  "from": ["core.lines.object-item-deeper-after-bare-key-1"],
+  "api": "parseCore",
+  "input": "s:\n  - meta:\n      a: 1\n    role: y\n",
+  "expect": {"both": {"result": {"s": [{"meta": {"a": 1}, "role": "y"}]}}}
+}

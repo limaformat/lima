@@ -1,0 +1,17 @@
+{
+  "id": "core-yaml-header-digit-and-chomping",
+  "specVersion": "2.0",
+  "rules": [
+    "6/step-1/if-the-first-character",
+    "6/indicator",
+    "6/yaml-header",
+    "10.1/source-9/folded-chomping-or-explicit"
+  ],
+  "from": ["core.yaml-header.digit-and-chomping.strict", "core.yaml-header.digit-and-chomping"],
+  "api": "parseCore",
+  "input": "k: >2-\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"k": ">2-"}}
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "id": "core-sequence-item-last-line-of-whitespace",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": ["core.lines.sequence-item-last-line-of-whitespace"],
+  "api": "parseCore",
+  "input": "r:\n- m: a\n ",
+  "expect": {"both": {"result": {"r": [{"m": "a"}]}}}
+}

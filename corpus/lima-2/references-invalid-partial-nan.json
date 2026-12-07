@@ -1,0 +1,9 @@
+{
+  "id": "references-invalid-partial-nan",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-3/accept-null-booleans-finite"],
+  "from": ["references-2.partials.invalid-number.nan.strict", "references-2.partials.invalid-number.nan"],
+  "input": "value: $(bad)",
+  "options": {"partials": {"bad": {"$type": "host-number", "value": "nan"}}},
+  "expect": {"both": {"error": {"partial": "bad", "path": "bad", "code": "INVALID_PARTIAL"}}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "core-lines-object-item-entry-at-key-column-1",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-3/in-an-object-item"],
+  "from": ["core.lines.object-item-entry-at-key-column-1"],
+  "api": "parseCore",
+  "input": "s:\n  - name: A\n    role: x\n  - name: B\n",
+  "expect": {"both": {"result": {"s": [{"name": "A", "role": "x"}, {"name": "B"}]}}}
+}

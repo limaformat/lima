@@ -1,0 +1,8 @@
+{
+  "id": "example-empty-unquoted-key",
+  "specVersion": "2.0",
+  "rules": ["3/step-2/take-the-source-before", "10/core-12/at-root-offset-zero"],
+  "examples": ["3/example-2"],
+  "input": ":",
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}}, "nonStrict": {"result": {}}}
+}

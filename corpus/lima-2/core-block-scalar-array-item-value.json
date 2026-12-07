@@ -1,0 +1,9 @@
+{
+  "id": "core-block-scalar-array-item-value",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-1/starting-on-the-line"],
+  "from": ["core.block-scalar.array-item-value"],
+  "api": "parseCore",
+  "input": "items:\n  - entry: |\n      first\n      second\n",
+  "expect": {"both": {"result": {"items": [{"entry": "first\nsecond"}]}}}
+}

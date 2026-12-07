@@ -1,0 +1,12 @@
+{
+  "id": "core-comments-hash-after-text-trailing-nbsp",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region"],
+  "from": [
+    "core.comments.hash-after-text-trailing-nbsp.strict",
+    "core.comments.hash-after-text-trailing-nbsp"
+  ],
+  "api": "parseCore",
+  "input": "k: x#y \n",
+  "expect": {"both": {"result": {"k": "x#y"}}}
+}

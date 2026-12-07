@@ -1,0 +1,10 @@
+{
+  "id": "duplicate-before-second-value",
+  "specVersion": "2.0",
+  "rules": ["2/step-5/read-core-structure-5", "3/step-3/decode-a-quoted-key"],
+  "input": "a: 1\na: \"\\q\"",
+  "expect": {
+    "strict": {"error": {"code": "DUPLICATE_KEY", "line": 2, "key": "a"}},
+    "nonStrict": {"result": {"a": "\\q"}, "warnings": [{"code": "DUPLICATE_KEY", "line": 2, "key": "a"}]}
+  }
+}

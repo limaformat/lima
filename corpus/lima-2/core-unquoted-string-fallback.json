@@ -1,0 +1,9 @@
+{
+  "id": "core-unquoted-string-fallback",
+  "specVersion": "2.0",
+  "rules": ["6/step-6/return-all-remaining-text"],
+  "from": ["core.strings.unquoted.fallback"],
+  "api": "parseCore",
+  "input": "value: hello world",
+  "expect": {"both": {"result": {"value": "hello world"}}}
+}

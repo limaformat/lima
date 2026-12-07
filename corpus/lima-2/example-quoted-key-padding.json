@@ -1,0 +1,8 @@
+{
+  "id": "example-quoted-key-padding",
+  "specVersion": "2.0",
+  "rules": ["3/step-2/take-the-source-before"],
+  "examples": ["12/example-3"],
+  "input": "\"long name\" : 2",
+  "expect": {"both": {"result": {"long name": 2}}}
+}

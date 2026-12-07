@@ -1,0 +1,9 @@
+{
+  "id": "core-flow-sequence-quoted-comma-item-content",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-1/when-a-value-begins"],
+  "from": ["core.flow-sequence.quoted-comma-item-content"],
+  "api": "parseCore",
+  "input": "a: [\"x, y\", z]",
+  "expect": {"both": {"result": {"a": ["x, y", "z"]}}}
+}

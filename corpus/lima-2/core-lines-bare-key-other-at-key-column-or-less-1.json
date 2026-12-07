@@ -1,0 +1,9 @@
+{
+  "id": "core-lines-bare-key-other-at-key-column-or-less-1",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose"],
+  "from": ["core.lines.bare-key-other-at-key-column-or-less-1"],
+  "api": "parseCore",
+  "input": "k:\nb: 2\n",
+  "expect": {"both": {"result": {"k": null, "b": 2}}}
+}

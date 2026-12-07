@@ -1,0 +1,8 @@
+{
+  "id": "example-hash-after-flow-opener",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region"],
+  "examples": ["4.1/example-3"],
+  "input": "x: [#x,a#b]",
+  "expect": {"both": {"result": {"x": ["#x", "a#b"]}}}
+}

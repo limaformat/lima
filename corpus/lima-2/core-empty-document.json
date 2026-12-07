@@ -1,0 +1,9 @@
+{
+  "id": "core-empty-document",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": ["core.document.empty.yields-empty-mapping"],
+  "api": "parseCore",
+  "input": "",
+  "expect": {"both": {"result": {}}}
+}

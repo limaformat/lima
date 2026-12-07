@@ -1,0 +1,9 @@
+{
+  "id": "core-block-scalar-nested-unicode-space-line-ends-scalar",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-1/starting-on-the-line"],
+  "from": ["core.block-scalar.nested-unicode-space-line-ends-scalar"],
+  "api": "parseCore",
+  "input": "outer:\n  m: |\n    a\n \n  n: v\n",
+  "expect": {"both": {"result": {"outer": {"m": "a", "n": "v"}}}}
+}

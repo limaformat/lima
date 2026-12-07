@@ -1,0 +1,11 @@
+{
+  "id": "references-array-interpolation-mapping-element-throws",
+  "specVersion": "2.0",
+  "rules": ["9.3/step-2/for-an-array-examine"],
+  "from": [
+    "references-2.array-interpolation.mapping-element-throws.strict",
+    "references-2.array-interpolation.mapping-element-throws"
+  ],
+  "input": "a:\n  - 1\n  - x: 2\nlabel: Items: ${a}\n",
+  "expect": {"both": {"error": {"line": 4, "token": "${a}", "code": "INVALID_INTERPOLATION", "column": 15}}}
+}

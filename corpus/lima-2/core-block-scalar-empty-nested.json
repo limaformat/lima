@@ -1,0 +1,9 @@
+{
+  "id": "core-block-scalar-empty-nested",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-1/starting-on-the-line"],
+  "from": ["core.block-scalar.empty-nested.strict", "core.block-scalar.empty-nested"],
+  "api": "parseCore",
+  "input": "m:\n  a: |\n  b: 1\n",
+  "expect": {"both": {"result": {"m": {"a": "", "b": 1}}}}
+}

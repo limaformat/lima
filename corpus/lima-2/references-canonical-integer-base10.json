@@ -1,0 +1,8 @@
+{
+  "id": "references-canonical-integer-base10",
+  "specVersion": "2.0",
+  "rules": ["9.3/step-3/after-the-shape-passes"],
+  "from": ["references-2.canonical.integer-base10"],
+  "input": "i1: 42\ni2: -1\ni3: 0\nlabel: ${i1}/${i2}/${i3}\n",
+  "expect": {"both": {"result": {"i1": 42, "i2": -1, "i3": 0, "label": "42/-1/0"}}}
+}

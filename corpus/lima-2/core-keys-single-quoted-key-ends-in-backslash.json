@@ -1,0 +1,12 @@
+{
+  "id": "core-keys-single-quoted-key-ends-in-backslash",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-1/start-immediately-after-the"],
+  "from": [
+    "core.keys.single-quoted-key-ends-in-backslash.strict",
+    "core.keys.single-quoted-key-ends-in-backslash"
+  ],
+  "api": "parseCore",
+  "input": "'a\\':\t1\n'b\\': 2\n",
+  "expect": {"both": {"result": {"a\\": 1, "b\\": 2}}}
+}

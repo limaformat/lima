@@ -1,0 +1,9 @@
+{
+  "id": "references-compatibility-references-1-tokens-literal",
+  "specVersion": "2.0",
+  "rules": ["9.1/step-1/during-syntactic-reading-associate"],
+  "from": ["references-2.compatibility.references-1-tokens.literal"],
+  "input": "oldDocument: ($name)\noldPartial: (%author)\n",
+  "options": {"partials": {"author": "Ada"}},
+  "expect": {"both": {"result": {"oldDocument": "($name)", "oldPartial": "(%author)"}}}
+}

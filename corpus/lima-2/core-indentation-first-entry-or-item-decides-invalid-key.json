@@ -1,0 +1,15 @@
+{
+  "id": "core-indentation-first-entry-or-item-decides-invalid-key",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose", "10/core-12/at-root-offset-zero"],
+  "from": [
+    "core.indentation.first-entry-or-item-decides-invalid-key.strict",
+    "core.indentation.first-entry-or-item-decides-invalid-key"
+  ],
+  "api": "parseCore",
+  "input": "a:\n  a.b: 1\n  - item\n",
+  "expect": {
+    "strict": {"error": {"line": 2, "code": "UNRECOGNIZED_LINE"}},
+    "nonStrict": {"result": {"a": ["item"]}}
+  }
+}

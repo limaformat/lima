@@ -1,0 +1,9 @@
+{
+  "id": "direct-core-reads-declared-options",
+  "specVersion": "2.0",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "api": "parseCore",
+  "input": "x: ${missing}",
+  "options": {"mode": "invalid", "partials": null},
+  "expect": {"both": {"result": {"x": "${missing}"}}}
+}

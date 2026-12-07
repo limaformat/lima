@@ -1,0 +1,9 @@
+{
+  "id": "example-undefined-core-partials",
+  "specVersion": "2.0",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "examples": ["2/example-6", "12.1/example-5"],
+  "input": "a: 1",
+  "jsOptions": "{mode: \"core\", partials: undefined}",
+  "expect": {"both": {"result": {"a": 1}}}
+}

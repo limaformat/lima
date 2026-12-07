@@ -1,0 +1,12 @@
+{
+  "id": "core-comments-hash-after-text-trailing-whitespace-in-blocks",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region"],
+  "from": [
+    "core.comments.hash-after-text-trailing-whitespace-in-blocks.strict",
+    "core.comments.hash-after-text-trailing-whitespace-in-blocks"
+  ],
+  "api": "parseCore",
+  "input": "s:\n  - x#y \n  - {a: x#y}\t\nm:\n  a: x#y \n",
+  "expect": {"both": {"result": {"s": ["x#y", {"a": "x#y"}], "m": {"a": "x#y"}}}}
+}

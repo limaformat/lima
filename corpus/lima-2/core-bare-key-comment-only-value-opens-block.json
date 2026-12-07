@@ -1,0 +1,12 @@
+{
+  "id": "core-bare-key-comment-only-value-opens-block",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose"],
+  "from": [
+    "core.bare-key.comment-only-value-opens-block.strict",
+    "core.bare-key.comment-only-value-opens-block"
+  ],
+  "api": "parseCore",
+  "input": "k: # c\n  a: 1\n",
+  "expect": {"both": {"result": {"k": {"a": 1}}}}
+}

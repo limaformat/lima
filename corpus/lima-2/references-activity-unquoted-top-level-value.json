@@ -1,0 +1,8 @@
+{
+  "id": "references-activity-unquoted-top-level-value",
+  "specVersion": "2.0",
+  "rules": ["9.1/step-1/during-syntactic-reading-associate"],
+  "from": ["references-2.activity.unquoted-top-level-mapping-value"],
+  "input": "a: hello\nb: ${a}\n",
+  "expect": {"both": {"result": {"a": "hello", "b": "hello"}}}
+}

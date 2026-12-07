@@ -1,0 +1,12 @@
+{
+  "id": "core-key-nested-unquoted-space",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": ["core.keys.nested.unquoted-space.strict"],
+  "api": "parseCore",
+  "input": "outer:\n  bad key: value\n",
+  "expect": {
+    "strict": {"error": {"line": 2, "code": "UNRECOGNIZED_LINE"}},
+    "nonStrict": {"result": {"outer": null}}
+  }
+}

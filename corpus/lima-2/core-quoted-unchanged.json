@@ -1,0 +1,9 @@
+{
+  "id": "core-quoted-unchanged",
+  "specVersion": "2.0",
+  "rules": ["3/step-2/take-the-source-before"],
+  "from": ["core.keys.quoted-unchanged"],
+  "api": "parseCore",
+  "input": "\"a b\": one\n'😀': two\n",
+  "expect": {"both": {"result": {"a b": "one", "😀": "two"}}}
+}

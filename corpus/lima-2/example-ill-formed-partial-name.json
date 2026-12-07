@@ -1,0 +1,9 @@
+{
+  "id": "example-ill-formed-partial-name",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-1/after-2-has-checked", "10/references-2/invalid-partial-name-including"],
+  "examples": ["8.1/example-2"],
+  "input": "",
+  "options": {"partials": {"\ud800": 0}},
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "\ud800"}}}
+}

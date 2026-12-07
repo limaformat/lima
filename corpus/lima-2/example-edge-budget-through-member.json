@@ -1,0 +1,11 @@
+{
+  "id": "example-edge-budget-through-member",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-3/for-interpolation-check-the", "7/quantity-9/chain-of-references"],
+  "examples": ["9.2/example-1"],
+  "input": "a: ${b}\nb:\n  x: ${c}\nc: ${d}\nd: ${e}\ne: 7",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 4, "token": "${b}"}},
+    "nonStrict": {"result": {"a": "${b}", "b": {"x": 7}, "c": 7, "d": 7, "e": 7}}
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "core-bare-key-comment-only-value-in-object-item",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose"],
+  "from": [
+    "core.bare-key.comment-only-value-in-object-item.strict",
+    "core.bare-key.comment-only-value-in-object-item"
+  ],
+  "api": "parseCore",
+  "input": "k:\n  - a: x\n    b: #c\n      c: 1\n",
+  "expect": {"both": {"result": {"k": [{"a": "x", "b": {"c": 1}}]}}}
+}

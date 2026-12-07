@@ -1,0 +1,12 @@
+{
+  "id": "core-block-sequence-object-item-blank-line",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-3/in-an-object-item"],
+  "from": [
+    "core.block-sequence.object-item.blank-line.strict",
+    "core.block-sequence.object-item.blank-line"
+  ],
+  "api": "parseCore",
+  "input": "l:\n  - a: 1\n\n    b: 2\n   \n    c: 3\n",
+  "expect": {"both": {"result": {"l": [{"a": 1, "b": 2, "c": 3}]}}}
+}

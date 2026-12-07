@@ -1,0 +1,14 @@
+{
+  "id": "escapes-consume-separately",
+  "specVersion": "2.0",
+  "rules": [
+    "3.1/step-3/after-x-u-or",
+    "10/core-20/invalid-double-quoted-escape",
+    "10.1/source-11/surrogate-escape-including-a"
+  ],
+  "input": "x: \"\\uD83D\\uDE00\\x4g\\x41\"",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_ESCAPE", "line": 1}},
+    "nonStrict": {"result": {"x": "\\uD83D\\uDE00\\x4gA"}}
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "references-float-shortest-roundtrip",
+  "specVersion": "2.0",
+  "rules": ["9.3/step-3/after-the-shape-passes"],
+  "from": ["references-2.float.shortest-roundtrip"],
+  "input": "f: 0.30000000000000004\nlabel: Value: ${f}\n",
+  "expect": {
+    "both": {
+      "result": {"f": {"$type": "float", "value": 0.30000000000000004}, "label": "Value: 0.30000000000000004"}
+    }
+  }
+}

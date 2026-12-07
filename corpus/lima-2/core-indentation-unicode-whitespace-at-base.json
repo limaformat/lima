@@ -1,0 +1,15 @@
+{
+  "id": "core-indentation-unicode-whitespace-at-base",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": [
+    "core.indentation.unicode-whitespace.at-base.strict",
+    "core.indentation.unicode-whitespace.at-base"
+  ],
+  "api": "parseCore",
+  "input": "a:\n  b: 1\n   c: 2\n  d: 3\n",
+  "expect": {
+    "strict": {"error": {"line": 3, "code": "UNRECOGNIZED_LINE"}},
+    "nonStrict": {"result": {"a": {"b": 1, "d": 3}}}
+  }
+}

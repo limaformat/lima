@@ -1,0 +1,11 @@
+{
+  "id": "references-unsupported-array-spreading",
+  "specVersion": "2.0",
+  "rules": ["9.4/step-3/examine-the-logical-result"],
+  "from": ["references-2.unsupported.array-spreading"],
+  "input": "keywords:\n  - $(baseTags)\n  - extra\n",
+  "options": {"partials": {"baseTags": ["javascript", "webdev"]}},
+  "expect": {
+    "both": {"error": {"line": 2, "code": "INVALID_REFERENCE_SHAPE", "token": "$(baseTags)", "column": 5}}
+  }
+}

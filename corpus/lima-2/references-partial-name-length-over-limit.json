@@ -1,0 +1,20 @@
+{
+  "id": "references-partial-name-length-over-limit",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-1/after-2-has-checked"],
+  "from": ["references-2.partials.unicode-length-over-limit"],
+  "input": "",
+  "options": {
+    "partials": {
+      "題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題": "over"
+    }
+  },
+  "expect": {
+    "both": {
+      "error": {
+        "code": "INVALID_PARTIAL",
+        "partial": "題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題"
+      }
+    }
+  }
+}

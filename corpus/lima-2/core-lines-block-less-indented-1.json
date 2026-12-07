@@ -1,0 +1,9 @@
+{
+  "id": "core-lines-block-less-indented-1",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-4/in-any-other-block"],
+  "from": ["core.lines.block-less-indented-1"],
+  "api": "parseCore",
+  "input": "p:\n  a: 1\nb: 2\n",
+  "expect": {"both": {"result": {"p": {"a": 1}, "b": 2}}}
+}

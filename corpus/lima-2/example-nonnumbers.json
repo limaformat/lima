@@ -1,0 +1,8 @@
+{
+  "id": "example-nonnumbers",
+  "specVersion": "2.0",
+  "rules": ["6/step-6/return-all-remaining-text"],
+  "examples": ["6/example-4"],
+  "input": "x: [1., +3, 007, 1e+, 0x10, NaN, Infinity]",
+  "expect": {"both": {"result": {"x": ["1.", "+3", "007", "1e+", "0x10", "NaN", "Infinity"]}}}
+}

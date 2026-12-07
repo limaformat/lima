@@ -1,0 +1,9 @@
+{
+  "id": "core-key-flow-mapping-quoted-with-colon",
+  "specVersion": "2.0",
+  "rules": ["3/step-1/at-the-key-s"],
+  "from": ["core.keys.flow-mapping.quoted-with-colon"],
+  "api": "parseCore",
+  "input": "m: {\"a: b\": value}\n",
+  "expect": {"both": {"result": {"m": {"a: b": "value"}}}}
+}

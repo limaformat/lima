@@ -1,0 +1,11 @@
+{
+  "id": "example-backslash-before-apostrophe",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-1/start-immediately-after-the", "10/core-19/unclosed-value-quote-or"],
+  "examples": ["12/example-11"],
+  "input": "x: 'it\\'s'",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_QUOTE", "line": 1}},
+    "nonStrict": {"result": {"x": "'it\\'s'"}}
+  }
+}

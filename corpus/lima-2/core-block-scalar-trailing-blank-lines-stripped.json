@@ -1,0 +1,9 @@
+{
+  "id": "core-block-scalar-trailing-blank-lines-stripped",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-4/remove-trailing-zero-length"],
+  "from": ["core.block-scalar.trailing-blank-lines-stripped"],
+  "api": "parseCore",
+  "input": "description: |\n  Line one.\n\n\nnext: value\n",
+  "expect": {"both": {"result": {"description": "Line one.", "next": "value"}}}
+}

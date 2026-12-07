@@ -1,0 +1,12 @@
+{
+  "id": "core-lines-block-other-line-at-base-5",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": ["core.lines.block-other-line-at-base-5-strict", "core.lines.block-other-line-at-base-5"],
+  "api": "parseCore",
+  "input": "a: 1\n\"x: 2\nb: 3\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 2}},
+    "nonStrict": {"result": {"a": 1, "b": 3}}
+  }
+}

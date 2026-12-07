@@ -1,0 +1,8 @@
+{
+  "id": "references-comment-after-reference-value-not-scanned",
+  "specVersion": "2.0",
+  "rules": ["9.1/step-1/during-syntactic-reading-associate"],
+  "from": ["references-2.activity.comment-after-reference-value-not-scanned"],
+  "input": "a: 1\nx: ${a} # ${b}\n",
+  "expect": {"both": {"result": {"a": 1, "x": 1}}}
+}

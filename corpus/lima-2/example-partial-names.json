@@ -1,0 +1,9 @@
+{
+  "id": "example-partial-names",
+  "specVersion": "2.0",
+  "rules": ["8/reference", "8/partial-name"],
+  "examples": ["8/example-1"],
+  "input": "x: [$(_author), $(people/zoë)]",
+  "options": {"partials": {"_author": "A", "people/zoë": "B"}},
+  "expect": {"both": {"result": {"x": ["A", "B"]}}}
+}

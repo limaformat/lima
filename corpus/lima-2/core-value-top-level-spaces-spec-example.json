@@ -1,0 +1,9 @@
+{
+  "id": "core-value-top-level-spaces-spec-example",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-4/trim-the-surviving-whole"],
+  "from": ["core.value.top-level-spaces.spec-example"],
+  "api": "parseCore",
+  "input": "title:   Hello World   # comment\n",
+  "expect": {"both": {"result": {"title": "Hello World"}}}
+}

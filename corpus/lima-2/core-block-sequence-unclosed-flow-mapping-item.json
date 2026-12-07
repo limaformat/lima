@@ -1,0 +1,15 @@
+{
+  "id": "core-block-sequence-unclosed-flow-mapping-item",
+  "specVersion": "2.0",
+  "rules": ["5.2/step-2/if-the-first-character"],
+  "from": [
+    "core.block-sequence.unclosed-flow-mapping-item.strict",
+    "core.block-sequence.unclosed-flow-mapping-item"
+  ],
+  "api": "parseCore",
+  "input": "l:\n  - {a: 1\n",
+  "expect": {
+    "strict": {"error": {"line": 2, "code": "INVALID_FLOW_SYNTAX"}},
+    "nonStrict": {"result": {"l": ["{a: 1"]}}
+  }
+}

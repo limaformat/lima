@@ -1,0 +1,15 @@
+{
+  "id": "core-lines-bare-key-other-at-key-column-or-less-3",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose"],
+  "from": [
+    "core.lines.bare-key-other-at-key-column-or-less-3-strict",
+    "core.lines.bare-key-other-at-key-column-or-less-3"
+  ],
+  "api": "parseCore",
+  "input": "k:\nhello\nb: 2\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 2}},
+    "nonStrict": {"result": {"k": null, "b": 2}}
+  }
+}

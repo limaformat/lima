@@ -1,0 +1,7 @@
+{
+  "id": "first-ill-formed-after-cr-and-crlf",
+  "specVersion": "2.0",
+  "rules": ["2/step-3/validate-the-original-text", "10/core-1/ill-formed-input-text"],
+  "input": "one: 1\rtwo: 2\r\ntext: \udc00\n\ud800",
+  "expect": {"both": {"error": {"code": "INVALID_DOCUMENT", "line": 3}}}
+}

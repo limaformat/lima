@@ -1,0 +1,12 @@
+{
+  "id": "core-keys-single-quoted-key-before-later-item-flow-mapping",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-1/start-immediately-after-the"],
+  "from": [
+    "core.keys.single-quoted-key-before-later-item-flow-mapping.strict",
+    "core.keys.single-quoted-key-before-later-item-flow-mapping"
+  ],
+  "api": "parseCore",
+  "input": "k: {'ab': 1, ok: 2}\n",
+  "expect": {"both": {"result": {"k": {"ab": 1, "ok": 2}}}}
+}

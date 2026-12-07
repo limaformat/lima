@@ -1,0 +1,12 @@
+{
+  "id": "core-date-invalid-component",
+  "specVersion": "2.0",
+  "rules": ["6/step-4/for-date-validate-the"],
+  "from": ["core.dates.invalid-component.non-strict"],
+  "api": "parseCore",
+  "input": "a: 2023-02-29\nb: 2024-02-30\nc: 2024-04-31\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_DATE", "line": 1}},
+    "nonStrict": {"result": {"a": "2023-02-29", "b": "2024-02-30", "c": "2024-04-31"}}
+  }
+}

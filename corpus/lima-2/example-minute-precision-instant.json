@@ -1,0 +1,8 @@
+{
+  "id": "example-minute-precision-instant",
+  "specVersion": "2.0",
+  "rules": ["6/step-4/for-date-validate-the"],
+  "examples": ["11/example-1"],
+  "input": "d: 2024-03-01T09:00Z",
+  "expect": {"both": {"result": {"d": {"$type": "instant", "value": "2024-03-01T09:00:00Z"}}}}
+}

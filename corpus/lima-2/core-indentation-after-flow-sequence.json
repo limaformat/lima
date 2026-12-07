@@ -1,0 +1,12 @@
+{
+  "id": "core-indentation-after-flow-sequence",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-4/in-any-other-block"],
+  "from": ["core.indentation.after-flow-sequence.strict"],
+  "api": "parseCore",
+  "input": "tags: [a, b]\n  c\n",
+  "expect": {
+    "strict": {"error": {"line": 2, "code": "INVALID_INDENTATION"}},
+    "nonStrict": {"result": {"tags": ["a", "b"]}}
+  }
+}

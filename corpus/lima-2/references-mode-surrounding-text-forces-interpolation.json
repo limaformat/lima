@@ -1,0 +1,8 @@
+{
+  "id": "references-mode-surrounding-text-forces-interpolation",
+  "specVersion": "2.0",
+  "rules": ["9.1/step-3/if-one-active-token"],
+  "from": ["references-2.mode.surrounding-text-forces-interpolation"],
+  "input": "a: World\nb: Hello ${a}!\n",
+  "expect": {"both": {"result": {"a": "World", "b": "Hello World!"}}}
+}

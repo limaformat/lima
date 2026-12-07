@@ -1,0 +1,12 @@
+{
+  "id": "core-unrecognized-line-after-block-mapping",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": ["core.document.unrecognized-line.after-block-mapping.strict"],
+  "api": "parseCore",
+  "input": "a:\n  x: 1\nstray\nb: 2\n",
+  "expect": {
+    "strict": {"error": {"line": 3, "code": "UNRECOGNIZED_LINE"}},
+    "nonStrict": {"result": {"a": {"x": 1}, "b": 2}}
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "example-hash-after-flow-padding",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region", "4.2/step-3/a-closer-must-match"],
+  "examples": ["4.1/example-4"],
+  "input": "x: [a, #x]",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
+    "nonStrict": {"result": {"x": "[a,"}}
+  }
+}

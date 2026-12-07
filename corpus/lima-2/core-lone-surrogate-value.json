@@ -1,0 +1,9 @@
+{
+  "id": "core-lone-surrogate-value",
+  "specVersion": "2.0",
+  "rules": ["2/step-3/validate-the-original-text"],
+  "from": ["core.keys.lone-surrogate-value"],
+  "api": "parseCore",
+  "input": "first: valid\nkey: \ud800value\n",
+  "expect": {"both": {"error": {"code": "INVALID_DOCUMENT", "line": 2}}}
+}

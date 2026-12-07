@@ -1,0 +1,15 @@
+{
+  "id": "core-block-sequence-bracket-item-not-a-flow-sequence",
+  "specVersion": "2.0",
+  "rules": ["5.2/step-2/if-the-first-character"],
+  "from": [
+    "core.block-sequence.bracket-item-not-a-flow-sequence.strict",
+    "core.block-sequence.bracket-item-not-a-flow-sequence"
+  ],
+  "api": "parseCore",
+  "input": "l:\n  - [x] done\n",
+  "expect": {
+    "strict": {"error": {"line": 2, "code": "INVALID_FLOW_SYNTAX"}},
+    "nonStrict": {"result": {"l": ["[x] done"]}}
+  }
+}

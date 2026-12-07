@@ -1,0 +1,17 @@
+{
+  "id": "core-double-quote-all-valid-escapes",
+  "specVersion": "2.0",
+  "rules": [
+    "3.1/step-3/after-x-u-or",
+    "3.1/double",
+    "3.1/backslash",
+    "3.1/escape",
+    "3.1/hex4",
+    "3/hex",
+    "3.1/step-2/decode-only-a-complete"
+  ],
+  "from": ["core.strings.double-quote.all-valid-escapes"],
+  "api": "parseCore",
+  "input": "v: \"\\\\ \\\" \\/ \\n \\r \\t \\b \\f \\u00e9 \\U0001F600 \\x41\"\n",
+  "expect": {"both": {"result": {"v": "\\ \" / \n \r \t \b \f é 😀 A"}}}
+}

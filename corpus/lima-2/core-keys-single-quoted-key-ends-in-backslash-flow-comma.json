@@ -1,0 +1,13 @@
+{
+  "id": "core-keys-single-quoted-key-ends-in-backslash-flow-comma",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-4/for-a-matched-frame"],
+  "from": [
+    "core.keys.single-quoted-key-ends-in-backslash-flow-comma.strict",
+    "core.keys.single-quoted-key-ends-in-backslash-flow-comma"
+  ],
+  "rewritten": true,
+  "api": "parseCore",
+  "input": "k: {'a\\': 1, b: 2}\n",
+  "expect": {"both": {"result": {"k": {"a\\": 1, "b": 2}}}}
+}

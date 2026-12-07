@@ -1,0 +1,9 @@
+{
+  "id": "example-instance-options",
+  "specVersion": "2.0",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "examples": ["12.1/example-3"],
+  "input": "a: 1",
+  "jsOptions": "new (class Options {})()",
+  "expect": {"asCalled": {"callError": true}}
+}

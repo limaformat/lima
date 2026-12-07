@@ -1,0 +1,8 @@
+{
+  "id": "references-activity-block-sequence-item",
+  "specVersion": "2.0",
+  "rules": ["9.1/step-1/during-syntactic-reading-associate"],
+  "from": ["references-2.activity.block-sequence-item"],
+  "input": "a: hello\nitems:\n  - ${a}\n  - world\n",
+  "expect": {"both": {"result": {"a": "hello", "items": ["hello", "world"]}}}
+}

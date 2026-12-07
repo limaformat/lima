@@ -1,0 +1,35 @@
+{
+  "id": "references-value-model-all-valid-types",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-3/accept-null-booleans-finite"],
+  "from": ["references-2.value-model.all-valid-types"],
+  "input": "n: $(n)\nb: $(b)\nnum: $(num)\ns: $(s)\ni: $(i)\na: $(a)\nm: $(m)\n",
+  "options": {
+    "partials": {
+      "n": null,
+      "b": true,
+      "num": 42,
+      "s": "hello",
+      "i": {"$type": "instant", "value": "2024-03-01T09:00:00Z"},
+      "a": [1, 2, 3],
+      "m": {"x": 1}
+    }
+  },
+  "expect": {
+    "both": {
+      "result": {
+        "n": null,
+        "b": true,
+        "num": {"$type": "float", "value": 42},
+        "s": "hello",
+        "i": {"$type": "instant", "value": "2024-03-01T09:00:00Z"},
+        "a": [
+          {"$type": "float", "value": 1},
+          {"$type": "float", "value": 2},
+          {"$type": "float", "value": 3}
+        ],
+        "m": {"x": {"$type": "float", "value": 1}}
+      }
+    }
+  }
+}

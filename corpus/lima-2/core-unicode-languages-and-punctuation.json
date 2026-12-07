@@ -1,0 +1,21 @@
+{
+  "id": "core-unicode-languages-and-punctuation",
+  "specVersion": "2.0",
+  "rules": ["3/key-char"],
+  "from": ["core.keys.unicode-languages-and-punctuation"],
+  "api": "parseCore",
+  "input": "größe: German\ntítulo: Spanish\nзаголовок: Russian\n題名: Japanese\nautor:in: colon\nautor*in: star\nautor·in: middle\n",
+  "expect": {
+    "both": {
+      "result": {
+        "größe": "German",
+        "título": "Spanish",
+        "заголовок": "Russian",
+        "題名": "Japanese",
+        "autor:in": "colon",
+        "autor*in": "star",
+        "autor·in": "middle"
+      }
+    }
+  }
+}

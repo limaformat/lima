@@ -1,0 +1,12 @@
+{
+  "id": "references-error-position-flow-whitespace-before-comment",
+  "specVersion": "2.0",
+  "rules": ["9.1/step-2/in-each-eligible-span"],
+  "from": ["references-2.error-position.flow-whitespace-before-comment"],
+  "rewritten": true,
+  "input": "x: [a\\#b ${missing}] # c\n",
+  "expect": {
+    "strict": {"error": {"line": 1, "token": "${missing}", "code": "UNRESOLVED_REFERENCE", "column": 10}},
+    "nonStrict": {"result": {"x": ["a\\#b ${missing}"]}}
+  }
+}

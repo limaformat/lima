@@ -1,0 +1,23 @@
+{
+  "id": "depth-participant-before-shape-site",
+  "specVersion": "2.0",
+  "rules": [
+    "9.2/step-4/a-successful-pure-reference",
+    "9.4/step-3/examine-the-logical-result",
+    "9.4/step-4/check-final-depth-and",
+    "9.4/step-5/put-these-errors-and"
+  ],
+  "input": "x: $(p)\ns:\n- ${x}",
+  "options": {
+    "partials": {
+      "p": [
+        {
+          "k": {
+            "k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {}}}}}}}}}}}}}
+          }
+        }
+      ]
+    }
+  },
+  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": 1, "column": 4, "token": "$(p)"}}}
+}

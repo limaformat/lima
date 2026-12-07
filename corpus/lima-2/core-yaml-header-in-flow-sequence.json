@@ -1,0 +1,12 @@
+{
+  "id": "core-yaml-header-in-flow-sequence",
+  "specVersion": "2.0",
+  "rules": ["6/step-1/if-the-first-character"],
+  "from": ["core.yaml-header.in-flow-sequence.strict", "core.yaml-header.in-flow-sequence"],
+  "api": "parseCore",
+  "input": "k: [>]\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"k": [">"]}}
+  }
+}

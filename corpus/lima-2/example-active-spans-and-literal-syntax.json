@@ -1,0 +1,18 @@
+{
+  "id": "example-active-spans-and-literal-syntax",
+  "specVersion": "2.0",
+  "rules": ["9.1/step-3/if-one-active-token"],
+  "examples": ["9.1/example-6"],
+  "input": "a: 2\nliteral: \"${a}\"\npure: ${a} # note\ntext: ${a}#note\nold: [($name), (%name), $(:name)]",
+  "expect": {
+    "both": {
+      "result": {
+        "a": 2,
+        "literal": "${a}",
+        "pure": 2,
+        "text": "2#note",
+        "old": ["($name)", "(%name)", "$(:name)"]
+      }
+    }
+  }
+}

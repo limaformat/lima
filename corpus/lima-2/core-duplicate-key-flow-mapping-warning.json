@@ -1,0 +1,15 @@
+{
+  "id": "core-duplicate-key-flow-mapping-warning",
+  "specVersion": "2.0",
+  "rules": ["3/step-3/decode-a-quoted-key", "10/core-8/duplicate-in-any-mapping"],
+  "from": ["core.keys.duplicate.flow-mapping-warning"],
+  "api": "parseCore",
+  "input": "author: {name: Alice, name: Bob}",
+  "expect": {
+    "strict": {"error": {"code": "DUPLICATE_KEY", "line": 1, "key": "name"}},
+    "nonStrict": {
+      "result": {"author": {"name": "Bob"}},
+      "warnings": [{"code": "DUPLICATE_KEY", "line": 1, "key": "name"}]
+    }
+  }
+}

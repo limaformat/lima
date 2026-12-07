@@ -1,0 +1,9 @@
+{
+  "id": "references-validation-error-names-partial-and-path",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-2/visit-values-in-that"],
+  "from": ["references-2.validation.error-names-partial-and-path"],
+  "input": "value: a perfectly ordinary document",
+  "options": {"partials": {"settings": {"nested": {"$type": "host-number", "value": "nan"}}}},
+  "expect": {"both": {"error": {"partial": "settings", "path": "settings.nested", "code": "INVALID_PARTIAL"}}}
+}

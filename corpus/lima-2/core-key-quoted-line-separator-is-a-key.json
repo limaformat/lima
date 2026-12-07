@@ -1,0 +1,9 @@
+{
+  "id": "core-key-quoted-line-separator-is-a-key",
+  "specVersion": "2.0",
+  "rules": ["3/step-2/take-the-source-before"],
+  "from": ["core.keys.quoted.line-separator-is-a-key"],
+  "api": "parseCore",
+  "input": "\"a b\": x\n'c d': y\n",
+  "expect": {"both": {"result": {"a b": "x", "c d": "y"}}}
+}

@@ -1,0 +1,8 @@
+{
+  "id": "invalid-warning-callback",
+  "specVersion": "2.0",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "input": "a: 1",
+  "options": {"onWarning": true},
+  "expect": {"asCalled": {"callError": true}}
+}

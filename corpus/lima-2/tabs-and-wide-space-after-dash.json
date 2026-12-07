@@ -1,0 +1,7 @@
+{
+  "id": "tabs-and-wide-space-after-dash",
+  "specVersion": "2.0",
+  "rules": ["5.2/step-3/otherwise-look-for-a", "5.1/step-3/in-an-object-item"],
+  "input": "s:\n-\t　a: 1\n   b: 2",
+  "expect": {"both": {"result": {"s": [{"a": 1, "b": 2}]}}}
+}

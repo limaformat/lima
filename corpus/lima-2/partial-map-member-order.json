@@ -1,0 +1,15 @@
+{
+  "id": "partial-map-member-order",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-2/visit-values-in-that"],
+  "input": "",
+  "options": {
+    "partials": {
+      "p": {
+        "𐀀": {"$type": "host-number", "value": "nan"},
+        "": {"$type": "host-date", "value": "invalid"}
+      }
+    }
+  },
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p."}}}
+}

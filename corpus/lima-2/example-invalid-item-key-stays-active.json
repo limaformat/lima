@@ -1,0 +1,14 @@
+{
+  "id": "example-invalid-item-key-stays-active",
+  "specVersion": "2.0",
+  "rules": ["9.1/step-1/during-syntactic-reading-associate"],
+  "examples": ["9.1/example-1"],
+  "input": "n: 2\ns:\n  - Step ${n}: Preheat",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 3}},
+    "nonStrict": {
+      "result": {"n": 2, "s": ["Step 2: Preheat"]},
+      "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 3}]
+    }
+  }
+}

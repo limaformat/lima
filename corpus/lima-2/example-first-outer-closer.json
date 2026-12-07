@@ -1,0 +1,11 @@
+{
+  "id": "example-first-outer-closer",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-3/a-closer-must-match", "10/core-21/mismatched-or-missing-flow"],
+  "examples": ["4.2/example-3", "12/example-34"],
+  "input": "x: [a], [b]",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
+    "nonStrict": {"result": {"x": "[a], [b]"}}
+  }
+}

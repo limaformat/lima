@@ -1,0 +1,8 @@
+{
+  "id": "example-path-through-incomplete-copy",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-1/select-the-first-component", "9.2/step-2/track-unfinished-demands-on"],
+  "examples": ["9.2/example-7", "12/example-39"],
+  "input": "copy: ${record}\nrecord:\n  number: 7\n  label: ${copy.number}\n",
+  "expect": {"both": {"result": {"copy": {"number": 7, "label": 7}, "record": {"number": 7, "label": 7}}}}
+}

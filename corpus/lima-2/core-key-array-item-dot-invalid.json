@@ -1,0 +1,13 @@
+{
+  "id": "core-key-array-item-dot-invalid",
+  "specVersion": "2.0",
+  "rules": ["5.2/step-3/otherwise-look-for-a", "10/core-15/item-looking-like-an"],
+  "from": ["core.keys.array-item.dot-invalid"],
+  "rewritten": true,
+  "api": "parseCore",
+  "input": "items:\n  - a.b: value\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 2}},
+    "nonStrict": {"result": {"items": ["a.b: value"]}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 2}]}
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "core-flow-nesting-depth-two-via-mapping",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-6/check-nesting-only-on"],
+  "from": [
+    "core.flow-nesting.depth-two-via-mapping.non-strict",
+    "core.flow-nesting.depth-two-via-mapping.strict"
+  ],
+  "api": "parseCore",
+  "input": "a: [{key: [1,2]}]",
+  "expect": {"both": {"error": {"line": 1, "code": "INVALID_FLOW_SYNTAX"}}}
+}

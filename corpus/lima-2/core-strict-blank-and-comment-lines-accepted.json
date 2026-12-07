@@ -1,0 +1,9 @@
+{
+  "id": "core-strict-blank-and-comment-lines-accepted",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-1/an-open-block-scalar"],
+  "from": ["core.document.blank-and-comment-lines.strict"],
+  "api": "parseCore",
+  "input": "title: A\n\n  # an indented comment\n# a comment\n\nb: 1\n",
+  "expect": {"both": {"result": {"title": "A", "b": 1}}}
+}

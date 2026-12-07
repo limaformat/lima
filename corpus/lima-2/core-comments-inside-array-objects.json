@@ -1,0 +1,9 @@
+{
+  "id": "core-comments-inside-array-objects",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-3/in-an-object-item"],
+  "from": ["core.comments.inside-array-objects"],
+  "api": "parseCore",
+  "input": "authors:\n  - name: Alice   # comment\n    role: editor   # another comment\n  - name: Bob\n",
+  "expect": {"both": {"result": {"authors": [{"name": "Alice", "role": "editor"}, {"name": "Bob"}]}}}
+}

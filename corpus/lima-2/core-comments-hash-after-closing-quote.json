@@ -1,0 +1,12 @@
+{
+  "id": "core-comments-hash-after-closing-quote",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region"],
+  "from": ["core.comments.hash-after-closing-quote.strict", "core.comments.hash-after-closing-quote"],
+  "api": "parseCore",
+  "input": "k: \"x\"#y\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_QUOTE", "line": 1}},
+    "nonStrict": {"result": {"k": "\"x\"#y"}}
+  }
+}

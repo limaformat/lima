@@ -1,0 +1,9 @@
+{
+  "id": "core-references-syntax-literal-document-reference",
+  "specVersion": "2.0",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "from": ["core.references-syntax.literal-document-reference"],
+  "api": "parseCore",
+  "input": "a: 1\nx: ${a}\n",
+  "expect": {"both": {"result": {"a": 1, "x": "${a}"}}}
+}

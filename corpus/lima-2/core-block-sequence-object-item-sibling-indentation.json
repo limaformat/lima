@@ -1,0 +1,15 @@
+{
+  "id": "core-block-sequence-object-item-sibling-indentation",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-3/in-an-object-item", "5.4/object"],
+  "from": ["core.block-sequence.object-item-sibling-indentation"],
+  "api": "parseCore",
+  "input": "authors:\n  - name: Alice\n    affiliation: MIT\n  - name: Bob\n    affiliation: Stanford\n",
+  "expect": {
+    "both": {
+      "result": {
+        "authors": [{"name": "Alice", "affiliation": "MIT"}, {"name": "Bob", "affiliation": "Stanford"}]
+      }
+    }
+  }
+}

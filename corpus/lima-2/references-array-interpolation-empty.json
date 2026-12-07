@@ -1,0 +1,8 @@
+{
+  "id": "references-array-interpolation-empty",
+  "specVersion": "2.0",
+  "rules": ["9.3/step-2/for-an-array-examine"],
+  "from": ["references-2.array-interpolation.empty"],
+  "input": "a: []\nlabel: before ${a} after\n",
+  "expect": {"both": {"result": {"a": [], "label": "before  after"}}}
+}

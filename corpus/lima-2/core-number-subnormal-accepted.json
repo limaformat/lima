@@ -1,0 +1,9 @@
+{
+  "id": "core-number-subnormal-accepted",
+  "specVersion": "2.0",
+  "rules": ["6/step-3/for-number-without-fraction"],
+  "from": ["core.numbers.subnormal-accepted"],
+  "api": "parseCore",
+  "input": "v: 5e-320\n",
+  "expect": {"both": {"result": {"v": {"$type": "float", "value": 5e-320}}}}
+}

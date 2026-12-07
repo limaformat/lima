@@ -1,0 +1,9 @@
+{
+  "id": "core-errata-tab-after-nbsp-kept",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-2/represent-each-collected-empty"],
+  "from": ["core.errata.tab-after-nbsp-kept.strict", "core.errata.tab-after-nbsp-kept"],
+  "api": "parseCore",
+  "input": "k: |\n   \tx\n",
+  "expect": {"both": {"result": {"k": " \tx"}}}
+}

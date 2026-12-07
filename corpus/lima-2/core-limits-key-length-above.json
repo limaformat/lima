@@ -1,0 +1,13 @@
+{
+  "id": "core-limits-key-length-above",
+  "specVersion": "2.0",
+  "rules": [
+    "3/step-3/decode-a-quoted-key",
+    "7/quantity-3/key-or-partial-name",
+    "10/core-5/decoded-key-length"
+  ],
+  "from": ["core.limits.key-length.above"],
+  "api": "parseCore",
+  "input": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk: v",
+  "expect": {"both": {"error": {"line": 1, "code": "RESOURCE_LIMIT"}}}
+}

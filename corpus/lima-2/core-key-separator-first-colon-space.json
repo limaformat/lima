@@ -1,0 +1,9 @@
+{
+  "id": "core-key-separator-first-colon-space",
+  "specVersion": "2.0",
+  "rules": ["3/step-1/at-the-key-s", "3/sep"],
+  "from": ["core.keys.separator.first-colon-space-outside-quotes"],
+  "api": "parseCore",
+  "input": "og:title: Hello\na:b:c: value",
+  "expect": {"both": {"result": {"og:title": "Hello", "a:b:c": "value"}}}
+}

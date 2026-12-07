@@ -1,0 +1,12 @@
+{
+  "id": "core-unicode-duplicate",
+  "specVersion": "2.0",
+  "rules": ["3/step-3/decode-a-quoted-key"],
+  "from": ["core.keys.unicode-duplicate-strict"],
+  "api": "parseCore",
+  "input": "größe: one\ngröße: two\n",
+  "expect": {
+    "strict": {"error": {"code": "DUPLICATE_KEY", "line": 2, "key": "größe"}},
+    "nonStrict": {"result": {"größe": "two"}, "warnings": [{"code": "DUPLICATE_KEY", "line": 2, "key": "größe"}]}
+  }
+}

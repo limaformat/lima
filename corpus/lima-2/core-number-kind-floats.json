@@ -1,0 +1,19 @@
+{
+  "id": "core-number-kind-floats",
+  "specVersion": "2.0",
+  "rules": ["6/step-3/for-number-without-fraction"],
+  "from": ["core.number-kind.floats"],
+  "api": "parseCore",
+  "input": "exponent: 1e3\nupper_exponent: 1E+3\ndecimal_integer: 3.0\nleading_decimal: .5\ndecimal_exponent: 1.5e-2",
+  "expect": {
+    "both": {
+      "result": {
+        "exponent": {"$type": "float", "value": 1000},
+        "upper_exponent": {"$type": "float", "value": 1000},
+        "decimal_integer": {"$type": "float", "value": 3},
+        "leading_decimal": {"$type": "float", "value": 0.5},
+        "decimal_exponent": {"$type": "float", "value": 0.015}
+      }
+    }
+  }
+}

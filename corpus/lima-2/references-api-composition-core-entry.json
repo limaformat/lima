@@ -1,0 +1,17 @@
+{
+  "id": "references-api-composition-core-entry",
+  "specVersion": "2.0",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "from": ["references-2.api.composition.core-entry"],
+  "api": "parseCore",
+  "input": "published: 2024-03-01\nscore: 3.5\nnote: \"literal $(not-a-partial)\"\n",
+  "expect": {
+    "both": {
+      "result": {
+        "published": {"$type": "instant", "value": "2024-03-01T00:00:00Z"},
+        "score": {"$type": "float", "value": 3.5},
+        "note": "literal $(not-a-partial)"
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "core-bare-key-comment-only-item-opens-no-block",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-4/in-any-other-block"],
+  "from": [
+    "core.bare-key.comment-only-item-opens-no-block.strict",
+    "core.bare-key.comment-only-item-opens-no-block"
+  ],
+  "api": "parseCore",
+  "input": "k:\n  - #c\n    a: 1\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": 3}},
+    "nonStrict": {"result": {"k": [null]}}
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "core-indentation-unicode-whitespace-blank-and-comment",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-1/an-open-block-scalar"],
+  "from": [
+    "core.indentation.unicode-whitespace.blank-and-comment.strict",
+    "core.indentation.unicode-whitespace.blank-and-comment"
+  ],
+  "api": "parseCore",
+  "input": "a:\n  b: 1\n   # note\n   \n  c: 2\n",
+  "expect": {"both": {"result": {"a": {"b": 1, "c": 2}}}}
+}

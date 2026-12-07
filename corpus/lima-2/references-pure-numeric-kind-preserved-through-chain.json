@@ -1,0 +1,17 @@
+{
+  "id": "references-pure-numeric-kind-preserved-through-chain",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-4/a-successful-pure-reference"],
+  "from": ["references-2.pure.numeric-kind-preserved-through-chain"],
+  "input": "a:\n  x: 1000.0\ncopy1: ${a}\ncopy2: ${copy1}\nlabel: Value is ${copy2.x}.\n",
+  "expect": {
+    "both": {
+      "result": {
+        "a": {"x": {"$type": "float", "value": 1000}},
+        "copy1": {"x": {"$type": "float", "value": 1000}},
+        "copy2": {"x": {"$type": "float", "value": 1000}},
+        "label": "Value is 1000."
+      }
+    }
+  }
+}

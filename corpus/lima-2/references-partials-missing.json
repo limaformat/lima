@@ -1,0 +1,12 @@
+{
+  "id": "references-partials-missing",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-1/select-the-first-component"],
+  "from": ["references-2.partials.missing.non-strict", "references-2.partials.missing.strict"],
+  "input": "a: $(missing)\n",
+  "options": {"partials": {}},
+  "expect": {
+    "strict": {"error": {"line": 1, "token": "$(missing)", "code": "UNRESOLVED_REFERENCE", "column": 4}},
+    "nonStrict": {"result": {"a": "$(missing)"}}
+  }
+}

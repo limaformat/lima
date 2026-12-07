@@ -1,0 +1,9 @@
+{
+  "id": "core-block-sequence-compact-top-level",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose", "5.4/compact"],
+  "from": ["core.block-sequence.compact.top-level.strict", "core.block-sequence.compact.top-level"],
+  "api": "parseCore",
+  "input": "tags:\n- javascript\n- webdev\ntitle: Hello\n",
+  "expect": {"both": {"result": {"tags": ["javascript", "webdev"], "title": "Hello"}}}
+}

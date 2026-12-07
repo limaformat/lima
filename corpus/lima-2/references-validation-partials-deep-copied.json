@@ -1,0 +1,9 @@
+{
+  "id": "references-validation-partials-deep-copied",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-5/copy-every-accepted-value"],
+  "from": ["references-2.validation.partials-deep-copied"],
+  "input": "a: $(person)",
+  "options": {"partials": {"person": {"name": "Alice", "tags": ["x", "y"]}}},
+  "expect": {"both": {"result": {"a": {"name": "Alice", "tags": ["x", "y"]}}}}
+}

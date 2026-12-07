@@ -1,0 +1,9 @@
+{
+  "id": "core-block-scalar-indented-unicode-space-is-content",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-2/represent-each-collected-empty"],
+  "from": ["core.block-scalar.indented-unicode-space-is-content"],
+  "api": "parseCore",
+  "input": "x: |\n  a\n   \n  b\ny: z\n",
+  "expect": {"both": {"result": {"x": "a\n \nb", "y": "z"}}}
+}

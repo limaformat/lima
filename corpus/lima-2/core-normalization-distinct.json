@@ -1,0 +1,9 @@
+{
+  "id": "core-normalization-distinct",
+  "specVersion": "2.0",
+  "rules": ["3/step-2/take-the-source-before"],
+  "from": ["core.keys.normalization-distinct"],
+  "api": "parseCore",
+  "input": "größe: NFC\ngröße: NFD\n",
+  "expect": {"both": {"result": {"größe": "NFC", "größe": "NFD"}}}
+}

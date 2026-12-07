@@ -1,0 +1,11 @@
+{
+  "id": "core-block-sequence-negative-number-items",
+  "specVersion": "2.0",
+  "rules": ["5.2/step-2/if-the-first-character"],
+  "from": ["core.block-sequence.negative-number-items.strict", "core.block-sequence.negative-number-items"],
+  "api": "parseCore",
+  "input": "l:\n  - -7\n  - -0.5\n  - -1e3\n",
+  "expect": {
+    "both": {"result": {"l": [-7, {"$type": "float", "value": -0.5}, {"$type": "float", "value": -1000}]}}
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "core-key-nested-dot",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": ["core.keys.nested.dot.strict"],
+  "api": "parseCore",
+  "input": "outer:\n  a.b: value\n",
+  "expect": {
+    "strict": {"error": {"line": 2, "code": "UNRECOGNIZED_LINE"}},
+    "nonStrict": {"result": {"outer": null}}
+  }
+}

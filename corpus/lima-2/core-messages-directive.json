@@ -1,0 +1,9 @@
+{
+  "id": "core-messages-directive",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry", "10.1/source-4/directive-beginning-with-or"],
+  "from": ["core.messages.directive.strict"],
+  "api": "parseCore",
+  "input": "%YAML 1.2\n",
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}}, "nonStrict": {"result": {}}}
+}

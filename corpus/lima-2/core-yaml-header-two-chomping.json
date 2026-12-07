@@ -1,0 +1,9 @@
+{
+  "id": "core-yaml-header-two-chomping",
+  "specVersion": "2.0",
+  "rules": ["6/step-1/if-the-first-character"],
+  "from": ["core.yaml-header.two-chomping.strict", "core.yaml-header.two-chomping"],
+  "api": "parseCore",
+  "input": "k: |--\n",
+  "expect": {"both": {"result": {"k": "|--"}}}
+}

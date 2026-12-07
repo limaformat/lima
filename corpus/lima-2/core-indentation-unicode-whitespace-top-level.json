@@ -1,0 +1,12 @@
+{
+  "id": "core-indentation-unicode-whitespace-top-level",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": [
+    "core.indentation.unicode-whitespace.top-level.strict",
+    "core.indentation.unicode-whitespace.top-level"
+  ],
+  "api": "parseCore",
+  "input": " a: 1\nb: 2\n",
+  "expect": {"strict": {"error": {"line": 1, "code": "UNRECOGNIZED_LINE"}}, "nonStrict": {"result": {"b": 2}}}
+}

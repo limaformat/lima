@@ -1,0 +1,9 @@
+{
+  "id": "core-api-parse-core-never-resolves-references",
+  "specVersion": "2.0",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "from": ["core.api.parse-core-never-resolves-references"],
+  "api": "parseCore",
+  "input": "a: ($missing)\nb: (%alsoMissing)\n",
+  "expect": {"both": {"result": {"a": "($missing)", "b": "(%alsoMissing)"}}}
+}

@@ -1,0 +1,12 @@
+{
+  "id": "core-multi-document-marker",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": ["core.document.multi-document-marker.strict"],
+  "api": "parseCore",
+  "input": "---\ntitle: A\n...\n",
+  "expect": {
+    "strict": {"error": {"line": 1, "code": "UNRECOGNIZED_LINE"}},
+    "nonStrict": {"result": {"title": "A"}}
+  }
+}

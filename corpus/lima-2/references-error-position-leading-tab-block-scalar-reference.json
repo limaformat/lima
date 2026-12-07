@@ -1,0 +1,12 @@
+{
+  "id": "references-error-position-leading-tab-block-scalar-reference",
+  "specVersion": "2.0",
+  "rules": ["9.1/step-2/in-each-eligible-span"],
+  "from": ["references-2.error-position.leading-tab-block-scalar-reference"],
+  "rewritten": true,
+  "input": "d: |\n\t${x}\n",
+  "expect": {
+    "strict": {"error": {"line": 2, "token": "${x}", "code": "UNRESOLVED_REFERENCE", "column": 2}},
+    "nonStrict": {"result": {"d": "\t${x}"}}
+  }
+}

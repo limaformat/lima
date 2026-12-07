@@ -1,0 +1,8 @@
+{
+  "id": "example-pure-block-after-joining",
+  "specVersion": "2.0",
+  "rules": ["9.1/step-3/if-one-active-token"],
+  "examples": ["9.1/example-3"],
+  "input": "count: 2\npure: |\n  ${count}\ntext: |\n\n  ${count}",
+  "expect": {"both": {"result": {"count": 2, "pure": 2, "text": "\n2"}}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "core-hash-in-quotes-literal",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region"],
+  "from": ["core.document.inline-pipeline.hash-in-quotes-literal"],
+  "api": "parseCore",
+  "input": "link: \"https://example.com/page#section\"",
+  "expect": {"both": {"result": {"link": "https://example.com/page#section"}}}
+}

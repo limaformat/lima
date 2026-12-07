@@ -1,0 +1,19 @@
+{
+  "id": "core-coercion-order",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-4/trim-the-surviving-whole"],
+  "from": ["core.values.coercion-order"],
+  "api": "parseCore",
+  "input": "a: null\nb: true\nc: 42\nd: 2024-03-01\ne: hello",
+  "expect": {
+    "both": {
+      "result": {
+        "a": null,
+        "b": true,
+        "c": 42,
+        "d": {"$type": "instant", "value": "2024-03-01T00:00:00Z"},
+        "e": "hello"
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "core-flow-sequence-unclosed",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-3/a-closer-must-match"],
+  "from": ["core.flow-sequence.unclosed.non-strict"],
+  "api": "parseCore",
+  "input": "a: [x, y\nb: [{name: Home, url: /}\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
+    "nonStrict": {"result": {"a": "[x, y", "b": "[{name: Home, url: /}"}}
+  }
+}

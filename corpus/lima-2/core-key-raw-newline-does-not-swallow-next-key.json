@@ -1,0 +1,9 @@
+{
+  "id": "core-key-raw-newline-does-not-swallow-next-key",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": ["core.keys.quoted.raw-newline-does-not-swallow-next-key"],
+  "api": "parseCore",
+  "input": "\"a\nc\": 1\nd: 2\n",
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}}, "nonStrict": {"result": {"d": 2}}}
+}

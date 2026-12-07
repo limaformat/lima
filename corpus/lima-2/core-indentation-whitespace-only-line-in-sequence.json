@@ -1,0 +1,12 @@
+{
+  "id": "core-indentation-whitespace-only-line-in-sequence",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-1/an-open-block-scalar"],
+  "from": [
+    "core.indentation.whitespace-only-line-in-sequence.strict",
+    "core.indentation.whitespace-only-line-in-sequence"
+  ],
+  "api": "parseCore",
+  "input": "a:\n  - x\n    \n  - y\n",
+  "expect": {"both": {"result": {"a": ["x", "y"]}}}
+}

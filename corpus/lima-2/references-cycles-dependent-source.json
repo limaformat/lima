@@ -1,0 +1,11 @@
+{
+  "id": "references-cycles-dependent-source",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-2/track-unfinished-demands-on"],
+  "from": ["references-2.cycles.dependent-source.nonstrict"],
+  "input": "outside: ${a}\na: ${b}\nb: ${a}\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 1, "token": "${a}", "column": 10}},
+    "nonStrict": {"result": {"outside": "${a}", "a": "${b}", "b": "${a}"}}
+  }
+}

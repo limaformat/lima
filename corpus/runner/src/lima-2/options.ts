@@ -1,0 +1,56 @@
+import type { CorpusValue } from '../corpus-values.ts'
+
+// Closed vocabulary for the JavaScript expressions printed in the draft.
+// Factories create fresh host values for each call; fixture text is never run.
+const expressions: Record<string, () => unknown> = {
+	'partial-cycle': () => {
+		const p: Record<string, unknown> = {}
+		p.self = p
+		return { partials: { p } }
+	},
+	'shared-partial': () => {
+		const shared = { text: '${x}' }
+		return { partials: { p: [shared, shared] } }
+	},
+	'partial-root-accessor': () => ({ partials: { get p() { throw new Error('partial getter invoked') } } }),
+	'partial-array-accessor': () => ({ partials: { p: Object.defineProperty([0], 0, {
+		get() { throw new Error('element getter invoked') },
+	}) } }),
+	'{partials: {p: Array(3853).fill(0)}}': () => ({ partials: { p: Array(3853).fill(0) } }),
+	'null': () => null,
+	'undefined': () => undefined,
+	'[]': () => [],
+	'new (class Options {})()': () => new (class Options {})(),
+	'{mode: "core", partials: undefined}': () => ({ mode: 'core', partials: undefined }),
+	'{mode: "references", partials: undefined}': () => ({ mode: 'references', partials: undefined }),
+	'{partials: {p: new Date(-100)}}': () => ({ partials: { p: new Date(-100) } }),
+	'{partials: {p: Array.from({length: 16}).reduce(v => ({k: v}), {})}}': () => ({
+		partials: { p: Array.from({ length: 16 }).reduce<object>(v => ({ k: v }), {}) },
+	}),
+	'{partials: {p: Array(4095).fill(0)}}': () => ({ partials: { p: Array(4095).fill(0) } }),
+	'{partials: {p: "x".repeat(9000)}}': () => ({ partials: { p: 'x'.repeat(9000) } }),
+	'{partials: {[Symbol()]: 0}}': () => ({ partials: { [Symbol()]: 0 } }),
+	'{partials: {p: {[Symbol()]: 0}}}': () => ({ partials: { p: { [Symbol()]: 0 } } }),
+	'{partials: {p: Array(1)}}': () => ({ partials: { p: Array(1) } }),
+	'{partials: {p: {["k".repeat(129)]: 0}}}': () => ({ partials: { p: { ['k'.repeat(129)]: 0 } } }),
+	'{partials: {b: NaN, a: NaN}}': () => ({ partials: { b: NaN, a: NaN } }),
+	'{partials: {a: Array(4096).fill(0), b: NaN}}': () => ({ partials: { a: Array(4096).fill(0), b: NaN } }),
+}
+
+export function exampleOptions(expression: string): unknown {
+	if (!Object.hasOwn(expressions, expression)) throw new Error(`unknown options expression ${expression}`)
+	return expressions[expression]()
+}
+
+export type Options = Record<string, CorpusValue>
+
+// Apart from the host fixtures above, example options are JSON objects with
+// optionally unquoted identifier keys. Leave all quoted strings untouched.
+export function readOptions(expression: string): { jsOptions: string } | { options: Options } {
+	if (Object.hasOwn(expressions, expression)) return { jsOptions: expression }
+	const json = expression.replace(/"(?:\\.|[^"\\])*"|([a-zA-Z_$][\w$]*)(?=\s*:)/g,
+		(token, key: string | undefined) => key === undefined ? token : JSON.stringify(key))
+	const options: unknown = JSON.parse(json)
+	if (!options || typeof options !== 'object' || Array.isArray(options)) throw new Error('expected an options object')
+	return { options: options as Options }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "references-sequence-item-spaces-before-flow-value",
+  "specVersion": "2.0",
+  "rules": ["9.1/step-1/during-syntactic-reading-associate"],
+  "from": ["references-2.tokens.sequence-item-spaces-before-flow"],
+  "input": "u: 1\nt:\n- r:  [${u}]\n",
+  "expect": {"both": {"result": {"u": 1, "t": [{"r": [1]}]}}}
+}

@@ -1,0 +1,11 @@
+{
+  "id": "example-escape-before-stray-line",
+  "specVersion": "2.0",
+  "rules": ["2/step-5/read-core-structure-5", "10/core-20/invalid-double-quoted-escape"],
+  "examples": ["2/example-1"],
+  "input": "a: \"\\q\"\njunk",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_ESCAPE", "line": 1}},
+    "nonStrict": {"result": {"a": "\\q"}}
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "example-structure-before-lookup",
+  "specVersion": "2.0",
+  "rules": ["2/step-6/for-a-core-call", "10/core-13/any-remaining-unrecognised-line"],
+  "examples": ["2/example-2"],
+  "input": "a: ${missing}\njunk",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 2}},
+    "nonStrict": {"result": {"a": "${missing}"}}
+  }
+}

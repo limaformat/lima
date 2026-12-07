@@ -1,0 +1,11 @@
+{
+  "id": "example-malformed-key-at-undecided-base",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose", "10/core-12/at-root-offset-zero"],
+  "examples": ["12.1/example-18"],
+  "input": "p:\n  \"bad: text",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 2}},
+    "nonStrict": {"result": {"p": null}}
+  }
+}

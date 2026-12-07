@@ -1,0 +1,12 @@
+{
+  "id": "core-block-empty-key",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": ["core.lines.block-empty-key-strict"],
+  "api": "parseCore",
+  "input": "p:\n : 1\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 2}},
+    "nonStrict": {"result": {"p": null}}
+  }
+}

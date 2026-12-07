@@ -1,0 +1,9 @@
+{
+  "id": "core-bare-key-comment-only-value-nested",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose"],
+  "from": ["core.bare-key.comment-only-value-nested.strict", "core.bare-key.comment-only-value-nested"],
+  "api": "parseCore",
+  "input": "m:\n  k: # c\n    a: 1\n  j: 2\n",
+  "expect": {"both": {"result": {"m": {"k": {"a": 1}, "j": 2}}}}
+}

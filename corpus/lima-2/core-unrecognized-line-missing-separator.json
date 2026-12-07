@@ -1,0 +1,15 @@
+{
+  "id": "core-unrecognized-line-missing-separator",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": [
+    "core.document.unrecognized-line.missing-separator.non-strict",
+    "core.document.unrecognized-line.missing-separator.strict"
+  ],
+  "api": "parseCore",
+  "input": "title: A\nauthor Odile\n",
+  "expect": {
+    "strict": {"error": {"line": 2, "code": "UNRECOGNIZED_LINE"}},
+    "nonStrict": {"result": {"title": "A"}}
+  }
+}

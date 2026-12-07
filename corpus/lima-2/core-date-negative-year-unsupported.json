@@ -1,0 +1,9 @@
+{
+  "id": "core-date-negative-year-unsupported",
+  "specVersion": "2.0",
+  "rules": ["6/step-6/return-all-remaining-text"],
+  "from": ["core.dates.negative-year-unsupported"],
+  "api": "parseCore",
+  "input": "d: -0001-01-01\n",
+  "expect": {"both": {"result": {"d": "-0001-01-01"}}}
+}

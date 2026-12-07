@@ -1,0 +1,16 @@
+{
+  "id": "literal-marker-shaped-mapping",
+  "specVersion": "2.0",
+  "rules": ["3/step-2/take-the-source-before", "9.2/step-4/a-successful-pure-reference"],
+  "input": "'$type': instant\nvalue: text\nm: {'$type': float, value: 2}\ncopy: ${m}",
+  "expect": {
+    "both": {
+      "result": {
+        "$type": "instant",
+        "value": "text",
+        "m": {"$type": "mapping", "value": {"$type": "float", "value": 2}},
+        "copy": {"$type": "mapping", "value": {"$type": "float", "value": 2}}
+      }
+    }
+  }
+}

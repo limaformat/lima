@@ -1,0 +1,9 @@
+{
+  "id": "core-key-escape-newline-double-quoted-is-a-key",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-3/after-x-u-or"],
+  "from": ["core.keys.quoted.escape-newline-double-quoted-is-a-key"],
+  "api": "parseCore",
+  "input": "\"a\\nb\": value\n",
+  "expect": {"both": {"result": {"a\nb": "value"}}}
+}

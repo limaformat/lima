@@ -1,0 +1,8 @@
+{
+  "id": "references-error-position-provenance-second-copy",
+  "specVersion": "2.0",
+  "rules": ["9.4/step-4/check-final-depth-and", "10/references-8/final-depth-or-final"],
+  "from": ["references-2.error-position.provenance-second-copy"],
+  "input": "middle: ${base}\nbase:\n  n0:\n    n1:\n      n2:\n        n3:\n          v: x\nouter:\n  n0:\n    n1:\n      n2:\n        n3:\n          n4:\n            n5:\n              n6:\n                n7:\n                  n8:\n                    n9:\n                      n10:\n                        v: ${middle}",
+  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": 1, "column": 9, "token": "${base}"}}}
+}

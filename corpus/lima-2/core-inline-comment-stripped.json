@@ -1,0 +1,9 @@
+{
+  "id": "core-inline-comment-stripped",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region"],
+  "from": ["core.document.inline-pipeline.comment-stripped"],
+  "api": "parseCore",
+  "input": "title: Hello World # comment",
+  "expect": {"both": {"result": {"title": "Hello World"}}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "core-comment-whitespace-boundary-feff-keeps-flow",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region"],
+  "from": ["core.comments.whitespace-boundary.feff-keeps-flow"],
+  "api": "parseCore",
+  "input": "x: [a, b]﻿# c\n",
+  "expect": {"both": {"result": {"x": ["a", "b"]}}}
+}

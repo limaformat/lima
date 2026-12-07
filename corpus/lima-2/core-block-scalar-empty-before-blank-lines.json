@@ -1,0 +1,12 @@
+{
+  "id": "core-block-scalar-empty-before-blank-lines",
+  "specVersion": "2.0",
+  "rules": ["5.3/step-1/starting-on-the-line"],
+  "from": [
+    "core.block-scalar.empty-before-blank-lines.strict",
+    "core.block-scalar.empty-before-blank-lines"
+  ],
+  "api": "parseCore",
+  "input": "a: |\n\n\n",
+  "expect": {"both": {"result": {"a": ""}}}
+}

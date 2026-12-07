@@ -1,0 +1,8 @@
+{
+  "id": "references-pure-array-as-block-element",
+  "specVersion": "2.0",
+  "rules": ["9.4/step-3/examine-the-logical-result"],
+  "from": ["references-2.pure.array-as-sequence-element.strict"],
+  "input": "a:\n  - x\nitems:\n  - ${a}\n  - y\n",
+  "expect": {"both": {"error": {"line": 4, "code": "INVALID_REFERENCE_SHAPE", "token": "${a}", "column": 5}}}
+}

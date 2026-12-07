@@ -1,0 +1,11 @@
+{
+  "id": "references-error-ordering-flow-mapping-token-offset",
+  "specVersion": "2.0",
+  "rules": ["9.4/step-5/put-these-errors-and"],
+  "from": ["references-2.error-ordering.flow-mapping-token-offset"],
+  "input": "m: {k: text ${missA}, j: ${missB}}\n",
+  "expect": {
+    "strict": {"error": {"line": 1, "token": "${missA}", "code": "UNRESOLVED_REFERENCE", "column": 13}},
+    "nonStrict": {"result": {"m": {"k": "text ${missA}", "j": "${missB}"}}}
+  }
+}

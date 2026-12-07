@@ -1,0 +1,15 @@
+{
+  "id": "example-trailing-text-in-member",
+  "specVersion": "2.0",
+  "rules": [
+    "4.2/step-6/check-nesting-only-on",
+    "10/core-22/trailing-text-after-a",
+    "10.1/source-6/text-after-a-matched"
+  ],
+  "examples": ["4.2/example-12", "12/example-32"],
+  "input": "x: {title: [WIP] my post}",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
+    "nonStrict": {"result": {"x": {"title": "[WIP] my post"}}}
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "core-unquoted-key-grammar",
+  "specVersion": "2.0",
+  "rules": ["3/step-2/take-the-source-before", "3/key", "3/key-char", "3/name", "3/initial"],
+  "from": ["core.keys.unquoted-grammar.accepts-letters-digits-underscore-colon-dash"],
+  "api": "parseCore",
+  "input": "title: a\nfirstName: b\nh1: c\n_draft: d\nsnake_case: e\nkebab-case: f\n1st: g\n42: h",
+  "expect": {
+    "both": {
+      "result": {
+        "title": "a",
+        "firstName": "b",
+        "h1": "c",
+        "_draft": "d",
+        "snake_case": "e",
+        "kebab-case": "f",
+        "1st": "g",
+        "42": "h"
+      }
+    }
+  }
+}

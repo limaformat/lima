@@ -1,0 +1,9 @@
+{
+  "id": "core-lines-blank-and-comment-lines-9",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose"],
+  "from": ["core.lines.blank-and-comment-lines-9"],
+  "api": "parseCore",
+  "input": "k:\n\n  a: 1\n",
+  "expect": {"both": {"result": {"k": {"a": 1}}}}
+}

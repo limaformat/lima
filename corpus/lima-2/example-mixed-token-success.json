@@ -1,0 +1,11 @@
+{
+  "id": "example-mixed-token-success",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-3/for-interpolation-check-the"],
+  "examples": ["9.2/example-4"],
+  "input": "ok: 1\na: ${ok} and ${missing}\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 2, "column": 14, "token": "${missing}"}},
+    "nonStrict": {"result": {"ok": 1, "a": "1 and ${missing}"}}
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "core-indentation-after-ended-block-scalar",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-4/in-any-other-block"],
+  "from": [
+    "core.indentation.after-ended-block-scalar.non-strict",
+    "core.indentation.after-ended-block-scalar.strict"
+  ],
+  "api": "parseCore",
+  "input": "a: |\n  kept\n# ends the scalar\n  stray\nz: ok\n",
+  "expect": {
+    "strict": {"error": {"line": 4, "code": "INVALID_INDENTATION"}},
+    "nonStrict": {"result": {"a": "kept", "z": "ok"}}
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "references-pure-preserves-all-types",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-4/a-successful-pure-reference"],
+  "from": ["references-2.pure.preserves-all-types"],
+  "input": "s: hello\nb: true\nn: null\ni: 42\nf: 3.14\nd: 2024-03-01\ncs: ${s}\ncb: ${b}\ncn: ${n}\nci: ${i}\ncf: ${f}\ncd: ${d}\n",
+  "expect": {
+    "both": {
+      "result": {
+        "s": "hello",
+        "b": true,
+        "n": null,
+        "i": 42,
+        "f": {"$type": "float", "value": 3.14},
+        "d": {"$type": "instant", "value": "2024-03-01T00:00:00Z"},
+        "cs": "hello",
+        "cb": true,
+        "cn": null,
+        "ci": 42,
+        "cf": {"$type": "float", "value": 3.14},
+        "cd": {"$type": "instant", "value": "2024-03-01T00:00:00Z"}
+      }
+    }
+  }
+}

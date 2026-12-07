@@ -1,0 +1,9 @@
+{
+  "id": "core-separator-tab-top-level",
+  "specVersion": "2.0",
+  "rules": ["3/step-1/at-the-key-s"],
+  "from": ["core.separator.tab-top-level.strict", "core.separator.tab-top-level"],
+  "api": "parseCore",
+  "input": "k:\t1\n",
+  "expect": {"both": {"result": {"k": 1}}}
+}

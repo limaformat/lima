@@ -1,0 +1,9 @@
+{
+  "id": "core-messages-document-marker",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": ["core.messages.document-marker.strict"],
+  "api": "parseCore",
+  "input": "---\n",
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}}, "nonStrict": {"result": {}}}
+}

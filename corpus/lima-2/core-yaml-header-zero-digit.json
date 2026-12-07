@@ -1,0 +1,9 @@
+{
+  "id": "core-yaml-header-zero-digit",
+  "specVersion": "2.0",
+  "rules": ["6/step-1/if-the-first-character"],
+  "from": ["core.yaml-header.zero-digit.strict", "core.yaml-header.zero-digit"],
+  "api": "parseCore",
+  "input": "k: >0\n",
+  "expect": {"both": {"result": {"k": ">0"}}}
+}

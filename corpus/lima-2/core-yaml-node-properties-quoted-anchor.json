@@ -1,0 +1,9 @@
+{
+  "id": "core-yaml-node-properties-quoted-anchor",
+  "specVersion": "2.0",
+  "rules": ["6/step-1/if-the-first-character"],
+  "from": ["core.yaml-node-properties.quoted-anchor.strict", "core.yaml-node-properties.quoted-anchor"],
+  "api": "parseCore",
+  "input": "k: '&x'\n",
+  "expect": {"both": {"result": {"k": "&x"}}}
+}

@@ -1,0 +1,12 @@
+{
+  "id": "core-invalid-initials",
+  "specVersion": "2.0",
+  "rules": ["3/step-2/take-the-source-before"],
+  "from": ["core.keys.invalid-initials-non-strict"],
+  "api": "parseCore",
+  "input": "́mark: no\n*star: no\n·middle: no\nvalid: yes\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}},
+    "nonStrict": {"result": {"valid": "yes"}}
+  }
+}

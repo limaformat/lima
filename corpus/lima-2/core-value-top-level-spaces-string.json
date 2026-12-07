@@ -1,0 +1,9 @@
+{
+  "id": "core-value-top-level-spaces-string",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-4/trim-the-surviving-whole"],
+  "from": ["core.value.top-level-spaces.string.strict", "core.value.top-level-spaces.string"],
+  "api": "parseCore",
+  "input": "a:    mko\nb: x\n",
+  "expect": {"both": {"result": {"a": "mko", "b": "x"}}}
+}

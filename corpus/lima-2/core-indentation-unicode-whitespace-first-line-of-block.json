@@ -1,0 +1,15 @@
+{
+  "id": "core-indentation-unicode-whitespace-first-line-of-block",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": [
+    "core.indentation.unicode-whitespace.first-line-of-block.strict",
+    "core.indentation.unicode-whitespace.first-line-of-block"
+  ],
+  "api": "parseCore",
+  "input": "parent:\n   child: value\n",
+  "expect": {
+    "strict": {"error": {"line": 2, "code": "UNRECOGNIZED_LINE"}},
+    "nonStrict": {"result": {"parent": null}}
+  }
+}

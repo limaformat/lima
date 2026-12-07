@@ -1,0 +1,9 @@
+{
+  "id": "core-integer-basic",
+  "specVersion": "2.0",
+  "rules": ["6/step-3/for-number-without-fraction"],
+  "from": ["core.numbers.integer.basic"],
+  "api": "parseCore",
+  "input": "count: 42\n",
+  "expect": {"both": {"result": {"count": 42}}}
+}

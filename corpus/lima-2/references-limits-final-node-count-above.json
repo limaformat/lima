@@ -1,0 +1,14 @@
+{
+  "id": "references-limits-final-node-count-above",
+  "specVersion": "2.0",
+  "rules": ["9.4/step-4/check-final-depth-and", "7/quantity-8/result-nodes-in-references"],
+  "from": [
+    "references-2.limits.final-node-count.above.strict",
+    "references-2.limits.final-node-count.above"
+  ],
+  "generator": {
+    "name": "result-node-expansion",
+    "parameters": {"topLevelKeys": 16, "partialNodes": 4096, "referenceSyntax": "2.0"}
+  },
+  "expect": {"both": {"error": {"line": 1, "code": "RESOURCE_LIMIT", "token": "$(big)", "column": 5}}}
+}

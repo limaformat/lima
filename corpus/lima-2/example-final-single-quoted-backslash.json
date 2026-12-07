@@ -1,0 +1,8 @@
+{
+  "id": "example-final-single-quoted-backslash",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-1/start-immediately-after-the"],
+  "examples": ["12/example-12"],
+  "input": "x: 'end\\'",
+  "expect": {"both": {"result": {"x": "end\\"}}}
+}

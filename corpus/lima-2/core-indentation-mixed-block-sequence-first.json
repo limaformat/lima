@@ -1,0 +1,15 @@
+{
+  "id": "core-indentation-mixed-block-sequence-first",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry", "10/core-11/entry-item-of-wrong"],
+  "from": [
+    "core.indentation.mixed-block.sequence-first.strict",
+    "core.indentation.mixed-block.sequence-first"
+  ],
+  "api": "parseCore",
+  "input": "root:\n  - item\n  a: v\n  - two\n",
+  "expect": {
+    "strict": {"error": {"line": 3, "code": "INVALID_INDENTATION"}},
+    "nonStrict": {"result": {"root": ["item", "two"]}}
+  }
+}

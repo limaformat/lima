@@ -1,0 +1,8 @@
+{
+  "id": "example-german-date-text",
+  "specVersion": "2.0",
+  "rules": ["6/step-6/return-all-remaining-text"],
+  "examples": ["12/example-16"],
+  "input": "x: [01.02.2024, 1.2.2024, 01.02.2024 03:04:05]",
+  "expect": {"both": {"result": {"x": ["01.02.2024", "1.2.2024", "01.02.2024 03:04:05"]}}}
+}

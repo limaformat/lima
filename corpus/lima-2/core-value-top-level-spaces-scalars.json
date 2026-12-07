@@ -1,0 +1,19 @@
+{
+  "id": "core-value-top-level-spaces-scalars",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-4/trim-the-surviving-whole"],
+  "from": ["core.value.top-level-spaces.scalars"],
+  "api": "parseCore",
+  "input": "i:    42\nf:    1.5\nb:    true\nn:    null\nd:    2026-10-28\n",
+  "expect": {
+    "both": {
+      "result": {
+        "i": {"$type": "int", "value": 42},
+        "f": {"$type": "float", "value": 1.5},
+        "b": true,
+        "n": null,
+        "d": {"$type": "instant", "value": "2026-10-28T00:00:00Z"}
+      }
+    }
+  }
+}

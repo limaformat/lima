@@ -1,0 +1,12 @@
+{
+  "id": "core-flow-mapping-unclosed",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-3/a-closer-must-match"],
+  "from": ["core.flow-mapping.unclosed.non-strict", "core.flow-mapping.unclosed.strict"],
+  "api": "parseCore",
+  "input": "a: {x: 1",
+  "expect": {
+    "strict": {"error": {"line": 1, "code": "INVALID_FLOW_SYNTAX"}},
+    "nonStrict": {"result": {"a": "{x: 1"}}
+  }
+}

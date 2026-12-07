@@ -1,0 +1,20 @@
+{
+  "id": "references-dotted-path-unresolved-intermediate",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-1/select-the-first-component"],
+  "from": ["references-2.dotted-path.unresolved-intermediate.non-strict"],
+  "input": "site:\n  default: null\n  other: hello\na: ${site.missing.claim}\nb: ${site.default.claim}\nc: ${site.other.claim}\n",
+  "expect": {
+    "strict": {
+      "error": {"code": "UNRESOLVED_REFERENCE", "line": 4, "token": "${site.missing.claim}", "column": 4}
+    },
+    "nonStrict": {
+      "result": {
+        "site": {"default": null, "other": "hello"},
+        "a": "${site.missing.claim}",
+        "b": "${site.default.claim}",
+        "c": "${site.other.claim}"
+      }
+    }
+  }
+}

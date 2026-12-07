@@ -1,0 +1,17 @@
+{
+  "id": "references-activity-flow-document-brace-boundaries",
+  "specVersion": "2.0",
+  "rules": ["9.1/step-1/during-syntactic-reading-associate"],
+  "from": ["references-2.activity.flow-document-brace-boundaries"],
+  "input": "a: hello\nb: world\nitems: [${a}${b}, {nested: 1}, ${a}]\nmap: {joined: ${a}${b}, tail: ${b}}\n",
+  "expect": {
+    "both": {
+      "result": {
+        "a": "hello",
+        "b": "world",
+        "items": ["helloworld", {"nested": 1}, "hello"],
+        "map": {"joined": "helloworld", "tail": "world"}
+      }
+    }
+  }
+}

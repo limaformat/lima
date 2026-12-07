@@ -1,0 +1,12 @@
+{
+  "id": "core-forbidden-key-characters",
+  "specVersion": "2.0",
+  "rules": ["3/step-2/take-the-source-before"],
+  "from": ["core.keys.forbidden-key-characters"],
+  "api": "parseCore",
+  "input": "a‍b: no\nc​d: no\ne‮f: no\ng h: no\ni😀j: no\nvalid: yes\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}},
+    "nonStrict": {"result": {"valid": "yes"}}
+  }
+}

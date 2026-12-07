@@ -1,0 +1,8 @@
+{
+  "id": "references-forward-reference",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-4/a-successful-pure-reference"],
+  "from": ["references-2.resolution.forward-reference.direct"],
+  "input": "copy: ${source}\nsource: true\n",
+  "expect": {"both": {"result": {"copy": true, "source": true}}}
+}

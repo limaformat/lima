@@ -1,0 +1,8 @@
+{
+  "id": "references-chains-copy-active-token",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-4/a-successful-pure-reference"],
+  "from": ["references-2.chains.structural-copy.active-token"],
+  "input": "value: 42\nbase:\n  nested: ${value}\ncopy: ${base}\n",
+  "expect": {"both": {"result": {"value": 42, "base": {"nested": 42}, "copy": {"nested": 42}}}}
+}

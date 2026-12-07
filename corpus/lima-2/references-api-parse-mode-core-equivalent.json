@@ -1,0 +1,9 @@
+{
+  "id": "references-api-parse-mode-core-equivalent",
+  "specVersion": "2.0",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "from": ["references-2.api.parse.mode-core-equivalent"],
+  "input": "copy: ${source}\nsource: 42\n",
+  "options": {"mode": "core"},
+  "expect": {"both": {"result": {"copy": "${source}", "source": 42}}}
+}

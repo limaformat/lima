@@ -1,0 +1,12 @@
+{
+  "id": "core-flow-trailing-comma",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-4/for-a-matched-frame"],
+  "from": ["core.flow-sequence.trailing-comma.strict"],
+  "api": "parseCore",
+  "input": "tags: [a, b,]\n",
+  "expect": {
+    "strict": {"error": {"line": 1, "code": "INVALID_FLOW_SYNTAX"}},
+    "nonStrict": {"result": {"tags": ["a", "b"]}}
+  }
+}

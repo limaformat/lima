@@ -1,0 +1,12 @@
+{
+  "id": "core-limits-nesting-depth-17-by-comment-only-value",
+  "specVersion": "2.0",
+  "rules": ["2/step-5/read-core-structure-5"],
+  "from": [
+    "core.limits.nesting-depth-17-by-comment-only-value.strict",
+    "core.limits.nesting-depth-17-by-comment-only-value"
+  ],
+  "api": "parseCore",
+  "input": "k:\n  k:\n    k:\n      k:\n        k:\n          k:\n            k:\n              k:\n                k:\n                  k:\n                    k:\n                      k:\n                        k:\n                          k:\n                            k:\n                              k:\n                                k: # c\n                                  k: v\n",
+  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": 1}}}
+}

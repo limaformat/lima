@@ -1,0 +1,12 @@
+{
+  "id": "core-block-sequence-compact-dash-alone-and-tab",
+  "specVersion": "2.0",
+  "rules": ["5.2/step-1/after-the-dash-pass"],
+  "from": [
+    "core.block-sequence.compact.dash-alone-and-tab.strict",
+    "core.block-sequence.compact.dash-alone-and-tab"
+  ],
+  "api": "parseCore",
+  "input": "tags:\n-\n-\ta\n",
+  "expect": {"both": {"result": {"tags": [null, "a"]}}}
+}

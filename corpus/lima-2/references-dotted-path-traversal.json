@@ -1,0 +1,15 @@
+{
+  "id": "references-dotted-path-traversal",
+  "specVersion": "2.0",
+  "rules": ["9.2/step-1/select-the-first-component"],
+  "from": ["references-2.dotted-path.traversal"],
+  "input": "site:\n  default:\n    claim: Software, Tools, AI\ntagline: A blog about ${site.default.claim}.\n",
+  "expect": {
+    "both": {
+      "result": {
+        "site": {"default": {"claim": "Software, Tools, AI"}},
+        "tagline": "A blog about Software, Tools, AI."
+      }
+    }
+  }
+}

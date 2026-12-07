@@ -1,0 +1,10 @@
+{
+  "id": "core-lines-block-other-line-at-base-7",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-5/at-b-an-entry"],
+  "from": ["core.lines.block-other-line-at-base-7-strict", "core.lines.block-other-line-at-base-7"],
+  "rewritten": true,
+  "api": "parseCore",
+  "input": "a: 1\n\"x\" : 2\nb: 3\n",
+  "expect": {"both": {"result": {"a": 1, "x": 2, "b": 3}}}
+}

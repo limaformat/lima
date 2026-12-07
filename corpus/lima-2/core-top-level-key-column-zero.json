@@ -1,0 +1,12 @@
+{
+  "id": "core-top-level-key-column-zero",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-4/in-any-other-block"],
+  "from": ["core.document.top-level-key.column-zero"],
+  "api": "parseCore",
+  "input": "  bogus: value\nreal: Hello",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": 1}},
+    "nonStrict": {"result": {"real": "Hello"}}
+  }
+}

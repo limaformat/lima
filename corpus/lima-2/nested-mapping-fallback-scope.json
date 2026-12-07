@@ -1,0 +1,13 @@
+{
+  "id": "nested-mapping-fallback-scope",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-5/for-each-nonempty-sequence"],
+  "input": "x: [{bad.key: x, missing}, tail]",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
+    "nonStrict": {
+      "result": {"x": ["{bad.key: x, missing}", "tail"]},
+      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}]
+    }
+  }
+}

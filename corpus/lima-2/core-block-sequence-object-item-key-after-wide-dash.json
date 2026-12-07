@@ -1,0 +1,12 @@
+{
+  "id": "core-block-sequence-object-item-key-after-wide-dash",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-3/in-an-object-item"],
+  "from": [
+    "core.block-sequence.object-item-key-after-wide-dash.strict",
+    "core.block-sequence.object-item-key-after-wide-dash"
+  ],
+  "api": "parseCore",
+  "input": "list:\n  -   a: 1\n      b: 2\n",
+  "expect": {"both": {"result": {"list": [{"a": 1, "b": 2}]}}}
+}

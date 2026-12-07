@@ -1,0 +1,9 @@
+{
+  "id": "core-yaml-header-folded-word",
+  "specVersion": "2.0",
+  "rules": ["6/step-1/if-the-first-character"],
+  "from": ["core.yaml-header.folded-word.strict", "core.yaml-header.folded-word"],
+  "api": "parseCore",
+  "input": "k: >word\n",
+  "expect": {"both": {"result": {"k": ">word"}}}
+}

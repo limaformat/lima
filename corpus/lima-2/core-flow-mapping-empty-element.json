@@ -1,0 +1,12 @@
+{
+  "id": "core-flow-mapping-empty-element",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-4/for-a-matched-frame"],
+  "from": ["core.flow-mapping.empty-element.strict", "core.flow-mapping.leading-comma-skipped.non-strict"],
+  "api": "parseCore",
+  "input": "a: {, x: 1}",
+  "expect": {
+    "strict": {"error": {"line": 1, "code": "INVALID_FLOW_SYNTAX"}},
+    "nonStrict": {"result": {"a": {"x": 1}}}
+  }
+}
