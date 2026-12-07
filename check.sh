@@ -121,7 +121,8 @@ if "$js"; then
         cd corpus/runner
         bun install --frozen-lockfile --ignore-scripts
         node node_modules/typescript/bin/tsc --noEmit
-        npm --ignore-scripts test
+        # Allow concurrent fixture reads even when Bun detects few CPU cores.
+        UV_THREADPOOL_SIZE=${UV_THREADPOOL_SIZE:-8} npm --ignore-scripts test
         npm --ignore-scripts run test:node
     )
     (

@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
-import { readFileSync, readdirSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { mapCaseFiles } from './case-files.ts'
 
 export interface ManifestEntry {
 	path: string
@@ -92,17 +94,17 @@ interface ScannedCase {
 }
 
 /** Path / id / content hash of every case file in a suite directory, sorted by path. */
-export function scanSuiteFiles(corpusRoot: string, suite: SuiteManifest['suite']): ScannedCase[] {
+export async function scanSuiteFiles(corpusRoot: string, suite: SuiteManifest['suite']): Promise<ScannedCase[]> {
 	const directory = directoryFor(suite)
-	return readdirSync(join(corpusRoot, directory))
+	const files = readdirSync(join(corpusRoot, directory))
 		.filter((name) => name.endsWith('.json'))
 		.sort()
-		.map((name): ScannedCase => {
-			const path = `${directory}/${name}`
-			const bytes = readFileSync(join(corpusRoot, path))
-			const doc = JSON.parse(bytes.toString('utf8')) as { id: string }
-			return { path, id: doc.id, sha256: createHash('sha256').update(bytes).digest('hex') }
-		})
+	return mapCaseFiles(files, async name => {
+		const path = `${directory}/${name}`
+		const bytes = await readFile(join(corpusRoot, path))
+		const doc = JSON.parse(bytes.toString('utf8')) as { id: string }
+		return { path, id: doc.id, sha256: createHash('sha256').update(bytes).digest('hex') }
+	})
 }
 
 /**
@@ -119,11 +121,11 @@ export function scanSuiteFiles(corpusRoot: string, suite: SuiteManifest['suite']
  * If the prior manifest predates the `since` mechanism, every one of its
  * cases is adopted as the baseline (one-time migration).
  */
-export function regenerateManifest(
+export async function regenerateManifest(
 	corpusRoot: string,
 	prior: SuiteManifest | LegacyManifest,
 	newVersion: string,
-): SuiteManifest {
+): Promise<SuiteManifest> {
 	const legacy = !('baselineVersion' in prior)
 	// A pre-`since` manifest recorded its baseline as the two-part spec
 	// version (`1.0`); normalise it to the spec's own three-part form.
@@ -136,7 +138,7 @@ export function regenerateManifest(
 			{ ...entry, since: 'since' in entry ? entry.since : baselineVersion },
 		]),
 	)
-	const scanned = scanSuiteFiles(corpusRoot, prior.suite)
+	const scanned = await scanSuiteFiles(corpusRoot, prior.suite)
 	const scannedByPath = new Map(scanned.map((entry) => [entry.path, entry]))
 
 	const cases: ManifestEntry[] = scanned.map((entry): ManifestEntry => {
@@ -200,12 +202,12 @@ interface LegacyManifest {
 	cases: { path: string; id: string; sha256: string }[]
 }
 
-export function verifyFrozenManifest(
+export async function verifyFrozenManifest(
 	corpusRoot: string,
 	manifest: SuiteManifest,
-): string[] {
+): Promise<string[]> {
 	const errors: string[] = []
-	const scanned = scanSuiteFiles(corpusRoot, manifest.suite)
+	const scanned = await scanSuiteFiles(corpusRoot, manifest.suite)
 
 	if (manifest.caseCount !== manifest.cases.length) {
 		errors.push(`caseCount ${manifest.caseCount} does not match the ${manifest.cases.length} listed cases`)

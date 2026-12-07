@@ -169,19 +169,20 @@ const jsYamlVersion = (): string => {
 	return pkg.version
 }
 
-const corpusFacts = () => {
+const corpusFacts = async () => {
 	const corpusRoot = join(repoRoot, 'corpus')
 	const core10Manifest = JSON.parse(read('corpus/manifests/core-1.0.json')) as { baselineCaseCount: number; specVersion: string }
 	const core11Manifest = JSON.parse(read('corpus/manifests/core-1.1.json')) as { supersedes: string[] }
 	const core13Manifest = JSON.parse(read('corpus/manifests/core-1.3.json')) as { supersedes: string[] }
-	const standalone = Object.fromEntries(DEFAULT_SUITES.map((suite) => {
-		const loaded = loadCorpus(corpusRoot, [suite])
+	const standalone: Partial<Record<SuiteName, number>> = {}
+	for (const suite of DEFAULT_SUITES) {
+		const loaded = await loadCorpus(corpusRoot, [suite])
 		if (loaded.failures.length) throw new Error(`${suite}: ${loaded.failures.length} corpus load failure(s)`)
-		return [suite, loaded.cases.length]
-	})) as Record<SuiteName, number>
-	const legacyReferences = loadCorpus(corpusRoot, ['references-1.0'])
+		standalone[suite] = loaded.cases.length
+	}
+	const legacyReferences = await loadCorpus(corpusRoot, ['references-1.0'])
 	if (legacyReferences.failures.length) throw new Error('references-1.0 corpus has load failures')
-	const loaded = loadCorpus(corpusRoot)
+	const loaded = await loadCorpus(corpusRoot)
 	if (loaded.failures.length) throw new Error(`default corpus has ${loaded.failures.length} load failure(s)`)
 	const defaultBySuite = Object.fromEntries(DEFAULT_SUITES.map((suite) => [suite, 0]))
 	for (const testCase of loaded.cases) {
@@ -250,7 +251,7 @@ interface Measurements {
 	coreVersion: string
 	referencesVersion: string
 	unicodeVersion: string
-	corpus: ReturnType<typeof corpusFacts>
+	corpus: Awaited<ReturnType<typeof corpusFacts>>
 	coreWords: number
 	referencesWords: number
 	implementation: { code: number; comments: number }
@@ -283,7 +284,7 @@ const measure = async (): Promise<Measurements> => {
 		coreVersion: specVersion('docs/lima-core-1.0-spec.md', 'Core'),
 		referencesVersion: specVersion('docs/lima-references-2.0-spec.md', 'References'),
 		unicodeVersion: /Unicode (\d+\.\d+)/.exec(read('docs/lima-core-1.0-spec.md'))?.[1] ?? (() => { throw new Error('could not read Unicode version from Core spec') })(),
-		corpus: corpusFacts(),
+		corpus: await corpusFacts(),
 		coreWords: countWords(read('docs/lima-core-1.0-spec.md')),
 		referencesWords: countWords(read('docs/lima-references-2.0-spec.md')),
 		implementation,

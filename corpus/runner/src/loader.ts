@@ -1,5 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
+import { mapCaseFiles } from './case-files.ts'
 import { validateCase } from './schema.ts'
 import { materialize } from './corpus-values.ts'
 import { runGenerator } from './generators/index.ts'
@@ -28,10 +30,10 @@ export type LoadResult =
 	| { ok: false; sourceFile: string; errors: string[] }
 
 /** Loads and validates a single case from its `.json` sidecar path. */
-export function loadCase(jsonPath: string): LoadResult {
+export async function loadCase(jsonPath: string): Promise<LoadResult> {
 	let raw: string
 	try {
-		raw = readFileSync(jsonPath, 'utf-8')
+		raw = await readFile(jsonPath, 'utf-8')
 	} catch (err) {
 		return { ok: false, sourceFile: jsonPath, errors: [`cannot read file: ${(err as Error).message}`] }
 	}
@@ -71,7 +73,7 @@ export function loadCase(jsonPath: string): LoadResult {
 		if (d.input !== undefined) {
 			input = d.input
 		} else if (d.inputFile !== undefined) {
-			input = readFileSync(join(dirname(jsonPath), d.inputFile), 'utf-8')
+			input = await readFile(join(dirname(jsonPath), d.inputFile), 'utf-8')
 		} else {
 			// Some generators (partial-count, partial-node-tree,
 			// result-node-expansion) also produce the partials map a
@@ -190,10 +192,10 @@ const SPEC_VERSION_OF_SUITE: Record<SuiteName, LoadedCase['specVersion']> = {
 	'references-1.0': '1.0', 'references-2.0': '2.0', 'references-2.1': '2.1',
 }
 
-export function loadCorpus(
+export async function loadCorpus(
 	corpusRoot: string,
 	suites: readonly SuiteName[] = DEFAULT_SUITES,
-): LoadedCorpus {
+): Promise<LoadedCorpus> {
 	const cases: LoadedCase[] = []
 	const failures: LoadedCorpus['failures'] = []
 	// each superseded id, with the suite that replaces it: the case stays in its own suite when that one is not loaded
@@ -211,9 +213,9 @@ export function loadCorpus(
 		} catch {
 			continue
 		}
-		for (const entry of entries.sort()) {
-			if (!entry.endsWith('.json')) continue
-			const result = loadCase(join(dir, entry))
+		const files = entries.filter(entry => entry.endsWith('.json')).sort()
+		const loaded = await mapCaseFiles(files, entry => loadCase(join(dir, entry)))
+		for (const result of loaded) {
 			if (result.ok) {
 				const replacedBy = superseded.get(result.case.id)
 				if (replacedBy !== undefined && replacedBy !== suite) continue

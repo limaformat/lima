@@ -36,7 +36,7 @@ const files = suiteArgs.length > 0
 for (const file of files) {
 	const path = join(manifestDir, file)
 	const prior = JSON.parse(readFileSync(path, 'utf8')) as SuiteManifest
-	const next = regenerateManifest(corpusRoot, prior, newVersion)
+	const next = await regenerateManifest(corpusRoot, prior, newVersion)
 	writeFileSync(path, JSON.stringify(next, null, 2) + '\n')
 	const added = next.caseCount - next.baselineCaseCount
 	console.log(

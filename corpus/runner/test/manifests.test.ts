@@ -24,9 +24,10 @@ describe('frozen Lima corpus manifests', () => {
 		for (const id of supersedes ?? []) assert.strictEqual(core10.has(id), true)
 	})
 
-	it('regenerating core-1.1 keeps what it supersedes', () => {
+	it('regenerating core-1.1 keeps what it supersedes', async () => {
 		const prior = loadManifest('core-1.1')
-		assert.deepStrictEqual(regenerateManifest(corpusRoot, prior, prior.specVersion).supersedes, prior.supersedes)
+		const next = await regenerateManifest(corpusRoot, prior, prior.specVersion)
+		assert.deepStrictEqual(next.supersedes, prior.supersedes)
 	})
 
 	it('core-1.3 supersedes only cases of core-1.0 and core-1.1, which keep their place in their baselines', () => {
@@ -41,8 +42,8 @@ describe('frozen Lima corpus manifests', () => {
 	})
 
 	for (const name of suites) {
-		it(`${name} files, IDs, and contents are unchanged`, () => {
-			assert.deepStrictEqual(verifyFrozenManifest(corpusRoot, loadManifest(name)), [])
+		it(`${name} files, IDs, and contents are unchanged`, async () => {
+			assert.deepStrictEqual(await verifyFrozenManifest(corpusRoot, loadManifest(name)), [])
 		})
 
 		it(`${name} baseline fingerprint matches the pinned digest`, () => {
@@ -53,10 +54,10 @@ describe('frozen Lima corpus manifests', () => {
 })
 
 describe('regenerateManifest — the baseline is add-only', () => {
-	it('is a no-op over baseline entries on the honest tree', () => {
+	it('is a no-op over baseline entries on the honest tree', async () => {
 		for (const name of suites) {
 			const prior = loadManifest(name)
-			const next = regenerateManifest(corpusRoot, prior, prior.specVersion)
+			const next = await regenerateManifest(corpusRoot, prior, prior.specVersion)
 			const baselineOf = (m: SuiteManifest) =>
 				m.cases.filter((c) => c.since === m.baselineVersion)
 			assert.deepStrictEqual(baselineOf(next), baselineOf(prior))
@@ -64,7 +65,7 @@ describe('regenerateManifest — the baseline is add-only', () => {
 		}
 	})
 
-	it('throws instead of absorbing an edited baseline case file', () => {
+	it('throws instead of absorbing an edited baseline case file', async () => {
 		const dir = mkdtempSync(join(tmpdir(), 'lima-manifest-freeze-'))
 		try {
 			cpSync(join(corpusRoot, 'core'), join(dir, 'core'), { recursive: true })
@@ -77,7 +78,7 @@ describe('regenerateManifest — the baseline is add-only', () => {
 			doc.description = `${doc.description ?? ''} (tampered)`
 			writeFileSync(victimPath, JSON.stringify(doc, null, 2) + '\n')
 
-			assert.throws(() => regenerateManifest(dir, prior, '1.0.5'),
+			await assert.rejects(regenerateManifest(dir, prior, '1.0.5'),
 				{ message: /baseline case changed on disk/ },
 			)
 		} finally {
@@ -85,7 +86,7 @@ describe('regenerateManifest — the baseline is add-only', () => {
 		}
 	})
 
-	it('throws when the prior manifest itself carries a tampered baseline', () => {
+	it('throws when the prior manifest itself carries a tampered baseline', async () => {
 		const prior = loadManifest('core-1.0')
 		const tampered: SuiteManifest = {
 			...prior,
@@ -93,14 +94,14 @@ describe('regenerateManifest — the baseline is add-only', () => {
 				i === 0 ? { ...c, sha256: 'deadbeef'.repeat(8) } : c,
 			),
 		}
-		assert.throws(() => regenerateManifest(corpusRoot, tampered, '1.0.5'),
+		await assert.rejects(regenerateManifest(corpusRoot, tampered, '1.0.5'),
 			{ message: /baseline case changed on disk|baseline fingerprint/ },
 		)
 	})
 })
 
 describe('verifyFrozenManifest — pinned baseline digest', () => {
-	it('reports a fingerprint mismatch for a doctored baseline entry', () => {
+	it('reports a fingerprint mismatch for a doctored baseline entry', async () => {
 		const prior = loadManifest('core-1.0')
 		const doctored: SuiteManifest = {
 			...prior,
@@ -110,7 +111,7 @@ describe('verifyFrozenManifest — pinned baseline digest', () => {
 					: c,
 			),
 		}
-		const errors = verifyFrozenManifest(corpusRoot, doctored)
+		const errors = await verifyFrozenManifest(corpusRoot, doctored)
 		assert.strictEqual(errors.some((e) => /baseline fingerprint .* does not match the pinned digest/.test(e)), true)
 	})
 })
