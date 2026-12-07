@@ -1,5 +1,7 @@
 # Decision: lines that belong to no structure
 
+> Historical note on earlier implementations. For the current rules see the [Lima specification](../lima-spec.md).
+
 **Status: accepted (2026-10-28) — Lima Core 1.1.** Both parts below, the specification as proposed (one document,
 `docs/lima-core-1.0-spec.md`, now Core 1.1 under its old name, so that every published link still reaches it),
 packages 0.6.0. Implemented by Claude Code; Codex CLI reviews.

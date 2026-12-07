@@ -1,5 +1,7 @@
 # Small public Lima error API
 
+> Historical note on earlier implementations. For the current rules see the [Lima specification](../lima-spec.md).
+
 ## Goal
 
 Errors, warnings, and the conformance corpus use the same lean diagnostic

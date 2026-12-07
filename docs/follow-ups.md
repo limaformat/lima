@@ -1,5 +1,7 @@
 # Follow-ups
 
+> Historical note on earlier implementations. For the current rules see the [Lima specification](lima-spec.md).
+
 ## References 2.0 resolver cache
 
 `resolveNode` caches resolutions by node and remaining edge budget, but not by

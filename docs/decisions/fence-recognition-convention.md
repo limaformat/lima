@@ -1,5 +1,7 @@
 # Decision: how should a Lima frontmatter block be recognised?
 
+> Historical note on earlier implementations. For the current rules see the [Lima specification](../lima-spec.md).
+
 **Status: deferred (2026-09-04) — outside the scope of the current
 freeze/review work; revisit separately.** This is a host-integration
 signalling question, not a Core or References conformance issue: it does

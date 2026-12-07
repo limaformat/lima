@@ -1,226 +1,82 @@
-# Migrating from YAML frontmatter
+# Migrating YAML front matter
 
-Lima is a deliberate subset of YAML block syntax — most existing YAML
-frontmatter parses under Lima unchanged. This guide is about the part that
-doesn't: what to check, what has no equivalent, and how to verify a
-migration mechanically instead of by eye. For full syntax, see the
-[Guide](guide.md); for the underlying rules, the two normative
-specs (linked throughout) are authoritative.
+Start with `parseCore(text)`. Give it the text between the Markdown fences. It is strict by default
+and leaves dollar signs alone. Its comparison point is the YAML 1.2 core schema with the YAML 1.1
+timestamp type. That detail matters if your current reader uses YAML 1.1 booleans or leaves every
+date as text. For example, `country: NO` is a string in Lima, and `published: 2026-12-07` is an
+instant at UTC midnight. [Reference YAML](lima-spec.md#11-versions-and-the-yaml-boundary)
 
-## The evidence this guide is based on
+## YAML form → what Lima does → how to write it
 
-Two independent, reproducible sources back every claim below — neither is
-a synthetic benchmark, both are checked into this repository:
+Lima reports the selected error and its source line. Choose a replacement according to the value your
+site expects. Quoting is often enough for text. For a boolean, number or instant, use its Lima
+spelling. The hints below also cover common mistakes at the YAML boundary. [Diagnostic and hint tables](lima-spec.md#10-diagnostics)
 
-- **[`compat/`](../compat/)** — runs Lima's `parseCore` and js-yaml's
-  `load` on the same input and reports where they agree and disagree.
-  Run it yourself: `bun install && bun run run` (from `compat/`), or
-  `bun run run -- --json` for machine-readable output.
-- **[`fixtures/frontmatter-samples/`](../fixtures/frontmatter-samples/)**
-  — 16 hand-authored samples covering common real-world SSG/CMS
-  conventions (Jekyll, Hugo, Astro, Next.js/MDX, Docusaurus, Eleventy,
-  Gatsby, generic docs sites).
-
-As of this repository's current state, **14 of those 16 samples parse
-identically under Lima and js-yaml; 2 diverge**, for the specific,
-understood reasons in [Block scalars and trailing
-newlines](#block-scalars-and-trailing-newlines) and [Quotes and
-escapes](#quotes-and-escapes) below. That is a statement about these 16
-samples, not a general compatibility percentage — 16 hand-picked documents
-are breadth across common shapes, not statistical coverage of arbitrary
-YAML. Run `bun run run` from `compat/` against your own frontmatter for a
-real answer about your own documents.
-
-## Mostly unchanged
-
-These constructs carry over from YAML to Lima with no rewriting needed:
-
-- Plain scalars, `key: value` mappings, nested mappings.
-- Block sequences (`- item`) and sequences of mapping objects.
-- Flow sequences (`[a, b, c]`) and one level of flow mapping (`{a: 1}`).
-- Comments (`#`) after a space, and `#` inside quoted strings staying
-  literal. A `#` directly after other text is the exception; see below.
-- Double-quoted strings and their standard escapes (`\n`, `\t`, `\\`, `\"`,
-  `\uXXXX`, …).
-- `null`/`~`/empty → `null`, `true`/`false` → boolean, plain integers and
-  decimals → number.
-- ISO 8601 dates (`2024-03-01`, `2024-03-01T09:00:00Z`).
-
-## Needs checking
-
-These parse under both, but can produce a **different value**, not an
-error — the risky category, because nothing will visibly fail:
-
-- **Timestamps without a `T` separator or in a non-ISO shape.** Lima
-  additionally recognises German (`DD.MM.YYYY`) and slash (`YYYY/MM/DD`)
-  forms, but a YAML timestamp with a space between date and time and an
-  offset (`2024-03-01 09:00 +02:00`) matches none of Lima's three forms
-  and becomes a **string**, not a Date. See [Types and
-  dates](#types-and-dates).
-- **`True`, `Null`, `.inf`, `.nan`.** YAML reads them as a boolean, as
-  empty and as numbers; Lima reads them as text, as it reads `yes`. Of
-  these words only the lower-case `true`, `false` and `null` are not text.
-- **A version number shaped like a German date.** `version: 1.2.2024` is
-  text in YAML and the 1st of February 2024 in Lima. Quote it.
-- **Hex and octal numeric literals** (`0xFF`, `0o77`) — resolved as numbers
-  by js-yaml's own *default* schema (`0xFF` → `255`, `0o77` → `63`,
-  verified directly against `js-yaml`'s `CORE_SCHEMA`, not just its more
-  permissive `YAML11_SCHEMA`). Lima always keeps these as strings. Binary
-  literals (`0b1010`) are the one form that already agrees — js-yaml's
-  default schema doesn't resolve those either, both keep it as the string
-  `"0b1010"`.
-- **YAML's wider implicit-boolean set** (`yes`/`no`/`on`/`off`/`y`/`n`) —
-  not recognised by Lima at all; these stay strings. Whether this bites
-  depends on the YAML parser and schema in use: js-yaml's own *default*
-  schema (`CORE_SCHEMA`) already treats `yes`/`no` as plain strings, same
-  as Lima; only its more permissive `YAML11_SCHEMA` (what `compat/`
-  deliberately tests against, to match older/other real-world tooling —
-  see [Needs checking](#needs-checking) below) resolves them as booleans.
-  Check which schema your *current* YAML tooling actually uses before
-  assuming this affects you. Where it does apply, it's the ["Norway
-  problem"](https://hitchdev.com/strictyaml/why/implicit-typing-removed/)
-  fix, not a bug — but still a silent type change for anyone relying on
-  the wider set.
-- **`js-yaml`'s own schema choice matters for comparison.** Different
-  `js-yaml` schemas resolve timestamps differently; `compat/` deliberately
-  uses `YAML11_SCHEMA` to match what most real frontmatter tooling
-  (Jekyll/Psych, older js-yaml, gray-matter) actually produces — see the
-  comment at the `load()` call in `compat/src/run.ts` if a document
-  behaves differently against a stricter schema.
-
-## Not supported
-
-These throw or silently fall through — check [Appendix
-A](lima-core-1.0-spec.md#12-appendix-a-what-lima-core-does-not-support) for
-the complete, reasoned list. Since Core 1.1, strict mode reports the ones
-that are lines of their own (the lines after `>`, `|-` or `|+`, a `---`
-marker) with their line number and, for these, what Lima writes instead;
-non-strict mode skips them silently. Parse migrated files strictly at least
-once. The ones most likely to actually appear in real frontmatter:
-
-- `>` folded block scalar — use `|` with `^^` line-continuation instead.
-- Chomping indicators `|-` / `|+` — use `|`.
-- Nested flow structures (`[[1, 2]]`, `{a: {b: 1}}` as a value) and
-  nested block sequences (array-in-array).
-- YAML anchors/aliases (`&anchor`, `*alias`) and tags (`!!str`, `!!int`).
-- Multi-document streams (`---` / `...` separators within one file).
-- Merge keys (`<<`).
-- Non-scalar mapping keys.
-- American/British date formats (`MM/DD/YYYY`, `DD/MM/YYYY`) — ambiguous
-  without a locale, rejected outright rather than guessed at.
-
-## Types and dates
-
-Full type table in the [Guide](guide.md#types). The date differences
-specifically:
-
-All js-yaml results below use `YAML11_SCHEMA`, the schema `compat/`
-deliberately compares against (see [Needs
-checking](#needs-checking)) — js-yaml's actual *default* schema
-(`CORE_SCHEMA`) doesn't resolve timestamps at all, so every YAML row here
-would otherwise misleadingly read "String".
-
-| YAML input | js-yaml (`YAML11_SCHEMA`) | Lima |
+| YAML form or input | What strict Lima Core does | How to write it |
 | --- | --- | --- |
-| `2024-03-01T09:00:00Z` | Date | Date (unchanged) |
-| `2024-03-01 09:00:00` (space, no offset) | Date — YAML 1.1 accepts a space here | **String** — ISO forms require `T` |
-| `2024-03-01 09:00 +02:00` (space, with offset) | String — combining a space *and* an offset isn't resolved either | String (same result, different reason) |
-| `01.03.2024` (German form) | **String** — not a YAML timestamp shape at all | **Date** — the type changes the *other* direction here |
-| `2024/3/1` (single-digit month/day) | String | **String** — Lima's slash form requires two-digit month and day |
+| `True`, `TRUE`, `False`, `FALSE`, `Null`, `NULL` | Reports `UNSUPPORTED_YAML`. | Use `true`, `false`, `null` or `~` for a typed value. Quote the original spelling for text. |
+| `09`, `+42`, `1.`, `0o10`, `0xFF` | Reports `UNSUPPORTED_YAML` for YAML numbers outside the decimal grammar. | Write `9`, `42`, `1.0`, `8` or `255`. Quote identifiers such as `"09"`. |
+| `.inf`, `-.Inf`, `+.INF`, `.nan`, `.NaN`, `.NAN` | Reports `UNSUPPORTED_YAML`. Numbers must be finite. | Quote the spelling, or supply a finite value your application accepts. |
+| An integer outside the safe range, or a decimal that overflows or rounds from nonzero to zero | Reports `INVALID_NUMBER`. | Quote the original digits when precision matters, or supply a representable number. |
+| A timestamp with a space or tab, lowercase `t`/`z`, missing seconds or zone, fractional seconds, short fields, whitespace before the zone, or an offset such as `-0700` | Reports `INVALID_DATE`. | Use `2026-12-07T09:00:00-07:00` with a known zone. Quote if the zone is unknown or the fractional precision must survive. |
+| Impossible calendar day, clock time or zone offset in an ISO value | Reports `INVALID_DATE`. | Correct the component or quote the text. |
+| Folded `>`, `>-`, `>+`, keep `\|+` or an explicit indentation indicator such as `\|2` or `>2-` | Reports `UNSUPPORTED_YAML` at the header. | Use keyed `\|` to clip, `\|-` to strip. Place `^^` at the start of each dedented line you want to join. Use a quoted string with `\n` to keep extra final breaks. |
+| Comment after `\|` or `\|-` | Reports `UNSUPPORTED_YAML` at the header. | Move the comment to the line above the key. |
+| Bare block scalar in a sequence item (`- \|`, `- \|-`) or a folded header in a sequence or flow value | Reports `UNSUPPORTED_YAML`. | Quote a one-line string, use a double-quoted string with `\n`, or give the item a mapping key for the multiline text. |
+| Quoted text spanning lines, or an indented continuation of a plain scalar | Reports `INVALID_QUOTE` or `INVALID_INDENTATION`. | Close the quote on its line. For multiline text use a keyed `\|` or `\|-` and join intended continuations with `^^`. |
+| Inline `[…]` or `{…}` spanning lines | Reports `INVALID_FLOW_SYNTAX`. | Close it on the line. For several lines use dash items or indented mapping entries. |
+| Text after a matched collection, such as `[WIP] draft` | Reports `INVALID_FLOW_SYNTAX`. | Quote the entire value to keep the trailing text. |
+| Trailing comma, empty flow item, missing flow separator, or mismatched closer | Reports `INVALID_FLOW_SYNTAX`. | Remove the extra comma, give each item a value, use `key: value` (or `key: null`) and match the brackets. |
+| A sequence directly inside a sequence, or a collection nested in a flow mapping | Rejects the collection shape. The only flow child collection allowed is a mapping in an outer flow sequence. | Use block mappings for nested fields. Give a nested list its own mapping key. |
+| `&anchor`, `*alias`, `!tag` or `!!str` on a value | Reports `UNSUPPORTED_YAML`. | Write the value explicitly. Quote a literal leading `&`, `*` or `!`. For reuse, opt in to Lima references. |
+| YAML merge key `<<` | Rejects the unquoted key. | Write the resulting members explicitly. Quoting `"<<"` gives an ordinary key. |
+| Spaced key, dotted key, or a key containing `/` or `!` | Rejects the unquoted key, including in an inline mapping or an entry-like sequence item. | Quote the whole key to keep it. For a path like `seo.title`, write `seo:` with `title:` indented below it. Quote the whole item if `- Step one: Preheat` is meant as text. |
+| Complex YAML key or explicit `? key` syntax | Expects a string key with a separator. | Choose a string name and write a mapping entry. |
+| A second occurrence of the same key | Reports `DUPLICATE_KEY` on the later line. | Choose one value, or give the values distinct keys. |
+| Tab or non-space whitespace before a key, or misaligned siblings | Reports the offending line. Whitespace hints identify the character. | Indent with ordinary spaces and align sibling keys or dashes. A tab immediately after the colon is a valid separator. |
+| Fullwidth colon `：` or missing separator | Cannot recognise the entry. | Use ASCII `:` followed by a space or tab, or end a block line with `:`. |
+| YAML directives (`%YAML`, `%TAG`), document markers (`---`, `...`) or a multi-document stream | Rejects the directive or marker. | Strip front matter delimiters in the caller and pass one document mapping per call. |
+| A top-level sequence, scalar or flow collection | Expects block mapping entries at the root. | Give the value a field name, such as `tags: [news, local]`. |
+| `\0`, a surrogate escape or a pair such as `\uD83D\uDE00` in double quotes | Reports `INVALID_ESCAPE`. | Use `\u0000` for NUL. Write `😀` or a single `\U0001F600` for that character. For other unsupported YAML escapes use the literal character or its Unicode scalar escape. |
+| Input, key, string, nesting or entry count beyond a resource limit | Reports `RESOURCE_LIMIT`. | Reduce or split the metadata. [Inclusive bounds](lima-spec.md#7-resource-limits) |
 
-## Quotes and escapes
+Single quotes already work the YAML way. `'It''s ready'` reads as `It's ready`. A backslash is literal
+inside single quotes and plain text. Ordinary `|` and `|-` keep and strip the final break respectively
+for a nonempty body. A German or slash date such as `07.12.2026` or `2026/12/07` stays text.
 
-**The one confirmed divergence found by `compat/`'s own sample set:**
-YAML's single-quote escape doubles the quote (`'It''s fine'` → `It's fine`). Lima's single-quote escape is a backslash, matching its
-double-quote convention (`'It\'s fine'` → `It's fine`) — the doubling
-convention has no Lima equivalent. A strict reader, such as hadley, stops
-there with "non-whitespace content after closing quote"; a lenient one
-reads it silently as something else:
+`parse` adds `${key}` and `$(name)` lookup. It also reads `$$` as a literal dollar in active text. Use
+`parseCore` for existing shell snippets or templates whose dollar spellings must survive verbatim.
+Both readers recognise Lima's `^^` join at the start of a dedented block scalar line. To preserve
+literal carets there, use a quoted string.
 
-```yaml
-subtitle: 'It''s more complicated than you think'
-```
+## Measured front matter
 
-Lenient Lima reads it as the literal string
-`"'It''s more complicated than you think'"` (quotes preserved, not
-collapsed) — reproduced directly in
-`fixtures/frontmatter-samples/14-special-characters-quoted.yaml`. Rewrite
-as `'It\'s more complicated than you think'` (backslash) or switch to a
-double-quoted string.
+On **2026-12-07**, the strict Core reader at `59ff17d` was compared with js-yaml 5.2.3's `load` using
+the §11 schema. The measurement covered **33,711** front matter blocks. Both readers returned the
+same value for **29,967**. **0** blocks produced a different value.
 
-Double-quoted strings and their escapes are otherwise unchanged from
-typical YAML usage. `\0` is a documented exception on the Lima side — see
-the [Guide](guide.md#strings).
+| Outcome | Blocks |
+| --- | ---: |
+| Same value | 29,967 |
+| Different value | 0 |
+| Lima error at a folded header (`>` or `>-`) | 3,561 |
+| Lima error at a Jekyll timestamp with a space | 121 |
+| Lima error at a multiline quoted string | 9 |
+| Lima error at a key containing `/` or `!` | 9 |
+| Lima error at multiline flow or continued plain text | 5 |
+| Lima error at a YAML-typed scalar spelling | 17 |
+| Both readers rejected the block | 20 |
+| Lima accepted an empty document as an empty mapping and the reference rejected it | 2 |
 
-## Block scalars and trailing newlines
+The input came from shallow clones of `github/docs`, `mdn/content`, `kubernetes/website`,
+`gohugoio/hugoDocs`, `withastro/docs`, `11ty/11ty-website`, `jekyll/jekyll`, `facebook/docusaurus`
+and `vercel/next.js`. The script scans visible `.md`, `.mdx` and `.markdown` files outside
+`node_modules` for a first-line `---` followed by at least one content line (which may be blank) and a closing
+`---` line. Both fences must end in LF or CRLF. The reader consumes an initial UTF-8 BOM and supplies
+the enclosed text with a final newline. The comparison ignores mapping key order, preserves sequence order
+and compares instants by epoch milliseconds. Each block counts once. The script groups Lima refusals
+by diagnostic, separating folded headers and YAML-typed scalars. The table names the forms found in that run.
 
-**The second confirmed divergence:** YAML's plain `|` literal block scalar
-defaults to "clip" chomping — the final line break is kept, additional
-trailing blank lines are removed. Lima's `|` always strips *all* trailing
-newlines (YAML's "strip"/`|-` behaviour), never keeps one:
-
-```yaml
-summary: |
-  Line one.
-  Line two.
-```
-
-YAML: `"Line one.\nLine two.\n"` (trailing newline kept). Lima:
-`"Line one.\nLine two."` (no trailing newline) — reproduced directly in
-`fixtures/frontmatter-samples/16-long-description-block-scalar.yaml`. If a
-trailing newline is semantically required downstream, append it after
-parsing rather than relying on the block scalar to carry it.
-
-## References — optional, not a YAML equivalent
-
-`${key}` document references and `$(key)` external partials are a Lima
-addition with no YAML equivalent — migrating YAML frontmatter never
-requires using them. They're layered on top of Core via a separate
-`parse` function (`parseReferences` is its deprecated alias); plain
-`parseCore` never interprets `${...}`/`$(...)`, so existing frontmatter that
-happens to contain literal token-like text is unaffected in Core mode. See the
-[Guide](guide.md#references-optional-extension) for the full
-syntax and the three-edge resolution limit.
-
-## Migrating step by step
-
-There is no bundled migration tool in this repository yet — the concept
-below is a proposal, not something implemented here (see
-[CLI concept](#a-proposed-cli-not-implemented) for why).
-
-1. **Audit before touching anything.** Run `bun run run` from `compat/`
-  against your own frontmatter (adapt `fixtures/frontmatter-samples/` or
-  point the script at your own directory) to find real divergences in
-  your actual documents, not hypothetical ones.
-2. **Fix flagged documents first**, using the sections above — most fixes
-  are narrow (a date format, a quote style) and mechanical.
-3. **Switch the parser, keep the files.** Since Lima accepts a large,
-  deliberate YAML subset, most existing `.yaml`/`.md` frontmatter needs
-  no rewriting at all — only the specific constructs flagged in step 1.
-4. **Re-run the audit** after switching to confirm no unexpected
-  divergence remains.
-5. **Rollback is just reverting the parser swap** — Lima doesn't rewrite
-  or mutate source files, so there's nothing migration-specific to undo
-  in the frontmatter itself. Keep the old parser dependency until step 4
-  is clean.
-
-### A proposed CLI, not implemented
-
-A natural next step would be a small, dependency-free CLI wrapping the
-`compat/` comparison logic for a real project's content directory:
-
-```
-lima-migrate check   <dir>   # report-only, exit code reflects match rate
-lima-migrate --write <dir>   # (future) rewrite frontmatter to Lima-safe form
-```
-
-`check` is the safe, idempotent half — read-only, same shape as `compat/`'s
-existing report, just pointed at a real content tree instead of
-`fixtures/`. **`--write` is deliberately not proposed for immediate
-implementation.** An automatic rewriter is a much larger commitment (it
-needs to preserve everything a human author cares about — comments,
-formatting, key order — while only changing the specific constructs that
-actually diverge) and deserves its own design, test suite, and maintainer
-sign-off before it touches anyone's real content. This document proposes
-the `check` half as a reasonable, low-risk addition; `--write` should stay
-a documented idea until someone deliberately decides to build it.
+Run `bun scripts/measure-front-matter.ts` from the repository root with network access. It removes each temporary clone after reading it and prints aggregate counts and the checked-out revisions. The repositories'
+default branches move, so a later run can measure different inputs. The gate runs the offline
+differential test on generated and hand-authored documents. [Measurement script](../scripts/measure-front-matter.ts) · [Differential test](../compat/test/frontmatter.test.ts)

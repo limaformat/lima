@@ -6,7 +6,7 @@
 A deliberate, focused subset of YAML: the part frontmatter actually needs,
 with well-defined types, no surprises, and zero runtime dependencies.
 
-The current crate release is <!-- facts:packages.version -->0.9.0<!-- /facts -->.
+Crate version <!-- facts:packages.versions.rust -->0.9.0<!-- /facts --> implements Core <!-- facts:language.core_version -->1.3<!-- /facts --> and References <!-- facts:language.references_version -->2.1<!-- /facts -->. Its Lima 2.0 port follows.
 
 ```sh
 cargo add lima
@@ -48,7 +48,7 @@ Both return `Result<LimaValue, LimaError>` — `LimaError` implements
 (`LimaDiagnosticCode`) for programmatic error handling, alongside a
 human-readable message.
 
-The crate implements Lima Core <!-- facts:language.core_version -->1.3<!-- /facts --> and Lima References <!-- facts:language.references_version -->2.1<!-- /facts -->. Rust API docs:
+Rust API docs:
 **[docs.rs/lima](https://docs.rs/lima)**.
 
 Why Lima exists, the case against YAML, and security rationale:
@@ -60,7 +60,7 @@ specifications are the normative source of truth — this crate implements
 them exactly, verified against the same
 [<!-- facts:corpus.default.cases -->806<!-- /facts -->-case conformance corpus](https://github.com/limaformat/lima/tree/main/corpus)
 (counts pinned by `tests/corpus.rs` and the private References 1.0 unit-test
-module) shared with the TypeScript implementation.
+module) for these earlier language versions.
 
 Migrating existing YAML frontmatter:
 [docs/migrating-from-yaml.md](https://github.com/limaformat/lima/blob/main/docs/migrating-from-yaml.md).

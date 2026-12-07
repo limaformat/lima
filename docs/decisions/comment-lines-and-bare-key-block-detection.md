@@ -1,5 +1,7 @@
 # Decision: do comment lines end lookahead for a bare key's block?
 
+> Historical note on earlier implementations. For the current rules see the [Lima specification](../lima-spec.md).
+
 **Status: resolved (2026-09-04) — option C, implemented in all three
 implementations.** Tracked as P1 item 4 in
 [`../review-2026-09-followups.md`](../review-2026-09-followups.md). The

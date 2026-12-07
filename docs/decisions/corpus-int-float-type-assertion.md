@@ -1,5 +1,7 @@
 # Decision: how should the conformance corpus assert Int vs. Float?
 
+> Historical note on earlier implementations. For the current rules see the [Lima specification](../lima-spec.md).
+
 **Status: implemented (2026-09-08, commit `c93fdab`, Core corpus 1.0.7) —
 option A (`$type: "int"`/`"float"` sentinel, scoped to a small number of
 new targeted fixtures).** Tracked as P2 item 8 in

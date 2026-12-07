@@ -1,5 +1,7 @@
 # Review follow-ups — 2026-09
 
+> Historical note on earlier implementations. For the current rules see the [Lima specification](lima-spec.md).
+
 Consolidated, prioritised worklist from the first independent whole-repo
 review (external review 2026-09-04, cross-checked against the code at
 `da292ff`). Companion to [`follow-ups.md`](follow-ups.md); supersedes none

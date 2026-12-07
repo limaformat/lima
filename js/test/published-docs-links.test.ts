@@ -23,7 +23,7 @@ for (const filename of ['README.md', 'CHANGELOG.md']) {
 		const repoRoot = join(import.meta.dirname, '..', '..')
 		const contents = readFileSync(filePath, 'utf-8')
 
-		const linkPattern = /https:\/\/github\.com\/limaformat\/lima\/(blob|tree)\/main\/([^)\s]+)/g
+		const linkPattern = /https:\/\/github\.com\/limaformat\/lima\/(blob|tree)\/main\/([^#?)\s]+)/g
 		const paths = [...contents.matchAll(linkPattern)].map((m) => m[2])
 
 		it('found at least one repository link to check', () => {

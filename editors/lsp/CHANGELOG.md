@@ -2,34 +2,11 @@
 
 ## Unreleased
 
-- New, and no part of Lima Core 1.3: semantic tokens
-  (`textDocument/semanticTokens/full`). The server marks keys (`property`)
-  and comments (`comment`) where the parser's `outline()` finds them, in
-  `.lima` documents and in Markdown and MDX front matter, at the document's
-  lines, so that an editor without a Lima grammar colours them as the parser
-  reads them. The outline is read once per document version, when a client
-  asks for its tokens.
-- Diagnostics follow Lima Core 1.3 through the bundled parser. In strict
-  mode, an unquoted value that starts with `&`, `*` or `!` and a YAML block
-  scalar header other than `|` (`>`, `|-`) are reported as
-  `UNSUPPORTED_YAML`, the header at its own line, with what Lima writes
-  instead; further YAML forms of the specification's Appendix E, such as a
-  dotted key, a merge key or a directive, have hints. What Core 1.3 reads
-  otherwise — a `#` after text, `key: # note` before its block, a tab after
-  the colon — is no longer reported.
-- The Sublime Text and Emacs grammars follow Lima Core 1.3: a `#` begins a
-  comment only at the start of a value or after whitespace, in flow values
-  too (`https://example.org/x#top` and `[a,#x]` keep their `#`); a tab after
-  the colon separates key and value; `key: # note` is a key with a comment,
-  whose block follows; `key: | # note` is the string `|`, not a block scalar.
-- The Sublime grammar is written in RE2 syntax, as the TextMate grammar of
-  vscode-lima is: no lookaround or backreference. An unterminated string or
-  flow collection ends with its line; keys of object items are highlighted;
-  booleans, `null`, numbers and dates are whole words, runs of word
-  characters, `.` and `-`: `1e-3` is a number, and `non-null`, `10-20`,
-  `1.2.3`, `1.`, `true-`, `null.` and `v1.2` hold none.
-- Emacs highlights keys and references that hold `·` (`autor·in`): the
-  pattern held the six characters of the escape `\u00B7` in its place.
+- All parser access uses the public Lima 2.0 API. The editor uses `parse` for diagnostics and
+  `outline` for navigation and active tokens, including the `$$` literal-dollar escape.
+- Key and comment spans provide semantic highlighting in Lima files and in Markdown and MDX front matter.
+- The VS Code extension and language server are the maintained integrations. The tree-sitter grammar,
+  Zed extension, JetBrains plugin, Emacs mode and Sublime syntax are shelved.
 
 ## 0.4.1
 

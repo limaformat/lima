@@ -7,28 +7,11 @@ is actually used in the wild, not a synthetic worst case. Plain YAML text
 (no `---` delimiters, no surrounding Markdown body) — each file is exactly
 what would sit between the frontmatter fences.
 
-Two current consumers:
-
-- `js/bench/vs-yaml.ts` — performance comparison, Lima `parseCore` vs
-  `js-yaml`'s `load`, Core-only (no References/partials — js-yaml has no
-  equivalent concept).
-- A planned YAML/Lima divergence report (see project planning) — same
-  files, but comparing *output*, not speed: where do the two parsers
-  produce the same result on realistic input, and where — and why — do
-  they genuinely differ?
-
-Deliberately included, not avoided: constructs where Lima and YAML are
-known or suspected to diverge — finding real divergences on realistic
-input is the point of file 2 above. Verified so far (spot-checked, not
-exhaustive — the planned divergence report covers all 16 systematically):
-`14-special-characters-quoted`'s YAML `''` doubled-single-quote escape is
-a genuine divergence (js-yaml unescapes it to `'`, Lima's single-quote
-handling only recognises `\'` and keeps `''` literal — Core §6.1.3).
-`01-jekyll-minimal`'s space-separated datetime is NOT a divergence as it
-turns out — js-yaml's default schema leaves it as a string too, same as
-Lima; kept in the corpus anyway as a realistic Jekyll-style shape. None of
-the 16 files make Lima's `parseCore` throw. See each file for what it's
-chosen to exercise:
+The [benchmark](../../js/bench/vs-yaml.ts) compares reader speed. The
+[compatibility report](../../compat/src/run.ts) compares the values of these fixtures with its
+lenient settings. The strict Lima 2.0 [differential test](../../compat/test/frontmatter.test.ts)
+also covers forms that strict Core rejects, including the space-separated Jekyll timestamp.
+Doubled apostrophes in single quotes and literal block clip both read the YAML way.
 
 | File | Convention | Notable construct |
 |---|---|---|
@@ -45,6 +28,6 @@ chosen to exercise:
 | `11-minimal-title-only` | — | smallest possible realistic case |
 | `12-seo-social-heavy` | — | deeply nested `openGraph`/`twitter` |
 | `13-boolean-flags-heavy` | Hugo/Docusaurus-style config | many boolean scalars |
-| `14-special-characters-quoted` | — | `\"` escape, YAML `''` vs Lima `\'` |
+| `14-special-characters-quoted` | — | `\"` escape, doubled apostrophe |
 | `15-flow-style-compact` | — | flow mappings/sequences, URL value |
 | `16-long-description-block-scalar` | — | `\|` block scalar body |

@@ -2,46 +2,12 @@
 
 ## Unreleased
 
-New, and no part of Lima Core 1.3: semantic highlighting. The extension
-marks keys (`property`) and comments (`comment`) where the parser's
-`outline()` finds them, in `.lima` files and in Markdown and MDX front
-matter. A theme with semantic highlighting colours them so; the TextMate
-grammar stays the colouring underneath, and where it colours text as a
-comment that the parser reads as content, such as a `#` line inside a `|`
-scalar, a token cannot take that colour away. The outline is read once per
-document version, when VS Code asks for its tokens.
-
-Diagnostics follow Lima Core 1.3 through the bundled parser. In strict mode,
-an unquoted value that starts with `&`, `*` or `!` and a YAML block scalar
-header other than `|` (`>`, `|-`) are reported as `UNSUPPORTED_YAML`, the
-header at its own line, with what Lima writes instead; further YAML forms of
-the specification's Appendix E, such as a dotted key, a merge key or a
-directive, have hints. What Core 1.3 reads otherwise — a `#` after text,
-`key: # note` before its block, a tab after the colon — is no longer
-reported.
-
-Highlighting follows Lima Core 1.3:
-
-- A `#` begins a comment only at the start of a value or after whitespace,
-  in flow values too: `https://example.org/x#top`, `C#` and `[a,#x]` keep
-  their `#`, `[a, #x]` has a comment. `\#` stays text.
-- A tab after the colon separates key and value as a space does; a colon
-  followed by other whitespace, such as U+00A0, does not.
-- `key: # note` is a key with a comment, and the block after it is
-  highlighted as the key's; `key: | # note` is the string `|`, not a block
-  scalar.
-
-The grammar is written in RE2 syntax: it has no lookaround, backreference,
-atomic group or possessive quantifier, and a test checks every pattern with
-Go's `regexp/syntax`. With that:
-
-- An unterminated string, `[` or `{` ends with its line, as Lima reads it,
-  instead of colouring the lines after it.
-- Keys of object items (`- name: Alice`) are highlighted, and a `|` after
-  them or after a dash is a block scalar marker.
-- A boolean, `null`, a number or a date is highlighted as a whole word, a
-  run of word characters, `.` and `-`: `1e-3` and `-1e3` are numbers;
-  `non-null`, `10-20`, `1.2.3`, `1.`, `true-`, `null.` and `v1.2` hold none.
+- All parser access uses the public Lima 2.0 API. The editor uses `parse` for diagnostics and
+  `outline` for navigation and active tokens, including the `$$` literal-dollar escape.
+- Key and comment spans provide semantic highlighting in Lima files and in Markdown and MDX front matter.
+- The VS Code extension and language server are the maintained integrations. The tree-sitter grammar,
+  Zed extension, JetBrains plugin, Emacs mode and Sublime syntax are shelved.
+- The TextMate grammar recognises `|` and `|-`, zoned timestamps and doubled apostrophes. Its patterns are checked for RE2 compatibility.
 
 ## [0.4.1] — 2026-11-02
 

@@ -1,5 +1,7 @@
 # Decision: nested `|` block scalars don't work in any implementation
 
+> Historical note on earlier implementations. For the current rules see the [Lima specification](../lima-spec.md).
+
 **Status: resolved (2026-09-04) — option A, implemented in all three
 implementations (P0 item 1, commits `1b9bdf5` / `a3ed59f`).** Tracked in
 [`../review-2026-09-followups.md`](../review-2026-09-followups.md), bundled

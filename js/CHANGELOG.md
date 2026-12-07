@@ -3,15 +3,44 @@
 All notable changes to `@limaformat/lima` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-This package's version number tracks its own release history and is
-independent of the Lima specification versions — [Lima Core
-1.3](https://github.com/limaformat/lima/blob/main/docs/lima-core-1.0-spec.md)
-and [Lima References
-2.1](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md)
-carry their own.
+The package's major version follows the Lima language's major version.
 
-## [Unreleased]
+## [2.0.0]
 
+Upgrading from 0.9.0 brings Core and References under one specification. The following
+reading changes are illustrated side by side in [§12](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#12-changes-from-core-13-and-references-21).
+
+- Both entry points now default to strict. To request the specified recoveries, pass `strict: false`.
+- Single quotes double an apostrophe (`'it''s'`). Backslashes in single quotes and plain text are literal,
+  including before `'` and `#`. Quotes inside plain words no longer hide comments or flow delimiters.
+  A colon inside a comment cannot introduce an entry. Double-quoted Unicode escapes reject surrogates.
+- Whitespace may precede the key separator. Tabs in structural indentation are errors and tabs in
+  block scalar content survive. Invalid flow keys and entry-like items with invalid keys are diagnosed.
+- Flow delimiters must balance and close on the line. Quotes shield delimiters at the start of a value.
+  Trailing text after the matching close is an error, including in child values. A forbidden sequence
+  in a block sequence item recovers as one null in non-strict mode.
+- Keyed `|` now keeps one final line break for nonempty text. `|-` strips it. Body lines keep trailing
+  spaces and an empty line interrupts a `^^` join. A commented header or a bare header after a dash is
+  a strict error.
+- German and slash dates are text. A calendar day still reads at UTC midnight. Date-times require
+  zero-padded fields, uppercase `T`, whole seconds and `Z` or a colon-separated numeric offset.
+  Alternate timestamp spellings raise `INVALID_DATE`. YAML-typed boolean, null and numeric spellings
+  outside the grammar raise `UNSUPPORTED_YAML`. Integers beyond the safe range raise `INVALID_NUMBER`.
+- In active text `$$` gives a literal dollar. An incomplete `${` or `$(` is a syntax error. Lookup
+  allows eight edges per dependency path. A path through a copy can select a resolved member even
+  when a sibling is unresolved. Document numbers and instants retain their spelling in interpolation,
+  including through copies. Interpolation checks the target shape, and hard failures block dependent
+  references. Validation and expansion rules specify which error and position win.
+- Use `parse` for References and `parseCore` or `parse(input, { mode: 'core' })` for Core.
+  `parseReferences` is a deprecated exact alias of `parse`. Bad calls throw `TypeError`. Options are
+  checked as own enumerable data properties on a plain object. Unknown options, wrong types and
+  defined partials in Core mode are call errors. An undefined option counts as omitted.
+- All partials are validated in a defined order, including their keys, text, dense array elements and
+  combined budget. Top-level entry count is checked before local document errors. `LimaError` and
+  warnings expose a diagnostic code and the applicable source, key, token or partial fields.
+- The VS Code extension and language server use the public API, including `outline`. The tree-sitter
+  grammar, Zed extension, JetBrains plugin, Emacs mode and Sublime syntax are shelved. Rust and Go
+  stay on Core 1.3 and References 2.1 until their Lima 2.0 ports.
 - Require Node.js 24.18.0 or later and test that minimum in CI.
 - Published declarations use relative `.ts` specifiers. TypeScript 5.9.3 and 7.0.2 read them with
   `nodenext` or `bundler` resolution and the default `allowImportingTsExtensions` setting.

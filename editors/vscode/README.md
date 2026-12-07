@@ -13,8 +13,7 @@ Syntax highlighting, live diagnostics, and reference navigation for
   ISO date or zoned timestamp form), and single/double-quoted
   strings with their real escape rules.
 - **Lima 2.0 references** — `${document.path}` and `$(partial.path)` are
-  highlighted where they are active (unquoted scalars and flow values); they
-  stay literal inside quoted strings, matching the spec.
+  highlighted where they are active (including unquoted scalars and flow values). `$$` represents a literal dollar in active text. Quoted strings keep all three spellings literal.
 - **Markdown / MDX frontmatter** — the `---` … `---` block at the top of a
   `.md` or `.mdx` file is highlighted as Lima.
 - **Semantic highlighting** — keys and comments are also marked where the
@@ -38,7 +37,7 @@ feedback). Settings:
 | Setting | Default | |
 |---|---|---|
 | `lima.diagnostics.enable` | `true` | Turn diagnostics on/off. |
-| `lima.diagnostics.strict` | `true` | Strict mode. Off = match a non-strict runtime, which coerces instead of erroring. |
+| `lima.diagnostics.strict` | `true` | Strict mode. Off selects the specified recoveries. Hard errors still apply. |
 | `lima.diagnostics.ignoreUnresolvedReferences` | `true` | Suppress unresolved-document-reference and partial findings. Partial values need caller-provided context; document paths can be checked locally but share this conservative default. |
 
 ### Reference navigation

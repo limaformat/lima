@@ -1,22 +1,8 @@
 /**
- * YAML/Lima divergence report on realistic frontmatter — NOT a conformance
- * check. Lima's own spec (docs/lima-core-1.0-spec.md) is the only
- * authority for what Lima must do; js-yaml here is a comparison baseline,
- * not a source of truth. Divergence from YAML is expected and by design
- * (Lima is deliberately not YAML-compatible — no anchors/aliases, no `>`
- * folded block scalar, its own scalar-coercion and date rules); this tool
- * exists to make WHERE and HOW OFTEN that happens visible on realistic
- * input, not to fail a build over it. See fixtures/frontmatter-samples/
- * README.md for the sample corpus this runs against and
- * docs/corpus-design/README.md for the (unrelated, spec-conformance)
- * corpus this deliberately does not extend.
- *
- * Core only, non-strict: References/partials have no YAML equivalent, and
- * real-world frontmatter is tolerant/imperfect — non-strict is the
- * realistic comparison point, not strict.
- *
- * Run: `bun run run` (from `compat/`) or `bun src/run.ts`. Add `--json`
- * for machine-readable output.
+ * Hand-authored fixture report. Keep its original comparison settings:
+ * lenient Core against js-yaml's YAML11_SCHEMA. The strict Lima §11
+ * differential test and the public-repository survey use reference-yaml.ts.
+ * Run `bun run run` in compat/. Add `--json` for the per-file outcomes.
  */
 
 import { readdirSync, readFileSync } from 'node:fs'

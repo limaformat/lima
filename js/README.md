@@ -1,110 +1,110 @@
 # @limaformat/lima
 
-[![npm version](https://img.shields.io/npm/v/%40limaformat%2Flima.svg)](https://www.npmjs.com/package/@limaformat/lima)
+**Lima reads your YAML front matter the way YAML does — or tells you why not.**
+References (`${…}`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
 
-**LIMA Is Metadata Annotation** — a small, predictable frontmatter format.
-A deliberate, focused subset of YAML: the part frontmatter actually needs,
-with well-defined types, no surprises, and zero runtime dependencies.
+`country: NO` keeps the country code as text, avoiding YAML 1.1's “Norway problem”.
+Strict Core uses the YAML 1.2 core schema plus the YAML 1.1 timestamp type as its baseline. A YAML-typed
+scalar outside Lima's grammar raises an error with a hint. For `draft: True`, write `true` for a
+boolean or `"True"` for a string. Hard limits bound the document and its expansion. There are no aliases
+or tags. One conformance corpus checks that every implementation selects the same error at the same
+source position. [Corpus](https://github.com/limaformat/lima/tree/main/corpus/lima-2) · [YAML differential test](https://github.com/limaformat/lima/blob/main/compat/test/frontmatter.test.ts)
 
-Use Bun or Node.js 24.18.0 or later.
+In the 2026-12-07 survey of 33,711 front matter blocks, both readers returned a value for 29,967
+and agreed on all of them. [Measurement and migration table](https://github.com/limaformat/lima/blob/main/docs/migrating-from-yaml.md#measured-front-matter)
 
-```bash
-npm install @limaformat/lima
-# or
-bun add @limaformat/lima
-```
+The Core reader contains <!-- facts:typescript_2.reader_words.lima_core.code -->5,555<!-- /facts --> code words, compared with <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> for js-yaml's `load` path.
+The full TypeScript implementation, including References and the editor outline, contains <!-- facts:typescript_2.implementation_words.code -->9,052<!-- /facts --> code words.
+The whole npm tarballs are <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->43.7<!-- /facts --> kB for Lima and <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> kB for js-yaml.
+The Lima specification is <!-- facts:word_counts.specifications.lima_2 -->14,232<!-- /facts --> words against <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> for YAML 1.2.2. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
 
-```ts
-import { parse } from '@limaformat/lima'
+## Install and parse
 
-const result = parse(`
-title: Hello World
-published: 2024-03-01
-draft: false
-tags:
-  - javascript
-  - webdev
-`)
-
-// {
-//   title: 'Hello World',
-//   published: 2024-03-01T00:00:00.000Z,  // a Date
-//   draft: false,
-//   tags: ['javascript', 'webdev']
-// }
-```
-
-`parse` accepts the raw content **between** the frontmatter delimiters
-(`---`) — stripping them is the caller's job.
-
-Four functions are exported:
-
-- `outline(input)` — editor keys, comments, reference tokens and diagnostics.
-- `parseCore(input, options?)` — the base format only.
-- `parse(input, options?)` — the primary References <!-- facts:language.references_version -->2.1<!-- /facts --> parser; adds
-  `${key}` document references and `$(key)` external partials.
-- `parseReferences(input, options?)` — deprecated compatibility alias for
-  `parse` with the same References <!-- facts:language.references_version -->2.1<!-- /facts --> semantics.
+Version <!-- facts:packages.versions.typescript -->2.0.0<!-- /facts --> runs on Bun or Node.js <!-- facts:packages.node_minimum_version -->24.18.0<!-- /facts --> or later, with <!-- facts:packages.runtime_dependencies_by_package.typescript -->0<!-- /facts --> runtime dependencies. Install with
+`npm install @limaformat/lima` or `bun add @limaformat/lima`. Pass the raw string **between** the
+front matter delimiters. Your Markdown reader handles the fences and body.
 
 ```ts
-parse(frontmatter, { strict: false }) // strict defaults to true
-parse(frontmatter, { partials: { author: 'Alice' } })
-parse(frontmatter, { mode: 'core' }) // same reference-unaware path as parseCore
+import { parse, parseCore } from '@limaformat/lima'
+
+const text = 'title: Field notes\npublished: 2026-12-07\nbyline: ${title} by $(author)'
+const page = parse(text, { partials: { author: 'Ada' } })
+// page.byline is "Field notes by Ada". page.published is a Date at UTC midnight.
+
+const core = parseCore(text)
+// core.byline is the literal string "${title} by $(author)".
 ```
 
-## Editor outlines
+Every mapping, including the root, has a null prototype. Sequences are arrays, numbers are JavaScript
+`number` values, and instants are `Date` objects at whole-second precision.
+
+| Entry point | Options | Reading |
+| --- | --- | --- |
+| `parse(input, options?)` | `mode`, `partials`, `strict`, `onWarning` | Defaults to `mode: 'references'`. A lone token copies its value. A token embedded in text interpolates it. |
+| `parseCore(input, options?)` | `strict`, `onWarning` | Reads Core directly. Token spellings and `$$` stay literal. `parse(input, { mode: 'core' })` uses this same reader. |
+| `parseReferences` | Same as `parse` | Deprecated exact alias of `parse` throughout Lima 2.x. |
+
+`strict` defaults to `true` for both readers. `partials` defaults to an empty mapping in References mode.
+Supply names mapped to Lima-compatible values, including plain objects, dense arrays and valid dates.
+All partials are validated and copied before the document is read, including unused entries. Invalid
+names or values raise `INVALID_PARTIAL`. Core mode rejects a supplied partial set, even an empty one.
+
+### Call errors and document errors
+
+A bad call throws a `TypeError` without a Lima `code`. The input must be a string. Options must be a plain
+object, omitted, `undefined` or `null`. Lima inspects own enumerable properties. An unknown option, an
+accessor for a declared option, a wrong option type or an unknown mode is a call error. A declared
+option whose value is `undefined` counts as omitted. Supply `strict` as a boolean, `onWarning` as a
+function and `partials` as a plain object.
+
+```ts
+import { LimaError, parseCore } from '@limaformat/lima'
+
+try {
+  parseCore('title: One\ntitle: Two')
+} catch (error) {
+  if (!(error instanceof LimaError)) throw error
+  console.log(error.code, error.line, error.key) // DUPLICATE_KEY 2 title
+}
+```
+
+Each `LimaError` carries `code` and `message`. Additional fields depend on the failure.
+
+| Field | When present |
+| --- | --- |
+| `line` | One-based physical line in the input for a document error. |
+| `column`, `token` | One-based Unicode code-point column of the dollar sign and its original token spelling for a reference diagnostic. A malformed opener identifies just `${` or `$(`. |
+| `key` | Decoded key at the later occurrence of a duplicate. |
+| `partial`, `path` | Partial name when known. A value failure also locates the offending value or containing mapping within that partial. Set-wide failures can omit both. |
+
+Set `strict: false` to use the recoveries in the diagnostics table. For example, a duplicate keeps the
+last value and warns. Some recoveries are silent and some failures still throw. `onWarning` receives
+structured diagnostics as recovery happens, even if a later error ends the call. With no callback
+warnings are discarded. Exceptions thrown by the callback propagate. [Errors and recoveries](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#10-diagnostics)
+
+```ts
+import { parseCore, type Diagnostic } from '@limaformat/lima'
+
+const warnings: Diagnostic[] = []
+const page = parseCore('draft: True', { strict: false, onWarning: w => warnings.push(w) })
+// page.draft is "True". warnings[0].code is "UNSUPPORTED_YAML".
+```
+
+### Editor outlines
 
 ```ts
 import { outline } from '@limaformat/lima'
 
-const { keys, comments, diagnostics } = outline('author: {name: Ada} # byline')
-// keys: paths ['author'] and ['author', 'name'], with key and separator spans
+const page = outline('author: {name: Ada}\nby: ${author.name} # byline')
+// page.keys includes the path ['author', 'name'].
+// page.references[0].target identifies that key and its value kind.
 ```
 
-`outline` tolerates unfinished content and returns keys in source order, including
-all duplicate occurrences. Sequence paths include string indices, such as
-`['authors', '0', 'name']`. Quoted keys are decoded; their spans include the quotes.
-Comments run from `#` through the physical line's end, excluding its terminator.
-Block scalar content contributes no keys or comments.
+`outline(input)` tolerates unfinished text and returns `keys`, `comments`, `references`, `diagnostics`
+and `offsetUnit`. Keys include their paths and separator spans. Reference kinds are `document`,
+`partial` and `escape` (`$$`). A document reference may have a navigation target. Partial lookup needs
+caller data. Spans are half-open in the BOM-free buffer, with zero-based offsets and one-based lines
+and columns. Editor offsets and columns count UTF-16 code units. Parse diagnostics count columns in
+Unicode code points.
 
-Spans are half-open. Lines and columns start at 1; columns and offsets count
-UTF-16 code units (`offsetUnit: 'utf16-code-unit'`). Positions refer to the raw
-input with a leading BOM removed; CRLF and tabs keep their original widths.
-Diagnostics contain the first strict parse error and diagnostics from the recovering reader.
-
-`references` lists each active token in source order, including tokens in block
-scalars and earlier duplicate values. Each has a `kind` (document or partial),
-the literal `token` and its `span`. A resolved document token's `target.key`
-is the selected source key, including through mapping aliases. Its
-`target.kind` is the source value's kind. Targets follow non-strict duplicate
-handling and the parser's reference edge budget. If the document contains a
-partial, a selected document path has the target `'needs-partials'`. Missing
-paths and partial tokens have no target. A flow collection that cannot be read
-even in non-strict mode also prevents navigation. Input limits suppress all spans.
-A reference expansion limit suppresses keys, comments and navigation targets,
-while the source tokens remain available for hover.
-
-The **[guide](https://github.com/limaformat/lima/blob/main/docs/guide.md)**
-covers Core <!-- facts:language.core_version -->1.3<!-- /facts --> and References <!-- facts:language.references_version -->2.1<!-- /facts --> syntax, resource limits, strict mode, and the
-public API. The normative rules are defined in the
-**[References <!-- facts:language.references_version -->2.1<!-- /facts --> specification](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md)**.
-
-Why Lima exists, the case against YAML, and security rationale:
-**[repository README](https://github.com/limaformat/lima#readme)**.
-
-The [Lima Core <!-- facts:language.core_version -->1.3<!-- /facts -->](https://github.com/limaformat/lima/blob/main/docs/lima-core-1.0-spec.md)
-and [Lima References <!-- facts:language.references_version -->2.1<!-- /facts -->](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md)
-specifications are the source of truth for these public entry points. The
-frozen References 1.0 implementation remains available internally to run its
-independent conformance suite.
-
-Migrating existing YAML frontmatter:
-[docs/migrating-from-yaml.md](https://github.com/limaformat/lima/blob/main/docs/migrating-from-yaml.md).
-Static site generator integration status:
-[docs/integrations.md](https://github.com/limaformat/lima/blob/main/docs/integrations.md).
-
-## License
-
-ISC — see
-[LICENSE](https://github.com/limaformat/lima/blob/main/js/LICENSE) (also
-included in this package as `LICENSE`).
+[Project README](https://github.com/limaformat/lima#readme) · [Writing Lima](https://github.com/limaformat/lima/blob/main/docs/guide.md) · [Changes since 0.9.0](https://github.com/limaformat/lima/blob/main/js/CHANGELOG.md) · [ISC license](https://github.com/limaformat/lima/blob/main/js/LICENSE)

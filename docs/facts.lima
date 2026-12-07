@@ -2,7 +2,11 @@
 # Regenerate with: bun scripts/facts.ts
 
 packages:
-  version: "0.9.0"
+  versions:
+    typescript: "2.0.0"
+    rust: "0.9.0"
+    go: "0.9.0"
+  node_minimum_version: "24.18.0"
   runtime_dependencies: 0
   runtime_dependencies_by_package:
     typescript: 0
@@ -11,6 +15,7 @@ packages:
 editors:
   node_minimum_version: "22"
 language:
+  version: "2.0.0"
   core_version: "1.3"
   references_version: "2.1"
   unicode_version: "18.0"
@@ -52,8 +57,9 @@ corpus:
     references_cases: 156
 word_counts:
   specifications:
-    lima_core: 12300
-    lima_references: 3281
+    lima_2: 14232
+    lima_core: 12312
+    lima_references: 3293
     json_rfc_8259: 3998
     toml: 4254
     yaml_1_2_2: 21961
@@ -92,6 +98,9 @@ typescript_2:
     cases: 902
     rules: 190
     examples: 181
+  limits:
+    document_bytes: 65536
+    reference_edges: 8
   implementation_words:
     code: 9052
     comments: 1022
@@ -103,11 +112,11 @@ typescript_2:
       code: 11787
       comments: 2144
   package_sizes:
-    lima_npm_tarball_bytes: 41613
-    lima_npm_tarball_kilobytes_decimal: 41.6
+    lima_npm_tarball_bytes: 43740
+    lima_npm_tarball_kilobytes_decimal: 43.7
     js_yaml_npm_tarball_bytes: 338050
     js_yaml_npm_tarball_kilobytes_decimal: 338
-    js_yaml_ratio_to_lima: 8.1
+    js_yaml_ratio_to_lima: 7.7
   compatibility_samples:
     samples: 16
     matching: 16

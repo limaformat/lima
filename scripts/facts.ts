@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import * as ts from '../js/node_modules/typescript-classic/lib/typescript.js'
 import { loadSuite } from '../corpus/runner/src/lima-2/suite.ts'
 import { parseCore } from '../js/src/api'
+import { DOCUMENT_BYTES, EDGES } from '../js/src/limits'
 import { formatFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes, type FactTree, type TarballByteCounts } from './facts-lib'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -15,6 +16,8 @@ const factsPath = join(repoRoot, 'docs/facts.lima')
 const markerFiles = [
 	'README.md',
 	'js/README.md',
+	'docs/guide.md',
+	'docs/migrating-from-yaml.md',
 	'rust/README.md',
 	'go/README.md',
 	'editors/lsp/README.md',
@@ -26,8 +29,7 @@ const markerFiles = [
 ]
 
 const checkOnlyFiles = [
-	'docs/guide.md',
-	'docs/migrating-from-yaml.md',
+	'docs/lima-spec.md',
 	'docs/lima-core-1.0-spec.md',
 	'docs/lima-references-1.0-spec.md',
 	'docs/lima-references-2.0-spec.md',
@@ -41,16 +43,16 @@ const EDITORIAL_LANGUAGE_DESIGN_SPLIT = {
 
 const read = (path: string): string => readFileSync(join(repoRoot, path), 'utf8')
 
-const packageVersion = (): string => {
-	const javascript = (JSON.parse(read('js/package.json')) as { version: string }).version
+const packageFacts = (languageVersion: string) => {
+	const js = JSON.parse(read('js/package.json')) as { version: string; engines: { node: string } }
+	const minimum = /^>=(\d+\.\d+\.\d+)$/.exec(js.engines.node)
+	if (!minimum) throw new Error('expected a minimum Node.js version in js/package.json')
 	const rust = /^version\s*=\s*"([^"]+)"/m.exec(read('rust/Cargo.toml'))?.[1]
 	const go = /^## \[(\d+\.\d+\.\d+)\]/m.exec(read('go/CHANGELOG.md'))?.[1]
-	if (!rust || !go) throw new Error('could not read all package versions')
-	const versions = { javascript, rust, go }
-	if (new Set(Object.values(versions)).size !== 1) {
-		throw new Error(`package versions disagree: ${Object.entries(versions).map(([k, v]) => `${k}=${v}`).join(', ')}`)
-	}
-	return javascript
+	if (typeof js.version !== 'string' || !rust || !go) throw new Error('could not read all package versions')
+	if (js.version.split('.')[0] !== languageVersion.split('.')[0])
+		throw new Error(`TypeScript version ${js.version} must follow Lima ${languageVersion}'s major version`)
+	return { versions: { typescript: js.version, rust, go }, node_minimum_version: minimum[1] }
 }
 
 /** The runtime dependencies each package declares: npm `dependencies`, Cargo `[dependencies]`, Go `require`. */
@@ -217,9 +219,8 @@ const corpusFacts = () => {
 	}
 }
 
-// These measurements in the published comparison belong to the released
-// parser and the last three-language run. Fresh measurements of the 2.0
-// implementation are recorded separately until the other bindings migrate.
+// Historical measurements of the earlier packages and the last three-language run.
+// The live TypeScript measurements are in typescript_2.
 const release = {
 	core: { code: 9527, comments: 5991 },
 	references: { code: 4359, comments: 1582 },
@@ -247,7 +248,9 @@ const editorFacts = () => {
 }
 
 interface Measurements {
-	version: string
+	packages: ReturnType<typeof packageFacts>
+	languageVersion: string
+	specWords: number
 	runtimeDependencies: ReturnType<typeof runtimeDependencies>
 	coreVersion: string
 	referencesVersion: string
@@ -281,13 +284,18 @@ const measure = async (): Promise<Measurements> => {
 		compatibilityFacts(),
 	])
 	const suite = loadSuite(join(repoRoot, 'corpus'))
+	const spec = read('docs/lima-spec.md')
+	const languageVersion = /\*\*Version:\*\* (\d+\.\d+\.\d+)/.exec(spec)?.[1]
+	if (!languageVersion) throw new Error('could not read the Lima specification version')
 	return {
 		suite: { cases: suite.cases.length, rules: suite.spec.rules.size, examples: suite.spec.examples.size },
-		version: packageVersion(),
+		packages: packageFacts(languageVersion),
+		languageVersion,
+		specWords: countWords(spec),
 		runtimeDependencies: runtimeDependencies(),
 		coreVersion: specVersion('docs/lima-core-1.0-spec.md', 'Core'),
 		referencesVersion: specVersion('docs/lima-references-2.0-spec.md', 'References'),
-		unicodeVersion: /Unicode (\d+\.\d+)/.exec(read('docs/lima-core-1.0-spec.md'))?.[1] ?? (() => { throw new Error('could not read Unicode version from Core spec') })(),
+		unicodeVersion: /Unicode (\d+\.\d+)/.exec(spec)?.[1] ?? (() => { throw new Error('could not read Unicode version from Lima spec') })(),
 		corpus: corpusFacts(),
 		coreWords: countWords(read('docs/lima-core-1.0-spec.md')),
 		referencesWords: countWords(read('docs/lima-references-2.0-spec.md')),
@@ -313,14 +321,14 @@ const packageSizeFacts = ({ lima_npm_tarball_bytes: lima, js_yaml_npm_tarball_by
 
 const toFacts = (m: Measurements): FactTree => ({
 	packages: {
-		version: m.version,
+		...m.packages,
 		runtime_dependencies: m.runtimeDependencies.typescript + m.runtimeDependencies.rust + m.runtimeDependencies.go,
 		runtime_dependencies_by_package: m.runtimeDependencies,
 	},
 	editors: {
 		node_minimum_version: m.editors.nodeMinimumVersion,
 	},
-	language: { core_version: m.coreVersion, references_version: m.referencesVersion, unicode_version: m.unicodeVersion },
+	language: { version: m.languageVersion, core_version: m.coreVersion, references_version: m.referencesVersion, unicode_version: m.unicodeVersion },
 	language_design: {
 		appendix_excluded_constructs: m.languageDesign.appendixExcludedConstructs,
 		yaml_complexity_or_security_exclusions: EDITORIAL_LANGUAGE_DESIGN_SPLIT.yamlComplexityOrSecurityExclusions,
@@ -331,6 +339,7 @@ const toFacts = (m: Measurements): FactTree => ({
 	corpus: m.corpus,
 	word_counts: {
 		specifications: {
+			lima_2: m.specWords,
 			lima_core: m.coreWords,
 			lima_references: m.referencesWords,
 			json_rfc_8259: 3998,
@@ -368,6 +377,7 @@ const toFacts = (m: Measurements): FactTree => ({
 	},
 	typescript_2: {
 		corpus: m.suite,
+		limits: { document_bytes: DOCUMENT_BYTES, reference_edges: EDGES },
 		implementation_words: m.implementation,
 		reader_words: m.readerWords,
 		package_sizes: packageSizeFacts(m.tarballBytes),
@@ -394,15 +404,7 @@ const render = (measurements: Measurements) => {
 
 const checkOnlyDifferences = (measurements: Measurements): string[] => {
 	const expected: { path: typeof checkOnlyFiles[number]; text: string }[] = [
-		{ path: 'docs/guide.md', text: `[Lima Core ${measurements.coreVersion}](lima-core-1.0-spec.md) and\n[Lima References ${measurements.referencesVersion}](lima-references-2.0-spec.md)` },
-		{ path: 'docs/guide.md', text: `Unicode ${measurements.unicodeVersion}` },
-		{ path: 'docs/guide.md', text: `Everything in this section is **Lima References ${measurements.referencesVersion}**` },
-		{ path: 'docs/guide.md', text: `References ${measurements.referencesVersion} adds (Core §10.1 + References §7)` },
-		{ path: 'docs/guide.md', text: `References ${measurements.referencesVersion} parser. \`parseReferences\` is a deprecated exact alias` },
-		{ path: 'docs/guide.md', text: `- [Lima Core ${measurements.coreVersion}](lima-core-1.0-spec.md) and\n  [Lima References ${measurements.referencesVersion}](lima-references-2.0-spec.md)` },
-		{ path: 'docs/migrating-from-yaml.md', text: `— ${release.compatibility.samples} hand-authored samples` },
-		{ path: 'docs/migrating-from-yaml.md', text: `**${release.compatibility.matching} of those ${release.compatibility.samples} samples parse\nidentically under Lima and js-yaml; ${release.compatibility.diverging} diverge**` },
-		{ path: 'docs/migrating-from-yaml.md', text: `statement about these ${release.compatibility.samples}\nsamples, not a general compatibility percentage — ${release.compatibility.samples} hand-picked documents` },
+		{ path: 'docs/lima-spec.md', text: `**Status:** Final · **Version:** ${measurements.languageVersion}` },
 		{ path: 'docs/lima-core-1.0-spec.md', text: `# Lima Core ${measurements.coreVersion} — Normative Specification` },
 		{ path: 'docs/lima-core-1.0-spec.md', text: `**Version:** ${measurements.coreVersion}.0` },
 		{ path: 'docs/lima-core-1.0-spec.md', text: `This document is the normative specification for Lima Core ${measurements.coreVersion}.` },

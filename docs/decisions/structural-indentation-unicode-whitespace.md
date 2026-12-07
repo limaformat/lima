@@ -1,5 +1,7 @@
 # Decision: does non-ASCII whitespace count as block indentation?
 
+> Historical note on earlier implementations. For the current rules see the [Lima specification](../lima-spec.md).
+
 **Status: resolved (2026-08-07), option A implemented in Go.** Go's
 structural indentation is now ASCII-space-only, matching Rust's observed
 behaviour, verified in two rounds (the initial revert plus a follow-up fix

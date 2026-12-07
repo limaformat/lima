@@ -1,6 +1,6 @@
 # Lima for Go
 
-Zero-dependency Go implementation of Lima Core <!-- facts:language.core_version -->1.3<!-- /facts --> and Lima References <!-- facts:language.references_version -->2.1<!-- /facts -->.
+Zero-dependency Go implementation of Lima Core <!-- facts:language.core_version -->1.3<!-- /facts --> and Lima References <!-- facts:language.references_version -->2.1<!-- /facts -->. Its Lima 2.0 port follows.
 
 ## Install
 

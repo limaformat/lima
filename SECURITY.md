@@ -8,12 +8,10 @@ the reporter unless they ask not to be named.
 
 ## What Lima guards
 
-A Lima document may come from a source you do not control ([README](README.md), "Security"). In the TypeScript, Rust
-and Go implementations:
+A Lima document may come from a source you do not control. The implementations enforce the following bounds.
 
 - parsing runs nothing a document says, and reads nothing but the document and the partials the application passes;
-- the resource limits hold in strict and in non-strict mode: a document over a limit stops with `RESOURCE_LIMIT`, and
-  resolving references counts what it copies while it copies;
+- document and expansion limits apply in strict and non-strict mode. [Lima resource limits](docs/lima-spec.md#7-resource-limits)
 - no input crashes a parser: it ends with a value or an error.
 
 A way around any of these is a vulnerability.

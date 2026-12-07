@@ -1,5 +1,7 @@
 # Lima References 2.1 — Normative Specification
 
+> Superseded by the [Lima specification](lima-spec.md) and kept for the earlier implementations.
+
 > **On an early 1.0?** References 1.0 was published briefly in mid-2026 and is superseded by this specification, which is not syntax-compatible with it. The [archived References 1.0 specification](lima-references-1.0-spec.md) remains available as an independently frozen conformance target.
 
 > **Status:** Final · **Version:** 2.1.0 · **Date:** 2026-10-30
