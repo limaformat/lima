@@ -14,10 +14,10 @@
         "b": "2024-03-01T09:00",
         "c": "2024-03-01T09:00:00",
         "d": {"$type": "instant", "value": "2024-03-01T09:00:00Z"},
-        "e": {"$type": "instant", "value": "2024-03-01T07:00:00Z"},
+        "e": "2024-03-01T09:00+02:00",
         "f": {"$type": "instant", "value": "2024-03-01T07:00:00Z"}
       },
-      "warnings": [{"code": "INVALID_DATE", "line": 2}, {"code": "INVALID_DATE", "line": 3}]
+      "warnings": [{"code": "INVALID_DATE", "line": 2}, {"code": "INVALID_DATE", "line": 3}, {"code": "INVALID_DATE", "line": 5}]
     }
   }
 }

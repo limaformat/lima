@@ -4,7 +4,7 @@ import { nil, type Nodes, type Scalar } from './value.ts'
 // §6. The patterns transcribe complete lexical productions. Numeric
 // conversion is reached only after the decimal grammar accepts the spelling.
 const number = /^-?(?:(?:0|[1-9][0-9]*)(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/
-const date = /^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2}(?::[0-9]{2})?(?:Z|[+-][0-9]{2}:[0-9]{2}))?$/
+const date = /^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:Z|[+-][0-9]{2}:[0-9]{2}))?$/
 const timestampShape = /^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}([Tt]|[ \t]+)[0-9]{1,2}:[0-9]{2}(:[0-9]{2}(\.[0-9]*)?)?([ \t]*([Zz]|[+-]([0-9]{1,2}(:[0-9]{2})?|[0-9]{4})))?$/
 // YAML 1.2.2 §10.3.2, after Lima's null, boolean and decimal conversions.
 const yamlScalar = /^(?:True|TRUE|False|FALSE|Null|NULL|0o[0-7]+|0x[0-9a-fA-F]+|[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|[+-]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$/
@@ -36,13 +36,11 @@ function epochSeconds(text: string): number | undefined {
 	if (text.length > 10) {
 		hour = twoDigits(text, 11)
 		minute = twoDigits(text, 14)
-		const hasSeconds = text[16] === ':'
-		if (hasSeconds) second = twoDigits(text, 17)
-		const zone = hasSeconds ? 19 : 16
-		sign = text[zone]
+		second = twoDigits(text, 17)
+		sign = text[19]
 		if (sign !== 'Z') {
-			zoneHour = twoDigits(text, zone + 1)
-			zoneMinute = twoDigits(text, zone + 4)
+			zoneHour = twoDigits(text, 20)
+			zoneMinute = twoDigits(text, 23)
 		}
 	}
 	if (year === 0 || month < 1 || month > 12 || day < 1 ||
@@ -78,7 +76,7 @@ export function convert(text: string, ctx: Context & Nodes, line: number): Scala
 		recover(ctx, 'INVALID_DATE', line, `invalid date: ${quotePreview(text)}`)
 	} else if (timestampShape.test(text))
 		recover(ctx, 'INVALID_DATE', line, `invalid timestamp: ${quotePreview(text)}`,
-			{ warn: true, hint: 'Use T and a zone such as Z or +01:00, or quote the value' })
+			{ warn: true, hint: 'Use T and a zone such as Z or +01:00. Add seconds (:00) if omitted, or quote the value' })
 	else if (yamlScalar.test(text))
 		recover(ctx, 'UNSUPPORTED_YAML', line, `unsupported YAML scalar: ${quotePreview(text)}`,
 			{ warn: true, hint: "Quote the value or use Lima's spelling" })

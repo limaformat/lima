@@ -93,17 +93,17 @@ typescript_2:
     rules: 190
     examples: 181
   implementation_words:
-    code: 9067
+    code: 9052
     comments: 1022
   reader_words:
     lima_core:
-      code: 5570
+      code: 5555
       comments: 580
     js_yaml_load:
       code: 11787
       comments: 2144
   package_sizes:
-    lima_npm_tarball_bytes: 41635
+    lima_npm_tarball_bytes: 41613
     lima_npm_tarball_kilobytes_decimal: 41.6
     js_yaml_npm_tarball_bytes: 338050
     js_yaml_npm_tarball_kilobytes_decimal: 338

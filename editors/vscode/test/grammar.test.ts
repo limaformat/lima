@@ -274,13 +274,14 @@ test("keys of object items, and their block scalars, are highlighted", async () 
 
 test("scalars: bool, null, number, date", async () => {
   const t = await scopesFor(
-    "a: true\nb: null\nc: -12.5e3\nd: 2026-08-12\ne: 2026-08-12T09:00:00Z\nf: 11.08.2026\n",
+    "a: true\nb: null\nc: -12.5e3\nd: 2026-08-12\ne: 2026-08-12T09:00:00Z\nf: 11.08.2026\ng: 2026-08-12T09:00Z\n",
   );
   expect(has(t, "true", "constant.language.boolean.lima")).toBe(true);
   expect(has(t, "null", "constant.language.null.lima")).toBe(true);
   expect(has(t, "-12.5e3", "constant.numeric.lima")).toBe(true);
   expect(has(t, "2026-08-12", "constant.other.date.lima")).toBe(true);
   expect(has(t, "2026-08-12T09:00:00Z", "constant.other.date.lima")).toBe(true);
+  expect(has(t, "2026-08-12T09:00Z", "constant.other.date.lima")).toBe(false);
   expect(has(t, "11.08.2026", "constant.other.date.lima")).toBe(false);
 });
 

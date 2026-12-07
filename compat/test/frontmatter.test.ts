@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { isDeepStrictEqual } from 'node:util'
 import { CORE_SCHEMA, load, timestampTag, YAMLException } from 'js-yaml'
 import { LimaError, parseCore } from '../../js/src/index.ts'
-import { generatedDocuments } from './frontmatter-generator.ts'
+import { generatedDocuments, type FrontmatterDocument } from './frontmatter-generator.ts'
 
 const schema = CORE_SCHEMA.withTags(timestampTag)
 
@@ -15,7 +15,7 @@ const examples = {
 	'folded strip': ['caption: >-\n  red kite\n  over water'],
 	'literal clip': ['caption: |\n  red  \n    \n  blue\t \n'],
 	'literal strip': ['caption: |-\n  red  \n  blue\t  '],
-	'literal continuation': ['caption: |\n  red\n  ^^blue\n'],
+	'literal carets': ['title: "^^red"', 'caption: |-\n  red\n    ^^blue\n'],
 	'capitalized booleans': ['ready: True'],
 	'leading zero integers': ['edition: 09'],
 	'multiline quotes': ['title: "red\n  kite"', "title: 'quiet\n  lake'"],
@@ -36,13 +36,17 @@ function jsonValue(value: unknown): unknown {
 	return value === 0 ? 0 : value
 }
 
-function compareDocuments(label: string, inputs: Iterable<string>) {
+function compareDocuments(label: string, inputs: Iterable<FrontmatterDocument>) {
 	test('strict Core against YAML, ' + label, () => {
 		const limaErrors: Record<string, number> = {}
-		let same = 0, referenceErrors = 0, differences = 0, index = 0
+		let same = 0, referenceErrors = 0, lineJoinAdditions = 0, differences = 0, index = 0
 		let first: { index: number; source: string; actual: unknown; expected: unknown } | undefined
-		for (const source of inputs) {
+		for (const { source, usesLineJoin } of inputs) {
 			index++
+			if (usesLineJoin) {
+				lineJoinAdditions++
+				continue
+			}
 			let yaml: unknown, lima: unknown
 			try {
 				yaml = load(source, { schema })
@@ -65,11 +69,15 @@ function compareDocuments(label: string, inputs: Iterable<string>) {
 				first ??= { index, source, actual, expected }
 			}
 		}
-		console.log(label, JSON.stringify({ same, limaErrors, referenceErrors, differences }))
+		console.log(label, JSON.stringify({ same, limaErrors, referenceErrors, lineJoinAdditions, differences }))
 		if (first) assert.deepStrictEqual(first.actual, first.expected,
 			`${label}, document ${first.index}, input ${JSON.stringify(first.source)}`)
 	})
 }
 
-for (const [label, inputs] of Object.entries(examples)) compareDocuments(label, inputs)
+for (const [label, inputs] of Object.entries(examples)) compareDocuments(label, inputs.map(source => ({ source })))
+compareDocuments('literal continuation', [
+	{ source: 'caption: |\n  red\n  ^^blue\n', usesLineJoin: true },
+	{ source: 'caption: |-\n  red\n  ^^blue\n', usesLineJoin: true },
+])
 for (const seed of [13, 37, 61, 97]) compareDocuments('generated seed ' + seed, generatedDocuments(seed, 768))

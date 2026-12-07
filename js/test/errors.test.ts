@@ -99,6 +99,7 @@ describe('diagnostic messages', () => {
 		['UNSUPPORTED_YAML', 'a: |- # comment', 'Use a mapping key with | or |- for multiline text and ^^'],
 		['UNSUPPORTED_YAML', 'a: | # comment', 'Use a mapping key with | or |- for multiline text and ^^'],
 		['UNSUPPORTED_YAML', 'a: False', "Quote the value or use Lima's spelling"],
+		['INVALID_DATE', 'a: 2030-07-12T06:42Z', 'Add seconds (:00) if omitted, or quote the value'],
 		['INVALID_NUMBER', 'a: -9007199254740992', 'Quote the value'],
 		['UNSUPPORTED_YAML', 'a: >-', '">-" at line 1. Use a mapping key with | or |- for multiline text and ^^'],
 		['RESOURCE_LIMIT', 'a: ' + 'x'.repeat(16385), `string length exceeds 16384: "${'x'.repeat(120)}…"`],
@@ -144,7 +145,7 @@ describe('diagnostic messages', () => {
 		includesMessage(warnings[1], 'UNRECOGNIZED_LINE', '"- bad key: x" at line 3. Quote a key containing whitespace')
 		includesMessage(warnings[2], 'UNSUPPORTED_YAML', '"- |" at line 4. Put multiline text under a mapping key with |')
 		includesMessage(warnings[3], 'INVALID_FLOW_SYNTAX', '"bad key" at line 5. Quote a key containing whitespace')
-		includesMessage(warnings[4], 'INVALID_DATE', '"2024-02-29 12:00" at line 6. Use T and a zone')
+		includesMessage(warnings[4], 'INVALID_DATE', '"2024-02-29 12:00" at line 6. Use T and a zone', 'Add seconds (:00) if omitted, or quote the value')
 	})
 })
 

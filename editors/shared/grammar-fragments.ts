@@ -71,7 +71,7 @@ export const PLAIN_FLOW = plainSlice(String.raw`,\]}`);
 /** §6. The grammar applies these patterns to one complete scalar slice. */
 export const NULL = "(?:null|~)$";
 export const BOOLEAN = "(?:true|false)$";
-export const DATE = String.raw`[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2}(?::[0-9]{2})?(?:Z|[+-][0-9]{2}:[0-9]{2}))?$`;
+export const DATE = String.raw`[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:Z|[+-][0-9]{2}:[0-9]{2}))?$`;
 export const NUMBER = String.raw`-?(?:(?:0|[1-9][0-9]*)(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$`;
 
 /** A fragment as the source of a JavaScript RegExp with the `u` flag, which writes a code point `\u{…}`. */

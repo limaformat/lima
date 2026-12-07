@@ -124,10 +124,10 @@ const numberAndDateBodies = [
 	'5e-320',
 	// Leading zeros / trailing dot / explicit plus — explicitly-not-number forms.
 	'007', '1.', '+42', '-0', '-0.0',
-	// Full ISO datetime forms: Z, positive/negative offset, boundary offset, seconds.
+	// Zoned date-times, including omitted seconds and out-of-range UTC results.
 	'2024-03-01T09:00:00Z', '2024-03-01T09:00Z', '2024-03-01T09:00:00+14:00',
-	'2024-03-01T09:00:00-14:00', '2024-03-01T09:00:00+14:01', '0001-01-01T00:00+14:00',
-	'9999-12-31T23:59-14:00',
+	'2024-03-01T09:00:00-14:00', '2024-03-01T09:00:00+14:01', '0001-01-01T00:00:00+14:00',
+	'9999-12-31T23:59:00-14:00',
 	// Invalid calendar dates (component validation, strict-sensitive).
 	'2023-02-29', '2024-02-30', '2024-04-31',
 	// German/slash forms with seconds.

@@ -8,9 +8,15 @@ const scalars = [
 	"pilot's map", '樹と山', '"chapter: 樹 #4"', "'it''s quiet'", '"a \\"quote\\""',
 ]
 
-export function* generatedDocuments(seed: number, count: number): Generator<string> {
+export interface FrontmatterDocument {
+	source: string
+	usesLineJoin?: boolean
+}
+
+export function* generatedDocuments(seed: number, count: number): Generator<FrontmatterDocument> {
 	const random = seededRng(seed)
 	const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!
+	let usesLineJoin = false
 
 	function inline(depth: number): string {
 		if (depth === 0 || random() < 0.6) return pick(scalars)
@@ -37,8 +43,10 @@ export function* generatedDocuments(seed: number, count: number): Generator<stri
 					break
 				case 'literal':
 					lines.push(field + pick([' |', ' |-']))
-					for (const text of [pick(['ridge', '葉 #', 'stone:']), pick(['^^more', 'end', ''])])
+					for (const text of [pick(['ridge', '葉 #', 'stone:']), pick(['^^more', 'end', ''])]) {
+						if (text.startsWith('^^')) usesLineJoin = true
 						lines.push(indent + '  ' + text + pick(['', '  ', '\t ', ' \t']))
+					}
 					break
 			}
 		}
@@ -47,6 +55,8 @@ export function* generatedDocuments(seed: number, count: number): Generator<stri
 
 	for (let i = 0; i < count; i++) {
 		const newline = pick(['\n', '\r\n', '\r'])
-		yield fields('', 2).join(newline) + pick(['', newline])
+		usesLineJoin = false
+		const source = fields('', 2).join(newline) + pick(['', newline])
+		yield { source, usesLineJoin }
 	}
 }

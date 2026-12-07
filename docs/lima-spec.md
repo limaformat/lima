@@ -267,17 +267,17 @@ exponent      = ( "e" | "E" ) [ "+" | "-" ] digit { digit } ;
 two           = digit digit ;
 year          = two two ;
 iso-day       = year "-" two "-" two ;
-time          = two ":" two [ ":" two ] ;
+time          = two ":" two ":" two ;
 zone          = "Z" | ( "+" | "-" ) two ":" two ;
-date          = iso-day | iso-day "T" time zone ;
+date          = iso-day [ "T" time zone ] ;
 
 short-field   = digit [ digit ] ;
 horizontal    = " " | tab ;
 day-time-sep  = "T" | "t" | horizontal { horizontal } ;
-clock-shape   = short-field ":" two [ ":" two [ "." { digit } ] ] ;
+hour-minute   = short-field ":" two ;
 zone-shape    = "Z" | "z" | ( "+" | "-" ) ( short-field [ ":" two ] | two two ) ;
-timestamp-shape = year "-" short-field "-" short-field day-time-sep clock-shape
-                  [ { horizontal } zone-shape ] ;
+timestamp-shape = year "-" short-field "-" short-field day-time-sep hour-minute
+                  [ ":" two [ "." { digit } ] ] [ { horizontal } zone-shape ] ;
 yaml-core-scalar = null-word | boolean | "Null" | "NULL" | "True" | "TRUE" | "False" | "FALSE"
                  | "0o" octal { octal } | "0x" hex { hex }
                  | [ indicator ] ( ( digit { digit } [ "." { digit } ] | fraction ) [ exponent ]
@@ -293,8 +293,8 @@ Apply these steps to a trimmed unquoted scalar, including a member of a flow col
 1. If the first character is `&`, `*` or `!`, or the slice matches `yaml-header`, this is unsupported YAML. Strict mode reports the header or prefix at the value's line (§10). Non-strict mode reads the string unchanged. The spellings `|` and `|-` take the context-specific rules of §§4–5. In flow collections both are strings.
 2. Read `null-word` as null and `boolean` as its boolean value.
 3. For `number` without fraction or exponent, return an integer exactly in the range −(2⁵³−1) through 2⁵³−1. Outside it report `INVALID_NUMBER` with a hint to quote the value. Non-strict mode warns and returns its spelling. With a fraction or exponent convert the exact decimal value to IEEE 754 binary64, round to nearest, ties to even. Overflow to infinity or rounding a mathematically nonzero value to zero is a number error. Subnormal nonzero results are allowed. Normalise either numeric kind's zero to positive zero.
-4. For `date` validate the year 0001–9999, month 01–12 and day against the proleptic Gregorian calendar. February has 29 days in years divisible by four except century years indivisible by 400. A day alone represents that calendar day at 00:00:00 UTC. Read its year, month and day through the instant's UTC fields. For a date-time, hours are 00–23 and minutes and seconds 00–59. An omitted second is zero. Offset hours are 00–14 and minutes 00–59, with zero minutes required at hour 14. Subtract the signed offset to obtain UTC. `Z`, `+00:00` and `-00:00` each have offset zero. An invalid component or resulting UTC year outside 0001–9999 takes the component/range row of §10 (`INVALID_DATE`). Otherwise return the UTC Instant.
-5. For a value matching `timestamp-shape` and not `date`, report `INVALID_DATE` in strict mode. In non-strict mode warn once at the value's line and return the spelling as a string. This is a lexical test, including when several spelling differences occur together. The shape covers YAML 1.1 date-times, omitted seconds and compact numeric offsets. The difference in non-strict recovery is intentional. An invalid component in a `date` yields a string without warning. A spelling caught by this step warns even when a component is also invalid.
+4. For `date` validate the year 0001–9999, month 01–12 and day against the proleptic Gregorian calendar. February has 29 days in years divisible by four except century years indivisible by 400. A day alone represents that calendar day at 00:00:00 UTC. Read its year, month and day through the instant's UTC fields. For a date-time, hours are 00–23 and minutes and seconds 00–59. A date-time requires both seconds and a zone. Offset hours are 00–14 and minutes 00–59, with zero minutes required at hour 14. Subtract the signed offset to obtain UTC. `Z`, `+00:00` and `-00:00` each have offset zero. An invalid component or resulting UTC year outside 0001–9999 takes the component/range row of §10 (`INVALID_DATE`). Otherwise return the UTC Instant.
+5. For a value matching `timestamp-shape` and not `date`, report `INVALID_DATE` in strict mode. In non-strict mode warn once at the value's line and return the spelling as a string. This is a lexical test, including when several spelling differences occur together. The shape covers YAML 1.1 date-times, compact numeric offsets and clocks with omitted seconds. For omitted seconds, include a hint to add `:00` or quote the value. The difference in non-strict recovery is intentional. An invalid component in a `date` yields a string without warning. A spelling caught by this step warns even when a component is also invalid.
 6. For a remaining spelling matching `yaml-core-scalar`, report `UNSUPPORTED_YAML` with a hint to quote it or use Lima's spelling. In non-strict mode warn and return the spelling. The production covers boolean, null, integer and float resolution in the YAML 1.2.2 core schema (§10.3.2). An empty value has already been read as null.
 7. Return all remaining text as a string. German and slash forms, with or without a time, receive no date diagnostic.
 
@@ -304,7 +304,7 @@ Apply these steps to a trimmed unquoted scalar, including a member of a flow col
 | `"x: 2e-324"` | Strict error `{"code":"INVALID_NUMBER","line":1}`<br>Non-strict `{"x":"2e-324"}` |
 | `"x: [3e-324, .5, -.5E+2, 1e3]"` | `{"x":[5e-324,0.5,-50.0,1000.0]}` |
 | `"x: [1., +3, 007, 1e+, 0x10, NaN, Infinity]"` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"x":["1.","+3","007","1e+","0x10","NaN","Infinity"]}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
-| `"x: [2026-12-03T11:00+01:00, 0050-03-01T09:00Z, 2000-02-29]"` | `{"x":[{"$instant":"2026-12-03T10:00:00Z"},{"$instant":"0050-03-01T09:00:00Z"},{"$instant":"2000-02-29T00:00:00Z"}]}` |
+| `"x: [2026-12-03T11:00:00+01:00, 0050-03-01T09:00:00Z, 2000-02-29]"` | `{"x":[{"$instant":"2026-12-03T10:00:00Z"},{"$instant":"0050-03-01T09:00:00Z"},{"$instant":"2000-02-29T00:00:00Z"}]}` |
 | `"x: 1900-02-29"` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"x":"1900-02-29"}` |
 | `"x: 2024-02-30T09:00:00Z"` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"x":"2024-02-30T09:00:00Z"}` |
 | `"x: 2024-02-30T09:00:00"` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"x":"2024-02-30T09:00:00"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
@@ -490,7 +490,7 @@ A diagnostic's `line` is the physical line of the occurrence identified in the t
 | Unsupported YAML header, anchor, alias or tag in a scalar position (§6) | `UNSUPPORTED_YAML` | `line`, value | String | §6 step 1 |
 | Float overflow or nonzero underflow to zero | `INVALID_NUMBER` | `line`, number | String | §6 step 3 |
 | Invalid component, offset or resulting UTC year in a `date` | `INVALID_DATE` | `line`, date | String | §6 step 4 |
-| Other `timestamp-shape` (§6 step 5), including a date-time without a zone | `INVALID_DATE` | `line`, date-time | **Warn**, string | §6 step 5 |
+| Other `timestamp-shape` (§6 step 5), including a date-time missing seconds or a zone | `INVALID_DATE` | `line`, date-time | **Warn**, string | §6 step 5 |
 | Integer outside the safe range | `INVALID_NUMBER` | `line`, number | **Warn**, string | §6 step 3 |
 | YAML core scalar spelling outside Lima’s grammar | `UNSUPPORTED_YAML` | `line`, scalar | **Warn**, string | §6 step 6 |
 | Comment after keyed block scalar marker (`\|` or `\|-`) | `UNSUPPORTED_YAML` | `line`, header | **Warn**, string | §4.1 step 1 |
@@ -527,34 +527,31 @@ Implementations SHOULD include the applicable hint in errors and warnings for th
 | Bare block scalar item (`- \|` or `- \|-`), or an unsupported YAML header after a dash or in flow position | Put multiline text under a mapping key with `\|` or `\|-`, or quote a one-line string. | §5.2, §6 |
 | Surrogate escape, including a pair of `\u` escapes | Write the scalar literally or with one eight-digit `\U` escape. | §3.1 |
 | `\0` | Use `\u0000` for U+0000. | §3.1 |
-| Date-time spelling rejected by §6 step 5 | Write the date and time with `T` and a zone such as `Z` or `+01:00`, or quote the value for text. | §6 step 5 |
+| Date-time spelling rejected by §6 step 5 | Use `T` and a zone such as `Z` or `+01:00`. Add seconds (`:00`) if omitted, or quote the value for text. | §6 step 5 |
 
 ## 11. Versions and the YAML boundary
 
-Lima has one version number for Core and References. An implementation carries the major version of the language it implements. A conforming call is a document, entry point, mode and partial set for which strict mode returns a value. In 2.x its value is frozen. A newly refused document requires a major version. For a document that remains refused, a minor version may refine the selected diagnostic’s code, line, column or token. It may add diagnostic fields or warnings, clarify the text, admit a form currently specified as an error (including a commented block header or a wider integer), or adopt later Unicode data consistent with these guarantees. For a call refused in strict mode, its non-strict recovery value and warnings are outside the frozen value contract. The edge budget has non-strict recovery and changing it changes readings, so it requires a major version. Every other §7 maximum may be raised in a minor version, preserving the relationship between byte and node maxima. Lowering a maximum requires a major version.
+Lima has one version number for Core and References. An implementation carries the major version of the language it implements. A conforming call is a document, entry point, mode and partial set for which strict mode returns a value. In 2.x its value is frozen. A newly refused document requires a major version. For a document that remains refused, a minor version may refine the selected diagnostic’s code, line, column or token. It may add diagnostic fields or warnings, clarify the text, admit a form currently specified as an error (including a zoned date-time with seconds omitted, a commented block header or a wider integer), or adopt later Unicode data consistent with these guarantees. For a call refused in strict mode, its non-strict recovery value and warnings are outside the frozen value contract. The edge budget has non-strict recovery and changing it changes readings, so it requires a major version. Every other §7 maximum may be raised in a minor version, preserving the relationship between byte and node maxima. Lowering a maximum requires a major version.
 
 1. When an implementation deviates from a decision in the text, correct the implementation in a patch release. The language version does not change.
 2. When the text left behaviour open, a minor version may decide it. No reading previously guaranteed by the language changes.
 3. When the text made a decision and that decision proves wrong, collect its replacement for the next major version. A minor version may warn that a particular document will read differently in that major.
 
-The baseline is YAML as used for front matter. A new form must see use in real front matter, add no second spelling of something Lima already provides, and introduce no new concept. Authors use `|-` in real front matter to strip the final line break. With `|` keeping one break, the two headers express distinct values using the same literal body. Lima takes clip and strip from YAML 1.2.2 §8.1.1.2. The keep indicator (`|+`), explicit indentation indicators, folded headers, block scalar items in sequences, surrogate-pair `\u` escapes and a space separator in ISO date-time remain excluded. Diagnostics for excluded forms are specified in §10.
+Lima reads your YAML front matter the way YAML does — or tells you why not. References (`${…}`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
+
+For strict Core reading, the baseline is the YAML 1.2 core schema with the YAML 1.1 timestamp type. A new form must see use in real front matter, add no second spelling of something Lima already provides, and introduce no new concept. Authors use `|-` in real front matter to strip the final line break. With `|` keeping one break, the two headers express distinct values using the same literal body. Lima takes clip and strip from YAML 1.2.2 §8.1.1.2. The keep indicator (`|+`), explicit indentation indicators, folded headers, block scalar items in sequences, surrogate-pair `\u` escapes and a space separator in ISO date-time remain excluded. Diagnostics for excluded forms are specified in §10.
 
 | Difference from the baseline | What an author or consumer gains |
 | --- | --- |
 | Single document mapping, bounded keys, explicit indentation and restricted flow nesting | A small metadata tree with predictable ownership and finite resource bounds |
 | Literal block scalars (`\|`, `\|-`) with opt-in `^^` joins | Authors choose which lines to join and whether the value ends with a line break |
 | Fixed scalar grammar, calendar days at UTC midnight and date-times with explicit zones | Portable values independent of locale and local time zone. YAML 1.2 core scalar spellings outside Lima’s grammar are diagnosed. In strict mode a YAML 1.1 timestamp gives the same instant or a date error. |
-| Zoned ISO instant with seconds omitted (§6) | Authors can express minute precision directly. YAML 1.1's timestamp type requires seconds. |
 | No tags, anchors, merge keys, sequence spreading or general expression evaluation | Values can be read without constructing host objects, executing code or retaining aliases |
 | Optional document and partial lookup with bounded chains and a literal dollar escape | Authors can reuse metadata with forward lookup and predictable copy and interpolation rules |
 
-| Document (JSON string) | Result |
-| --- | --- |
-| `"d: 2024-03-01T09:00Z"` | `{"d":{"$instant":"2024-03-01T09:00:00Z"}}` |
-
 ## 12. Changes from Core 1.3 and References 2.1
 
-Correcting an implementation that deviated from the earlier specifications does not change the language. The two parts now share one version. Both editions use the example notation of §2. In bindings with distinct numeric kinds, a pure copy of a supplied safe integer now retains its integer kind (§8.1). JavaScript supplies a float in both editions. Earlier errors are identified by their equivalent §10 codes. Where the earlier text left behaviour open, the earlier column gives the TypeScript reading. Core 1.3 read the alternate timestamp spellings below as text without a diagnostic, apart from a zone-less ISO date-time, which it interpreted as UTC after component validation.
+Correcting an implementation that deviated from the earlier specifications does not change the language. The two parts now share one version. Both editions use the example notation of §2. In bindings with distinct numeric kinds, a pure copy of a supplied safe integer now retains its integer kind (§8.1). JavaScript supplies a float in both editions. Earlier errors are identified by their equivalent §10 codes. Where the earlier text left behaviour open, the earlier column gives the TypeScript reading. Core 1.3 read the alternate timestamp spellings below as text without a diagnostic, apart from ISO date-times with an omitted zone or seconds. It used UTC for an omitted zone and zero for omitted seconds after component validation.
 
 | Changed reading and rule | Document (JSON string) | Earlier reading | Lima 2.0 |
 | --- | --- | --- | --- |
@@ -575,7 +572,7 @@ Correcting an implementation that deviated from the earlier specifications does 
 | Tab before text in a scalar body (§5.3) | `"d: \u007c\n  first\n\tsecond"` | `{"d":"first\nsecond"}` | `{"d":"  first\n\tsecond\n"}` |
 | German dates and times (§6) | `"x: [01.02.2024, 1.2.2024, 01.02.2024 03:04:05]"` | `{"x":[{"$instant":"2024-02-01T00:00:00Z"},{"$instant":"2024-02-01T00:00:00Z"},{"$instant":"2024-02-01T03:04:05Z"}]}` | `{"x":["01.02.2024","1.2.2024","01.02.2024 03:04:05"]}` |
 | Slash dates and times (§6) | `"x: [2024/03/01, 2024/03/01 03:04]"` | `{"x":[{"$instant":"2024-03-01T00:00:00Z"},{"$instant":"2024-03-01T03:04:00Z"}]}` | `{"x":["2024/03/01","2024/03/01 03:04"]}` |
-| A date-time without a zone (§6) | `"d: 2024-03-01T09:00"` | `{"d":{"$instant":"2024-03-01T09:00:00Z"}}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01T09:00"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
+| A date-time without a zone (§6) | `"d: 2024-03-01T09:00:00"` | `{"d":{"$instant":"2024-03-01T09:00:00Z"}}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01T09:00:00"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
 | Invalid components in a zone-less date-time (§6) | `"d: 2024-02-30T09:00:00"` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-02-30T09:00:00"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-02-30T09:00:00"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
 | Space separator (§6) | `"d: 2024-03-01 09:00:00Z"` | `{"d":"2024-03-01 09:00:00Z"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01 09:00:00Z"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
 | Tab separator (§6) | `"d: 2024-03-01\t09:00:00Z"` | `{"d":"2024-03-01\t09:00:00Z"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01\t09:00:00Z"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
@@ -606,13 +603,14 @@ Correcting an implementation that deviated from the earlier specifications does 
 | Incomplete reference (§9.1) | `"s: ${a"` | `{"s":"${a"}` | Strict error `{"code":"INVALID_REFERENCE_SYNTAX","line":1,"column":4,"token":"${"}`<br>Non-strict `{"s":"${a"}`<br>Warning `{"code":"INVALID_REFERENCE_SYNTAX","line":1,"column":4,"token":"${"}` |
 | Spelling typed by the YAML core schema (§6) | `"n: TRUE"` | `{"n":"TRUE"}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"n":"TRUE"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
 | Integer outside the safe range (§6) | `"n: 9007199254740992"` | `{"n":"9007199254740992"}` | Strict error `{"code":"INVALID_NUMBER","line":1}`<br>Non-strict `{"n":"9007199254740992"}`<br>Warning `{"code":"INVALID_NUMBER","line":1}` |
-| Lowercase UTC zone (§6) | `"d: 2024-01-01T10:00z"` | `{"d":"2024-01-01T10:00z"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-01-01T10:00z"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
+| Lowercase UTC zone (§6) | `"d: 2024-01-01T10:00:00z"` | `{"d":"2024-01-01T10:00:00z"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-01-01T10:00:00z"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
 | Comment after a block header (§4.1) | `"k: \u007c # note"` | `{"k":"\u007c"}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"k":"\u007c"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
 | Document spelling in interpolation through a copy (§9.3) | `"d: 2024-03-01\nv: 1.10\ncopy: ${v}\ns: on ${d} for ${copy}"` | `{"d":{"$instant":"2024-03-01T00:00:00Z"},"v":1.1,"copy":1.1,"s":"on 2024-03-01T00:00:00Z for 1.1"}` | `{"d":{"$instant":"2024-03-01T00:00:00Z"},"v":1.1,"copy":1.1,"s":"on 2024-03-01 for 1.10"}` |
 | Four-edge dependency (§7) | `"a: ${b}\nb: ${c}\nc: ${d}\nd: ${e}\ne: 7"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${b}"}`<br>Non-strict `{"a":"${b}","b":7,"c":7,"d":7,"e":7}` | `{"a":7,"b":7,"c":7,"d":7,"e":7}` |
 | Complete forbidden sequence skips its contents (§5.2) | `"s:\n  - [[1]]"` | Error `{"code":"INVALID_FLOW_SYNTAX","line":2}` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":2}`<br>Non-strict `{"s":[null]}` |
 | Preserve trailing spaces and clip the literal body (§2, §5.3) | `"k: \u007c\n  text  \n"` | `{"k":"text"}` | `{"k":"text  \n"}` |
 | Strip the literal body (§5.3) | `"k: \u007c-\n  text\n"` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"k":"\u007c-"}` | `{"k":"text"}` |
+| A zoned date-time without seconds (§6) | `"d: 2024-03-01T09:00Z"` | `{"d":{"$instant":"2024-03-01T09:00:00Z"}}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01T09:00Z"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
 
 ### 12.1 Calls and diagnostics
 
