@@ -122,7 +122,7 @@ test("activate registers hover, definition and semantic token providers", async 
   expect(definitionSelector).toEqual(expectedSelector);
   expect(semanticTokensSelector).toEqual(expectedSelector);
   expect(semanticTokensLegend).toEqual({
-    tokenTypes: ["property", "comment"],
+    tokenTypes: ["property", "comment", "operator"],
     tokenModifiers: [],
   });
   expect(hoverProvider?.provideHover).toBeFunction();
@@ -133,7 +133,7 @@ test("activate registers hover, definition and semantic token providers", async 
     uri: { toString: () => "file:///strict.lima" },
     languageId: "lima",
     version: 1,
-    getText: () => "title: first\ntitle: second\nref: ${title}\n",
+    getText: () => "title: first\ntitle: second\nref: ${title}\nliteral: $${title}\n",
   };
   const position = { line: 2, character: 8 };
   const hover = hoverProvider?.provideHover(document, position) as {
@@ -143,6 +143,12 @@ test("activate registers hover, definition and semantic token providers", async 
   expect(
     definitionProvider?.provideDefinition(document, position),
   ).toBeNull();
+
+  const escaped = { line: 3, character: 10 };
+  expect(hoverProvider?.provideHover(document, escaped)).toMatchObject({
+    contents: { value: expect.stringContaining("literal dollar") },
+  });
+  expect(definitionProvider?.provideDefinition(document, escaped)).toBeNull();
 
   strict = false;
   expect(
@@ -193,11 +199,11 @@ test("Lima diagnostics reach the editor with code, line and hint", async () => {
   expect(published.get("file:///ok.lima")).toEqual([]);
 });
 
-test("semantic tokens mark keys and comments, in front matter at the document's lines", async () => {
+test("semantic tokens mark keys, comments and dollar escapes in front matter at the document's lines", async () => {
   const { activate } = await import("../src/extension.js");
   activate({ subscriptions: [] } as never);
 
-  // line, character, length, type (0 property, 1 comment)
+  // line, character, length, type (0 property, 1 comment, 2 operator)
   expect(
     semanticTokensProvider?.provideDocumentSemanticTokens(
       textDocument("file:///tokens.lima", "lima", "author: # who\n  name: Alice\n"),
@@ -209,11 +215,12 @@ test("semantic tokens mark keys and comments, in front matter at the document's 
   ]);
   expect(
     semanticTokensProvider?.provideDocumentSemanticTokens(
-      textDocument("file:///post.mdx", "mdx", "---\ntitle: Hello # hi\n---\n# Post\n"),
+      textDocument("file:///post.mdx", "mdx", "---\ntitle: $$ # hi\n---\n# Post\n"),
     ),
   ).toEqual([
     [1, 0, 5, 0],
-    [1, 13, 4, 1],
+    [1, 7, 2, 2],
+    [1, 10, 4, 1],
   ]);
 });
 

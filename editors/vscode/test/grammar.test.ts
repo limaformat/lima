@@ -103,14 +103,14 @@ test("Lima 2.0 corpus keys, comments and references have the parser's scopes", a
       expected.fill("comment.line.number-sign.lima", origin + span.start.offset, origin + span.end.offset);
     }
     for (const { kind, span } of result.references) {
-      expected.fill(`variable.other.reference.${kind}.lima`, origin + span.start.offset, origin + span.end.offset);
+      expected.fill(kind === "escape" ? "constant.character.escape.dollar.lima" : `variable.other.reference.${kind}.lima`, origin + span.start.offset, origin + span.end.offset);
     }
     let base = 0;
     for (const piece of input.split(/(\r\n|\r|\n)/)) {
       if (piece && !/^[\r\n]/.test(piece)) {
         const tokens = await scopesFor(piece);
         for (const [, stack, start, end] of tokens) {
-          const scope = stack.find(s => s === "entity.name.tag.lima" || s === "comment.line.number-sign.lima" || s.startsWith("variable.other.reference."));
+          const scope = stack.find(s => s === "entity.name.tag.lima" || s === "comment.line.number-sign.lima" || s === "constant.character.escape.dollar.lima" || s.startsWith("variable.other.reference."));
           for (let offset = start; offset < Math.min(piece.length, end); offset++) {
             expect(scope, `${id} at ${base + offset}`).toBe(expected[base + offset]);
           }

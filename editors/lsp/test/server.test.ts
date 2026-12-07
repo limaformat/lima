@@ -66,7 +66,7 @@ test("diagnostics and references survive the LSP round trip", async () => {
       hoverProvider: true,
       definitionProvider: true,
       semanticTokensProvider: {
-        legend: { tokenTypes: ["property", "comment"], tokenModifiers: [] },
+        legend: { tokenTypes: ["property", "comment", "operator"], tokenModifiers: [] },
         full: true,
       },
     });
@@ -191,7 +191,7 @@ test("diagnostics and references survive the LSP round trip", async () => {
     const partialChanged = nextDiagnostics();
     await client.sendNotification(DidChangeTextDocumentNotification.type, {
       textDocument: { uri, version: 5 },
-      contentChanges: [{ text: "author: $(people/alice.name)\n" }],
+      contentChanges: [{ text: "author: $(people/alice.name)\nshell: $${HOME}\n" }],
     });
     expect(await partialChanged).toEqual({ uri, diagnostics: [] });
 
@@ -208,6 +208,17 @@ test("diagnostics and references survive the LSP round trip", async () => {
         position: { line: 0, character: 14 },
       }),
     ).toBeNull();
+
+    const escapeHover = await client.sendRequest(HoverRequest.type, {
+      textDocument: { uri },
+      position: { line: 1, character: 8 },
+    });
+    expect(escapeHover).toMatchObject({
+      contents: { value: expect.stringContaining("literal dollar") },
+      range: { start: { line: 1, character: 7 }, end: { line: 1, character: 9 } },
+    });
+    const escapeTokens = await client.sendRequest(SemanticTokensRequest.type, { textDocument: { uri } });
+    expect(escapeTokens?.data).toEqual([0, 0, 6, 0, 0, 1, 0, 5, 0, 0, 0, 7, 2, 2, 0]);
 
     const strictConfigRefresh = nextDiagnostics();
     await client.sendNotification(DidChangeConfigurationNotification.type, {

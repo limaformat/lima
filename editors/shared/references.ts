@@ -8,7 +8,7 @@ export interface PositionLike {
 }
 
 export interface LimaReference {
-  kind: "document" | "partial";
+  kind: "document" | "partial" | "escape";
   path: string;
   token: string;
   range: RangeLike;
@@ -148,6 +148,7 @@ function referenceFromIndex(
   const { kind, token, span, target } = ref;
   const path = token.slice(2, -1);
   const range = lineRange(position.line, span.start.column - 1 + prefix, span.end.column - 1 + prefix);
+  if (kind === "escape") return { kind, token, path, range, hover: "`$$` inserts one literal dollar sign." };
   const heading = `**Lima ${kind} reference** \`${token}\`\n\n`;
   let detail: string;
   let definition: RangeLike | undefined;

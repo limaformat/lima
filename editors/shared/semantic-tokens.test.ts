@@ -27,6 +27,7 @@ test("every key and comment span of outline() is a token, and none overlaps", ()
     const lines = source.split(/\r\n|\r|\n/);
     const expected = [
       ...limaOutline.keys.map(({ span }) => ({ span, type: "property" as const })),
+      ...limaOutline.references.filter(ref => ref.kind === "escape").map(({ span }) => ({ span, type: "operator" as const })),
       ...limaOutline.comments.map((span) => ({ span, type: "comment" as const })),
     ];
     spans += expected.length;

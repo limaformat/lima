@@ -34,6 +34,11 @@ const CASES: { token: string; kind: TokenKind; valid: boolean }[] = [
   { token: "prefix$(key)", kind: "partial", valid: false },
 ];
 
+test("a doubled dollar consumes the apparent reference opener", () => {
+  const tokens = outline("s: $${home} $$$($p) $$$${name}").references;
+  expect(tokens.map(ref => ref.kind)).toEqual(["escape", "escape", "escape", "escape"]);
+});
+
 const root = resolve(__dirname, "../..");
 
 test("the TextMate patterns agree with the Lima reference scanner", async () => {

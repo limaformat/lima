@@ -51,6 +51,8 @@ const VALUE_START = `(?:(\\|)${WHITESPACE}*$|${COMMENT_BODY})?`;
 export const MAPPING_KEY = `^ *(?:(-)${WHITESPACE}+)?(${KEY})${WHITESPACE}*(:)(?:$|[ \\t]${WHITESPACE}*${VALUE_START})`;
 export const ARRAY_DASH = `^ *(-)(?:$|${WHITESPACE}+${COMMENT_BODY}?)`;
 export const FLOW_MAPPING_KEY = `(${KEY})${WHITESPACE}*(:)[ \\t]${WHITESPACE}*${COMMENT_BODY}?`;
+export const FLOW_MAPPING_START = `(\\{)${WHITESPACE}*(?:${FLOW_MAPPING_KEY})?`;
+export const FLOW_MAPPING_NEXT = `(,)${WHITESPACE}*(?:${FLOW_MAPPING_KEY})?`;
 
 /**
  * §4.1. Read plain text as a single slice so a quote within it cannot

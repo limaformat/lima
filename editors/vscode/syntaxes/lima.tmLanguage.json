@@ -83,10 +83,15 @@
         {
           "match": ".+",
           "captures": {
-            "0": { "patterns": [{ "include": "#reference-document" }, { "include": "#reference-partial" }] }
+            "0": { "patterns": [{ "include": "#dollar-escape" }, { "include": "#reference-document" }, { "include": "#reference-partial" }] }
           }
         }
       ]
+    },
+
+    "dollar-escape": {
+      "match": "\\$\\$",
+      "name": "constant.character.escape.dollar.lima"
     },
 
     "reference-document": {
@@ -116,26 +121,32 @@
     },
 
     "flow-mapping": {
-      "comment": "Inline mapping: {key: val, key2: val2}. Ends on its line (§4.2), as a flow sequence does.",
-      "begin": "\\{",
+      "comment": "Read the first key after the opening brace. GENERATED:textmate-flow-mapping-start",
+      "begin": "(\\{)[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*(?:([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*|'(?:''|[^'])*'|\"(?:\\\\.|[^\"\\\\])*\")[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*(:)[ \\t][\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*((#).*)?)?",
       "end": "(\\})|$",
-      "beginCaptures": { "0": { "name": "punctuation.definition.mapping.begin.lima" } },
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.mapping.begin.lima" },
+        "2": { "name": "entity.name.tag.lima" },
+        "3": { "name": "punctuation.separator.key-value.lima" },
+        "4": { "name": "comment.line.number-sign.lima" },
+        "5": { "name": "punctuation.definition.comment.lima" }
+      },
       "endCaptures": { "1": { "name": "punctuation.definition.mapping.end.lima" } },
       "patterns": [
         { "include": "#comment" },
         {
-          "comment": "Lima §4.2. A key, flow separator and optional comment. GENERATED:textmate-flow-mapping-key",
-          "match": "([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*|'(?:''|[^'])*'|\"(?:\\\\.|[^\"\\\\])*\")[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*(:)[ \\t][\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*((#).*)?",
+          "comment": "Only a comma can introduce another key in this mapping. GENERATED:textmate-flow-mapping-next",
+          "match": "(,)[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*(?:([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*|'(?:''|[^'])*'|\"(?:\\\\.|[^\"\\\\])*\")[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*(:)[ \\t][\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*((#).*)?)?",
           "captures": {
-            "1": { "name": "entity.name.tag.lima" },
-            "2": { "name": "punctuation.separator.key-value.lima" },
-            "3": { "name": "comment.line.number-sign.lima" },
-            "4": { "name": "punctuation.definition.comment.lima" }
+            "1": { "name": "punctuation.separator.mapping.lima" },
+            "2": { "name": "entity.name.tag.lima" },
+            "3": { "name": "punctuation.separator.key-value.lima" },
+            "4": { "name": "comment.line.number-sign.lima" },
+            "5": { "name": "punctuation.definition.comment.lima" }
           }
         },
         { "include": "#value" },
-        { "include": "#plain-flow" },
-        { "match": ",", "name": "punctuation.separator.mapping.lima" }
+        { "include": "#plain-flow" }
       ]
     },
 

@@ -11,7 +11,7 @@ import { limaDocumentText } from "./document-text.js";
  * Standard token types of the Language Server Protocol and VS Code, so that
  * every theme colours them. The order is the legend's: a token's type index.
  */
-export const SEMANTIC_TOKEN_TYPES = ["property", "comment"] as const;
+export const SEMANTIC_TOKEN_TYPES = ["property", "comment", "operator"] as const;
 export type SemanticTokenType = (typeof SEMANTIC_TOKEN_TYPES)[number];
 
 export interface SemanticToken {
@@ -52,6 +52,7 @@ export function outlineTokens(
   };
   return [
     ...limaOutline.keys.map(({ span }) => token(span, "property")),
+    ...limaOutline.references.filter(ref => ref.kind === "escape").map(ref => token(ref.span, "operator")),
     ...limaOutline.comments.map((span) => token(span, "comment")),
   ].sort((a, b) => a.line - b.line || a.character - b.character);
 }

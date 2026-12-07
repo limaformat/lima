@@ -211,7 +211,8 @@ test("matches the real resolver's unresolved result past the edge limit", () => 
   const text = [
     "d:",
     "  x: 5",
-    "c: ${d}",
+    "i: ${d}", "h: ${i}", "g: ${h}", "f: ${g}", "e: ${f}",
+    "c: ${e}",
     "b: ${c}",
     "a: ${b}",
     "ref: ${a.x}",
@@ -219,7 +220,7 @@ test("matches the real resolver's unresolved result past the edge limit", () => 
   ].join("\n");
 
   expect(parse(text, { strict: false }).ref).toBe("${a.x}");
-  const reference = referenceAtPosition(text, { line: 5, character: 9 });
+  const reference = referenceAtPosition(text, { line: 10, character: 9 });
   expect(reference?.definition).toBeUndefined();
   expect(reference?.hover).toContain("No matching resolvable document path");
 });
@@ -331,4 +332,15 @@ test("the document cache invalidates on version and strictness", () => {
   expect(
     resolver.referenceAt(document, { line: 2, character: 8 }, false),
   ).not.toBeNull();
+});
+
+test("escape hover covers both dollars and leaves the following braces literal", () => {
+  const text = "body: |\n  echo $${home}";
+  for (const character of [7, 8]) {
+    const ref = referenceAtPosition(text, { line: 1, character });
+    expect(ref?.kind).toBe("escape");
+    expect(ref?.hover).toContain("one literal dollar");
+    expect(ref?.definition).toBeUndefined();
+  }
+  expect(referenceAtPosition(text, { line: 1, character: 9 })).toBeNull();
 });
