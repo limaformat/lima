@@ -12,7 +12,7 @@ export interface Cursor {
 
 // §5.3. Keep the physical line and offset until its retained text is
 // appended. An inserted space or newline is outside every scanned span.
-export function blockScalar(cursor: Cursor, k: number, header: number, ctx: Reader): Scalar {
+export function blockScalar(cursor: Cursor, k: number, header: Line, ctx: Reader): Scalar {
 	const body: { line: Line; empty: boolean }[] = []
 	let margin = Infinity
 	while (cursor.lineIndex < cursor.lines.length) {
@@ -45,7 +45,7 @@ export function blockScalar(cursor: Cursor, k: number, header: number, ctx: Read
 		const gap = joined ? 1 : pendingBreaks + (output.length > 0 ? 1 : 0)
 		const text = line.text.slice(start)
 		size += gap + codePointCount(text)
-		if (size > STRING_LENGTH) limit('block scalar length', STRING_LENGTH, header)
+		if (size > STRING_LENGTH) limit('block scalar length', STRING_LENGTH, header.number, header.text.trim())
 		output.push(joined ? ' ' : '\n'.repeat(gap))
 		if (ctx.references) tokens.push(...scanTokens(text, line, start, outputUnits + gap))
 		outputUnits += gap + text.length

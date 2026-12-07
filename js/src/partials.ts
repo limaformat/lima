@@ -1,5 +1,5 @@
 // §8.1. Host reflection ends at this boundary. Only descriptors supply values.
-import { LimaError } from './errors.ts'
+import { LimaError, quotePreview } from './errors.ts'
 import { isValidUnquotedKey } from './key-grammar.ts'
 import { DEPTH, KEY_LENGTH, tooLong, PARTIAL_COUNT, PARTIAL_NODES, STRING_LENGTH } from './limits.ts'
 import { mapping, nil, sequence, type Mapping, type Nodes, type Value } from './value.ts'
@@ -34,7 +34,8 @@ function compareNames(left: string, right: string): number {
 }
 
 function invalid(message: string, partial?: string, path?: string): never {
-	throw new LimaError({ code: 'INVALID_PARTIAL', message: `Lima: ${message}`,
+	const location = path !== undefined ? ` at ${quotePreview(path)}` : partial !== undefined ? `: ${quotePreview(partial)}` : ''
+	throw new LimaError({ code: 'INVALID_PARTIAL', message: `Lima: ${message}${location}`,
 		...(partial === undefined ? {} : { partial }), ...(path === undefined ? {} : { path }) })
 }
 
@@ -47,7 +48,7 @@ function names(object: object, partial?: string, path?: string): string[] {
 	if (partial === undefined && keys.length > PARTIAL_COUNT) invalid(`partial count exceeds ${PARTIAL_COUNT}`)
 	const strings: string[] = []
 	for (const key of keys) {
-		if (typeof key !== 'string') invalid('non-string partial key', partial, path)
+		if (typeof key !== 'string') invalid(`non-string partial key: ${quotePreview(String(key))}`, partial, path)
 		strings.push(key)
 	}
 	return strings.sort(compareNames)
@@ -66,7 +67,8 @@ function member(state: PartialReader, parent: object, key: string, partial: stri
 	if (++state.count > PARTIAL_NODES) invalid(`partial nodes exceed ${PARTIAL_NODES}`)
 	if (value === null) return nil(state.ids)
 	if (typeof value === 'string') {
-		if (!validText(value, STRING_LENGTH)) invalid(`invalid string (maximum ${STRING_LENGTH} characters)`, partial, path)
+		if (!validText(value, STRING_LENGTH))
+			invalid(`invalid string (maximum ${STRING_LENGTH} characters): ${quotePreview(value)}`, partial, path)
 		return { id: state.ids.nextId++, kind: 'string', value }
 	}
 	if (typeof value === 'boolean') return { id: state.ids.nextId++, kind: 'bool', value }
@@ -88,14 +90,15 @@ function member(state: PartialReader, parent: object, key: string, partial: stri
 	let collection: Value
 	if (Array.isArray(value)) {
 		for (const symbol of Object.getOwnPropertySymbols(value))
-			if (Object.prototype.propertyIsEnumerable.call(value, symbol)) invalid('non-string partial key', partial, path)
+			if (Object.prototype.propertyIsEnumerable.call(value, symbol))
+				invalid(`non-string partial key: ${quotePreview(String(symbol))}`, partial, path)
 		const array = sequence(state.ids)
 		for (let i = 0; i < value.length; i++) array.items.push(member(state, value, String(i), partial, `${path}[${i}]`, level + 1))
 		collection = array
 	} else {
 		const record = mapping(state.ids)
 		for (const k of names(value, partial, path)) {
-			if (!validText(k, KEY_LENGTH)) invalid(`invalid key (maximum ${KEY_LENGTH} characters)`, partial, path)
+			if (!validText(k, KEY_LENGTH)) invalid(`invalid key (maximum ${KEY_LENGTH} characters): ${quotePreview(k)}`, partial, path)
 			record.entries[k] = member(state, value, k, partial, path + '.' + k, level + 1)
 		}
 		collection = record
@@ -109,7 +112,7 @@ export function copyPartials(ids: Nodes, object: Record<string, unknown>): Mappi
 	const ordered = names(object)
 	for (const name of ordered) {
 		if (!validText(name, KEY_LENGTH) || !isValidUnquotedKey(name, true))
-			invalid(`invalid partial name "${name}" (maximum ${KEY_LENGTH} characters)`, name)
+			invalid(`invalid partial name (maximum ${KEY_LENGTH} characters)`, name)
 	}
 	const state: PartialReader = { ids, count: 0, ancestors: new Set() }
 	for (const name of ordered) result.entries[name] = member(state, object, name, name, name, 1)

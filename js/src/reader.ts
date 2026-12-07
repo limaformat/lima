@@ -21,7 +21,7 @@ export interface Reader extends Context, Nodes {
 // Every plain spelling, including a recovery, retains precisely this slice.
 export function plain(ctx: Reader, line: Line, start: number, end: number,
 	value = line.text.slice(start, end)): Scalar {
-	if (tooLong(value, STRING_LENGTH)) limit('string length', STRING_LENGTH, line.number)
+	if (tooLong(value, STRING_LENGTH)) limit('string length', STRING_LENGTH, line.number, value)
 	if (ctx.references && value.includes('$'))
 		return { id: ctx.nextId++, kind: 'string', value, tokens: scanTokens(value, line, start) }
 	return { id: ctx.nextId++, kind: 'string', value }

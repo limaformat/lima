@@ -1,4 +1,4 @@
-import { LimaError, type LimaDiagnosticCode } from './errors.ts'
+import { LimaError, lineMessage, quoteText, type LimaDiagnosticCode } from './errors.ts'
 import { DEPTH, codePointCount, RESULT_NODES, STRING_LENGTH } from './limits.ts'
 import type { Token } from './tokens.ts'
 import type { Value } from './value.ts'
@@ -96,6 +96,6 @@ export function checkResult(root: Value, insertions: Map<number, Insertion>, ini
 		const { line, physical, token } = failure.site
 		const column = 1 + codePointCount(line.text.slice(0, physical))
 		throw new LimaError({ code, line: line.number, column, token,
-			message: `Lima: ${message} ${token} at line ${line.number}` })
+			message: lineMessage(line.number, `${message}: ${quoteText(token)}`) })
 	}
 }

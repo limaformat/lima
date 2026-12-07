@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { isCallError, parse } from '../src/api.ts'
-import { LimaError, type LimaDiagnostic } from '../src/errors.ts'
+import { isCallError, parse, type ParseOptions } from '../src/api.ts'
+import { LimaError, type LimaDiagnostic, type LimaDiagnosticCode } from '../src/errors.ts'
 
 describe('LimaError', () => {
 	it('is a real Error subclass — instanceof Error holds', () => {
@@ -36,6 +36,94 @@ describe('LimaError', () => {
 			assert.equal(error.partial, 'p')
 			return true
 		})
+	})
+})
+
+function includesMessage(diagnostic: LimaDiagnostic, code: string, ...parts: string[]) {
+	assert.equal(diagnostic.code, code)
+	for (const part of parts) assert.ok(diagnostic.message.includes(part), diagnostic.message)
+	assert.doesNotMatch(diagnostic.message, /[\p{Cc}\p{Bidi_Control}\u2028\u2029]/u)
+}
+
+function throwsWithMessage(input: string, code: string, snippet: string, options?: ParseOptions) {
+	assert.throws(() => parse(input, options), error => {
+		assert.ok(error instanceof LimaError)
+		includesMessage(error, code, snippet)
+		return true
+	})
+}
+
+describe('diagnostic messages', () => {
+	const examples = {
+		INVALID_DOCUMENT: ['a: ok\r\nb: \ud800', '"\\ud800" at line 2'],
+		INVALID_ESCAPE: ['a: "\\0"', '"\\\\0" at line 1. Write \\u0000'],
+		INVALID_QUOTE: ['a: "half', '"\\"half" at line 1. Close quoted values on the same line'],
+		INVALID_DATE: ['a: 2024-02-30', '"2024-02-30"'],
+		INVALID_NUMBER: ['a: 1e500', '"1e500"'],
+		INVALID_REFERENCE_SHAPE: ['a: [1]\nb: [${a}]', '"${a}"'],
+		INVALID_INDENTATION: ['a: 1\n  half  ', '"half" at line 2. Use a mapping key with |'],
+		UNRECOGNIZED_LINE: ['a: 1\nhalf  ', 'Lima: unrecognised line: "half" at line 2'],
+		INVALID_FLOW_SYNTAX: ['a: [1, 2', '"[1, 2" at line 1. Close the collection on the same line'],
+		UNSUPPORTED_YAML: ['a: &anchor\ttext', '"&anchor\\ttext" at line 1. Quote the value'],
+		DUPLICATE_KEY: ['"a\\u0062\\n": 1\n"ab\\n": 2', '"ab\\n"'],
+		RESOURCE_LIMIT: ['a: |\n  ' + 'x'.repeat(16385), 'block scalar length exceeds 16384: "a: |"'],
+		UNRESOLVED_REFERENCE: ['a: ${' + 'x'.repeat(150) + '}', '"${' + 'x'.repeat(150) + '}"'],
+		INVALID_INTERPOLATION: ['a: {}\nb: text ${a}', '"${a}"'],
+		INVALID_PARTIAL: ['', '"settings.bad\\nkey"', { partials: { settings: { 'bad\nkey': NaN } } }],
+	} satisfies Record<LimaDiagnosticCode, [input: string, snippet: string, options?: ParseOptions]>
+
+	for (const [code, [input, snippet, options]] of Object.entries(examples)) {
+		it(`quotes the subject of ${code}`, () => throwsWithMessage(input, code, snippet, options))
+	}
+
+	const variants: [code: LimaDiagnosticCode, input: string, snippet: string][] = [
+		['INVALID_INDENTATION', 'list:\n  - - item', '"- - item"'],
+		['UNRECOGNIZED_LINE', '"unclosed key: value', '"\\"unclosed key: value"'],
+		['UNRECOGNIZED_LINE', 'a：one', '"a：one" at line 1. Use U+003A'],
+		['UNRECOGNIZED_LINE', 'a.b: 1', '"a.b: 1" at line 1. Write "a:" with "b:"'],
+		['UNRECOGNIZED_LINE', '<<: *base', '"<<: *base" at line 1. YAML merge keys are unsupported'],
+		['UNRECOGNIZED_LINE', '\u00a0a: 1', '"a: 1" at line 1. U+00A0 before key'],
+		['UNRECOGNIZED_LINE', '%YAML 1.2', '"%YAML 1.2" at line 1. Remove the YAML directive'],
+		['UNRECOGNIZED_LINE', '---\t', '"---" at line 1. YAML document marker'],
+		['INVALID_QUOTE', 'a: "closed" trailing', '"\\"closed\\" trailing"'],
+		['INVALID_FLOW_SYNTAX', 'a: [[1] extra]', '"[1] extra" at line 1. Quote the entire value'],
+		['INVALID_FLOW_SYNTAX', 'a: {k: [1]}', '"[1]"'],
+		['INVALID_FLOW_SYNTAX', 'a: [1,,2]', 'empty flow item in "[1,,2]"'],
+		['INVALID_FLOW_SYNTAX', 'a: [1,]', 'trailing comma in "[1,]"'],
+		['INVALID_FLOW_SYNTAX', 'a: {no colon, k: 1}', '"no colon"'],
+		['INVALID_FLOW_SYNTAX', 'a:\n  - [1, 2]', '"[1, 2]"'],
+		['UNSUPPORTED_YAML', 'a: >-', '">-" at line 1. Use a mapping key with | for multiline text and ^^'],
+		['RESOURCE_LIMIT', 'a: ' + 'x'.repeat(16385), `string length exceeds 16384: "${'x'.repeat(120)}…"`],
+		['RESOURCE_LIMIT', 'k'.repeat(129) + ': 1', `key length exceeds 128: "${'k'.repeat(120)}…"`],
+	]
+	for (const [code, input, snippet] of variants) {
+		it(`quotes the subject of ${code} for ${JSON.stringify(input.slice(0, 30))}`,
+			() => throwsWithMessage(input, code, snippet))
+	}
+
+	it('shortens a long line at a code-point boundary and escapes controls and quotes', () => {
+		const start = 'a'.repeat(111)
+		const line = start + '\t\x00\x85\u2028\u2029\u202e"\\🌱'
+		const expected = start + '\\t\\u0000\\u0085\\u2028\\u2029\\u202e\\"\\\\🌱'
+		assert.throws(() => parse(line + ' omitted suffix\t '), {
+			code: 'UNRECOGNIZED_LINE', message: `Lima: unrecognised line: "${expected}…" at line 1`,
+		})
+		assert.throws(() => parse(line), {
+			code: 'UNRECOGNIZED_LINE', message: `Lima: unrecognised line: "${expected}" at line 1`,
+		})
+	})
+
+	it('warns with the offending source and its hint after the line number', () => {
+		const warnings: LimaDiagnostic[] = []
+		parse(' \tname: text\nlist:\n  - bad key: x\n  - |\nmap: {bad key: 1}\nday: 2024-02-29 12:00', {
+			strict: false, onWarning: warning => warnings.push(warning),
+		})
+		assert.equal(warnings.length, 5)
+		includesMessage(warnings[0], 'INVALID_INDENTATION', 'U+0009', '"name: text" at line 1. Indent with spaces')
+		includesMessage(warnings[1], 'UNRECOGNIZED_LINE', '"- bad key: x" at line 3. Quote a key containing whitespace')
+		includesMessage(warnings[2], 'UNSUPPORTED_YAML', '"- |" at line 4. Put multiline text under a mapping key with |')
+		includesMessage(warnings[3], 'INVALID_FLOW_SYNTAX', '"bad key" at line 5. Quote a key containing whitespace')
+		includesMessage(warnings[4], 'INVALID_DATE', '"2024-02-29 12:00" at line 6. Use T and a zone')
 	})
 })
 

@@ -1,6 +1,6 @@
 import { lookAhead, skipSpace } from './chars.ts'
 import { blockKey, type Key } from './keys.ts'
-import { LimaError } from './errors.ts'
+import { LimaError, lineMessage, quoteText } from './errors.ts'
 import { DOCUMENT_BYTES, TOP_ENTRIES, limit } from './limits.ts'
 
 export interface Line {
@@ -28,7 +28,8 @@ export function unicodeBytes(input: string): number {
 				if (match.index >= offset) break
 				line++
 			}
-			throw new LimaError({ code: 'INVALID_DOCUMENT', line, message: `Lima: invalid Unicode scalar value at line ${line}` })
+			throw new LimaError({ code: 'INVALID_DOCUMENT', line,
+				message: lineMessage(line, `invalid Unicode scalar value: ${quoteText(c)}`) })
 		}
 		bytes += cp < 128 ? 1 : cp < 2048 ? 2 : cp < 65536 ? 3 : 4
 		offset += c.length

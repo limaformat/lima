@@ -1,6 +1,5 @@
 import { commentStart, lookAhead, nextCodePoint, trimEnd, white } from './chars.ts'
-import type { Context } from './errors.ts'
-import { recover } from './errors.ts'
+import { quotePreview, quoteText, recover, type Context } from './errors.ts'
 import { isValidUnquotedKey } from './key-grammar.ts'
 import { KEY_LENGTH, tooLong, limit } from './limits.ts'
 import type { Mapping } from './value.ts'
@@ -49,9 +48,9 @@ export function decode(text: string, start: number, close: number, ctx: Context,
 			out.push(String.fromCodePoint(n))
 		} else {
 			const spelling = body.slice(escape, copied)
-			const hint = type === '0' ? '. Write \\u0000 for NUL'
-				: n >= 0xd800 && n <= 0xdfff ? '. Write the scalar literally or with one eight-digit \\U escape' : ''
-			recover(ctx, 'INVALID_ESCAPE', line, `invalid escape ${spelling}${hint}`)
+			const hint = type === '0' ? 'Write \\u0000 for U+0000'
+				: n >= 0xd800 && n <= 0xdfff ? 'Write the scalar literally or with one eight-digit \\U escape' : undefined
+			recover(ctx, 'INVALID_ESCAPE', line, `invalid escape: ${quoteText(spelling)}`, { hint })
 			out.push(spelling)
 		}
 	}
@@ -98,28 +97,28 @@ export function blockKey(text: string, start: number, item = false): Key | undef
 export function memberName(text: string, key: Key, parent: Mapping, ctx: Context, line: number): string {
 	const name = quote(text[key.start]) ? decode(text, key.start, key.end - 1, ctx, line)
 		: key.spelling
-	if (tooLong(name, KEY_LENGTH)) limit('key length', KEY_LENGTH, line)
+	if (tooLong(name, KEY_LENGTH)) limit('key length', KEY_LENGTH, line, key.spelling)
 	if (parent.entries[name] !== undefined)
-		recover(ctx, 'DUPLICATE_KEY', line, `duplicate key "${name}"`, { warn: true, key: name })
+		recover(ctx, 'DUPLICATE_KEY', line, `duplicate key: ${quoteText(name)}`, { warn: true, key: name })
 	return name
 }
 
 // §10.1. Use only the already delimited candidate for diagnostic hints.
-export function keyHint(text: string, start: number, end: number): string {
-	const candidate = text.slice(start, end)
+export function keyHint(candidate: string, hasSeparator = true): string | undefined {
 	if (candidate.length > 0 && white(candidate, 0)) {
 		const cp = candidate.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')
-		return `. U+${cp} before key. Use spaces for indentation`
+		return `U+${cp} before key. Use spaces for indentation`
 	}
-	if (candidate.startsWith('%') || candidate === '---' || candidate === '...')
-		return '. Remove YAML directives and surrounding front matter delimiters'
+	candidate = candidate.trimEnd()
+	if (candidate.startsWith('%')) return 'Remove the YAML directive and strip surrounding front matter delimiters'
+	if (candidate === '---' || candidate === '...') return 'YAML document marker. Strip surrounding front matter delimiters'
 	const wide = candidate.indexOf('：')
 	if (wide > 0 && isValidUnquotedKey(candidate.slice(0, wide)))
-		return '. Use U+003A followed by a space, tab or line end'
-	if (candidate === '<<') return '. YAML merge keys are unsupported'
+		return 'Use U+003A followed by a space, tab or line end'
+	if (!hasSeparator) return
+	if (candidate === '<<') return 'YAML merge keys are unsupported'
 	const parts = candidate.split('.')
 	if (parts.length > 1 && parts.every(part => isValidUnquotedKey(part)))
-		return `. Write "${parts[0]}:" with "${parts[1]}:" indented below it`
-	for (const c of candidate) if (white(c, 0)) return '. Quote a key containing whitespace'
-	return ''
+		return `Write ${quotePreview(parts[0] + ':')} with ${quotePreview(parts[1] + ':')} indented below it`
+	for (const c of candidate) if (white(c, 0)) return 'Quote a key containing whitespace'
 }

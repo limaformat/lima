@@ -1,6 +1,6 @@
 import { commentStart, lookAhead, nextCodePoint, skipSpace, startsComment, trimEnd, white } from './chars.ts'
 import type { Line } from './document.ts'
-import { LimaError, recover } from './errors.ts'
+import { LimaError, lineMessage, quotePreview, recover } from './errors.ts'
 import { decode, keyAt, keyHint, memberName, quote, quoteEnd, separator } from './keys.ts'
 import { tooLong, limit, STRING_LENGTH } from './limits.ts'
 import { plain, type Reader } from './reader.ts'
@@ -84,23 +84,20 @@ interface FlowReader {
 	scan: ReturnType<typeof scanInline>
 }
 
-function fallback(state: FlowReader, start: number, end: number, detail: string): Value {
-	const { ctx, line } = state
-	recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, detail)
-	return plain(ctx, line, start, end)
-}
-
 function read(state: FlowReader, start: number, end: number, level: number, mappingAllowed: boolean): Value | undefined {
 	const { ctx, line, scan } = state
 	const text = line.text
 	if (start === end) return nil(ctx)
 	if (quote(text[start])) {
-		if (quoteEnd(text, start, end) !== end - 1) {
-			recover(ctx, 'INVALID_QUOTE', line.number, 'quoted value must close at its end. Use | for multiline text')
+		const close = quoteEnd(text, start, end)
+		if (close !== end - 1) {
+			const detail = close === end ? 'unclosed quoted value' : 'text after closing quote'
+			recover(ctx, 'INVALID_QUOTE', line.number, `${detail}: ${quotePreview(text.slice(start, end))}`,
+				{ hint: 'Close quoted values on the same line. Use a mapping key with | for multiline text' })
 			return plain(ctx, line, start, end)
 		}
 		const value = decode(text, start, end - 1, ctx, line.number)
-		if (tooLong(value, STRING_LENGTH)) limit('string length', STRING_LENGTH, line.number)
+		if (tooLong(value, STRING_LENGTH)) limit('string length', STRING_LENGTH, line.number, text.slice(start, end))
 		return { id: ctx.nextId++, kind: 'string', value }
 	}
 	const frame = scan.flow?.frames.get(start)
@@ -108,8 +105,14 @@ function read(state: FlowReader, start: number, end: number, level: number, mapp
 		const spelling = text.slice(start, end)
 		return convert(spelling, ctx, line.number) ?? plain(ctx, line, start, end, spelling)
 	}
-	if (frame.close !== end - 1) return fallback(state, start, end,
-		'collection must close at the end of the value. Quote trailing text or use block form')
+	if (frame.close !== end - 1) {
+		const spelling = quotePreview(text.slice(start, end))
+		if (frame.close < 0) recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `unclosed or mismatched flow collection: ${spelling}`,
+			{ hint: 'Close the collection on the same line. For multiple lines, use dash items or indented mapping entries' })
+		else recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `text after closing flow collection: ${spelling}`,
+			{ hint: 'Quote the entire value to keep the trailing text' })
+		return plain(ctx, line, start, end)
+	}
 	return readCollection(state, frame, start, end, level, mappingAllowed)
 }
 
@@ -121,28 +124,34 @@ function readCollection(state: FlowReader, frame: Frame, start: number, end: num
 	if (level > 0 && !(mappingAllowed && isMap)) {
 		if (ctx.editor) return undefined
 		throw new LimaError({ code: 'INVALID_FLOW_SYNTAX', line: line.number,
-			message: `Lima: forbidden nested collection at line ${line.number}` })
+			message: lineMessage(line.number, `forbidden nested collection: ${quotePreview(text.slice(start, end))}`) })
 	}
 	const parent = isMap ? mapping(ctx) : sequence(ctx)
 	const mark = ctx.editor?.mark()
+	let collectionSpelling: string | undefined
 	for (const item of frame.items) {
 		let first = skipSpace(text, item.start, item.end)
 		const last = trimEnd(text, first, item.end)
 		if (first === last) {
 			if (frame.items.length > 1) {
-				recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, 'empty flow item')
-				if (parent.kind === 'array' && item.end !== frame.close) parent.items.push(nil(ctx))
+				const trailing = item.end === frame.close
+				const detail = trailing ? 'trailing comma' : 'empty flow item'
+				collectionSpelling ??= quotePreview(text.slice(start, end))
+				recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `${detail} in ${collectionSpelling}`)
+				if (parent.kind === 'array' && !trailing) parent.items.push(nil(ctx))
 			}
 			continue
 		}
 		if (parent.kind === 'mapping') {
 			if (item.colon < 0) {
 				if (mark !== undefined) ctx.editor!.rewind(mark)
-				return fallback(state, start, end, 'missing flow mapping separator')
+				recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `missing flow mapping separator: ${quotePreview(text.slice(first, last))}`)
+				return plain(ctx, line, start, end)
 			}
 			const key = keyAt(text, first, item.colon)
 			if (!key.valid) {
-				recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, 'invalid flow mapping key' + keyHint(text, key.start, key.end), { warn: true })
+				recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `invalid flow mapping key: ${quotePreview(key.spelling)}`,
+					{ warn: true, hint: keyHint(key.spelling) })
 				continue
 			}
 			const name = memberName(text, key, parent, ctx, line.number)

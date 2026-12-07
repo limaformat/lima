@@ -53,7 +53,7 @@ test('block interpolation keeps source slices and diagnostic columns across supp
 test('an unknown escape reports and retains the entire supplementary character', () => {
 	const input = 's: ["a\\🌱,b", 𐐀#x] # end'
 	assert.deepEqual(parse(input, { strict: false }).s, ['a\\🌱,b', '𐐀#x'])
-	assert.throws(() => parse(input), { code: 'INVALID_ESCAPE', message: /invalid escape \\🌱/ })
+	assert.throws(() => parse(input), { code: 'INVALID_ESCAPE', message: /invalid escape: "\\\\🌱"/ })
 })
 
 test('cached top-level keys and nested keys use the same boundaries and decoding', () => {

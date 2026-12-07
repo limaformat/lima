@@ -1,5 +1,5 @@
 // §7. All maxima are inclusive.
-import { LimaError } from './errors.ts'
+import { LimaError, lineMessage, quotePreview } from './errors.ts'
 
 export const DOCUMENT_BYTES = 65536
 export const TOP_ENTRIES = 128
@@ -11,8 +11,9 @@ export const PARTIAL_NODES = 4096
 export const RESULT_NODES = 65536
 export const EDGES = 3
 
-export function limit(quantity: string, maximum: number, line: number): never {
-	throw new LimaError({ code: 'RESOURCE_LIMIT', line, message: `Lima: ${quantity} exceeds ${maximum} at line ${line}` })
+export function limit(quantity: string, maximum: number, line: number, source?: string): never {
+	const detail = `${quantity} exceeds ${maximum}${source === undefined ? '' : `: ${quotePreview(source)}`}`
+	throw new LimaError({ code: 'RESOURCE_LIMIT', line, message: lineMessage(line, detail) })
 }
 
 export function codePointCount(text: string): number {

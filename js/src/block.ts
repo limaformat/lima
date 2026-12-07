@@ -1,7 +1,7 @@
 import { blockScalar, type Cursor } from './block-scalar.ts'
 import { lookAhead, skipSpace, trimEnd, white } from './chars.ts'
 import { documentLines, type Line } from './document.ts'
-import { recover } from './errors.ts'
+import { quotePreview, recover } from './errors.ts'
 import { readInline, scanInline } from './flow.ts'
 import { blockKey, keyHint, memberName, quote, type Key } from './keys.ts'
 import { DEPTH, codePointCount, limit } from './limits.ts'
@@ -32,7 +32,8 @@ function peek(state: BlockReader): Line | undefined {
 		if (lookAhead(line.text, first) === '#') ctx.editor?.comment(line, first)
 		else if (first < line.text.length) {
 			if (line.text[line.indent] !== '\t') return line
-			recover(ctx, 'INVALID_INDENTATION', line.number, 'U+0009 in indentation. Indent with spaces', { warn: true })
+			recover(ctx, 'INVALID_INDENTATION', line.number, `U+0009 in indentation: ${quotePreview(line.text.trim())}`,
+				{ warn: true, hint: 'Indent with spaces' })
 		}
 		state.lineIndex++
 	}
@@ -47,7 +48,7 @@ function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column
 	const start = skipSpace(text, key.colon + 1, text.length)
 	let value: Value | undefined
 	if (lookAhead(text, start) === '|' && trimEnd(text, start, text.length) === start + 1)
-		value = blockScalar(state, column, line.number, ctx)
+		value = blockScalar(state, column, line, ctx)
 	else {
 		const scan = scanInline(line, start, ctx)
 		if (scan.start < scan.end) value = readInline(ctx, line, scan)
@@ -65,10 +66,11 @@ function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column
 function skipped(state: BlockReader, line: Line, unrecognised = false, key?: Key) {
 	const { ctx } = state
 	if (ctx.strict) {
-		const detail = unrecognised
-			? 'unrecognised line or key' + keyHint(line.text, line.indent, key?.end ?? line.text.length)
-			: 'line does not belong at this indentation. Use | for multiline text'
-		recover(ctx, unrecognised ? 'UNRECOGNIZED_LINE' : 'INVALID_INDENTATION', line.number, detail)
+		const spelling = quotePreview(line.text.trim())
+		if (unrecognised) recover(ctx, 'UNRECOGNIZED_LINE', line.number, `unrecognised line: ${spelling}`,
+			{ hint: keyHint(key?.spelling ?? line.text.slice(line.indent), key !== undefined) })
+		else recover(ctx, 'INVALID_INDENTATION', line.number, `unexpected indentation: ${spelling}`,
+			{ hint: 'Use a mapping key with | for multiline text' })
 	}
 	if (ctx.editor) scanInline(line, line.contentStart, ctx)
 }
@@ -113,26 +115,29 @@ function item(state: BlockReader, line: Line): Value | undefined {
 	if (start === text.length) return nil(ctx)
 	const opener = lookAhead(text, start)
 	if (opener === '[' || opener === '{') {
-		const value = readInline(ctx, line, scanInline(line, start, ctx))
+		const scan = scanInline(line, start, ctx)
+		const value = readInline(ctx, line, scan)
 		if (value?.kind !== 'array') return value
-		recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, 'sequence inside block sequence')
+		recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `sequence inside block sequence: ${quotePreview(text.slice(scan.start, scan.end))}`)
 		return nil(ctx)
 	}
 	if (dash(text, start)) {
-		recover(ctx, 'INVALID_INDENTATION', line.number, 'nested block sequence')
+		recover(ctx, 'INVALID_INDENTATION', line.number, `nested block sequence: ${quotePreview(text.trim())}`)
 		for (let next; (next = peek(state)) && next.indent > line.indent;) state.lineIndex++
 		return nil(ctx)
 	}
 	const key = blockKey(text, start, true)
 	if (key?.valid) return objectItem(state, line, key)
 	if (key) {
-		recover(ctx, 'UNRECOGNIZED_LINE', line.number, 'invalid object-item key' + keyHint(text, key.start, key.end), { warn: true })
+		recover(ctx, 'UNRECOGNIZED_LINE', line.number, `invalid key in sequence item: ${quotePreview(text.trim())}`,
+			{ warn: true, hint: keyHint(key.spelling) })
 		const scan = scanInline(line, start, ctx)
 		return plain(ctx, line, scan.start, scan.end)
 	}
 	const scan = scanInline(line, start, ctx)
 	if (lookAhead(text, start) === '|' && scan.end === start + 1)
-		recover(ctx, 'UNSUPPORTED_YAML', line.number, 'put multiline text under a mapping key with |', { warn: true })
+		recover(ctx, 'UNSUPPORTED_YAML', line.number, `bare block scalar in sequence item: ${quotePreview(text.slice(line.indent, scan.end))}`,
+			{ warn: true, hint: 'Put multiline text under a mapping key with |, or quote a one-line string' })
 	return readInline(ctx, line, scan)
 }
 

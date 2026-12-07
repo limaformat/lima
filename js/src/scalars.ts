@@ -1,4 +1,4 @@
-import { recover, type Context } from './errors.ts'
+import { quotePreview, recover, type Context } from './errors.ts'
 import { nil, type Nodes, type Scalar } from './value.ts'
 
 // §6. The patterns transcribe complete lexical productions. Numeric
@@ -75,7 +75,10 @@ function epochSeconds(text: string): number | undefined {
 // An unconverted spelling remains a source string under §4.1.
 export function convert(text: string, ctx: Context & Nodes, line: number): Scalar | undefined {
 	if (unsupported.test(text)) {
-		recover(ctx, 'UNSUPPORTED_YAML', line, `unsupported YAML spelling "${text}". Quote literal text or use a keyed | for multiline text`)
+		const hint = text[0] === '|' || text[0] === '>'
+			? 'Use a mapping key with | for multiline text and ^^ to join lines, or quote a one-line string'
+			: 'Quote the value to keep its text'
+		recover(ctx, 'UNSUPPORTED_YAML', line, `unsupported YAML spelling: ${quotePreview(text)}`, { hint })
 	} else if (text === 'null' || text === '~') return nil(ctx)
 	else if (text === 'true' || text === 'false') return { id: ctx.nextId++, kind: 'bool', value: text === 'true' }
 	else if (number.test(text)) {
@@ -83,14 +86,15 @@ export function convert(text: string, ctx: Context & Nodes, line: number): Scala
 		if (/[.eE]/.test(text)) {
 			if (Number.isFinite(value) && (value !== 0 || !/[1-9]/.test(text.split(/[eE]/, 1)[0])))
 				return { id: ctx.nextId++, kind: 'float', value: value === 0 ? 0 : value }
-			recover(ctx, 'INVALID_NUMBER', line, `number outside binary64 range "${text}"`)
+			recover(ctx, 'INVALID_NUMBER', line, `number outside binary64 range: ${quotePreview(text)}`)
 		} else if (Number.isSafeInteger(value)) return { id: ctx.nextId++, kind: 'int', value: value === 0 ? 0 : value }
 	} else if (date.test(text)) {
 		const seconds = epochSeconds(text)
 		if (seconds !== undefined) return { id: ctx.nextId++, kind: 'instant', epochSeconds: seconds }
-		recover(ctx, 'INVALID_DATE', line, `invalid date "${text}"`)
+		recover(ctx, 'INVALID_DATE', line, `invalid date: ${quotePreview(text)}`)
 	} else if (timestampShape.test(text))
-		recover(ctx, 'INVALID_DATE', line, `invalid timestamp "${text}". Use T and a zone or quote the text`, { warn: true })
+		recover(ctx, 'INVALID_DATE', line, `invalid timestamp: ${quotePreview(text)}`,
+			{ warn: true, hint: 'Use T and a zone such as Z or +01:00, or quote the value' })
 }
 
 export function scalarText(s: Scalar): string {

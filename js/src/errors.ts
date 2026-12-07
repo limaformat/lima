@@ -1,3 +1,5 @@
+import { nextCodePoint } from './chars.ts'
+
 export type LimaDiagnosticCode =
 	| 'INVALID_DOCUMENT'
 	| 'INVALID_ESCAPE'
@@ -50,8 +52,28 @@ export interface Context {
 	onWarning?: (diagnostic: Diagnostic) => void
 }
 
-export function recover(ctx: Context, code: LimaDiagnosticCode, line: number, detail: string, recovery?: { warn: true; key?: string }) {
-	const diagnostic: Diagnostic = { code, line, message: `Lima: ${detail} at line ${line}` }
+export function quoteText(text: string): string {
+	// JSON escapes quotes, backslashes, C0 controls and lone surrogates.
+	return JSON.stringify(text).replace(/[\u007f-\u009f\u2028\u2029\p{Bidi_Control}]/gu,
+		c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+}
+
+const PREVIEW_LENGTH = 120
+
+export function quotePreview(text: string): string {
+	if (text.length <= PREVIEW_LENGTH) return quoteText(text)
+	let end = 0
+	for (let count = 0; count < PREVIEW_LENGTH && end < text.length; count++) end = nextCodePoint(text, end)
+	return quoteText(end < text.length ? text.slice(0, end) + '…' : text)
+}
+
+export function lineMessage(line: number, detail: string, hint?: string): string {
+	return `Lima: ${detail} at line ${line}${hint ? `. ${hint}` : ''}`
+}
+
+export function recover(ctx: Context, code: LimaDiagnosticCode, line: number, detail: string,
+	recovery?: { warn?: true; key?: string; hint?: string }) {
+	const diagnostic: Diagnostic = { code, line, message: lineMessage(line, detail, recovery?.hint) }
 	if (recovery?.key !== undefined) diagnostic.key = recovery.key
 	if (ctx.strict) throw new LimaError(diagnostic)
 	if (recovery?.warn) ctx.onWarning?.(diagnostic)
