@@ -1,0 +1,26 @@
+{
+  "id": "blocking-beyond-eight-edges",
+  "specVersion": "2.0",
+  "rules": [
+    "9.2/step-5/an-invalid-interpolation-or"
+  ],
+  "input": "y: $(p)${k0}\nk0: ${k1}\nk1: ${k2}\nk2: ${k3}\nk3: ${k4}\nk4: ${k5}\nk5: ${k6}\nk6: ${k7}\nk7: ${k8}\nk8: see ${m}\nm: {}",
+  "options": {
+    "partials": {
+      "p": "x"
+    }
+  },
+  "expect": {
+    "both": {
+      "error": {
+        "code": "INVALID_INTERPOLATION",
+        "line": 10,
+        "column": 9,
+        "token": "${m}"
+      }
+    }
+  },
+  "repeatPartials": {
+    "p": 16384
+  }
+}

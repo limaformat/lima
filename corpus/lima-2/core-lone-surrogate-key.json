@@ -1,9 +1,23 @@
 {
   "id": "core-lone-surrogate-key",
   "specVersion": "2.0",
-  "rules": ["2/step-3/validate-the-original-text", "10/core-1/ill-formed-input-text"],
-  "from": ["core.keys.lone-surrogate-key"],
+  "rules": [
+    "2/step-3/validate-the-original-text",
+    "10/core-1/ill-formed-input-text"
+  ],
+  "from": [
+    "core.keys.lone-surrogate-key"
+  ],
   "api": "parseCore",
   "input": "\ud800key: value\n",
-  "expect": {"both": {"error": {"code": "INVALID_DOCUMENT", "line": 1}}}
+  "expect": {
+    "both": {
+      "error": {
+        "code": "INVALID_DOCUMENT",
+        "line": 1
+      }
+    }
+  },
+  "rawBytes": "eda0806b65793a2076616c75650a",
+  "rewritten": true
 }

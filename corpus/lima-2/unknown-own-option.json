@@ -1,0 +1,9 @@
+{
+  "id": "unknown-own-option",
+  "rules": [
+    "2/step-1/check-the-call-contract"
+  ],
+  "examples": [
+    "12.1/example-25"
+  ]
+}

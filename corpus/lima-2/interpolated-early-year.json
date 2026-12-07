@@ -1,0 +1,23 @@
+{
+  "id": "interpolated-early-year",
+  "specVersion": "2.0",
+  "rules": [
+    "9.3/step-3/after-the-shape-passes"
+  ],
+  "input": "s: in $(d)",
+  "options": {
+    "partials": {
+      "d": {
+        "$type": "instant",
+        "value": "0050-03-01T09:00:00Z"
+      }
+    }
+  },
+  "expect": {
+    "both": {
+      "result": {
+        "s": "in 0050-03-01T09:00:00Z"
+      }
+    }
+  }
+}

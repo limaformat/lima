@@ -1,0 +1,22 @@
+{
+  "id": "flow-suffix-quote-is-plain",
+  "specVersion": "2.0",
+  "rules": [
+    "4.2/step-3/a-closer-must-match"
+  ],
+  "input": "x: [a}, \" # c\"]\ny: [a], [\" # c\"]",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_FLOW_SYNTAX",
+        "line": 1
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "x": "[a}, \"",
+        "y": "[a], [\""
+      }
+    }
+  }
+}

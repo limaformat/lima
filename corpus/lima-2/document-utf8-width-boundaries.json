@@ -1,8 +1,29 @@
 {
   "id": "document-utf8-width-boundaries",
   "specVersion": "2.0",
-  "rules": ["7/quantity-1/original-document", "2/step-3/validate-the-original-text"],
-  "generator": {"name": "repeated-scalar", "parameters": {"key": "#", "codePoint": "\u0080\u0800\ud800\udc00", "length": 7282}},
+  "rules": [
+    "7/quantity-1/original-document",
+    "2/step-3/validate-the-original-text"
+  ],
+  "generator": {
+    "name": "repeated-scalar",
+    "parameters": {
+      "key": "#",
+      "codePoint": "\u0080\u0800\ud800\udc00",
+      "length": 7282
+    }
+  },
   "notes": "Each group occupies nine UTF-8 bytes. The entire line is a comment.",
-  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": 1}}}
+  "expect": {
+    "both": {
+      "error": {
+        "code": "RESOURCE_LIMIT",
+        "line": 1
+      }
+    }
+  },
+  "messageIncludes": [
+    "byte",
+    "65536"
+  ]
 }

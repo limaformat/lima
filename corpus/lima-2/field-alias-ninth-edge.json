@@ -1,0 +1,50 @@
+{
+  "id": "field-alias-ninth-edge",
+  "specVersion": "2.0",
+  "rules": [
+    "9.2/step-1/select-the-first-component"
+  ],
+  "input": "x: ${k0.n}\nk0: ${k1}\nk1: ${k2}\nk2: ${k3}\nk3: ${k4}\nk4: ${k5}\nk5: ${k6}\nk6: ${k7}\nk7: ${k8}\nk8: {n: 7}",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNRESOLVED_REFERENCE",
+        "line": 1,
+        "column": 4,
+        "token": "${k0.n}"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "x": "${k0.n}",
+        "k0": {
+          "n": 7
+        },
+        "k1": {
+          "n": 7
+        },
+        "k2": {
+          "n": 7
+        },
+        "k3": {
+          "n": 7
+        },
+        "k4": {
+          "n": 7
+        },
+        "k5": {
+          "n": 7
+        },
+        "k6": {
+          "n": 7
+        },
+        "k7": {
+          "n": 7
+        },
+        "k8": {
+          "n": 7
+        }
+      }
+    }
+  }
+}

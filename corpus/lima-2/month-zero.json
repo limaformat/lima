@@ -1,0 +1,24 @@
+{
+  "id": "month-zero",
+  "specVersion": "2.0",
+  "rules": [
+    "6/step-4/for-date-validate-the"
+  ],
+  "input": "d: 2024-00-01",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_DATE",
+        "line": 1
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "d": "2024-00-01"
+      }
+    }
+  },
+  "messageIncludes": [
+    "2024-00-01"
+  ]
+}

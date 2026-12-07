@@ -1,0 +1,18 @@
+{
+  "id": "aliased-mapping-array-interpolation",
+  "specVersion": "2.0",
+  "rules": [
+    "9.3/step-3/after-the-shape-passes"
+  ],
+  "input": "x: see ${arr}\narr: [${m}]\nm: {}",
+  "expect": {
+    "both": {
+      "error": {
+        "code": "INVALID_INTERPOLATION",
+        "line": 1,
+        "column": 8,
+        "token": "${arr}"
+      }
+    }
+  }
+}

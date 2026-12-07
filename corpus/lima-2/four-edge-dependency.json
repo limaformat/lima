@@ -1,0 +1,9 @@
+{
+  "id": "four-edge-dependency",
+  "rules": [
+    "7/quantity-9/chain-of-references"
+  ],
+  "examples": [
+    "12/example-52"
+  ]
+}

@@ -1,7 +1,32 @@
 {
   "id": "token-after-incomplete-prefix",
   "specVersion": "2.0",
-  "rules": ["9.1/step-2/in-each-eligible-span"],
+  "rules": [
+    "9.1/step-2/in-each-eligible-span"
+  ],
   "input": "a: 1\nx: ${bad.${a}",
-  "expect": {"both": {"result": {"a": 1, "x": "${bad.1"}}}
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_REFERENCE_SYNTAX",
+        "line": 2,
+        "column": 4,
+        "token": "${"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "a": 1,
+        "x": "${bad.1"
+      },
+      "warnings": [
+        {
+          "code": "INVALID_REFERENCE_SYNTAX",
+          "line": 2,
+          "column": 4,
+          "token": "${"
+        }
+      ]
+    }
+  }
 }

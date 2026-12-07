@@ -1,0 +1,21 @@
+{
+  "id": "adjacent-double-quotes",
+  "specVersion": "2.0",
+  "rules": [
+    "3.1/step-2/decode-only-a-complete"
+  ],
+  "input": "a: \"x\"\"y\"",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_QUOTE",
+        "line": 1
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "a": "\"x\"\"y\""
+      }
+    }
+  }
+}

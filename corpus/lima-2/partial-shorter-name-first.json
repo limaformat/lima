@@ -1,0 +1,29 @@
+{
+  "id": "partial-shorter-name-first",
+  "specVersion": "2.0",
+  "rules": [
+    "8.1/step-2/visit-values-in-that"
+  ],
+  "input": "",
+  "options": {
+    "partials": {
+      "ab": {
+        "$type": "host-number",
+        "value": "nan"
+      },
+      "a": {
+        "$type": "host-number",
+        "value": "nan"
+      }
+    }
+  },
+  "expect": {
+    "both": {
+      "error": {
+        "code": "INVALID_PARTIAL",
+        "partial": "a",
+        "path": "a"
+      }
+    }
+  }
+}

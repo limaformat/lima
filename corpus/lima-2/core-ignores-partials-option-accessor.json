@@ -1,9 +1,15 @@
 {
   "id": "core-ignores-partials-option-accessor",
   "specVersion": "2.0",
-  "rules": ["2/step-1/check-the-call-contract"],
+  "rules": [
+    "2/step-1/check-the-call-contract"
+  ],
   "api": "parseCore",
   "input": "x: 1",
   "jsOptions": "{get partials() { return {} }}",
-  "expect": {"both": {"result": {"x": 1}}}
+  "expect": {
+    "both": {
+      "callError": true
+    }
+  }
 }

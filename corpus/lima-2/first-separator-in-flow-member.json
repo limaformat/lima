@@ -1,0 +1,17 @@
+{
+  "id": "first-separator-in-flow-member",
+  "specVersion": "2.0",
+  "rules": [
+    "3/step-1/at-the-key-s"
+  ],
+  "input": "x: {t: a: b}",
+  "expect": {
+    "both": {
+      "result": {
+        "x": {
+          "t": "a: b"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "id": "invalid-key-plus",
+  "specVersion": "2.0",
+  "rules": [
+    "3/step-1/at-the-key-s"
+  ],
+  "input": "a+b: 1",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNRECOGNIZED_LINE",
+        "line": 1
+      }
+    },
+    "nonStrict": {
+      "result": {}
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "unicode-key-categories",
+  "specVersion": "2.0",
+  "rules": [
+    "3/step-1/at-the-key-s"
+  ],
+  "input": "\u2161: 1\n\u00b2: 2\n\u02b0: 3\na\u093e: 4\na\u20dd: 5\n\u0669: 6\n\u24b6: 7",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNRECOGNIZED_LINE",
+        "line": 7
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "\u2161": 1,
+        "\u00b2": 2,
+        "\u02b0": 3,
+        "a\u093e": 4,
+        "a\u20dd": 5,
+        "\u0669": 6
+      }
+    }
+  }
+}

@@ -1,7 +1,38 @@
 {
   "id": "slash-in-member-is-literal",
   "specVersion": "2.0",
-  "rules": ["9.1/step-2/in-each-eligible-span", "8/partial-name"],
+  "rules": [
+    "9.1/step-2/in-each-eligible-span",
+    "8/partial-name"
+  ],
   "input": "x: $(p.a/b) ${a/b}",
-  "expect": {"both": {"result": {"x": "$(p.a/b) ${a/b}"}}}
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_REFERENCE_SYNTAX",
+        "line": 1,
+        "column": 4,
+        "token": "$("
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "x": "$(p.a/b) ${a/b}"
+      },
+      "warnings": [
+        {
+          "code": "INVALID_REFERENCE_SYNTAX",
+          "line": 1,
+          "column": 4,
+          "token": "$("
+        },
+        {
+          "code": "INVALID_REFERENCE_SYNTAX",
+          "line": 1,
+          "column": 13,
+          "token": "${"
+        }
+      ]
+    }
+  }
 }

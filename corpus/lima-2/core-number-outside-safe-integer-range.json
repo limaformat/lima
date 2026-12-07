@@ -1,9 +1,32 @@
 {
   "id": "core-number-outside-safe-integer-range",
   "specVersion": "2.0",
-  "rules": ["6/step-3/for-number-without-fraction"],
-  "from": ["core.numbers.outside-safe-integer-range"],
+  "rules": [
+    "6/step-3/for-number-without-fraction"
+  ],
+  "from": [
+    "core.numbers.outside-safe-integer-range"
+  ],
   "api": "parseCore",
   "input": "v: 9007199254740993\n",
-  "expect": {"both": {"result": {"v": "9007199254740993"}}}
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_NUMBER",
+        "line": 1
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "v": "9007199254740993"
+      },
+      "warnings": [
+        {
+          "code": "INVALID_NUMBER",
+          "line": 1
+        }
+      ]
+    }
+  },
+  "rewritten": true
 }

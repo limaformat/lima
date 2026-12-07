@@ -1,0 +1,30 @@
+{
+  "id": "integer-beyond-uint64",
+  "specVersion": "2.0",
+  "rules": [
+    "6/step-3/for-number-without-fraction"
+  ],
+  "input": "n: 18446744073709551616",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_NUMBER",
+        "line": 1
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "n": "18446744073709551616"
+      },
+      "warnings": [
+        {
+          "code": "INVALID_NUMBER",
+          "line": 1
+        }
+      ]
+    }
+  },
+  "messageIncludes": [
+    "18446744073709551616"
+  ]
+}

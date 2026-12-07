@@ -1,0 +1,29 @@
+{
+  "id": "partial-budget-before-invalid-value",
+  "specVersion": "2.0",
+  "rules": [
+    "8.1/step-2/visit-values-in-that"
+  ],
+  "input": "",
+  "options": {
+    "partials": {
+      "a": [
+        0
+      ],
+      "b": {
+        "$type": "host-number",
+        "value": "nan"
+      }
+    }
+  },
+  "expect": {
+    "both": {
+      "error": {
+        "code": "INVALID_PARTIAL"
+      }
+    }
+  },
+  "repeatPartials": {
+    "a": 4095
+  }
+}

@@ -17,10 +17,24 @@ const expressions: Record<string, (onGetterRead?: () => void) => unknown> = {
 	}),
 	'partial-hole-at-node-limit': () => ({ partials: { p: Array(4095).fill(0).concat(Array(1)) } }),
 	'partial-array-symbol-and-hole': () => ({ partials: { p: Object.assign(Array(1), { [Symbol()]: 0 }) } }),
-	'{partials: {p: "y".repeat(16382)}}': () => ({ partials: { p: 'y'.repeat(16382) } }),
-	'{partials: {p: ["x".repeat(16382), null]}}': () => ({ partials: { p: ['x'.repeat(16382), null] } }),
-	'{partials: {p: "🌱".repeat(8192)}}': () => ({ partials: { p: '🌱'.repeat(8192) } }),
-	'{partials: {p: "🌱".repeat(8193)}}': () => ({ partials: { p: '🌱'.repeat(8193) } }),
+	'partial-array-properties': () => {
+		const p = Object.defineProperty([1], '0', { enumerable: false })
+		Object.defineProperty(p, 'extra', { enumerable: true, get() { throw new Error('non-index getter invoked') } })
+		return { partials: { p } }
+	},
+	'{partials: {p: new Date(-100)}}': () => ({ partials: { p: new Date(-100) } }),
+	'partial-undefined': () => ({ partials: { p: undefined } }),
+	'partial-structural-mapping': () => {
+		const prototype = Object.assign(Object.create(null), { inherited: 1 })
+		const p = Object.assign(Object.create(prototype), { own: true })
+		Object.defineProperty(p, 'hidden', { value: false })
+		return { partials: { p } }
+	},
+	'partial-shared-node-budget': () => {
+		const child = Array(2047).fill(0)
+		return { partials: { p: { a: child, b: child } } }
+	},
+	'Object.defineProperty({}, "strict", {value: false})': () => Object.defineProperty({}, 'strict', { value: false }),
 	'partial-cycle': () => {
 		const p: Record<string, unknown> = {}
 		p.self = p
@@ -34,29 +48,16 @@ const expressions: Record<string, (onGetterRead?: () => void) => unknown> = {
 	'partial-array-accessor': () => ({ partials: { p: Object.defineProperty([0], 0, {
 		get() { throw new Error('element getter invoked') },
 	}) } }),
-	'{partials: {p: Array(3853).fill(0)}}': () => ({ partials: { p: Array(3853).fill(0) } }),
 	'null': () => null,
 	'undefined': () => undefined,
 	'[]': () => [],
 	'new (class Options {})()': () => new (class Options {})(),
 	'{mode: "core", partials: undefined}': () => ({ mode: 'core', partials: undefined }),
 	'{mode: "references", partials: undefined}': () => ({ mode: 'references', partials: undefined }),
-	'{partials: {p: new Date(-100)}}': () => ({ partials: { p: new Date(-100) } }),
-	'{partials: {p: Array.from({length: 16}).reduce(v => ({k: v}), {})}}': () => ({
-		partials: { p: Array.from({ length: 16 }).reduce<object>(v => ({ k: v }), {}) },
-	}),
-	'{partials: {p: [Array.from({length: 14}).reduce(v => ({k: v}), {})]}}': () => ({
-		partials: { p: [Array.from({ length: 14 }).reduce<object>(v => ({ k: v }), {})] },
-	}),
-	'{partials: {p: Array(4095).fill(0)}}': () => ({ partials: { p: Array(4095).fill(0) } }),
-	'{partials: {p: "x".repeat(9000)}}': () => ({ partials: { p: 'x'.repeat(9000) } }),
-	'{partials: {p: "x".repeat(16384)}}': () => ({ partials: { p: 'x'.repeat(16384) } }),
 	'{partials: {[Symbol()]: 0}}': () => ({ partials: { [Symbol()]: 0 } }),
 	'{partials: {p: {[Symbol()]: 0}}}': () => ({ partials: { p: { [Symbol()]: 0 } } }),
 	'{partials: {p: Array(1)}}': () => ({ partials: { p: Array(1) } }),
-	'{partials: {p: {["k".repeat(129)]: 0}}}': () => ({ partials: { p: { ['k'.repeat(129)]: 0 } } }),
-	'{partials: {b: NaN, a: NaN}}': () => ({ partials: { b: NaN, a: NaN } }),
-	'{partials: {a: Array(4096).fill(0), b: NaN}}': () => ({ partials: { a: Array(4096).fill(0), b: NaN } }),
+
 }
 
 export function exampleOptions(expression: string, onGetterRead?: () => void): unknown {
@@ -66,9 +67,28 @@ export function exampleOptions(expression: string, onGetterRead?: () => void): u
 
 export type Options = Record<string, CorpusValue>
 
+const nan: CorpusValue = { $type: 'host-number', value: 'nan' }
+const generatedOptions: Record<string, () => Options> = {
+	'{partials: {p: {["k".repeat(129)]: 0}}}': () => ({ partials: { p: { ['k'.repeat(129)]: 0 } } }),
+	'{partials: {b: NaN, a: NaN}}': () => ({ partials: { b: nan, a: nan } }),
+	'{partials: {a: Array(4096).fill(0), b: NaN}}': () => ({ partials: { a: Array(4096).fill(0), b: nan } }),
+	'{partials: {p: Array(3853).fill(0)}}': () => ({ partials: { p: Array(3853).fill(0) } }),
+	'{partials: {p: Array.from({length: 16}).reduce(v => ({k: v}), {})}}': () => ({
+		partials: { p: Array.from({ length: 16 }).reduce<Record<string, CorpusValue>>(v => ({ k: v }), {}) },
+	}),
+	'{partials: {p: [Array.from({length: 14}).reduce(v => ({k: v}), {})]}}': () => ({
+		partials: { p: [Array.from({ length: 14 }).reduce<Record<string, CorpusValue>>(v => ({ k: v }), {})] },
+	}),
+	'{partials: {p: Array(4095).fill(0)}}': () => ({ partials: { p: Array(4095).fill(0) } }),
+	'{partials: {p: "x".repeat(9000)}}': () => ({ partials: { p: 'x'.repeat(9000) } }),
+	'{partials: {p: "x".repeat(16384)}}': () => ({ partials: { p: 'x'.repeat(16384) } }),
+	'{partials: {p: "y".repeat(16382)}}': () => ({ partials: { p: 'y'.repeat(16382) } }),
+}
+
 // Apart from the host fixtures above, example options are JSON objects with
 // optionally unquoted identifier keys. Leave all quoted strings untouched.
 export function readOptions(expression: string): { jsOptions: string } | { options: Options } {
+	if (Object.hasOwn(generatedOptions, expression)) return { options: generatedOptions[expression]() }
 	if (Object.hasOwn(expressions, expression)) return { jsOptions: expression }
 	const json = expression.replace(/"(?:\\.|[^"\\])*"|([a-zA-Z_$][\w$]*)(?=\s*:)/g,
 		(token, key: string | undefined) => key === undefined ? token : JSON.stringify(key))

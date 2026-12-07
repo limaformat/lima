@@ -1,0 +1,44 @@
+{
+  "id": "spaces-in-reference-and-unfinished-opener",
+  "specVersion": "2.0",
+  "rules": [
+    "9.1/step-2/in-each-eligible-span"
+  ],
+  "input": "2: \ud83c\udf31 ${ a} $(\n1: ${bad",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_REFERENCE_SYNTAX",
+        "line": 1,
+        "column": 6,
+        "token": "${"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "2": "\ud83c\udf31 ${ a} $(",
+        "1": "${bad"
+      },
+      "warnings": [
+        {
+          "code": "INVALID_REFERENCE_SYNTAX",
+          "line": 1,
+          "column": 6,
+          "token": "${"
+        },
+        {
+          "code": "INVALID_REFERENCE_SYNTAX",
+          "line": 1,
+          "column": 12,
+          "token": "$("
+        },
+        {
+          "code": "INVALID_REFERENCE_SYNTAX",
+          "line": 2,
+          "column": 4,
+          "token": "${"
+        }
+      ]
+    }
+  }
+}

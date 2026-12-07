@@ -1,0 +1,21 @@
+{
+  "id": "non-whitespace-controls-and-format",
+  "specVersion": "2.0",
+  "rules": [
+    "6/step-7/return-all-remaining-text"
+  ],
+  "input": "k0: \u180ex\u180e\nk1: \u200bx\u200b\nk2: \u001cx\u001c\nk3: \u001dx\u001d\nk4: \u001ex\u001e\nk5: \u001fx\u001f\ncontrols: a\u0000b\frest\u000bmore",
+  "expect": {
+    "both": {
+      "result": {
+        "k0": "\u180ex\u180e",
+        "k1": "\u200bx\u200b",
+        "k2": "\u001cx\u001c",
+        "k3": "\u001dx\u001d",
+        "k4": "\u001ex\u001e",
+        "k5": "\u001fx\u001f",
+        "controls": "a\u0000b\frest\u000bmore"
+      }
+    }
+  }
+}

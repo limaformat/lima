@@ -56,27 +56,15 @@
     },
     "inputFile": {
       "type": "string",
-      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*\\.(lima|bin)$"
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*\\.lima$"
     },
     "generator": {
       "$ref": "#/$defs/generator"
     },
     "options": {
       "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "mode": {
-          "$ref": "conformance-case.schema.json#/$defs/corpusValue"
-        },
-        "partials": {
-          "$ref": "conformance-case.schema.json#/$defs/corpusValue"
-        },
-        "strict": {
-          "$ref": "conformance-case.schema.json#/$defs/corpusValue"
-        },
-        "onWarning": {
-          "$ref": "conformance-case.schema.json#/$defs/corpusValue"
-        }
+      "additionalProperties": {
+        "$ref": "conformance-case.schema.json#/$defs/corpusValue"
       }
     },
     "jsOptions": {
@@ -93,6 +81,26 @@
     },
     "notes": {
       "type": "string"
+    },
+    "rawBytes": {
+      "type": "string",
+      "pattern": "^(?:[0-9a-f]{2})+$",
+      "maxLength": 131072
+    },
+    "repeatPartials": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 65536
+      }
+    },
+    "messageIncludes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
     }
   },
   "required": [
@@ -300,7 +308,8 @@
                 "UNRESOLVED_REFERENCE",
                 "INVALID_INTERPOLATION",
                 "INVALID_REFERENCE_SHAPE",
-                "RESOURCE_LIMIT"
+                "RESOURCE_LIMIT",
+                "INVALID_REFERENCE_SYNTAX"
               ]
             },
             "line": {
@@ -413,7 +422,8 @@
                 "UNRECOGNIZED_LINE",
                 "UNSUPPORTED_YAML",
                 "INVALID_FLOW_SYNTAX",
-                "INVALID_DATE"
+                "INVALID_DATE",
+                "INVALID_NUMBER"
               ]
             },
             "line": {
@@ -424,6 +434,34 @@
           "required": [
             "code",
             "line"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "enum": [
+                "INVALID_REFERENCE_SYNTAX"
+              ]
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "column": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "token": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "line",
+            "column",
+            "token"
           ]
         }
       ]

@@ -1,0 +1,26 @@
+{
+  "id": "cycle-with-independent-shape-error",
+  "specVersion": "2.0",
+  "rules": [
+    "9.4/step-2/record-an-invalid-interpolation"
+  ],
+  "input": "x: $(p)${y}\ny: ${x} ${m}\nm: {}",
+  "options": {
+    "partials": {
+      "p": "x"
+    }
+  },
+  "expect": {
+    "both": {
+      "error": {
+        "code": "INVALID_INTERPOLATION",
+        "line": 2,
+        "column": 9,
+        "token": "${m}"
+      }
+    }
+  },
+  "repeatPartials": {
+    "p": 16384
+  }
+}

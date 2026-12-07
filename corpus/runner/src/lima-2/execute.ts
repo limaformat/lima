@@ -6,7 +6,9 @@ import type { Case } from './suite.ts'
 import { exampleOptions } from './options.ts'
 
 type Entry = (input: string, options?: any) => unknown
-export type Binding = Record<'parse' | 'parseCore' | 'parseReferences', Entry> & { isCallError(error: unknown): boolean }
+export type Binding = Record<'parse' | 'parseCore' | 'parseReferences', Entry> & { isCallError(error: unknown): boolean
+	checkKinds?(c: Case, options: unknown, result: Record<string, unknown>): void
+}
 
 function diagnostic(value: unknown): Partial<Diagnostic> {
 	const fields = ['code', 'line', 'column', 'token', 'key', 'partial', 'path'] as const
@@ -25,7 +27,23 @@ function runCall(c: Case, binding: Binding, strict: boolean | undefined, expecte
 		? exampleOptions(c.jsOptions, () => { getterRead = true })
 		: materializeMapping(c.options ?? {})
 	const warnings: Partial<Diagnostic>[] = []
-	const onWarning = (w: Diagnostic) => { warnings.push(diagnostic(w)) }
+	let invalidMessage: string | undefined
+	function checkedDiagnostic(value: unknown) {
+		const d = diagnostic(value)
+		const message = value && typeof value === 'object' && Reflect.get(value, 'message')
+		if (typeof message !== 'string' || !message.trim()) invalidMessage = 'diagnostic has no descriptive message'
+		else if (d.line && !new RegExp(`at line ${d.line}(?![0-9])`).test(message))
+			invalidMessage = `diagnostic message omits line ${d.line}`
+		else for (const part of [d.token, d.key, ...(c.messageIncludes ?? [])]) {
+			if (!part || message.includes(part)) continue
+			// A diagnostic may quote controls, separators or backslashes.
+			const quoted = message.match(/"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/g) ?? []
+			if (!quoted.some(subject => (JSON.parse(subject) as string).includes(part)))
+				invalidMessage = `diagnostic message omits ${JSON.stringify(part)}`
+		}
+		return d
+	}
+	const onWarning = (w: Diagnostic) => { warnings.push(checkedDiagnostic(w)) }
 	// Each call owns fresh options. Adding these fields in place preserves accessors.
 	const args = strict === undefined ? options : Object.assign(options ?? {}, { strict, onWarning })
 	const entry = binding[c.api ?? 'parse']
@@ -52,16 +70,18 @@ function runCall(c: Case, binding: Binding, strict: boolean | undefined, expecte
 	const expectedWarnings = strict === undefined ? [] : expected.warnings ?? []
 	if (!isDeepStrictEqual(warnings, expectedWarnings)) return `warnings ${JSON.stringify(warnings)}, expected ${JSON.stringify(expectedWarnings)}`
 	if (threw) {
-		const actual = diagnostic(failure)
+		const actual = expected.callError ? diagnostic(failure) : checkedDiagnostic(failure)
 		const matches = expected.callError
 			? binding.isCallError(failure) && Object.keys(actual).length === 0
 			: isDeepStrictEqual(actual, expected.error)
-		if (failure instanceof Error && matches) return
+		if (failure instanceof Error && matches) return invalidMessage
 		return `threw ${JSON.stringify(actual)}; expected ${expected.error ? JSON.stringify(expected.error) : expected.callError ? 'call error' : 'a mapping'}`
 	}
+	if (invalidMessage) return invalidMessage
 	if (!expected.result) return `returned a value; expected ${JSON.stringify(expected.error ?? 'call error')}`
 	if (!hasOnlySafeOwnDataProperties(result)) return 'result has unsafe mapping properties'
 	if (!isDeepStrictEqual(result, materializeMapping(expected.result as Record<string, CorpusValue>), { skipPrototype: true })) return 'returned a different value'
+	binding.checkKinds?.(c, args, expected.result)
 }
 
 export function runModes(c: Case, binding: Binding): string[] {

@@ -1,0 +1,9 @@
+{
+  "id": "discarded-nested-flow-sequence",
+  "rules": [
+    "5.2/step-2/if-the-first-character"
+  ],
+  "examples": [
+    "12/example-53"
+  ]
+}

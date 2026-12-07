@@ -1,8 +1,42 @@
 {
   "id": "references-scanner-incomplete-token-literal",
   "specVersion": "2.0",
-  "rules": ["9.1/step-2/in-each-eligible-span"],
-  "from": ["references-2.scanner.incomplete-token.literal-strict"],
+  "rules": [
+    "9.1/step-2/in-each-eligible-span"
+  ],
+  "from": [
+    "references-2.scanner.incomplete-token.literal-strict"
+  ],
   "input": "document: ${missing\npartial: $(missing\n",
-  "expect": {"both": {"result": {"document": "${missing", "partial": "$(missing"}}}
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_REFERENCE_SYNTAX",
+        "line": 1,
+        "column": 11,
+        "token": "${"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "document": "${missing",
+        "partial": "$(missing"
+      },
+      "warnings": [
+        {
+          "code": "INVALID_REFERENCE_SYNTAX",
+          "line": 1,
+          "column": 11,
+          "token": "${"
+        },
+        {
+          "code": "INVALID_REFERENCE_SYNTAX",
+          "line": 2,
+          "column": 10,
+          "token": "$("
+        }
+      ]
+    }
+  },
+  "rewritten": true
 }

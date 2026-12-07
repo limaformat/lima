@@ -1,0 +1,21 @@
+{
+  "id": "dollar-escape-parity",
+  "specVersion": "2.0",
+  "rules": [
+    "9.1/step-2/in-each-eligible-span"
+  ],
+  "input": "k: 12\na: $$$${k}\nb: $$$${not ok}\nc: $$${k}\nd: $$$$\ne: $$(oops)\nf: ${a}",
+  "expect": {
+    "both": {
+      "result": {
+        "k": 12,
+        "a": "$${k}",
+        "b": "$${not ok}",
+        "c": "$12",
+        "d": "$$",
+        "e": "$(oops)",
+        "f": "$${k}"
+      }
+    }
+  }
+}

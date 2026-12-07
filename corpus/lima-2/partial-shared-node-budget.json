@@ -1,0 +1,16 @@
+{
+  "id": "partial-shared-node-budget",
+  "specVersion": "2.0",
+  "rules": [
+    "8.1/step-4/for-a-container-reject"
+  ],
+  "input": "x: $(p)",
+  "jsOptions": "partial-shared-node-budget",
+  "expect": {
+    "both": {
+      "error": {
+        "code": "INVALID_PARTIAL"
+      }
+    }
+  }
+}

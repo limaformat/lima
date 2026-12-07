@@ -1,0 +1,26 @@
+{
+  "id": "supplied-float-scientific-notation",
+  "specVersion": "2.0",
+  "rules": [
+    "9.3/step-3/after-the-shape-passes"
+  ],
+  "input": "s: values $(n)",
+  "options": {
+    "partials": {
+      "n": [
+        -1e+21,
+        -1e-07,
+        1.5e+21,
+        1.25e-07,
+        5e-324
+      ]
+    }
+  },
+  "expect": {
+    "both": {
+      "result": {
+        "s": "values -1e21, -1e-7, 1.5e21, 1.25e-7, 5e-324"
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "overwritten-malformed-reference",
+  "specVersion": "2.0",
+  "rules": [
+    "9.1/step-2/in-each-eligible-span"
+  ],
+  "input": "a: ${ bad\na: $$",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "DUPLICATE_KEY",
+        "line": 2,
+        "key": "a"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "a": "$"
+      },
+      "warnings": [
+        {
+          "code": "DUPLICATE_KEY",
+          "line": 2,
+          "key": "a"
+        }
+      ]
+    }
+  }
+}

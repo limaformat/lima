@@ -133,8 +133,8 @@ test('compare warnings emitted before a throw in delivery order, and require exa
 		expect: { both: { error, warnings: [first, second] } } })
 	const binding = (warnings: object[], extra = {}) => ({
 		parse(_: string, options: { onWarning: (d: object) => void }) {
-			for (const warning of warnings) options?.onWarning?.({ ...warning, message: 'free wording' })
-			throw Object.assign(new Error('free wording'), error, extra)
+			for (const warning of warnings) options?.onWarning?.({ ...warning, message: `key k at line ${Reflect.get(warning, 'line')}` })
+			throw Object.assign(new Error('invalid ${k} at line 4'), error, extra)
 		},
 		isCallError, parseCore: assert.fail, parseReferences: assert.fail,
 	}) satisfies Binding
@@ -256,4 +256,45 @@ test('repeated result text and number spellings are scanned outside quoted strin
 	})
 	for (const cell of ['{"x":01}', '{"x":1e}', '{"x":"a".repeat(16385)}'])
 		assert.throws(() => row(cell), /specification line 8/)
+})
+
+test('example notation can quote a mapping that looks like an instant or an escape', () => {
+	const cell = '{"x":{"$mapping":{"$instant":"text"}},"y":{"$mapping":{"$mapping":0}}}'
+	const row = readSpec(markdown.replace('{"k":"x"}', () => cell)).examples.get('3/example-1')!
+	assert.deepEqual(row.expect, { both: { result: { x: { $instant: 'text' }, y: { $mapping: 0 } } } })
+})
+
+test('the reference binding distinguishes numeric kinds through pure copies', async () => {
+	const binding = await import('../src/lima-2/typescript.ts')
+	const options = { partials: { p: { $type: 'int', value: 1 }, q: { $type: 'float', value: 1 } } }
+	for (const [source, expected] of [['1.0', 1], ['1', { $type: 'float', value: 1 }], ['$(p)', { $type: 'float', value: 1 }], ['$(q)', { $type: 'int', value: 1 }]]) {
+		const c = loadFixture('.', { ...fixture, input: 'k: ' + source, options, expect: { both: { result: { k: expected } } } })
+		assert.throws(() => runModes(c, binding), /expected (int|float), read (int|float)/)
+	}
+})
+
+test('a document diagnostic identifies its line, subject and occurrence', () => {
+	const error = { code: 'INVALID_ESCAPE', line: 1 }
+	const c = loadFixture('.', { ...fixture, messageIncludes: ['\\q'], expect: { both: { error } } })
+	for (const message of ['', 'invalid escape at line 1', 'invalid \\q at line 10']) {
+		const parse = () => { throw Object.assign(new Error(message), error) }
+		assert.equal(runModes(c, { parse, parseCore: assert.fail, parseReferences: assert.fail, isCallError }).length, 3)
+	}
+})
+
+test('typed partial markers survive copying a nested array and mapping', async () => {
+	const binding = await import('../src/lima-2/typescript.ts')
+	const p = [{ i: { $type: 'int', value: 7 }, f: { $type: 'float', value: 7 } }]
+	const c = loadFixture('.', { ...fixture, input: 'k: $(p)', options: { partials: { p } },
+		expect: { both: { result: { k: p } } } })
+	assert.deepEqual(runModes(c, binding), [])
+})
+
+test('a diagnostic may identify a decoded key with a Unicode escape', async () => {
+	const binding = await import('../src/lima-2/typescript.ts')
+	const key = 'a\u202eb'
+	const d = { code: 'DUPLICATE_KEY', line: 2, key }
+	const c = loadFixture('.', { ...fixture, input: '"' + key + '": 1\n"' + key + '": 2',
+		expect: { strict: { error: d }, nonStrict: { result: { [key]: 2 }, warnings: [d] } } })
+	assert.deepEqual(runModes(c, binding), [])
 })

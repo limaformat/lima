@@ -1,0 +1,15 @@
+{
+  "id": "backslash-before-closing-quote",
+  "specVersion": "2.0",
+  "rules": [
+    "3.1/step-2/decode-only-a-complete"
+  ],
+  "input": "a: \"C:\\\\dir\\\\\"",
+  "expect": {
+    "both": {
+      "result": {
+        "a": "C:\\dir\\"
+      }
+    }
+  }
+}

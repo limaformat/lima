@@ -1,5 +1,5 @@
 {
   "id": "example-german-date-text",
   "examples": ["12/example-16"],
-  "rules": ["6/step-6/return-all-remaining-text"]
+  "rules": ["6/step-7/return-all-remaining-text"]
 }

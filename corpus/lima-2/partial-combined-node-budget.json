@@ -1,0 +1,33 @@
+{
+  "id": "partial-combined-node-budget",
+  "specVersion": "2.0",
+  "rules": [
+    "8.1/step-2/visit-values-in-that"
+  ],
+  "input": "",
+  "options": {
+    "partials": {
+      "a": [
+        0
+      ],
+      "b": [
+        0
+      ]
+    }
+  },
+  "expect": {
+    "both": {
+      "error": {
+        "code": "INVALID_PARTIAL"
+      }
+    }
+  },
+  "repeatPartials": {
+    "a": 2500,
+    "b": 2500
+  },
+  "messageIncludes": [
+    "node",
+    "4096"
+  ]
+}

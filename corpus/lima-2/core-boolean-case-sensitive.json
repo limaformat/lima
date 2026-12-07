@@ -1,9 +1,42 @@
 {
   "id": "core-boolean-case-sensitive",
   "specVersion": "2.0",
-  "rules": ["6/step-2/read-null-word-as", "6/boolean"],
-  "from": ["core.boolean.case-sensitive"],
+  "rules": [
+    "6/step-2/read-null-word-as",
+    "6/boolean"
+  ],
+  "from": [
+    "core.boolean.case-sensitive"
+  ],
   "api": "parseCore",
   "input": "a: true\nb: false\nc: True\nd: TRUE\ne: yes\nf: no\n",
-  "expect": {"both": {"result": {"a": true, "b": false, "c": "True", "d": "TRUE", "e": "yes", "f": "no"}}}
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNSUPPORTED_YAML",
+        "line": 3
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "a": true,
+        "b": false,
+        "c": "True",
+        "d": "TRUE",
+        "e": "yes",
+        "f": "no"
+      },
+      "warnings": [
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 3
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 4
+        }
+      ]
+    }
+  },
+  "rewritten": true
 }

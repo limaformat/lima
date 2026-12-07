@@ -1,23 +1,50 @@
 {
   "id": "references-unicode-token-activity",
   "specVersion": "2.0",
-  "rules": ["9.1/step-2/in-each-eligible-span"],
-  "from": ["references-2.syntax.unicode-token-activity"],
-  "input": "題名: 文書\nautor·in: Alex\ngröße: 42\njapanese: ${題名}\nauthor: ${autor·in}\nsize: Größe: ${größe} cm\nmarkLiteral: ${́bad}\nmiddleLiteral: ${·bad}\nquoted: \"${größe}\"\nlegacy: ($größe)\n",
+  "rules": [
+    "9.1/step-2/in-each-eligible-span"
+  ],
+  "from": [
+    "references-2.syntax.unicode-token-activity"
+  ],
+  "input": "\u984c\u540d: \u6587\u66f8\nautor\u00b7in: Alex\ngr\u00f6\u00dfe: 42\njapanese: ${\u984c\u540d}\nauthor: ${autor\u00b7in}\nsize: Gr\u00f6\u00dfe: ${gr\u00f6\u00dfe} cm\nmarkLiteral: ${\u0301bad}\nmiddleLiteral: ${\u00b7bad}\nquoted: \"${gr\u00f6\u00dfe}\"\nlegacy: ($gr\u00f6\u00dfe)\n",
   "expect": {
-    "both": {
-      "result": {
-        "題名": "文書",
-        "autor·in": "Alex",
-        "größe": 42,
-        "japanese": "文書",
-        "author": "Alex",
-        "size": "Größe: 42 cm",
-        "markLiteral": "${́bad}",
-        "middleLiteral": "${·bad}",
-        "quoted": "${größe}",
-        "legacy": "($größe)"
+    "strict": {
+      "error": {
+        "code": "INVALID_REFERENCE_SYNTAX",
+        "line": 7,
+        "column": 14,
+        "token": "${"
       }
+    },
+    "nonStrict": {
+      "result": {
+        "\u984c\u540d": "\u6587\u66f8",
+        "autor\u00b7in": "Alex",
+        "gr\u00f6\u00dfe": 42,
+        "japanese": "\u6587\u66f8",
+        "author": "Alex",
+        "size": "Gr\u00f6\u00dfe: 42 cm",
+        "markLiteral": "${\u0301bad}",
+        "middleLiteral": "${\u00b7bad}",
+        "quoted": "${gr\u00f6\u00dfe}",
+        "legacy": "($gr\u00f6\u00dfe)"
+      },
+      "warnings": [
+        {
+          "code": "INVALID_REFERENCE_SYNTAX",
+          "line": 7,
+          "column": 14,
+          "token": "${"
+        },
+        {
+          "code": "INVALID_REFERENCE_SYNTAX",
+          "line": 8,
+          "column": 16,
+          "token": "${"
+        }
+      ]
     }
-  }
+  },
+  "rewritten": true
 }

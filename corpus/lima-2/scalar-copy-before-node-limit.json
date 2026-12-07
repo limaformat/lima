@@ -1,0 +1,9 @@
+{
+  "id": "scalar-copy-before-node-limit",
+  "rules": [
+    "9.4/step-4/check-final-depth-and"
+  ],
+  "examples": [
+    "12.1/example-27"
+  ]
+}

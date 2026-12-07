@@ -1,7 +1,7 @@
 {
   "id": "core-date-at-sign-guard",
   "specVersion": "2.0",
-  "rules": ["6/step-6/return-all-remaining-text"],
+  "rules": ["6/step-7/return-all-remaining-text"],
   "from": ["core.dates.at-sign-guard"],
   "api": "parseCore",
   "input": "a: 2024-03-01@example.com\n",

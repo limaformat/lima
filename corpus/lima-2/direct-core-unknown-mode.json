@@ -1,0 +1,17 @@
+{
+  "id": "direct-core-unknown-mode",
+  "specVersion": "2.0",
+  "rules": [
+    "2/step-1/check-the-call-contract"
+  ],
+  "input": "a: ${b}",
+  "options": {
+    "mode": "references"
+  },
+  "api": "parseCore",
+  "expect": {
+    "asCalled": {
+      "callError": true
+    }
+  }
+}

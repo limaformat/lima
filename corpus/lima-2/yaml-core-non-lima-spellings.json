@@ -1,0 +1,124 @@
+{
+  "id": "yaml-core-non-lima-spellings",
+  "specVersion": "2.0",
+  "rules": [
+    "6/step-6/for-a-remaining-spelling"
+  ],
+  "input": "v: [True, TRUE, False, FALSE, Null, NULL, .inf, -.Inf, +.INF, .NaN, .nan, .NAN, 0o17, 0x1F, +1, 007, 1., -0., +.5, 01.2e-3]",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNSUPPORTED_YAML",
+        "line": 1
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "v": [
+          "True",
+          "TRUE",
+          "False",
+          "FALSE",
+          "Null",
+          "NULL",
+          ".inf",
+          "-.Inf",
+          "+.INF",
+          ".NaN",
+          ".nan",
+          ".NAN",
+          "0o17",
+          "0x1F",
+          "+1",
+          "007",
+          "1.",
+          "-0.",
+          "+.5",
+          "01.2e-3"
+        ]
+      },
+      "warnings": [
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        }
+      ]
+    }
+  }
+}

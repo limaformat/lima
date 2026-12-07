@@ -1,0 +1,9 @@
+{
+  "id": "lowercase-zone",
+  "rules": [
+    "6/zone-shape"
+  ],
+  "examples": [
+    "12/example-49"
+  ]
+}

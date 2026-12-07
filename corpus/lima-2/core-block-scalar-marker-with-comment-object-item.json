@@ -1,12 +1,42 @@
 {
   "id": "core-block-scalar-marker-with-comment-object-item",
   "specVersion": "2.0",
-  "rules": ["4.1/step-1/at-a-block-mapping"],
+  "rules": [
+    "4.1/step-1/at-a-block-mapping"
+  ],
   "from": [
     "core.block-scalar.marker-with-comment-object-item.strict",
     "core.block-scalar.marker-with-comment-object-item"
   ],
   "api": "parseCore",
   "input": "l:\n  - a: | # c\n    b: | # c\n",
-  "expect": {"both": {"result": {"l": [{"a": "|", "b": "|"}]}}}
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNSUPPORTED_YAML",
+        "line": 2
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "l": [
+          {
+            "a": "|",
+            "b": "|"
+          }
+        ]
+      },
+      "warnings": [
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 2
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 3
+        }
+      ]
+    }
+  },
+  "rewritten": true
 }

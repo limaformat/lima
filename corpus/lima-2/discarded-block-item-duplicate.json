@@ -1,0 +1,23 @@
+{
+  "id": "discarded-block-item-duplicate",
+  "specVersion": "2.0",
+  "rules": [
+    "5.2/step-2/if-the-first-character"
+  ],
+  "input": "s:\n  - [{a: 1, a: 2}]",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_FLOW_SYNTAX",
+        "line": 2
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "s": [
+          null
+        ]
+      }
+    }
+  }
+}

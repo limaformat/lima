@@ -185,14 +185,32 @@ rejects('lima#/properties/inputFile', { ...withoutInput, inputFile: 'source.lima
 
 rejects('lima#/properties/options', { ...base, options: {} }, [
 	['type', '', false, 'expected object'],
-	['additionalProperties', 'extra', true, 'unknown field'],
-], 'options')
+	], 'options')
 
 rejects('lima#', { ...base, options: {} }, [
 	['not', 'jsOptions', '{}', forbidden, ''],
 	['not/required/options', 'jsOptions', '{}', forbidden, ''],
 	['not/required/jsOptions', 'jsOptions', '{}', forbidden, ''],
 ])
+
+rejects('lima#/properties/rawBytes', { ...base, rawBytes: 'ff' }, [
+	['type', '', 3, 'expected string'],
+	['pattern', '', 'fff', 'invalid spelling'],
+	['maxLength', '', 'ff'.repeat(65537), 'string too long'],
+], 'rawBytes')
+
+rejects('lima#/properties/repeatPartials', { ...base, repeatPartials: { p: 2 } }, [
+	['type', '', false, 'expected object'],
+	['additionalProperties/type', 'p', false, 'expected integer'],
+	['additionalProperties/minimum', 'p', -1, 'below minimum'],
+	['additionalProperties/maximum', 'p', 65537, 'above maximum'],
+], 'repeatPartials')
+
+rejects('lima#/properties/messageIncludes', { ...base, messageIncludes: ['65536'] }, [
+	['type', '', '65536', 'expected array'],
+	['minItems', '', [], 'too few items'],
+	['items/type', '0', 65536, 'expected string'],
+], 'messageIncludes')
 
 const expectation = 'lima#/$defs/expect'
 const result = { result: {} }
@@ -250,7 +268,8 @@ const diagnostic = [
 	{ code: 'INVALID_PARTIAL', partial: 'x' },
 	{ code: 'INVALID_PARTIAL', partial: 'x', path: 'x.y' },
 ]
-const warning = [duplicateKey, { code: 'INVALID_INDENTATION', line: 1 }]
+const warning = [duplicateKey, { code: 'INVALID_INDENTATION', line: 1 },
+	{ code: 'INVALID_REFERENCE_SYNTAX', line: 1, column: 1, token: '${' }]
 
 function assertOverlap(address: Address, valid: unknown, reportedPath: string) {
 	overlappingRules.add(address)

@@ -1,12 +1,35 @@
 {
   "id": "core-block-scalar-marker-with-comment-nested",
   "specVersion": "2.0",
-  "rules": ["4.1/step-1/at-a-block-mapping"],
+  "rules": [
+    "4.1/step-1/at-a-block-mapping"
+  ],
   "from": [
     "core.block-scalar.marker-with-comment-nested.strict",
     "core.block-scalar.marker-with-comment-nested"
   ],
   "api": "parseCore",
   "input": "m:\n  a: | # c\n",
-  "expect": {"both": {"result": {"m": {"a": "|"}}}}
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNSUPPORTED_YAML",
+        "line": 2
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "m": {
+          "a": "|"
+        }
+      },
+      "warnings": [
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 2
+        }
+      ]
+    }
+  },
+  "rewritten": true
 }

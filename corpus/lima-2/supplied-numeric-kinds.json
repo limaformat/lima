@@ -1,0 +1,35 @@
+{
+  "id": "supplied-numeric-kinds",
+  "specVersion": "2.0",
+  "rules": [
+    "9.3/step-3/after-the-shape-passes"
+  ],
+  "input": "i: $(i)\nf: $(f)\ns: $(i) $(f)",
+  "options": {
+    "partials": {
+      "i": {
+        "$type": "int",
+        "value": 42
+      },
+      "f": {
+        "$type": "float",
+        "value": 42
+      }
+    }
+  },
+  "expect": {
+    "both": {
+      "result": {
+        "i": {
+          "$type": "int",
+          "value": 42
+        },
+        "f": {
+          "$type": "float",
+          "value": 42
+        },
+        "s": "42 42"
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "id": "discarded-trial-at-earlier-definition",
+  "specVersion": "2.0",
+  "rules": [
+    "9.2/step-3/for-interpolation-check-the"
+  ],
+  "input": "a: ${b}\nb: 1\nk0: ${k1}\nk1: ${k2}\nk2: ${k3}\nk3: ${k4}\nk4: ${k5}\nk5: ${k6}\nk6: ${k7}\nk7: ${a}",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNRESOLVED_REFERENCE",
+        "line": 3,
+        "column": 5,
+        "token": "${k1}"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "a": 1,
+        "b": 1,
+        "k0": "${k1}",
+        "k1": 1,
+        "k2": 1,
+        "k3": 1,
+        "k4": 1,
+        "k5": 1,
+        "k6": 1,
+        "k7": 1
+      }
+    }
+  }
+}

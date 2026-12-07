@@ -1,0 +1,21 @@
+{
+  "id": "partial-array-properties",
+  "specVersion": "2.0",
+  "rules": [
+    "8.1/step-4/for-a-container-reject"
+  ],
+  "input": "x: $(p)",
+  "jsOptions": "partial-array-properties",
+  "expect": {
+    "both": {
+      "result": {
+        "x": [
+          {
+            "$type": "float",
+            "value": 1
+          }
+        ]
+      }
+    }
+  }
+}

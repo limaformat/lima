@@ -1,0 +1,24 @@
+{
+  "id": "negative-subnormal-underflow",
+  "specVersion": "2.0",
+  "rules": [
+    "6/step-3/for-number-without-fraction"
+  ],
+  "input": "x: -2e-324",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_NUMBER",
+        "line": 1
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "x": "-2e-324"
+      }
+    }
+  },
+  "messageIncludes": [
+    "-2e-324"
+  ]
+}

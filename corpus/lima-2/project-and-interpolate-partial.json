@@ -1,0 +1,9 @@
+{
+  "id": "project-and-interpolate-partial",
+  "rules": [
+    "7/quantity-9/chain-of-references"
+  ],
+  "examples": [
+    "9.2/example-11"
+  ]
+}

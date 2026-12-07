@@ -1,7 +1,7 @@
 {
   "id": "core-date-slash-forms",
   "specVersion": "2.0",
-  "rules": ["6/step-6/return-all-remaining-text"],
+  "rules": ["6/step-7/return-all-remaining-text"],
   "from": ["core.dates.slash.forms"],
   "rewritten": true,
   "api": "parseCore",

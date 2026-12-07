@@ -1,0 +1,51 @@
+{
+  "id": "blocked-pure-copy-is-one-node",
+  "specVersion": "2.0",
+  "rules": [
+    "9.4/step-3/examine-the-logical-result"
+  ],
+  "input": "m: {}\nbad:\n  deep: $(p)\n  err: text ${m}\nwrap:\n  inner: ${bad}",
+  "options": {
+    "partials": {
+      "p": {
+        "k": {
+          "k": {
+            "k": {
+              "k": {
+                "k": {
+                  "k": {
+                    "k": {
+                      "k": {
+                        "k": {
+                          "k": {
+                            "k": {
+                              "k": {
+                                "k": {
+                                  "k": {}
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "expect": {
+    "both": {
+      "error": {
+        "code": "INVALID_INTERPOLATION",
+        "line": 4,
+        "column": 13,
+        "token": "${m}"
+      }
+    }
+  }
+}

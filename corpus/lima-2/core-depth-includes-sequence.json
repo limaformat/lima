@@ -1,0 +1,21 @@
+{
+  "id": "core-depth-includes-sequence",
+  "specVersion": "2.0",
+  "rules": [
+    "7/quantity-5/container-depth"
+  ],
+  "input": "k:\n  k:\n    k:\n      k:\n        k:\n          k:\n            k:\n              k:\n                k:\n                  k:\n                    k:\n                      k:\n                        k:\n                          k:\n                            k:\n                              k:\n                                k: [x]",
+  "api": "parseCore",
+  "expect": {
+    "both": {
+      "error": {
+        "code": "RESOURCE_LIMIT",
+        "line": 1
+      }
+    }
+  },
+  "messageIncludes": [
+    "depth",
+    "16"
+  ]
+}

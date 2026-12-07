@@ -1,0 +1,15 @@
+{
+  "id": "tab-before-key-separator",
+  "specVersion": "2.0",
+  "rules": [
+    "3/step-1/at-the-key-s"
+  ],
+  "input": "key\t: v",
+  "expect": {
+    "both": {
+      "result": {
+        "key": "v"
+      }
+    }
+  }
+}

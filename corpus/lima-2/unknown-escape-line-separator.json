@@ -1,0 +1,21 @@
+{
+  "id": "unknown-escape-line-separator",
+  "specVersion": "2.0",
+  "rules": [
+    "3.1/step-2/decode-only-a-complete"
+  ],
+  "input": "a: \"\\L\"",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_ESCAPE",
+        "line": 1
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "a": "\\L"
+      }
+    }
+  }
+}

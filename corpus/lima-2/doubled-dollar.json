@@ -1,0 +1,9 @@
+{
+  "id": "doubled-dollar",
+  "rules": [
+    "9.1/step-2/in-each-eligible-span"
+  ],
+  "examples": [
+    "12/example-45"
+  ]
+}

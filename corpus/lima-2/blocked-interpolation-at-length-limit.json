@@ -1,8 +1,27 @@
 {
   "id": "blocked-interpolation-at-length-limit",
   "specVersion": "2.0",
-  "rules": ["9.2/step-5/an-invalid-interpolation-or", "9.4/step-2/record-an-invalid-interpolation"],
+  "rules": [
+    "9.2/step-5/an-invalid-interpolation-or",
+    "9.4/step-2/record-an-invalid-interpolation"
+  ],
   "input": "m: {}\nx: $(p)${bad}\nbad: before ${m}",
-  "jsOptions": "{partials: {p: \"x\".repeat(16384)}}",
-  "expect": {"both": {"error": {"code": "INVALID_INTERPOLATION", "line": 3, "column": 13, "token": "${m}"}}}
+  "expect": {
+    "both": {
+      "error": {
+        "code": "INVALID_INTERPOLATION",
+        "line": 3,
+        "column": 13,
+        "token": "${m}"
+      }
+    }
+  },
+  "options": {
+    "partials": {
+      "p": "x"
+    }
+  },
+  "repeatPartials": {
+    "p": 16384
+  }
 }

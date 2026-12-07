@@ -1,0 +1,16 @@
+{
+  "id": "core-dollar-syntax",
+  "specVersion": "2.0",
+  "rules": [
+    "9.1/step-2/in-each-eligible-span"
+  ],
+  "input": "s: $${home} $(bad",
+  "api": "parseCore",
+  "expect": {
+    "both": {
+      "result": {
+        "s": "$${home} $(bad"
+      }
+    }
+  }
+}

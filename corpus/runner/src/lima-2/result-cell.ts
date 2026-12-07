@@ -24,7 +24,10 @@ export function readResult(cell: string): Record<string, unknown> {
 		if (value === null || typeof value !== 'object') return value
 		if (Object.hasOwn(value, '$instant') && Object.keys(value).length === 1)
 			return { $type: 'instant', value: Reflect.get(value, '$instant') }
-		const mapping = members(value)
+		const escaped = Object.hasOwn(value, '$mapping') && Object.keys(value).length === 1
+		const object = escaped ? Reflect.get(value, '$mapping') : value
+		if (!object || typeof object !== 'object' || Array.isArray(object)) throw new Error('expected mapping members')
+		const mapping = members(object)
 		return Object.hasOwn(mapping, '$type') ? { $type: 'mapping', value: mapping } : mapping
 	}
 	function members(mapping: object): Record<string, unknown> {

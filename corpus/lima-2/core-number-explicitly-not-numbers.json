@@ -1,12 +1,22 @@
 {
   "id": "core-number-explicitly-not-numbers",
   "specVersion": "2.0",
-  "rules": ["6/step-3/for-number-without-fraction"],
-  "from": ["core.numbers.explicitly-not-numbers"],
+  "rules": [
+    "6/step-3/for-number-without-fraction"
+  ],
+  "from": [
+    "core.numbers.explicitly-not-numbers"
+  ],
   "api": "parseCore",
   "input": "a: +42\nb: 1.\nc: 01\nd: 007\ne: 0xFF\nf: 0XFF\ng: 0o77\nh: 0O77\ni: 0b1010\nj: 0B1010\nk: Infinity\nl: NaN\n",
   "expect": {
-    "both": {
+    "strict": {
+      "error": {
+        "code": "UNSUPPORTED_YAML",
+        "line": 1
+      }
+    },
+    "nonStrict": {
       "result": {
         "a": "+42",
         "b": "1.",
@@ -20,7 +30,34 @@
         "j": "0B1010",
         "k": "Infinity",
         "l": "NaN"
-      }
+      },
+      "warnings": [
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 2
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 3
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 4
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 5
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 7
+        }
+      ]
     }
-  }
+  },
+  "rewritten": true
 }

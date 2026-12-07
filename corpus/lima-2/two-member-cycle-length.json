@@ -1,0 +1,34 @@
+{
+  "id": "two-member-cycle-length",
+  "specVersion": "2.0",
+  "rules": [
+    "9.4/step-2/record-an-invalid-interpolation"
+  ],
+  "input": "x: $(p)${y}\ny: ${x}",
+  "options": {
+    "partials": {
+      "p": "x"
+    }
+  },
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNRESOLVED_REFERENCE",
+        "line": 1,
+        "column": 8,
+        "token": "${y}"
+      }
+    },
+    "nonStrict": {
+      "error": {
+        "code": "RESOURCE_LIMIT",
+        "line": 1,
+        "column": 4,
+        "token": "$(p)"
+      }
+    }
+  },
+  "repeatPartials": {
+    "p": 16384
+  }
+}

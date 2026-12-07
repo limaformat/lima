@@ -1,0 +1,9 @@
+{
+  "id": "comment-colon-in-indented-text",
+  "rules": [
+    "3/step-1/at-the-key-s"
+  ],
+  "examples": [
+    "12.1/example-28"
+  ]
+}

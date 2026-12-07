@@ -1,7 +1,31 @@
 {
   "id": "open-token-at-end",
   "specVersion": "2.0",
-  "rules": ["9.1/step-2/in-each-eligible-span"],
+  "rules": [
+    "9.1/step-2/in-each-eligible-span"
+  ],
   "input": "a: ${b",
-  "expect": {"both": {"result": {"a": "${b"}}}
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_REFERENCE_SYNTAX",
+        "line": 1,
+        "column": 4,
+        "token": "${"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "a": "${b"
+      },
+      "warnings": [
+        {
+          "code": "INVALID_REFERENCE_SYNTAX",
+          "line": 1,
+          "column": 4,
+          "token": "${"
+        }
+      ]
+    }
+  }
 }

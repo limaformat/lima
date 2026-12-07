@@ -1,7 +1,9 @@
 {
   "id": "core-block-scalar-marker-with-comment-nested-body",
   "specVersion": "2.0",
-  "rules": ["5.1/step-4/in-any-other-block"],
+  "rules": [
+    "5.1/step-4/in-any-other-block"
+  ],
   "from": [
     "core.block-scalar.marker-with-comment-nested-body.strict",
     "core.block-scalar.marker-with-comment-nested-body",
@@ -11,7 +13,25 @@
   "api": "parseCore",
   "input": "m:\n  a: | # c\n    text\n",
   "expect": {
-    "strict": {"error": {"code": "INVALID_INDENTATION", "line": 3}},
-    "nonStrict": {"result": {"m": {"a": "|"}}}
-  }
+    "strict": {
+      "error": {
+        "code": "UNSUPPORTED_YAML",
+        "line": 2
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "m": {
+          "a": "|"
+        }
+      },
+      "warnings": [
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 2
+        }
+      ]
+    }
+  },
+  "rewritten": true
 }

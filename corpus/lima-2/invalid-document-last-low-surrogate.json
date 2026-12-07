@@ -1,7 +1,18 @@
 {
   "id": "invalid-document-last-low-surrogate",
   "specVersion": "2.0",
-  "rules": ["2/step-3/validate-the-original-text", "10/core-1/ill-formed-input-text"],
+  "rules": [
+    "2/step-3/validate-the-original-text",
+    "10/core-1/ill-formed-input-text"
+  ],
   "input": "ok: yes\r\nbad: \udfff",
-  "expect": {"both": {"error": {"code": "INVALID_DOCUMENT", "line": 2}}}
+  "expect": {
+    "both": {
+      "error": {
+        "code": "INVALID_DOCUMENT",
+        "line": 2
+      }
+    }
+  },
+  "rawBytes": "6f6b3a207965730d0a6261643a20edbfbf"
 }

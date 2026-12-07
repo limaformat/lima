@@ -1,0 +1,30 @@
+{
+  "id": "yaml-core-plain-strings",
+  "specVersion": "2.0",
+  "rules": [
+    "6/step-6/for-a-remaining-spelling"
+  ],
+  "input": "v: [yes, no, on, off, 1_000, nUlL, .Nan, +.nan, 0O17, 0xg, 0o8, -0xFF, 1e+, .]",
+  "expect": {
+    "both": {
+      "result": {
+        "v": [
+          "yes",
+          "no",
+          "on",
+          "off",
+          "1_000",
+          "nUlL",
+          ".Nan",
+          "+.nan",
+          "0O17",
+          "0xg",
+          "0o8",
+          "-0xFF",
+          "1e+",
+          "."
+        ]
+      }
+    }
+  }
+}

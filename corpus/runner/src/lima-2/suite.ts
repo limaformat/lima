@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs'
+import { isUtf8 } from 'node:buffer'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { runGenerator } from '../generators/index.ts'
@@ -19,6 +20,9 @@ export interface Case extends Metadata, Omit<Example, 'input'> {
 	specVersion: '2.0'
 	examples?: string[]
 	input: string | null
+	messageIncludes?: string[]
+	rawBytes?: string
+	repeatPartials?: Record<string, number>
 }
 
 type CaseFile = Omit<Case, 'input' | 'examples'> & {
@@ -63,6 +67,27 @@ function materializeFixture(directory: string, c: CaseFile): Case {
 			if (options?.partials !== undefined || c.jsOptions !== undefined) throw new Error('conflicting partials sources')
 			options = { ...options, partials: generated.partials as Record<string, CorpusValue> }
 		}
+	}
+	if (c.repeatPartials) {
+		const seeds = options?.partials
+		if (!seeds || typeof seeds !== 'object' || Array.isArray(seeds)) throw new Error('repeatPartials needs options.partials')
+		const partials: Record<string, CorpusValue> = { ...seeds }
+		let total = 0
+		for (const [name, count] of Object.entries(c.repeatPartials)) {
+			total += count
+			if (total > 131072) throw new Error('repeatPartials exceeds the fixture size bound')
+			const seed = partials[name]
+			if (typeof seed === 'string' && [...seed].length === 1) partials[name] = seed.repeat(count)
+			else if (Array.isArray(seed) && seed.length === 1 && typeof seed[0] === 'number') partials[name] = Array(count).fill(seed[0])
+			else throw new Error('repeatPartials needs a single character or a singleton numeric array')
+		}
+		options = { ...options, partials }
+	}
+	if (c.rawBytes !== undefined) {
+		const lines = Buffer.from(c.rawBytes, 'hex').toString('latin1').split(/\r\n|\r|\n/)
+		const invalid = lines.findIndex(line => !isUtf8(Buffer.from(line, 'latin1')))
+		if (invalid < 0 || typeof input !== 'string' || input.split(/\r\n|\r|\n/).findIndex(line => !line.isWellFormed()) !== invalid)
+			throw new Error('rawBytes and input must contain ill-formed text on the same first failing line')
 	}
 	if (input === undefined) throw new Error('missing input')
 	if (typeof input === 'string') {

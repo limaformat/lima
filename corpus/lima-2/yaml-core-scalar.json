@@ -1,0 +1,12 @@
+{
+  "id": "yaml-core-scalar",
+  "rules": [
+    "6/step-6/for-a-remaining-spelling",
+    "6/yaml-core-scalar",
+    "6/octal",
+    "10/core-33/yaml-core-scalar-spelling"
+  ],
+  "examples": [
+    "12/example-47"
+  ]
+}

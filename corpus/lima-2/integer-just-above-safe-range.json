@@ -1,0 +1,10 @@
+{
+  "id": "integer-just-above-safe-range",
+  "rules": [
+    "6/step-3/for-number-without-fraction",
+    "10/core-32/integer-outside-the-safe"
+  ],
+  "examples": [
+    "12/example-48"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "short-fields-day-only",
+  "specVersion": "2.0",
+  "rules": [
+    "6/step-7/return-all-remaining-text"
+  ],
+  "input": "d: 2024-3-1",
+  "expect": {
+    "both": {
+      "result": {
+        "d": "2024-3-1"
+      }
+    }
+  }
+}

@@ -1,8 +1,26 @@
 {
   "id": "interpolation-replacement-code-points",
   "specVersion": "2.0",
-  "rules": ["9.4/step-2/record-an-invalid-interpolation"],
+  "rules": [
+    "9.4/step-2/record-an-invalid-interpolation"
+  ],
   "input": "v: a$(p)\nx: see ${m}\nm: {}",
-  "jsOptions": "{partials: {p: \"🌱\".repeat(8192)}}",
-  "expect": {"both": {"error": {"code": "INVALID_INTERPOLATION", "line": 2, "column": 8, "token": "${m}"}}}
+  "expect": {
+    "both": {
+      "error": {
+        "code": "INVALID_INTERPOLATION",
+        "line": 2,
+        "column": 8,
+        "token": "${m}"
+      }
+    }
+  },
+  "options": {
+    "partials": {
+      "p": "\ud83c\udf31"
+    }
+  },
+  "repeatPartials": {
+    "p": 8192
+  }
 }

@@ -1,0 +1,36 @@
+{
+  "id": "partial-lookup-spends-last-edge",
+  "specVersion": "2.0",
+  "rules": [
+    "9.2/step-1/select-the-first-component"
+  ],
+  "input": "k0: ${k1}\nk1: ${k2}\nk2: ${k3}\nk3: ${k4}\nk4: ${k5}\nk5: ${k6}\nk6: ${k7}\nk7: ${k8}\nk8: $(p)",
+  "options": {
+    "partials": {
+      "p": "ok"
+    }
+  },
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNRESOLVED_REFERENCE",
+        "line": 1,
+        "column": 5,
+        "token": "${k1}"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "k0": "${k1}",
+        "k1": "ok",
+        "k2": "ok",
+        "k3": "ok",
+        "k4": "ok",
+        "k5": "ok",
+        "k6": "ok",
+        "k7": "ok",
+        "k8": "ok"
+      }
+    }
+  }
+}
