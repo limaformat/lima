@@ -34,12 +34,13 @@ function epochSeconds(m: RegExpExecArray): number | undefined {
 }
 
 // An unconverted spelling remains a source string under §4.1.
-export function convert(text: string, first: string, ctx: Context, line: number): Scalar | undefined {
+export function convert(text: string, ctx: Context, line: number): Scalar | undefined {
+	const first = text[0]
 	if ('&*!'.includes(first) || yamlHeader.test(text)) {
 		recover(ctx, 'UNSUPPORTED_YAML', line, `unsupported YAML spelling "${text}". Quote literal text or use a keyed | for multiline text`)
 	} else if (text === 'null' || text === '~') return nil
 	else if (text === 'true' || text === 'false') return { kind: 'bool', value: text === 'true' }
-	else {
+	else if (first === '-' || first === '.' || first >= '0' && first <= '9') {
 		const decimal = number.exec(text)
 		if (decimal) {
 			const value = Number(text) // IEEE 754, round to nearest, ties to even.

@@ -33,8 +33,6 @@ export interface LimaOutline {
 	readonly diagnostics: readonly LimaDiagnostic[]
 }
 
-// The reader emits physical code-point offsets. Convert to the editor's
-// UTF-16 protocol only here, indexing each emitted line once.
 export function outline(input: string): LimaOutline {
 	const diagnostics: LimaDiagnostic[] = []
 	const keys: LimaOutlineKey[] = []
@@ -60,15 +58,7 @@ export function outline(input: string): LimaOutline {
 	const origin = input.startsWith('\uFEFF') ? 1 : 0
 	const lines: { start: number; width: number }[] = []
 	let physicalOffset = 0
-	let last: Line | undefined
-	let columns: number[] = []
-	function point(line: Line, index: number): LimaPoint {
-		if (line !== last) {
-			last = line
-			columns = [0]
-			for (const c of line.chars) columns.push(columns[columns.length - 1] + c.length)
-		}
-		const units = columns[index]
+	function point(line: Line, units: number): LimaPoint {
 		const start = lines[line.number - 1].start
 		return { line: line.number, column: units + 1 - (line.number === 1 ? origin : 0), offset: start + units - origin }
 	}

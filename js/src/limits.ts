@@ -20,3 +20,8 @@ export function length(text: string): number {
 	for (const _ of text) n++
 	return n
 }
+
+// An encoded string occupies at least one unit per code point.
+export function tooLong(text: string, maximum: number): boolean {
+	return text.length > maximum && length(text) > maximum
+}

@@ -1,5 +1,5 @@
 import { LimaError, type LimaDiagnosticCode } from './errors.ts'
-import { DEPTH, RESULT_NODES, STRING_LENGTH } from './limits.ts'
+import { DEPTH, length, RESULT_NODES, STRING_LENGTH } from './limits.ts'
 import type { Token } from './tokens.ts'
 import type { Value } from './value.ts'
 
@@ -16,14 +16,14 @@ export type Failure = { kind: keyof typeof conditions; site?: Token }
 
 export function first(a?: Token, b?: Token): Token | undefined {
 	if (!a || !b) return a ?? b
-	return a.line < b.line || a.line === b.line && a.column <= b.column ? a : b
+	return a.line.number < b.line.number || a.line.number === b.line.number && a.physical <= b.physical ? a : b
 }
 
 export function earlier(a?: Failure, b?: Failure): Failure | undefined {
 	if (!a || !b) return a ?? b
-	const line = (a.site?.line ?? 1) - (b.site?.line ?? 1)
-	const column = (a.site?.column ?? 0) - (b.site?.column ?? 0)
-	return (line || column || conditions[a.kind].priority - conditions[b.kind].priority) <= 0 ? a : b
+	const line = (a.site?.line.number ?? 1) - (b.site?.line.number ?? 1)
+	const offset = (a.site?.physical ?? -1) - (b.site?.physical ?? -1)
+	return (line || offset || conditions[a.kind].priority - conditions[b.kind].priority) <= 0 ? a : b
 }
 
 export interface Insertion {
@@ -80,8 +80,9 @@ export function checkResult(root: Value, insertions: Map<Value, Insertion>, fail
 	if (failure) {
 		const { code, message } = conditions[failure.kind]
 		const site = failure.site
-		const line = site?.line ?? 1
-		throw new LimaError({ code, line, ...(site && { column: site.column, token: site.token }),
+		const line = site?.line.number ?? 1
+		const location = site && { column: 1 + length(site.line.text.slice(0, site.physical)), token: site.token }
+		throw new LimaError({ code, line, ...location,
 			message: `Lima: ${message}${site ? ' ' + site.token : ''} at line ${line}` })
 	}
 }

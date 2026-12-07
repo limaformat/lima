@@ -1,7 +1,7 @@
 // §8.1. Host reflection ends at this boundary. Only descriptors supply values.
 import { LimaError } from './errors.ts'
 import { isValidUnquotedKey } from './key-grammar.ts'
-import { DEPTH, KEY_LENGTH, length, PARTIAL_COUNT, PARTIAL_NODES, STRING_LENGTH } from './limits.ts'
+import { DEPTH, KEY_LENGTH, tooLong, PARTIAL_COUNT, PARTIAL_NODES, STRING_LENGTH } from './limits.ts'
 import { mapping, nil, sequence, type Mapping, type Value } from './value.ts'
 
 export function plainObject(value: unknown): value is Record<string, unknown> {
@@ -27,7 +27,7 @@ function invalid(message: string, partial?: string, path?: string): never {
 }
 
 function validText(text: string, max: number): boolean {
-	return text.isWellFormed() && length(text) <= max
+	return text.isWellFormed() && !tooLong(text, max)
 }
 
 function names(object: object, partial?: string, path?: string): string[] {

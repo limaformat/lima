@@ -1,8 +1,9 @@
 import { readDocument } from './block.ts'
 import type { Context, Diagnostic } from './errors.ts'
 import { evaluate } from './evaluate.ts'
+import { RESULT_NODES } from './limits.ts'
 import { copyPartials, plainObject } from './partials.ts'
-import { native } from './value.ts'
+import { mapping, native } from './value.ts'
 
 export type CoreOptions = { strict?: boolean; onWarning?: (diagnostic: Diagnostic) => void }
 export type ParseMode = 'references' | 'core'
@@ -31,7 +32,7 @@ function shared(input: string, options?: CoreOptions | null): Context {
 }
 
 function core<T extends Meta>(input: string, ctx: Context): T {
-	return native(readDocument(input, { ...ctx, references: false })) as T
+	return native(readDocument(input, { ...ctx, references: false }).root) as T
 }
 
 export function parseCore<T extends Meta = Meta>(input: string, options?: CoreOptions | null): T {
@@ -48,9 +49,10 @@ export function parse<T extends Meta = Meta>(input: string, options?: ParseOptio
 	}
 	if (mode !== undefined && mode !== 'references') throw new TypeError('Lima: unknown parse mode')
 	if (partials !== undefined && !plainObject(partials)) throw new TypeError('Lima: partials must be a plain mapping')
-	const supplied = copyPartials(partials ?? {})
-	const document = readDocument(input, { ...ctx, references: true })
-	return native(evaluate(document, supplied, ctx.strict)) as T
+	const supplied = partials === undefined ? mapping() : copyPartials(partials)
+	const { root, nodes, hasTokens } = readDocument(input, { ...ctx, references: true })
+	if (!hasTokens && nodes <= RESULT_NODES) return native(root) as T
+	return native(evaluate(root, supplied, ctx.strict)) as T
 }
 
 /** @deprecated Use parse. */

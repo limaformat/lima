@@ -1,10 +1,12 @@
+import { next } from './chars.ts'
+import type { Line } from './document.ts'
 import { isKeyInitialCodePoint, isKeyCharacterCodePoint } from './key-grammar.ts'
 
-// §9.1. Offsets in the produced string and columns in the physical line both
-// count code points. A failed trial cannot pass another '$' in a component.
+// §9.1. Keep slice boundaries in the produced string and the physical line.
+// Only the selected diagnostic needs its physical offset converted to a column.
 export interface Token {
-	line: number
-	column: number
+	line: Line
+	physical: number
 	token: string
 	start: number
 	end: number
@@ -12,22 +14,22 @@ export interface Token {
 	path: string[]
 }
 
-export function scanTokens(chars: string[], line: number, column: number, offset = 0): Token[] {
+export function scanTokens(text: string, line: Line, physical: number, offset = 0): Token[] {
 	const tokens: Token[] = []
-	for (let i = 0; i < chars.length; i++) {
-		if (chars[i] !== '$') continue
-		const partial = chars[i + 1] === '('
-		if (!partial && chars[i + 1] !== '{') continue
+	for (let i = text.indexOf('$'); i >= 0; i = text.indexOf('$', i + 1)) {
+		const partial = text[i + 1] === '('
+		if (!partial && text[i + 1] !== '{') continue
 		let j = i + 2
 		const path: string[] = []
-		while (j < chars.length && isKeyInitialCodePoint(chars[j].codePointAt(0)!)) {
-			const start = j++
-			while (j < chars.length && (isKeyCharacterCodePoint(chars[j].codePointAt(0)!)
-				|| partial && path.length === 0 && chars[j] === '/')) j++
-			path.push(chars.slice(start, j).join(''))
-			if (chars[j] !== '.') {
-				if (chars[j] === (partial ? ')' : '}')) {
-					tokens.push({ line, column: column + i, token: chars.slice(i, j + 1).join(''),
+		while (j < text.length && isKeyInitialCodePoint(text.codePointAt(j)!)) {
+			const start = j
+			j = next(text, j)
+			while (j < text.length && (isKeyCharacterCodePoint(text.codePointAt(j)!)
+				|| partial && path.length === 0 && text[j] === '/')) j = next(text, j)
+			path.push(text.slice(start, j))
+			if (text[j] !== '.') {
+				if (text[j] === (partial ? ')' : '}')) {
+					tokens.push({ line, physical: physical + i, token: text.slice(i, j + 1),
 						start: offset + i, end: offset + j + 1, partial, path })
 					i = j
 				}

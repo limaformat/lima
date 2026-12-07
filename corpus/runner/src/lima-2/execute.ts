@@ -78,13 +78,6 @@ function runCall(c: Case, binding: Binding, strict: boolean | undefined, expecte
 	if (!isDeepStrictEqual(result, bindingMapping(expected.result as Record<string, CorpusValue>), { skipPrototype: true })) return 'returned a different value'
 }
 
-// §5.1 step 3 ends the object item at its dash indentation. This migrated
-// fixture keeps it open. Require both the exact disagreement and the reading
-// prescribed by the procedure, so fixing the fixture retires this entry.
-export const disputedNonStrict = new Map<string, Outcome>([
-	['core-block-sequence-object-item-past-skipped-dash-column-line', { result: { l: [{ a: 1 }] } }],
-])
-
 export function runModes(c: Case, binding: Binding): string[] {
 	const modes: [boolean | undefined, Outcome][] = []
 	if ('both' in c.expect) modes.push([true, c.expect.both], [false, c.expect.both], [undefined, c.expect.both])
@@ -95,12 +88,7 @@ export function runModes(c: Case, binding: Binding): string[] {
 
 	const failures: string[] = []
 	for (const [strict, expected] of modes) {
-		let reason = runCall(c, binding, strict, expected)
-		const disputed = strict === false && disputedNonStrict.get(c.id)
-		if (disputed) {
-			if (!reason) reason = 'revisit disputed expectation: the fixture now passes'
-			else if (reason === 'returned a different value') reason = runCall(c, binding, strict, disputed)
-		}
+		const reason = runCall(c, binding, strict, expected)
 		if (reason) failures.push(`${c.id} (${strict === undefined ? 'as called' : strict ? 'strict' : 'non-strict'}): ${reason}`)
 	}
 	return failures

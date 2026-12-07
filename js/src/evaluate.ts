@@ -92,7 +92,7 @@ export function evaluate(document: Mapping, partials: Mapping, strict: boolean):
 	}
 
 	function substitute(source: Extract<Value, { kind: 'string' }>, budget: number): Completion {
-		const chars = Array.from(source.value)
+		const text = source.value
 		const isPure = pure(source)
 		const parts: string[] = []
 		let end = 0, size = 0
@@ -100,9 +100,9 @@ export function evaluate(document: Mapping, partials: Mapping, strict: boolean):
 		let hard: Failure | undefined
 		let unresolved: Failure | undefined
 		for (const token of source.tokens!) {
-			const literal = chars.slice(end, token.start)
-			parts.push(literal.join(''))
-			size += literal.length
+			const literal = text.slice(end, token.start)
+			parts.push(literal)
+			size += length(literal)
 			end = token.end
 			const target = select(token, budget)
 			if (!isPure && target && invalidShape(target)) {
@@ -116,7 +116,7 @@ export function evaluate(document: Mapping, partials: Mapping, strict: boolean):
 				unresolved = earlier(unresolved, { kind: 'unresolved', site: token })
 				if (!strict) {
 					parts.push(token.token)
-					size += token.end - token.start
+					size += length(token.token)
 				}
 			} else if (isPure) {
 				const copy = { ...result.value }
@@ -125,16 +125,17 @@ export function evaluate(document: Mapping, partials: Mapping, strict: boolean):
 				insertions.set(copy, { source: prior?.source ?? result.value, site: token, participant })
 				return { value: copy }
 			} else {
-				const text = asText(result.value)
+				const replacement = asText(result.value)
 				success = first(success, token)
-				size += text.size
-				if (size <= STRING_LENGTH) parts.push(text.text)
+				size += replacement.size
+				if (size <= STRING_LENGTH) parts.push(replacement.text)
 			}
 		}
-		size += chars.length - end
+		const tail = text.slice(end)
+		size += length(tail)
 		if (size > STRING_LENGTH) hard = earlier(hard, { kind: 'length', site: success })
 		if (hard) return { value: nil, hard, unresolved }
-		parts.push(chars.slice(end).join(''))
+		parts.push(tail)
 		return { value: { kind: 'string', value: parts.join('') }, unresolved }
 	}
 

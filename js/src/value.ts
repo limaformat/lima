@@ -27,11 +27,3 @@ export function native(value: Value): unknown {
 		default: return value.value
 	}
 }
-
-export function depth(value: Value): number {
-	if (value.kind !== 'array' && value.kind !== 'mapping') return 0
-	let greatest = 0
-	for (const child of value.kind === 'array' ? value.items : value.entries.values())
-		greatest = Math.max(greatest, depth(child))
-	return 1 + greatest
-}

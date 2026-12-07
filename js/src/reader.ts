@@ -1,7 +1,7 @@
 import type { Context } from './errors.ts'
 import type { Line } from './document.ts'
 import type { Key } from './keys.ts'
-import { limit, STRING_LENGTH } from './limits.ts'
+import { tooLong, limit, STRING_LENGTH } from './limits.ts'
 import { scanTokens } from './tokens.ts'
 import type { Scalar } from './value.ts'
 
@@ -21,9 +21,9 @@ export interface Reader extends Context {
 
 // Every plain spelling, including a recovery, retains precisely this slice.
 export function plain(ctx: Reader, line: Line, start: number, end: number,
-	value = line.chars.slice(start, end).join('')): Scalar {
-	if (end - start > STRING_LENGTH) limit('string length', STRING_LENGTH, line.number)
+	value = line.text.slice(start, end)): Scalar {
+	if (tooLong(value, STRING_LENGTH)) limit('string length', STRING_LENGTH, line.number)
 	if (ctx.references && value.includes('$'))
-		return { kind: 'string', value, tokens: scanTokens(line.chars.slice(start, end), line.number, start + 1) }
+		return { kind: 'string', value, tokens: scanTokens(value, line, start) }
 	return { kind: 'string', value }
 }

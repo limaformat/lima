@@ -54,3 +54,15 @@ test('pure scalar chains agree with independent path walks', () => {
 		else assert.throws(() => parse(input), { code: 'UNRESOLVED_REFERENCE', line: firstMissing + 1, column: 4 }, input)
 	}
 })
+
+test('block interpolation keeps source slices and diagnostic columns across supplementary characters', () => {
+	const input = '𐐀: yes\ns: |\n  🌱\n  ^^🌳 ${𐐀} 🌲 ${absent}!'
+	assert.equal(parse(input, { strict: false }).s, '🌱 🌳 yes 🌲 ${absent}!')
+	assert.throws(() => parse(input), { code: 'UNRESOLVED_REFERENCE', line: 4, column: 14, token: '${absent}' })
+})
+
+test('an unknown escape consumes one whole character before a protected flow comma', () => {
+	const input = 's: ["a\\🌱,b", 𐐀#x] # end'
+	assert.deepEqual(parse(input, { strict: false }).s, ['a\\🌱,b', '𐐀#x'])
+	assert.throws(() => parse(input), { code: 'INVALID_ESCAPE', message: /invalid escape \\🌱/ })
+})
