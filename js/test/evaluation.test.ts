@@ -30,7 +30,7 @@ test('pure scalar chains agree with independent path walks', () => {
 		for (let i = 0; i < keys.length; i++) {
 			let name = keys[i]
 			const seen = new Set<string>()
-			while (keys.includes(name) && seen.size <= 3 && !seen.has(name)) {
+			while (keys.includes(name) && seen.size <= 8 && !seen.has(name)) {
 				seen.add(name)
 				name = targets[keys.indexOf(name)]
 			}
@@ -74,7 +74,7 @@ test('UTC formatting inverts Gregorian dates across leap years and the epoch', (
 	for (const year of ['0001', '0099', '1600', '1900', '1969', '1970', '2000', '9999']) {
 		for (const monthDay of ['01-01', '02-28', '03-01', '12-31']) {
 			const utc = year + '-' + monthDay + 'T23:59:59Z'
-			assert.equal(parse('d: ' + utc + '\ns: at ${d}').s, 'at ' + utc)
+			assert.equal(parse('s: at $(d)', { partials: { d: new Date(utc) } }).s, 'at ' + utc)
 		}
 	}
 })
@@ -113,9 +113,10 @@ test('strict candidates and blocked cycles agree with independent walks from eac
 })
 
 test("a blocked spelling contributes no text even beyond the caller's edge budget", () => {
-	const input = 'x: $(p)${a}\na: ${b}\nb: ${c}\nc: ${d}\nd: see ${m}\nm: {}'
+	const chain = Array.from({ length: 8 }, (_, i) => 'a' + i + ': ${a' + (i + 1) + '}')
+	const input = ['x: $(p)${a0}', ...chain, 'a8: see ${m}', 'm: {}'].join('\n')
 	for (const strict of [true, false]) assert.throws(() => parse(input, { strict, partials: { p: 'x'.repeat(16384) } }),
-		{ code: 'INVALID_INTERPOLATION', token: '${m}', line: 5, column: 8 })
+		{ code: 'INVALID_INTERPOLATION', token: '${m}', line: 10, column: 9 })
 })
 
 test('a hard failure in a cycle blocks a spelling that would otherwise overflow', () => {

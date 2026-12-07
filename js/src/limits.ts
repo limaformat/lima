@@ -9,7 +9,7 @@ export const DEPTH = 16
 export const PARTIAL_COUNT = 128
 export const PARTIAL_NODES = 4096
 export const RESULT_NODES = 65536
-export const EDGES = 3
+export const EDGES = 8
 
 export function limit(quantity: string, maximum: number, line: number, source?: string): never {
 	const detail = `${quantity} exceeds ${maximum}${source === undefined ? '' : `: ${quotePreview(source)}`}`

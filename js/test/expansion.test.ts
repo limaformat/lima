@@ -1,3 +1,4 @@
+import { DOCUMENT_BYTES, RESULT_NODES } from '../src/limits.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parse } from '../src/api.ts'
@@ -78,4 +79,8 @@ test('cycles stop the repeated demand before spending the remaining edge budget'
 	// One demand completes the alias in place. The other needs its outer kind
 	// to select a field. Each encounters itself before a second lookup.
 	assert.ok(lookups <= 2, `looked up the self alias ${lookups} times`)
+})
+
+test('an unexpanded document fits the result-node budget', () => {
+	assert.ok(RESULT_NODES >= DOCUMENT_BYTES)
 })

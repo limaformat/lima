@@ -181,9 +181,9 @@ describe('outline', () => {
 		assert.partialDeepStrictEqual(result.diagnostics[0], { code: 'INVALID_FLOW_SYNTAX', line: 2 })
 		assert.partialDeepStrictEqual(result.diagnostics.at(-1), { code: 'DUPLICATE_KEY', line: count + 1 })
 	})
-	test('unreadable whole sequence items do not shift later item paths', () => {
+	test('discarded sequences occupy a null item and unreadable mappings are skipped', () => {
 		const source = 'r:\n  - [[], 1]\n  - a: 1\n  - {bad: []}\n  - a: 2\n'
-		assert.deepStrictEqual(paths(source), [['r'], ['r', '0', 'a'], ['r', '1', 'a']])
+		assert.deepStrictEqual(paths(source), [['r'], ['r', '1', 'a'], ['r', '2', 'a']])
 	})
 	test('a wide mapping retains all reader positions in source order', () => {
 		const source = 'r:\n' + Array.from({ length: 4000 }, (_, i) => `  k${i}: 1\n`).join('')
@@ -243,7 +243,7 @@ describe('outline', () => {
 		const result = outline('m: {x: 4}\na: ${m}\nb: ${a}\nc: ${b}\nseq: [x]\nr: ${b.x} ${c.x} ${seq.0}')
 		assert.deepStrictEqual(result.references[1].target, { key: result.keys[0], kind: 'mapping' })
 		assert.deepStrictEqual(result.references.slice(-3).map(r => r.target),
-			[{ key: result.keys[1], kind: 'int' }, undefined, undefined])
+			[{ key: result.keys[1], kind: 'int' }, { key: result.keys[1], kind: 'int' }, undefined])
 	})
 	test('earlier duplicate values retain their references and target the surviving key', () => {
 		const result = outline('v: before\na: ${v}\na: replaced\nv: after')
@@ -366,4 +366,10 @@ test('seeded corpus edits never throw and retain valid physical spans', () => {
 			}
 		}
 	}
+})
+
+test('an escaped dollar has no definition even when undefined names a document key', () => {
+	const [ref] = outline('undefined: x\ns: $$').references
+	assert.equal(ref.kind, 'escape')
+	assert.equal(ref.target, undefined)
 })

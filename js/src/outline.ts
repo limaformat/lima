@@ -31,7 +31,7 @@ export interface LimaOutlineKey {
 }
 
 export interface LimaOutlineReference {
-	readonly kind: 'document' | 'partial'
+	readonly kind: 'document' | 'partial' | 'escape'
 	readonly token: string
 	readonly span: LimaSpan
 	/** The selected source key and its value kind, when resolution can be verified. */
@@ -56,7 +56,7 @@ export function outline(input: string): LimaOutline {
 	const result: LimaOutline = { offsetUnit: 'utf16-code-unit', keys, comments, references, diagnostics }
 	const seen = new Set<string>()
 	function report(d: LimaDiagnostic) {
-		const identity = JSON.stringify([d.code, d.line, d.key])
+		const identity = JSON.stringify([d.code, d.line, d.column, d.key])
 		if (!seen.has(identity)) {
 			seen.add(identity)
 			diagnostics.push(d)
@@ -117,11 +117,12 @@ export function outline(input: string): LimaOutline {
 			comments.length = keys.length = 0
 		}
 	}
-	for (const { partial, token, line, physical } of tokens) {
+	for (const { kind, token, line, physical } of tokens) {
+		if (kind === 'invalid') continue
 		const value = targets?.get(token)
 		const target = value && (value === 'needs-partials' ? value : { key: definitions.get(value)!, kind: value.kind })
 		references.push({
-			kind: partial ? 'partial' : 'document', token, target,
+			kind, token, target,
 			span: { start: point(line, physical), end: point(line, physical + token.length) },
 		})
 	}

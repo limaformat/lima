@@ -3,7 +3,7 @@ import type { Context, Diagnostic } from './errors.ts'
 import { evaluate } from './evaluate.ts'
 import type { Reader } from './reader.ts'
 import { copyPartials, plainObject } from './partials.ts'
-import { mapping, native } from './value.ts'
+import { mapping, native, type Mapping } from './value.ts'
 
 export type CoreOptions = { strict?: boolean; onWarning?: (diagnostic: Diagnostic) => void }
 export type ParseMode = 'references' | 'core'
@@ -24,49 +24,52 @@ export function isCallError(error: unknown): boolean {
 	return error instanceof TypeError && argumentErrors.has(error)
 }
 
-// §2 step 1. Read only declared own data properties. Never consult a
-// prototype for an omitted option, including when dispatching to Core.
-function option(object: ParseOptions | null | undefined, key: string): unknown {
-	if (object == null) return
-	const d = Object.getOwnPropertyDescriptor(object, key)
-	if (!d) return
-	if (!Object.hasOwn(d, 'value')) throw argumentError(`option ${key} must be a data property`)
-	return d.value
+// §2 step 1. Inspect descriptors once, including unknown enumerable keys.
+function readOptions(input: string, options: ParseOptions | null | undefined, references: boolean): ParseOptions {
+	if (typeof input !== 'string') throw argumentError('input must be a string')
+	const result = Object.create(null)
+	if (options == null) return result
+	if (!plainObject(options)) throw argumentError('options must be a plain object')
+	for (const key of Reflect.ownKeys(options)) {
+		const descriptor = Object.getOwnPropertyDescriptor(options, key)
+		if (!descriptor?.enumerable) continue
+		if (!(key === 'strict' || key === 'onWarning' || references && (key === 'mode' || key === 'partials')))
+			throw argumentError(`unknown option ${String(key)}`)
+		if (!Object.hasOwn(descriptor, 'value')) throw argumentError(`option ${key} must be a data property`)
+		result[key] = descriptor.value
+	}
+	return result
 }
 
-function shared(input: string, options: CoreOptions | null | undefined, references: boolean): Reader {
-	if (typeof input !== 'string') throw argumentError('input must be a string')
-	if (options != null && !plainObject(options)) throw argumentError('options must be a plain object')
-	const strict = option(options, 'strict')
-	const onWarning = option(options, 'onWarning')
+function shared({ strict, onWarning }: CoreOptions, references: boolean): Reader {
 	if (strict !== undefined && typeof strict !== 'boolean') throw argumentError('strict must be boolean')
 	if (onWarning !== undefined && typeof onWarning !== 'function') throw argumentError('onWarning must be a function')
 	return { nextId: 0, references, strict: strict ?? true, onWarning: onWarning as Context['onWarning'] }
 }
 
-function core<T extends Meta>(input: string, ctx: Reader): T {
-	return native(readDocument(input, ctx).root) as T
-}
-
-export function parseCore<T extends Meta = Meta>(input: string, options?: CoreOptions | null): T {
-	return core(input, shared(input, options, false))
-}
-
-export function parse<T extends Meta = Meta>(input: string, options?: ParseOptions | null): T {
-	const ctx = shared(input, options, true)
-	const mode = option(options, 'mode')
-	const partials = option(options, 'partials')
-	if (mode === 'core') {
+// Keep the abstract kinds until the binding materialises the returned tree.
+export function parseValue(input: string, options: ParseOptions | null | undefined, references: boolean): Mapping {
+	const suppliedOptions = readOptions(input, options, references)
+	const ctx = shared(suppliedOptions, references)
+	const { mode, partials } = suppliedOptions
+	if (!references || mode === 'core') {
 		if (partials !== undefined) throw argumentError('Core mode has no partials')
 		ctx.references = false
-		return core(input, ctx)
+		return readDocument(input, ctx).root
 	}
 	if (mode !== undefined && mode !== 'references') throw argumentError('unknown parse mode')
 	if (partials !== undefined && !plainObject(partials)) throw argumentError('partials must be a plain mapping')
 	const supplied = partials === undefined ? mapping(ctx) : copyPartials(ctx, partials)
 	const { root, hasTokens } = readDocument(input, ctx)
-	if (!hasTokens) return native(root) as T
-	return native(evaluate(root, supplied, ctx)) as T
+	return hasTokens ? evaluate(root, supplied, ctx) as Mapping : root
+}
+
+export function parseCore<T extends Meta = Meta>(input: string, options?: CoreOptions | null): T {
+	return native(parseValue(input, options, false)) as T
+}
+
+export function parse<T extends Meta = Meta>(input: string, options?: ParseOptions | null): T {
+	return native(parseValue(input, options, true)) as T
 }
 
 /** @deprecated Use parse. */

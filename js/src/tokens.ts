@@ -10,7 +10,7 @@ export interface Token {
 	token: string
 	start: number
 	end: number
-	partial: boolean
+	kind: 'document' | 'partial' | 'escape' | 'invalid'
 	path: string[]
 }
 
@@ -19,10 +19,12 @@ export function scanTokens(text: string, line: Line, physical: number, offset = 
 	for (let i = text.indexOf('$'); i >= 0; i = text.indexOf('$', i + 1)) {
 		const opener = lookAhead(text, i + 1)
 		const partial = opener === '('
-		if (!partial && opener !== '{') continue
+		if (opener !== '$' && !partial && opener !== '{') continue
 		let j = i + 2
 		const path: string[] = []
-		while (j < text.length && isKeyInitialCodePoint(text.codePointAt(j)!)) {
+		let kind: Token['kind'] = opener === '$' ? 'escape' : 'invalid'
+		let end = j
+		while (kind !== 'escape' && j < text.length && isKeyInitialCodePoint(text.codePointAt(j)!)) {
 			const start = j
 			j = nextCodePoint(text, j)
 			while (j < text.length && (isKeyCharacterCodePoint(text.codePointAt(j)!)
@@ -31,14 +33,16 @@ export function scanTokens(text: string, line: Line, physical: number, offset = 
 			const delimiter = lookAhead(text, j)
 			if (delimiter !== '.') {
 				if (delimiter === (partial ? ')' : '}')) {
-					tokens.push({ line, physical: physical + i, token: text.slice(i, j + 1),
-						start: offset + i, end: offset + j + 1, partial, path })
-					i = j
+					kind = partial ? 'partial' : 'document'
+					end = j + 1
 				}
 				break
 			}
 			j++
 		}
+		tokens.push({ line, physical: physical + i, token: text.slice(i, end),
+			start: offset + i, end: offset + end, kind, path })
+		i = end - 1
 	}
 	return tokens
 }

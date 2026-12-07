@@ -60,6 +60,7 @@ describe('diagnostic messages', () => {
 		INVALID_QUOTE: ['a: "half', 'unclosed quoted value: "\\"half" at line 1. Close quoted values on the same line'],
 		INVALID_DATE: ['a: 2024-02-30', '"2024-02-30"'],
 		INVALID_NUMBER: ['a: 1e500', '"1e500"'],
+		INVALID_REFERENCE_SYNTAX: ['a: ${ bad}', '${ at line 1'],
 		INVALID_REFERENCE_SHAPE: ['a: [1]\nb: [${a}]', '"${a}"'],
 		INVALID_INDENTATION: ['a: 1\n  half  ', '"half" at line 2. Use a mapping key with |'],
 		UNRECOGNIZED_LINE: ['a: 1\nhalf  ', 'Lima: unrecognised line: "half" at line 2'],
@@ -79,6 +80,9 @@ describe('diagnostic messages', () => {
 	const variants: [code: LimaDiagnosticCode, input: string, snippet: string][] = [
 		['INVALID_INDENTATION', 'list:\n  - - item', '"- - item"'],
 		['UNRECOGNIZED_LINE', '"unclosed key: value', '"\\"unclosed key: value"'],
+		['INVALID_INDENTATION', 'p:\n  a：one', 'Use U+003A'],
+		['INVALID_INDENTATION', 'p:\n  ---', 'YAML document marker'],
+		['INVALID_INDENTATION', 'p:\n  %YAML 1.2', 'Remove the YAML directive'],
 		['UNRECOGNIZED_LINE', 'a：one', '"a：one" at line 1. Use U+003A'],
 		['UNRECOGNIZED_LINE', 'a.b: 1', '"a.b: 1" at line 1. Write "a:" with "b:"'],
 		['UNRECOGNIZED_LINE', '<<: *base', '"<<: *base" at line 1. YAML merge keys are unsupported'],
@@ -92,6 +96,9 @@ describe('diagnostic messages', () => {
 		['INVALID_FLOW_SYNTAX', 'a: [1,]', 'trailing comma in "[1,]"'],
 		['INVALID_FLOW_SYNTAX', 'a: {no colon, k: 1}', '"no colon"'],
 		['INVALID_FLOW_SYNTAX', 'a:\n  - [1, 2]', '"[1, 2]"'],
+		['UNSUPPORTED_YAML', 'a: | # comment', 'Use a mapping key with | for multiline text and ^^'],
+		['UNSUPPORTED_YAML', 'a: False', "Quote the value or use Lima's spelling"],
+		['INVALID_NUMBER', 'a: -9007199254740992', 'Quote the value'],
 		['UNSUPPORTED_YAML', 'a: >-', '">-" at line 1. Use a mapping key with | for multiline text and ^^'],
 		['RESOURCE_LIMIT', 'a: ' + 'x'.repeat(16385), `string length exceeds 16384: "${'x'.repeat(120)}…"`],
 		['RESOURCE_LIMIT', 'k'.repeat(129) + ': 1', `key length exceeds 128: "${'k'.repeat(120)}…"`],
@@ -102,6 +109,7 @@ describe('diagnostic messages', () => {
 	}
 
 	it('gives the eight-digit escape hint only for surrogate values', () => {
+		assert.throws(() => parse('v: "\\U000D800"'), { message: /^Lima: invalid escape: .* at line 1$/ })
 		for (const escape of ['\\ud800', '\\udfff'])
 			throwsWithMessage('v: "' + escape + '"', 'INVALID_ESCAPE', 'one eight-digit \\U escape')
 		assert.throws(() => parse('v: "\\q"'), { message: /^Lima: invalid escape: .* at line 1$/ })
@@ -147,4 +155,25 @@ it('only a call-contract check produces a binding argument error', () => {
 		assert.equal(isCallError(new TypeError(error.message)), false)
 		return true
 	})
+})
+
+it('reports unknown enumerable options by name and ignores non-enumerable options', () => {
+	for (const key of ['Strict', Symbol('other')]) {
+		assert.throws(() => parse('junk', { [key]: false }), { name: 'TypeError', message: 'Lima: unknown option ' + String(key) })
+	}
+	const options = Object.defineProperty({}, 'strict', { get() { assert.fail() } })
+	assert.throws(() => parse('junk', options), { code: 'UNRECOGNIZED_LINE' })
+})
+
+it('propagates proxy trap and callback exceptions unchanged', () => {
+	const sentinel = new Error('caller exception')
+	const fail = () => { throw sentinel }
+	for (const traps of [{ getPrototypeOf: fail }, { ownKeys: fail }, { getOwnPropertyDescriptor: fail }]) {
+		assert.throws(() => parse('', new Proxy({ strict: true }, traps)), e => e === sentinel)
+	}
+	assert.throws(() => parse('a: 1\na: 2', { strict: false, onWarning: fail }), e => e === sentinel)
+})
+
+it('retains a malformed opener when warnings are discarded', () => {
+	assert.equal(parse('s: $(x y)', { strict: false }).s, '$(x y)')
 })

@@ -49,7 +49,7 @@ export function decode(text: string, start: number, close: number, ctx: Context,
 		} else {
 			const spelling = body.slice(escape, copied)
 			const hint = type === '0' ? 'Write \\u0000 for U+0000'
-				: n >= 0xd800 && n <= 0xdfff ? 'Write the scalar literally or with one eight-digit \\U escape' : undefined
+				: digits === count && n >= 0xd800 && n <= 0xdfff ? 'Write the scalar literally or with one eight-digit \\U escape' : undefined
 			recover(ctx, 'INVALID_ESCAPE', line, `invalid escape: ${quoteText(spelling)}`, { hint })
 			out.push(spelling)
 		}
@@ -80,14 +80,14 @@ export function keyAt(text: string, start: number, colon: number): Key {
 	return { start, end, colon, valid, spelling }
 }
 
-export function blockKey(text: string, start: number, item = false): Key | undefined {
+export function blockKey(text: string, start: number): Key | undefined {
 	let from = start
 	if (quote(lookAhead(text, start))) {
 		const close = quoteEnd(text, start, text.length)
 		if (close === text.length) return
 		from = close + 1
 	}
-	const end = item ? commentStart(text, start, from) : text.length
+	const end = commentStart(text, start, from)
 	for (let i = text.indexOf(':', from); i >= 0 && i < end; i = text.indexOf(':', i + 1)) {
 		if (i + 1 === text.length || separator(text, i)) return keyAt(text, start, i)
 	}

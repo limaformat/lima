@@ -10,9 +10,9 @@ export type Sequence = Node & { kind: 'array'; items: Value[] }
 export type Scalar = Node & (
 	| { kind: 'null' }
 	| { kind: 'bool'; value: boolean }
-	| { kind: 'int'; value: number }
-	| { kind: 'float'; value: number }
-	| { kind: 'instant'; epochSeconds: number }
+	| { kind: 'int'; value: number; spelling: string }
+	| { kind: 'float'; value: number; spelling?: string }
+	| { kind: 'instant'; epochSeconds: number; spelling?: string }
 	| { kind: 'string'; value: string; tokens?: Token[] }
 )
 export type Value = Mapping | Sequence | Scalar

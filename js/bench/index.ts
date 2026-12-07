@@ -83,8 +83,9 @@ const directRef = 'source: 42\ncopy: ${source}\n'
 bench('two-key document without references (direct-ref baseline)', () => parse(directRefBaseline), 20000)
 bench('single direct document reference', () => parse(directRef), 20000)
 
-const threeEdgeChain = 'a: ${b}\nb: ${c}\nc: ${d}\nd: 42\n'
-bench('reference chain at the three-edge limit (a->b->c->d)', () => parse(threeEdgeChain), 20000)
+const eightEdgeChain = Array.from({ length: 8 }, (_, i) => 'k' + i + ': ${k' + (i + 1) + '}')
+	.concat('k8: 42').join('\n')
+bench('reference chain at the eight-edge limit', () => parse(eightEdgeChain), 20000)
 
 const sharedMappingTarget =
 	'chainRoot:\n  a: 1\n  b: 2\n  c: 3\ntarget: ${chainRoot}\nrefs:\n' +

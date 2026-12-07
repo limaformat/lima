@@ -1,12 +1,15 @@
 import { blockScalar, type Cursor } from './block-scalar.ts'
 import { lookAhead, skipSpace, trimEnd, white } from './chars.ts'
 import { documentLines, type Line } from './document.ts'
-import { quotePreview, recover } from './errors.ts'
+import { LimaError, lineMessage, quotePreview, recover } from './errors.ts'
 import { readInline, scanInline } from './flow.ts'
 import { blockKey, keyHint, memberName, quote, type Key } from './keys.ts'
 import { DEPTH, codePointCount, limit } from './limits.ts'
 import { plain, type Reader } from './reader.ts'
 import { mapping, nil, sequence, type Mapping, type Sequence, type Value } from './value.ts'
+
+import { blockScalarHint } from './scalars.ts'
+import type { Token } from './tokens.ts'
 
 const dash = (text: string, i: number): boolean =>
 	lookAhead(text, i) === '-' && (i + 1 === text.length || white(text, i + 1))
@@ -16,7 +19,23 @@ export function readDocument(input: string, ctx: Reader) {
 	const root = mapping(ctx)
 	const state: BlockReader = { ctx, lines, lineIndex: 0 }
 	block(state, 0, root)
-	return { root, hasTokens: checkDepth(root, 0) }
+	const invalid: Token[] = []
+	const hasTokens = checkDepth(root, 0, invalid)
+	// Only surviving strings participate. Numeric mapping keys need not iterate in source order.
+	if (invalid.length && (ctx.strict || ctx.onWarning)) {
+		invalid.sort((a, b) => a.line.number - b.line.number || a.physical - b.physical)
+		let previousLine = 0, offset = 0, column = 1
+		for (const { line, physical, token } of invalid) {
+			if (line.number !== previousLine) { offset = 0; column = 1; previousLine = line.number }
+			column += codePointCount(line.text.slice(offset, physical))
+			offset = physical
+			const message = lineMessage(line.number, `invalid reference opener: ${token}`, 'Use $$ for a literal dollar')
+			const diagnostic = { code: 'INVALID_REFERENCE_SYNTAX' as const, line: line.number, column, token, message }
+			if (ctx.strict) throw new LimaError(diagnostic)
+			ctx.onWarning!(diagnostic)
+		}
+	}
+	return { root, hasTokens }
 }
 
 interface BlockReader extends Cursor {
@@ -51,6 +70,9 @@ function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column
 		value = blockScalar(state, column, line, ctx)
 	else {
 		const scan = scanInline(line, start, ctx)
+		if (text[start] === '|' && scan.end === start + 1)
+			recover(ctx, 'UNSUPPORTED_YAML', line.number, 'comment after block scalar header',
+				{ warn: true, hint: blockScalarHint })
 		if (scan.start < scan.end) value = readInline(ctx, line, scan)
 		else {
 			const next = peek(state)
@@ -71,7 +93,7 @@ function skipped(state: BlockReader, line: Line, unrecognised = false, key?: Key
 		if (unrecognised) recover(ctx, 'UNRECOGNIZED_LINE', line.number, `unrecognised line: ${spelling}`,
 			{ hint: keyHint(key?.spelling ?? line.text.slice(line.indent), key !== undefined) })
 		else recover(ctx, 'INVALID_INDENTATION', line.number, `unexpected indentation: ${spelling}`,
-			{ hint: 'Use a mapping key with | for multiline text' })
+			{ hint: keyHint(line.text.slice(line.indent), false) ?? 'Use a mapping key with | for multiline text' })
 	}
 	if (ctx.editor) scanInline(line, line.contentStart, ctx)
 }
@@ -116,11 +138,8 @@ function item(state: BlockReader, line: Line): Value | undefined {
 	if (start === text.length) return nil(ctx)
 	const opener = lookAhead(text, start)
 	if (opener === '[' || opener === '{') {
-		const mark = ctx.editor?.mark()
 		const scan = scanInline(line, start, ctx)
-		const value = readInline(ctx, line, scan)
-		if (value?.kind !== 'array') return value
-		if (mark) ctx.editor!.rewind(mark)
+		if (opener !== '[' || scan.flow!.frames.get(start)!.close !== scan.end - 1) return readInline(ctx, line, scan)
 		recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `sequence inside block sequence: ${quotePreview(text.slice(scan.start, scan.end))}`)
 		return nil(ctx)
 	}
@@ -129,7 +148,7 @@ function item(state: BlockReader, line: Line): Value | undefined {
 		for (let next; (next = peek(state)) && next.indent > line.indent;) state.lineIndex++
 		return nil(ctx)
 	}
-	const key = blockKey(text, start, true)
+	const key = blockKey(text, start)
 	if (key?.valid) return objectItem(state, line, key)
 	if (key) {
 		recover(ctx, 'UNRECOGNIZED_LINE', line.number, `invalid key in sequence item: ${quotePreview(text.trim())}`,
@@ -166,12 +185,15 @@ function block(state: BlockReader, base: number, parent?: Mapping | Sequence, co
 }
 
 // §2 steps 5–6. Check depth and look for tokens on surviving members.
-function checkDepth(value: Value, level: number): boolean {
-	if (value.kind !== 'mapping' && value.kind !== 'array')
-		return value.kind === 'string' && (value.tokens?.length ?? 0) > 0
+function checkDepth(value: Value, level: number, invalid: Token[]): boolean {
+	if (value.kind !== 'mapping' && value.kind !== 'array') {
+		if (value.kind !== 'string' || !value.tokens?.length) return false
+		for (const token of value.tokens) if (token.kind === 'invalid') invalid.push(token)
+		return true
+	}
 	if (level > DEPTH) limit('container depth', DEPTH, 1)
 	let hasTokens = false
 	for (const child of value.kind === 'mapping' ? Object.values(value.entries) : value.items)
-		if (checkDepth(child, level + 1)) hasTokens = true
+		if (checkDepth(child, level + 1, invalid)) hasTokens = true
 	return hasTokens
 }

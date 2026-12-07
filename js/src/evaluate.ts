@@ -32,12 +32,12 @@ interface Evaluation {
 }
 
 const pure = (v: Value): Token | undefined =>
-	v.kind === 'string' && v.tokens?.length === 1 && v.value === v.tokens[0].token ? v.tokens[0] : undefined
+	v.kind === 'string' && v.tokens?.length === 1 && (v.tokens[0].kind === 'document' || v.tokens[0].kind === 'partial') && v.value === v.tokens[0].token ? v.tokens[0] : undefined
 
 // §9.2 steps 1–2. Selecting a field needs only the mapping's outer kind.
 function select(state: Evaluation, token: Token, budget: number): Selection | undefined {
 	if (budget === 0) return
-	const namespace = token.partial ? state.partials : state.document
+	const namespace = token.kind === 'partial' ? state.partials : state.document
 	const root = namespace.entries[token.path[0]]
 	if (!root) return
 	let current: Selection = { value: root, budget: budget - 1 }
@@ -106,6 +106,12 @@ function substitute(state: Evaluation, source: Extract<Value, { kind: 'string' }
 		size += codePointCount(literal)
 		parts.push(literal)
 		end = token.end
+		if (token.kind === 'escape' || token.kind === 'invalid') {
+			const text = token.kind === 'escape' ? '$' : token.token
+			parts.push(text)
+			size += text.length
+			continue
+		}
 		const target = select(state, token, budget)
 		if (!isPure && target && invalidShape(state, target)) {
 			hard = earlier(hard, { kind: 'interpolation', site: token })
@@ -122,7 +128,8 @@ function substitute(state: Evaluation, source: Extract<Value, { kind: 'string' }
 			const copy = { ...result.value, id: state.ids.nextId++ }
 			const prior = state.insertions.get(result.value.id)
 			const participant = earliestSite(earliestSite(token, target!.via), prior?.participant)!
-			state.insertions.set(copy.id, { source: prior?.source ?? result.value, site: token, participant })
+			if (copy.kind === 'array' || copy.kind === 'mapping')
+				state.insertions.set(copy.id, { source: prior?.source ?? result.value, site: token, participant })
 			return { value: copy, resolved: true }
 		} else {
 			const replacement = asText(result.value)
@@ -287,10 +294,10 @@ export function referenceTargets(document: Mapping, ctx: Nodes & { strict: boole
 		// A bad substitution at another site does not hide a valid definition.
 		if (!(error instanceof LimaError) || error.code === 'RESOURCE_LIMIT') throw error
 	}
-	const hasPartials = tokens.some(token => token.partial)
+	const hasPartials = tokens.some(token => token.kind === 'partial')
 	const targets = new Map<string, Value | 'needs-partials' | undefined>()
 	for (const token of tokens) {
-		if (token.partial || targets.has(token.token)) continue
+		if (token.kind !== 'document' || targets.has(token.token)) continue
 		const selected = select(state, token, EDGES)
 		let target: Value | 'needs-partials' | undefined
 		if (selected) {
