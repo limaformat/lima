@@ -76,19 +76,7 @@ const bigPartial = Array.from({ length: 2000 }, (_, i) => i)
 const partialHeavy = Array.from({ length: 16 }, (_, i) => `k${i}: $(big)`).join('\n') + '\n'
 bench('16 refs to a ~2000-node partial (~32K result nodes)', () => parseReferences(partialHeavy, { partials: { big: bigPartial } }), 200)
 
-// ── References 2.0-specific shapes ───────────────────────────────────────
-// Targeted scenarios the general-shape benchmarks above don't isolate:
-// a single direct reference paired with a structurally equivalent no-ref
-// document, a chain sitting exactly at the three-edge limit
-// (References §4.2), repeated references to one non-trivial shared target
-// (exercises resolveNode's per-(node, remainingEdges) cache — a repeated
-// reference to a bare scalar never reaches the cacheable branch at all, so
-// the reference-count sweep further below does not cover this path),
-// dotted mapping-path traversal into a partial (References §3.1, new in
-// 2.0), and a block scalar whose reference sits after a `^^` continuation
-// line (Core §6.1.6), which is the one shape that pays for the
-// raw+decoded reference-token zip in the annotated builder (js/src/scalars.ts,
-// js/src/reference-tokens2.ts) — parseCore's native builder never scans it.
+// §9. Direct copies, shared targets, path selection and physical block positions.
 
 const directRefBaseline = 'source: 42\ncopy: source\n'
 const directRef = 'source: 42\ncopy: ${source}\n'
@@ -109,7 +97,7 @@ bench('partial mapping-path traversal ($(person.address.city))', () => parse(par
 
 const blockScalarWithContinuation =
 	'author: Alice\ndescription: |\n  Written by ${author} and\n  ^^edited by the team,\n  ^^published ${status}.\nstatus: today\n'
-bench('block scalar, refs after a ^^ continuation (raw+decoded token zip)', () => parse(blockScalarWithContinuation), 20000)
+bench('block scalar, refs after a ^^ continuation', () => parse(blockScalarWithContinuation), 20000)
 
 const mostlyReferenceFree =
 	'source: 42\nroot:\n' +

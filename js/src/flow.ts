@@ -1,250 +1,148 @@
-/** Core §15.8 flow collections: `[...]` sequences and `{...}` mappings. */
+import { skipSpace, trimEnd, white } from './chars.ts'
+import type { Line } from './document.ts'
+import { LimaError, recover } from './errors.ts'
+import { decode, keyAt, keyHint, memberName, quote, quoteEnd, separator } from './keys.ts'
+import { length, limit, STRING_LENGTH } from './limits.ts'
+import { plain, type Reader } from './reader.ts'
+import { convert } from './scalars.ts'
+import { mapping, nil, sequence, type Value } from './value.ts'
 
-import { checkKeyLength, checkDuplicateKey, type ParseContext } from './normalize.ts'
-import {
-	parseQuotedOrTyped, parseScalarValue, stripKeyQuotes, closingQuoteIndex, isValidKey, separatorIndex,
-} from './scalars.ts'
-import { LimaError } from './errors.ts'
-import type { SourcePositions, ValueBuilder } from './builder.ts'
-import type { ReferenceSource } from './reference-tokens2.ts'
-import { isTrimWhitespace } from './chars.ts'
-
-/**
- * Maps a UTF-16 offset in the decoded container `val` to the corresponding
- * offset in the physical container `raw`. The two differ only by `\#` → `#`
- * collapses outside quoted strings (FR-5 keeps `\#` inside quotes). A `#` in
- * `val` outside a quote is such a collapse where `raw` has `\#` at that place;
- * any other `#` — one after text, which Core 1.3 §4 keeps — is written as it is.
- * Brackets, commas, quotes and quoted content are identical in both.
- */
-const rawOffsetOf = (raw: string, val: string, valOffset: number): number => {
-	let ri = 0
-	let vi = 0
-	let quote = 0
-	while (vi < valOffset) {
-		const vc = val.charCodeAt(vi)
-		if (quote) {
-			if (vc === 92) { vi += 2; ri += 2; continue } // escaped pair, identical in both
-			if (vc === quote) quote = 0
-		} else if (vc === 34 || vc === 39) {
-			quote = vc
-		} else if (vc === 35 && raw.charCodeAt(ri) === 92) {
-			vi += 1; ri += 2; continue // '#' in the decoded container ⇐ '\#' in raw
-		}
-		vi += 1; ri += 1
-	}
-	return ri
+type Item = { start: number; end: number; colon: number }
+type Frame = {
+	open: number
+	close: number
+	closer: string
+	collection: boolean
+	atStart: boolean
+	itemStart: number
+	colon: number
+	items: Item[]
 }
 
-/**
- * The `ReferenceSource` for a flow element spanning UTF-16 `[start, end)` in
- * the decoded container `val`. The element's physical column is the
- * container's column plus the *codepoint* distance to the element's start in
- * the physical text, and its `raw` is the physical element slice — so a
- * token's reported position (References §2.4) and §5 left-to-right ordering
- * are correct even when an earlier `\#` widened the source. `source.raw` is
- * the physical container (equal to `val` when the value carried no `\#`).
- */
-const elementSource = (
-	source: ReferenceSource | undefined, val: string, start: number, end: number,
-): ReferenceSource | undefined => {
-	if (source === undefined) return undefined
-	const raw = source.raw ?? val
-	const rs = rawOffsetOf(raw, val, start)
-	const re = rawOffsetOf(raw, val, end)
-	return {
-		line: source.line,
-		col: source.col + [...raw.slice(0, rs)].length,
-		raw: raw.slice(rs, re),
-		tabAdjust: source.tabAdjust,
+// §§4.1–4.2. One matching pass records each collection's item and separator
+// boundaries. Interpretation visits only those frames reached from accepted
+// members. Balancing pairs inside plain text never introduce item starts.
+export function scanInline(line: Line, from: number, ctx: Reader) {
+	const chars = line.chars
+	let end = chars.length
+	const start = skipSpace(chars, from, end)
+	const frames = new Map<number, Frame>()
+	const stack: Frame[] = []
+	let malformed = false
+	for (let i = start; i < end; i++) {
+		const c = chars[i]
+		if (white(c)) continue
+		if (c === '#' && (i === start || white(chars[i - 1]))) {
+			ctx.editor?.comment(line, i)
+			end = i
+			break
+		}
+		const top = stack.at(-1)
+		const atStart = top ? top.atStart : i === start
+		if (top) top.atStart = false
+		if (atStart && quote(c)) {
+			i = quoteEnd(chars, i, end)
+		} else if ((c === '[' || c === '{') && (top || i === start)) {
+			const collection = atStart && (!top || top.closer === ']' || top.colon >= 0)
+			const frame = { open: i, close: -1, closer: c === '[' ? ']' : '}', collection,
+				atStart: collection, itemStart: i + 1, colon: -1, items: [] }
+			stack.push(frame)
+			if (collection) frames.set(i, frame)
+		} else if (top) {
+			if (c === ']' || c === '}') {
+				if (c !== top.closer) { malformed = true; stack.length = 0; continue }
+				top.close = i
+				if (top.collection) top.items.push({ start: top.itemStart, end: i, colon: top.colon })
+				stack.pop()
+			} else if (top.collection && c === ',') {
+				top.items.push({ start: top.itemStart, end: i, colon: top.colon })
+				top.itemStart = i + 1
+				top.colon = -1
+				top.atStart = true
+			} else if (top.collection && top.closer === '}' && top.colon < 0 && separator(chars, i)) {
+				top.colon = i
+				top.atStart = true
+			}
+		}
 	}
+	return { start, end: trimEnd(chars, start, end), frames, malformed: malformed || stack.length > 0 }
 }
 
-const trimStart = (source: string, start: number, end: number): number => {
-	while (start < end && isTrimWhitespace(source.charCodeAt(start))) start++
-	return start
-}
-const trimEnd = (source: string, start: number, end: number): number => {
-	while (end > start && isTrimWhitespace(source.charCodeAt(end - 1))) end--
-	return end
-}
-
-/** Stateful comma-item cursor over a flow container's original string. */
-export class FlowCursor {
-	itemStart = 0
-	itemEnd = 0
-	/** The item's end before trimming: its comma, or the end of the container. */
-	itemRawEnd = 0
-	private readonly source: string
-	private readonly end: number
-	private nextStart: number
-	private done = false
-
-	constructor(source: string, start: number, end: number) {
-		this.source = source
-		this.end = end
-		this.nextStart = start
+export function readInline(ctx: Reader, line: Line, scan: ReturnType<typeof scanInline>): Value | undefined {
+	const chars = line.chars
+	function fallback(start: number, end: number, detail: string): Value {
+		recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, detail)
+		return plain(ctx, line, start, end)
 	}
 
-	next(): boolean {
-		if (this.done) return false
-		let quote = 0
-		let depth = 0
-		let pos = this.nextStart
-		for (; pos < this.end; pos++) {
-			const code = this.source.charCodeAt(pos)
-			if (quote) {
-				if (code === 92) pos++
-				else if (code === quote) quote = 0
-			} else if (code === 34 || code === 39) quote = code
-			else if (code === 91 || code === 123) depth++
-			else if (code === 93 || code === 125) depth--
-			else if (code === 44 && depth === 0) break
+	function read(start: number, end: number, level: number, mappingAllowed: boolean): Value {
+		if (start === end) return nil
+		if (quote(chars[start])) {
+			if (quoteEnd(chars, start, end) !== end - 1) {
+				recover(ctx, 'INVALID_QUOTE', line.number, 'quoted value must close at its end. Use | for multiline text')
+				return plain(ctx, line, start, end)
+			}
+			const value = decode(chars, start, end - 1, ctx, line.number)
+			if (length(value) > STRING_LENGTH) limit('string length', STRING_LENGTH, line.number)
+			return { kind: 'string', value }
 		}
-		this.itemStart = trimStart(this.source, this.nextStart, pos)
-		this.itemEnd = trimEnd(this.source, this.itemStart, pos)
-		this.itemRawEnd = pos
-		if (pos < this.end) this.nextStart = pos + 1
-		else this.done = true
-		return true
+		const frame = scan.frames.get(start)
+		if (!frame) {
+			const text = chars.slice(start, end).join('')
+			return convert(text, chars[start], ctx, line.number) ?? plain(ctx, line, start, end, text)
+		}
+		if (scan.malformed || frame.close !== end - 1) return fallback(start, end,
+			'collection must close at the end of the value. Quote trailing text or use block form')
+		const isMap = frame.closer === '}'
+		if (level && !(mappingAllowed && isMap)) throw new LimaError({ code: 'INVALID_FLOW_SYNTAX',
+			line: line.number, message: `Lima: forbidden nested collection at line ${line.number}` })
+		const parent = isMap ? mapping() : sequence()
+		const mark = ctx.editor?.mark()
+		for (const item of frame.items) {
+			let first = skipSpace(chars, item.start, item.end)
+			const last = trimEnd(chars, first, item.end)
+			if (first === last) {
+				if (frame.items.length > 1) {
+					recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, 'empty flow item')
+					if (parent.kind === 'array' && item.end !== frame.close) parent.items.push(nil)
+				}
+				continue
+			}
+			if (parent.kind === 'mapping') {
+				if (item.colon < 0) {
+					if (mark !== undefined) ctx.editor!.rewind(mark)
+					return fallback(start, end, 'missing flow mapping separator')
+				}
+				const key = keyAt(chars, first, item.colon)
+				if (!key.valid) {
+					recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, 'invalid flow mapping key' + keyHint(chars, key.start, key.end), true)
+					continue
+				}
+				const name = memberName(chars, key, parent, ctx, line.number)
+				ctx.editor?.key(line, key, name)
+				ctx.editor?.path.push(name)
+				first = skipSpace(chars, item.colon + 1, item.end)
+				parent.entries.set(name, read(first, Math.max(first, last), level + 1, false))
+			} else {
+				ctx.editor?.path.push(String(parent.items.length))
+				parent.items.push(read(first, last, level + 1, level === 0))
+			}
+			ctx.editor?.path.pop()
+		}
+		return parent
 	}
 
-	get isLast(): boolean { return this.done }
+	// Editors resume after a syntactically unreadable value. Roll back only
+	// events belonging to that value, keeping the key and following siblings.
+	const editor = ctx.editor
+	if (!editor) return read(scan.start, scan.end, 0, false)
+	const mark = editor.mark()
+	const pathDepth = editor.path.length
+	try { return read(scan.start, scan.end, 0, false) }
+	catch (error) {
+		if (!(error instanceof LimaError) || error.code !== 'INVALID_FLOW_SYNTAX') throw error
+		editor.rewind(mark)
+		editor.path.length = pathDepth
+		return undefined
+	}
 }
-
-const isNestedFlowConstruct = (item: string): boolean =>
-	(item.charCodeAt(0) === 91 && item.charCodeAt(item.length - 1) === 93) ||
-	(item.charCodeAt(0) === 123 && item.charCodeAt(item.length - 1) === 125)
-
-export const parseFlowSequence = <V, M>(val: string, ctx: ParseContext, line: number, builder: ValueBuilder<V, M>, source?: ReferenceSource, offset = 0): V[] | null => {
-	if (val.charCodeAt(0) !== 91 || val.charCodeAt(val.length - 1) !== 93) return null
-	const innerStart = trimStart(val, 1, val.length - 1)
-	const innerEnd = trimEnd(val, innerStart, val.length - 1)
-	if (innerStart === innerEnd) return []
-	const items: V[] = []
-	const cursor = new FlowCursor(val, innerStart, innerEnd)
-	let itemCount = 0
-	while (cursor.next()) {
-		const start = cursor.itemStart, end = cursor.itemEnd
-		itemCount++
-		if (start === end && !ctx.strict && cursor.isLast && itemCount > 1) break
-		const item = val.slice(start, end)
-		if (!item) {
-			if (ctx.strict) throw new LimaError({ code: 'INVALID_FLOW_SYNTAX', line, message: `Lima: empty element in flow sequence at line ${line}` })
-			items.push(builder.null(line)); continue
-		}
-		if (item.charCodeAt(0) === 91 && item.charCodeAt(item.length - 1) === 93) {
-			throw new LimaError({
-				code: 'INVALID_FLOW_SYNTAX', line,
-				message: `Lima: nested flow sequence not permitted at line ${line}: "${item}"`,
-			})
-		}
-		if (item.charCodeAt(0) === 123 && item.charCodeAt(item.length - 1) === 125) {
-			const nested = parseFlowMapping(item, ctx, line, builder, elementSource(source, val, start, end), offset + start)
-			if (nested !== null) { items.push(nested); continue }
-		}
-		items.push(parseQuotedOrTyped(item, ctx, line, builder, elementSource(source, val, start, end)))
-	}
-	return items
-}
-
-/**
- * Index of the key/value separator within a flow-mapping item — the first
- * colon followed by a space or a tab that is not inside a quoted key (§5.1,
- * §7.5). `end` is the item's end before trimming, so `{k: }` has a separator
- * (Core 1.3 §7.5). Returns -1 when the item has no separator.
- */
-export const flowItemSeparator = (val: string, start: number, end: number): number => {
-	let scan = start
-	if (val.charCodeAt(start) === 34 || val.charCodeAt(start) === 39) {
-		// §5.2: a single-quoted key is literal, so its first `'` closes.
-		const close = closingQuoteIndex(val.slice(start, end), false)
-		if (close === -1) return -1
-		scan = start + close + 1
-	}
-	return separatorIndex(val, scan, end)
-}
-
-const sourceKeyReader = (positions: SourcePositions, offset: number) =>
-	(raw: string, strict: boolean, line: number, start: number, colon: number): string => {
-		const key = stripKeyQuotes(raw, strict, line)
-		positions.key(key, offset + start, offset + start + raw.length, offset + colon, line)
-		return key
-	}
-
-export const parseFlowMapping = <V, M>(val: string, ctx: ParseContext, line: number, builder: ValueBuilder<V, M>, source?: ReferenceSource, offset = 0): V | null => {
-	if (val.charCodeAt(0) !== 123 || val.charCodeAt(val.length - 1) !== 125) return null
-	const innerStart = trimStart(val, 1, val.length - 1)
-	const innerEnd = trimEnd(val, innerStart, val.length - 1)
-	const positions = builder.sourcePositions
-	const readKey = positions ? sourceKeyReader(positions, offset) : stripKeyQuotes
-	const entries = builder.createMapping()
-	if (innerStart === innerEnd) return builder.mapping(entries, line)
-	// the items end at the closing brace, so the last one keeps the whitespace its separator may need (§7.5)
-	const cursor = new FlowCursor(val, innerStart, val.length - 1)
-	while (cursor.next()) {
-		const itemStart = cursor.itemStart, itemEnd = cursor.itemEnd
-		const item = val.slice(itemStart, itemEnd)
-		if (!item) {
-			if (ctx.strict) throw new LimaError({ code: 'INVALID_FLOW_SYNTAX', line, message: `Lima: empty element in flow mapping at line ${line}` })
-			continue
-		}
-		const colonPos = flowItemSeparator(val, itemStart, cursor.itemRawEnd)
-		if (colonPos === -1) {
-			if (ctx.strict) throw new LimaError({
-				code: 'INVALID_FLOW_SYNTAX', line,
-				message: `Lima: invalid flow mapping item (missing ": ") at line ${line}: "${item}"`,
-			})
-			return null
-		}
-		const keyStart = trimStart(val, itemStart, colonPos)
-		const keyEnd = trimEnd(val, keyStart, colonPos)
-		const keyRaw = val.slice(keyStart, keyEnd)
-		if (!isValidKey(keyRaw)) {
-			// §5.1: an unquoted key with a space/dot, or a malformed quoted
-			// key, is not a key. Skip the item in both modes (§10's strict
-			// list is closed and does not cover this — same as the top level).
-			continue
-		}
-		const key = readKey(keyRaw, ctx.strict, line, keyStart, colonPos)
-		checkKeyLength(key, line)
-		if (ctx.strict || ctx.onWarning !== undefined) {
-			checkDuplicateKey(builder.hasMappingKey(entries, key), key, line, ctx)
-		}
-		const valueStart = trimStart(val, Math.min(colonPos + 2, itemEnd), itemEnd)
-		const valueEnd = trimEnd(val, valueStart, itemEnd)
-		const rawVal = val.slice(valueStart, valueEnd)
-		if (isNestedFlowConstruct(rawVal)) {
-			throw new LimaError({ code: 'INVALID_FLOW_SYNTAX', line, message: `Lima: invalid flow nesting at line ${line}: "${rawVal}"` })
-		}
-		builder.setMapping(entries, key, parseQuotedOrTyped(rawVal, ctx, line, builder, elementSource(source, val, valueStart, valueEnd)))
-	}
-	return builder.mapping(entries, line)
-}
-
-/** Parses a value that may be a flow collection, without probing both flow parsers for ordinary scalars. */
-export const parseFlowOrScalarValue = <V, M>(
-	raw: string, ctx: ParseContext, line: number, builder: ValueBuilder<V, M>, source?: ReferenceSource, offset = 0,
-): V => {
-	const first = raw.charCodeAt(0)
-	if (first === 91) {
-		const sequence = parseFlowSequence(raw, ctx, line, builder, source, offset)
-		if (sequence !== null) return builder.array(sequence, line)
-		return parseScalarValue(raw, ctx, line, builder, source)
-	} else if (first === 123) {
-		const mapping = parseFlowMapping(raw, ctx, line, builder, source, offset)
-		if (mapping !== null) return mapping
-		return parseScalarValue(raw, ctx, line, builder, source)
-	}
-	return parseQuotedOrTyped(raw, ctx, line, builder, source)
-}
-
-/** Select recovery once, outside the block reader's key loop. */
-export const flowValueReader = (positions?: SourcePositions): typeof parseFlowOrScalarValue =>
-	positions ? sourceValueReader(positions) : parseFlowOrScalarValue
-
-// Structural values are still physical text; reference anchors would rescan
-// every flow prefix for codepoint columns that the outline never uses.
-const sourceValueReader = (positions: SourcePositions): typeof parseFlowOrScalarValue =>
-	(raw, ctx, line, builder, _source, offset) =>
-		positions.recover(() => parseFlowOrScalarValue(raw, ctx, line, builder, undefined, offset), builder.null(line))

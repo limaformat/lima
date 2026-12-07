@@ -1,16 +1,12 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { globSync } from 'node:fs'
 import { join } from 'node:path'
 import { outline, parse, parseCore, LimaError } from '../src/index.ts'
-import { stripKeyQuotes } from '../src/scalars.ts'
-import { loadCase, SUITE_DIRECTORIES } from '../../corpus/runner/src/loader.ts'
+import { loadSuite } from '../../corpus/runner/src/lima-2/suite.ts'
 
 const paths = (source: string) => outline(source).keys.map((key) => key.path)
-const written = (source: string) => {
-	const input = source.startsWith('\uFEFF') ? source.slice(1) : source
-	return outline(source).keys.map((key) => input.slice(key.span.start.offset, key.span.end.offset))
-}
+const buffer = (source: string) => source.startsWith('\uFEFF') ? source.slice(1) : source
+const written = (source: string) => outline(source).keys.map((key) => buffer(source).slice(key.span.start.offset, key.span.end.offset))
 
 describe('outline', () => {
 	for (const source of ['Autor:in: x', 'a:b: c']) {
@@ -55,9 +51,9 @@ describe('outline', () => {
 	})
 	test('CRLF and BOM positions count UTF-16 units in physical input', () => {
 		const source = '\uFEFFfirst: 😀\r\nnext: x\r\n'
-		const key = outline(source).keys[1]
+		const key = outline(source).keys[0]
 		assert.deepStrictEqual(key.span.start, { line: 2, column: 1, offset: 11 })
-		assert.deepStrictEqual(written(source), ['first', 'next'])
+		assert.deepStrictEqual(written(source), ['next'])
 	})
 	test('an emoji before a flow key occupies two UTF-16 units', () => {
 		const source = 'a: {"😀": 1, next: 2}'
@@ -132,12 +128,12 @@ describe('outline', () => {
 			['INVALID_FLOW_SYNTAX', 3], ['DUPLICATE_KEY', 4], ['DUPLICATE_KEY', 6],
 		])
 	})
-	test('tab expansion and trailing spaces preserve physical spans', () => {
+	test('a tab-indented line is skipped and trailing spaces preserve physical spans', () => {
 		const source = 'root:\r\n\tkey:   value # hi  \r\nlast:   '
 		const result = outline(source)
-		assert.deepStrictEqual(result.keys[1].span, { start: { line: 2, column: 2, offset: 8 }, end: { line: 2, column: 5, offset: 11 } })
-		assert.deepStrictEqual(result.keys.map((k) => source.slice(k.separator.start.offset, k.separator.end.offset)), [':', ': ', ': '])
-		assert.deepStrictEqual(result.comments.map((s) => source.slice(s.start.offset, s.end.offset)), ['# hi  '])
+		assert.deepStrictEqual(result.keys[1].span, { start: { line: 3, column: 1, offset: source.indexOf('last') }, end: { line: 3, column: 5, offset: source.indexOf('last') + 4 } })
+		assert.deepStrictEqual(result.keys.map((k) => source.slice(k.separator.start.offset, k.separator.end.offset)), [':', ': '])
+		assert.deepStrictEqual(result.comments.map((s) => source.slice(s.start.offset, s.end.offset)), [])
 	})
 	test('a limit beyond an earlier strict error still removes every span', () => {
 		const result = outline('half typed\na: {a: []}\n' + 'k'.repeat(129) + ': x')
@@ -146,9 +142,9 @@ describe('outline', () => {
 		assert.deepStrictEqual(result.keys, [])
 		assert.deepStrictEqual(result.comments, [])
 	})
-	test('reader positions cross BOM, CRLF, tabs, sequence keys and escaped hashes in flows', () => {
-		const source = '\uFEFFr:\r\n\t- a: [{x: v\\#hash, "😀": 2}, {last: 3}] # tail  \r\n\t  end: 4\r\n'
-		const physical = source.slice(1)
+	test('reader positions cross CRLF, tabs, sequence keys and escaped hashes in flows', () => {
+		const source = 'r:\r\n  -\t a: [{x: v\\#hash, "😀": 2}, {last: 3}] # tail  \r\n     end: 4\r\n'
+		const physical = source
 		const result = outline(source)
 		assert.deepStrictEqual(result.keys.map((key) => key.path), [
 			['r'], ['r', '0', 'a'], ['r', '0', 'a', '0', 'x'],
@@ -234,13 +230,8 @@ describe('outline', () => {
 })
 
 const corpusRoot = join(import.meta.dirname, '..', '..', 'corpus')
-const corpusInputs: { id: string; input: string }[] = []
-const suites = Object.values(SUITE_DIRECTORIES).map(directory => directory + '/*.json')
-for (const file of globSync(suites, { cwd: corpusRoot })) {
-	const loaded = loadCase(join(corpusRoot, file))
-	if (!loaded.ok) throw new Error(`${loaded.sourceFile}: ${loaded.errors.join(', ')}`)
-	const { id, input } = loaded.case
-	corpusInputs.push({ id, input })
+const corpusInputs = loadSuite(corpusRoot).cases.filter((c): c is typeof c & {input: string} => typeof c.input === 'string').map(({ id, input }) => ({ id, input }))
+for (const { id, input } of corpusInputs) {
 	test(`outline corpus: ${id}`, () => {
 		try { parse(input, { strict: true }) } catch (error) {
 			if (!(error instanceof LimaError)) throw error
@@ -249,9 +240,9 @@ for (const file of globSync(suites, { cwd: corpusRoot })) {
 		}
 		const result = outline(input)
 		assert.deepStrictEqual(result.diagnostics, [])
-		const physical = input.startsWith('\uFEFF') ? input.slice(1) : input
+		const physical = buffer(input)
 		for (const key of result.keys) {
-			assert.strictEqual(stripKeyQuotes(physical.slice(key.span.start.offset, key.span.end.offset)), key.key)
+			assert.strictEqual(Object.keys(parseCore(physical.slice(key.span.start.offset, key.span.end.offset) + ':', { strict: false }))[0], key.key)
 		}
 		const visit = (node: unknown, path: string[]) => {
 			if (Array.isArray(node)) { node.forEach((item, i) => visit(item, [...path, String(i)])); return }
@@ -289,9 +280,9 @@ test('seeded corpus edits never throw and retain valid physical spans', () => {
 			const context = `${id}, sample ${sample}, input ${JSON.stringify(edited)}`
 			// Calling outline directly also fails the test if it throws.
 			const result = outline(edited)
-			const physical = edited.startsWith('\uFEFF') ? edited.slice(1) : edited
+			const physical = buffer(edited)
 			for (const key of result.keys) {
-				assert.strictEqual(stripKeyQuotes(physical.slice(key.span.start.offset, key.span.end.offset)), key.key, context)
+				assert.strictEqual(Object.keys(parseCore(physical.slice(key.span.start.offset, key.span.end.offset) + ':', { strict: false }))[0], key.key, context)
 			}
 			for (const span of [...result.keys.flatMap((key) => [key.span, key.separator]), ...result.comments]) {
 				assert.strictEqual(Number.isInteger(span.start.offset) && Number.isInteger(span.end.offset), true, context)

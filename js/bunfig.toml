@@ -1,0 +1,5 @@
+[test]
+coverage = true
+coverageThreshold = { lines = 1, functions = 1 }
+coverageSkipTestFiles = true
+coveragePathIgnorePatterns = ["**/dist/**", "**/corpus/runner/**", "**/scripts/**"]

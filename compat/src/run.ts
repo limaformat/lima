@@ -46,7 +46,7 @@ export function classifySample(file: string, content: string): SampleReport {
 	let limaResult: unknown
 	let limaError: string | undefined
 	try {
-		limaResult = parseCore(content)
+		limaResult = parseCore(content, { strict: false })
 	} catch (e) {
 		limaError = e instanceof Error ? e.message : String(e)
 	}

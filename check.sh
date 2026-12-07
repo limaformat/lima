@@ -21,17 +21,17 @@ available() {
 fatal=false
 available "gate" "$(missing_tools node tar mktemp)" || fatal=true
 js=true
-available "JS install/build/typecheck/tests and pack, runner and compat install/typecheck/tests, conformance, facts and differential" \
+available "JS install/build/typecheck/tests and pack, runner and compat install/typecheck/tests, conformance, facts" \
     "$(missing_tools bun npm)" || js=false
 go=true
-available "go vet, go test and differential build/run" "$(missing_tools go)" || go=false
+available "go vet, go test" "$(missing_tools go)" || go=false
 
 # A rustup proxy can be on PATH even when its component is missing.
 rust_missing=$(missing_tools cargo)
 cargo-fmt fmt --version >/dev/null 2>&1 || rust_missing="$rust_missing rustfmt"
 cargo-clippy clippy --version >/dev/null 2>&1 || rust_missing="$rust_missing Clippy"
 rust=true
-available "Rust formatting, Clippy, tests and differential build/run" "$rust_missing" || rust=false
+available "Rust formatting, Clippy, tests" "$rust_missing" || rust=false
 
 gitleaks_pin=$(sed -En 's/^gitleaks = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' mise.toml)
 case "$gitleaks_pin" in
@@ -123,8 +123,8 @@ if "$js"; then
         node node_modules/typescript/bin/tsc --noEmit
         npm --ignore-scripts test
         npm --ignore-scripts run test:node
-        bun src/run.ts
-        bun src/lima-2.ts
+        bun src/lima-2.ts --execute
+        node src/lima-2.ts --execute
     )
     (
         cd compat
@@ -152,15 +152,4 @@ if "$rust"; then
     )
 fi
 
-if "$js" && "$rust" && "$go"; then
-    exe=$(go env GOEXE)
-    exe=${exe%"$cr"}
-    # Git Bash converts absolute shell paths passed to the native Go and Bun executables.
-    rust_probe="$PWD/rust/target/release/examples/differential$exe"
-    go_probe="$tmp/differential-go$exe"
-    # Keep the probe at the path above even when CARGO_TARGET_DIR is set.
-    (cd rust && cargo build --locked --release --example differential --target-dir target)
-    (cd go && go build -mod=readonly -o "$go_probe" ./internal/differential)
-    # Fixed seeds make failures reproducible. scripts/facts.ts reads these numbers.
-    bun corpus/runner/src/differential.ts --rust "$rust_probe" --go "$go_probe" --seeds 1,2,3,4 --docs 25000
-fi
+# Restore the cross-language differential run when Rust and Go implement Lima 2.0.

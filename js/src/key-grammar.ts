@@ -23,28 +23,12 @@ export const isKeyCharacterCodePoint = (c: number): boolean => {
 	return c === 0xb7 || unicodeKeyCategory(c) !== 0 // L, M or N
 }
 
-export const isValidUnquotedKey = (raw: string, allowSlash = false): boolean => {
-	if (raw.length === 0) return false
-	let i = 0
-	let cp = raw.charCodeAt(0)
-	if (cp <= 0x7f) {
-		if (!(cp === 95 || cp >= 48 && cp <= 57 || cp >= 65 && cp <= 90 || cp >= 97 && cp <= 122)) return false
-		i = 1
-	} else {
-		cp = raw.codePointAt(0)!
-		if (!isKeyInitialCodePoint(cp)) return false
-		i = cp > 0xffff ? 2 : 1
+export function isValidUnquotedKey(name: string, allowSlash = false): boolean {
+	let first = true
+	for (const c of name) {
+		const cp = c.codePointAt(0)!
+		if (first ? !isKeyInitialCodePoint(cp) : !isKeyCharacterCodePoint(cp) && !(allowSlash && c === '/')) return false
+		first = false
 	}
-	while (i < raw.length) {
-		cp = raw.charCodeAt(i)
-		if (cp <= 0x7f) {
-			if (!(cp === 95 || cp >= 48 && cp <= 57 || cp >= 65 && cp <= 90 || cp >= 97 && cp <= 122 ||
-				cp === 58 || cp === 45 || cp === 42 || allowSlash && cp === 47)) return false
-		} else {
-			cp = raw.codePointAt(i)!
-			if (!isKeyCharacterCodePoint(cp)) return false
-		}
-		i += cp > 0xffff ? 2 : 1
-	}
-	return true
+	return !first
 }

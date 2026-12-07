@@ -47,7 +47,7 @@ Four functions are exported:
   `parse` with the same References <!-- facts:language.references_version -->2.1<!-- /facts --> semantics.
 
 ```ts
-parse(frontmatter, { strict: true })
+parse(frontmatter, { strict: false }) // strict defaults to true
 parse(frontmatter, { partials: { author: 'Alice' } })
 parse(frontmatter, { mode: 'core' }) // same reference-unaware path as parseCore
 ```

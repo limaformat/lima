@@ -7,13 +7,14 @@ describe('package export', () => {
 		assert.strictEqual(typeof parseCore, 'function')
 		assert.strictEqual(typeof parseReferences, 'function')
 		assert.strictEqual(typeof parse, 'function')
+		assert.strictEqual(parseReferences, parse)
 	})
 
 	it('parses a document through the published entry point', () => {
 		assert.deepStrictEqual(parse('title: Hello\ncopy: ${title}'), { __proto__: null, title: 'Hello', copy: 'Hello' })
 	})
 
-	it('parseCore is reference-unaware, matching the src implementation (Appendix B)', () => {
-		assert.deepStrictEqual(parseCore('a: ($b)\nb: value'), { __proto__: null, a: '($b)', b: 'value' })
+	it('parseCore is reference-unaware, matching the src implementation', () => {
+		assert.deepStrictEqual(parseCore('a: ${b}\nb: value'), { __proto__: null, a: '${b}', b: 'value' })
 	})
 })

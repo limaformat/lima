@@ -91,3 +91,21 @@ compatibility_samples:
   total: 16
   matching: 14
   diverging: 2
+typescript_2:
+  corpus:
+    cases: 767
+    rules: 183
+    examples: 156
+  implementation_words:
+    code: 6939
+    comments: 714
+  package_sizes:
+    lima_npm_tarball_bytes: 36232
+    lima_npm_tarball_kilobytes_decimal: 36.2
+    js_yaml_npm_tarball_bytes: 338050
+    js_yaml_npm_tarball_kilobytes_decimal: 338
+    js_yaml_ratio_to_lima: 9.3
+  compatibility_samples:
+    samples: 16
+    matching: 15
+    diverging: 1

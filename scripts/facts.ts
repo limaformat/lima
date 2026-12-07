@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url'
 // @ts-ignore — typescript-classic has no bundled declarations under this alias
 import * as ts from '../js/node_modules/typescript-classic/lib/typescript.js'
 import { loadCorpus, DEFAULT_SUITES, type SuiteName } from '../corpus/runner/src/loader'
-import { parseCore } from '../js/src/core'
+import { loadSuite } from '../corpus/runner/src/lima-2/suite.ts'
+import { parseCore } from '../js/src/api'
 import { formatFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes, type FactTree, type TarballByteCounts } from './facts-lib'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -204,14 +205,15 @@ const corpusFacts = () => {
 	}
 }
 
-const differentialFacts = () => {
-	const gate = read('check.sh')
-	const match = /--seeds\s+([0-9,]+)\s+--docs\s+(\d+)/.exec(gate)
-	if (!match) throw new Error('could not find differential --seeds/--docs in check.sh')
-	const seeds = match[1].split(',').length
-	const documentsPerSeed = Number(match[2])
-	const modes = 2
-	return { seeds, documentsPerSeed, documents: seeds * documentsPerSeed, modes, parsesPerImplementation: seeds * documentsPerSeed * modes }
+// These measurements in the published comparison belong to the released
+// parser and the last three-language run. Fresh measurements of the 2.0
+// implementation are recorded separately until the other bindings migrate.
+const release = {
+	core: { code: 9527, comments: 5991 },
+	references: { code: 4359, comments: 1582 },
+	tarballBytes: { lima_npm_tarball_bytes: 84279, js_yaml_npm_tarball_bytes: 338050 },
+	differential: { seeds: 4, documentsPerSeed: 25000, modes: 2 },
+	compatibility: { samples: 16, matching: 14, diverging: 2 },
 }
 
 const compatibilityFacts = async () => {
@@ -251,11 +253,10 @@ interface Measurements {
 	corpus: ReturnType<typeof corpusFacts>
 	coreWords: number
 	referencesWords: number
-	coreImplementation: { code: number; comments: number }
-	referencesImplementation: { code: number; comments: number }
+	implementation: { code: number; comments: number }
+	suite: { cases: number; rules: number; examples: number }
 	tarballBytes: TarballByteCounts
 	jsYamlVersion: string
-	differential: ReturnType<typeof differentialFacts>
 	compatibility: Awaited<ReturnType<typeof compatibilityFacts>>
 	editors: ReturnType<typeof editorFacts>
 	languageDesign: ReturnType<typeof languageDesignFacts>
@@ -264,18 +265,19 @@ interface Measurements {
 const readTarballBytes = selectTarballBytes(
 	process.platform,
 	measureTarballByteCounts,
-	() => parseCore(read('docs/facts.lima'), { strict: true }),
+	() => parseCore<{ typescript_2: Record<string, unknown> }>(read('docs/facts.lima')).typescript_2,
 	console.log,
 )
 
 const measure = async (): Promise<Measurements> => {
-	const [coreImplementation, referencesImplementation, tarballBytes, compatibility] = await Promise.all([
-		wordCountBucket('lima-core-1.1'),
-		wordCountBucket('lima-references-2.0-additions'),
+	const [implementation, tarballBytes, compatibility] = await Promise.all([
+		wordCountBucket('lima-2'),
 		readTarballBytes(),
 		compatibilityFacts(),
 	])
+	const suite = loadSuite(join(repoRoot, 'corpus'))
 	return {
+		suite: { cases: suite.cases.length, rules: suite.spec.rules.size, examples: suite.spec.examples.size },
 		version: packageVersion(),
 		runtimeDependencies: runtimeDependencies(),
 		coreVersion: specVersion('docs/lima-core-1.0-spec.md', 'Core'),
@@ -284,11 +286,9 @@ const measure = async (): Promise<Measurements> => {
 		corpus: corpusFacts(),
 		coreWords: countWords(read('docs/lima-core-1.0-spec.md')),
 		referencesWords: countWords(read('docs/lima-references-2.0-spec.md')),
-		coreImplementation,
-		referencesImplementation,
+		implementation,
 		tarballBytes,
 		jsYamlVersion: jsYamlVersion(),
-		differential: differentialFacts(),
 		compatibility,
 		editors: editorFacts(),
 		languageDesign: languageDesignFacts(),
@@ -363,11 +363,11 @@ const toFacts = (m: Measurements): FactTree => ({
 			yaml_ratio_to_lima_core: round(21961 / m.coreWords),
 		},
 		implementations: {
-			lima_core_code: m.coreImplementation.code,
-			lima_core_comments: m.coreImplementation.comments,
-			lima_core_comment_percentage: round(100 * m.coreImplementation.comments / (m.coreImplementation.code + m.coreImplementation.comments)),
-			lima_references_code: m.referencesImplementation.code,
-			lima_references_comments: m.referencesImplementation.comments,
+			lima_core_code: release.core.code,
+			lima_core_comments: release.core.comments,
+			lima_core_comment_percentage: round(100 * release.core.comments / (release.core.code + release.core.comments)),
+			lima_references_code: release.references.code,
+			lima_references_comments: release.references.comments,
 			js_yaml_code: 11787,
 			js_yaml_comments: 2144,
 			js_yaml_version: m.jsYamlVersion,
@@ -375,18 +375,24 @@ const toFacts = (m: Measurements): FactTree => ({
 			js_yaml_exposed_schemas: 4,
 		},
 	},
-	package_sizes: packageSizeFacts(m.tarballBytes),
+	package_sizes: packageSizeFacts(release.tarballBytes),
 	differential_test: {
-		seeds: m.differential.seeds,
-		documents_per_seed: m.differential.documentsPerSeed,
-		documents: m.differential.documents,
-		modes: m.differential.modes,
-		parses_per_implementation: m.differential.parsesPerImplementation,
+		seeds: release.differential.seeds,
+		documents_per_seed: release.differential.documentsPerSeed,
+		documents: release.differential.seeds * release.differential.documentsPerSeed,
+		modes: release.differential.modes,
+		parses_per_implementation: release.differential.seeds * release.differential.documentsPerSeed * release.differential.modes,
 	},
 	compatibility_samples: {
-		total: m.compatibility.samples,
-		matching: m.compatibility.matching,
-		diverging: m.compatibility.diverging,
+		total: release.compatibility.samples,
+		matching: release.compatibility.matching,
+		diverging: release.compatibility.diverging,
+	},
+	typescript_2: {
+		corpus: m.suite,
+		implementation_words: m.implementation,
+		package_sizes: packageSizeFacts(m.tarballBytes),
+		compatibility_samples: m.compatibility,
 	},
 })
 
@@ -415,9 +421,9 @@ const checkOnlyDifferences = (measurements: Measurements): string[] => {
 		{ path: 'docs/guide.md', text: `References ${measurements.referencesVersion} adds (Core §10.1 + References §7)` },
 		{ path: 'docs/guide.md', text: `References ${measurements.referencesVersion} parser. \`parseReferences\` is a deprecated exact alias` },
 		{ path: 'docs/guide.md', text: `- [Lima Core ${measurements.coreVersion}](lima-core-1.0-spec.md) and\n  [Lima References ${measurements.referencesVersion}](lima-references-2.0-spec.md)` },
-		{ path: 'docs/migrating-from-yaml.md', text: `— ${measurements.compatibility.samples} hand-authored samples` },
-		{ path: 'docs/migrating-from-yaml.md', text: `**${measurements.compatibility.matching} of those ${measurements.compatibility.samples} samples parse\nidentically under Lima and js-yaml; ${measurements.compatibility.diverging} diverge**` },
-		{ path: 'docs/migrating-from-yaml.md', text: `statement about these ${measurements.compatibility.samples}\nsamples, not a general compatibility percentage — ${measurements.compatibility.samples} hand-picked documents` },
+		{ path: 'docs/migrating-from-yaml.md', text: `— ${release.compatibility.samples} hand-authored samples` },
+		{ path: 'docs/migrating-from-yaml.md', text: `**${release.compatibility.matching} of those ${release.compatibility.samples} samples parse\nidentically under Lima and js-yaml; ${release.compatibility.diverging} diverge**` },
+		{ path: 'docs/migrating-from-yaml.md', text: `statement about these ${release.compatibility.samples}\nsamples, not a general compatibility percentage — ${release.compatibility.samples} hand-picked documents` },
 		{ path: 'docs/lima-core-1.0-spec.md', text: `# Lima Core ${measurements.coreVersion} — Normative Specification` },
 		{ path: 'docs/lima-core-1.0-spec.md', text: `**Version:** ${measurements.coreVersion}.0` },
 		{ path: 'docs/lima-core-1.0-spec.md', text: `This document is the normative specification for Lima Core ${measurements.coreVersion}.` },

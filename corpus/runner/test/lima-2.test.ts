@@ -102,14 +102,14 @@ test('compare warnings emitted before a throw in delivery order, and require exa
 		expect: { both: { error, warnings: [first, second] } } })
 	const binding = (warnings: object[], extra = {}) => ({
 		parse(_: string, options: { onWarning: (d: object) => void }) {
-			for (const warning of warnings) options.onWarning({ ...warning, message: 'free wording' })
+			for (const warning of warnings) options?.onWarning?.({ ...warning, message: 'free wording' })
 			throw Object.assign(new Error('free wording'), error, extra)
 		},
 		parseCore: assert.fail, parseReferences: assert.fail,
 	}) satisfies Binding
 	assert.deepEqual(runModes(c, binding([first, second])), [])
 	assert.equal(runModes(c, binding([second, first])).length, 2)
-	assert.equal(runModes(c, binding([first, second], { key: 'extra' })).length, 2)
+	assert.equal(runModes(c, binding([first, second], { key: 'extra' })).length, 3)
 })
 
 test('as-called passes the exact argument, including instance, null and undefined', () => {
@@ -155,13 +155,14 @@ test('adding explicit modes and a warning callback preserves other option descri
 	const modes: boolean[] = []
 	const parse: Binding['parse'] = (_, options) => {
 		modes.push(options.strict)
-		if (Object.getOwnPropertyDescriptor(options, 'partials')?.get && typeof options.onWarning === 'function') {
+		if (options.strict !== undefined) assert.equal(typeof options.onWarning, 'function')
+		if (Object.getOwnPropertyDescriptor(options, 'partials')?.get) {
 			throw new TypeError('accessor')
 		}
 		return {}
 	}
 	assert.deepEqual(runModes(c, { parse, parseCore: assert.fail, parseReferences: assert.fail }), [])
-	assert.deepEqual(modes, [true, false])
+	assert.deepEqual(modes, [true, false, undefined])
 })
 
 test('example JSON preserves literal marker-shaped mappings and distinguishes typed instants during execution', () => {
@@ -172,7 +173,7 @@ test('example JSON preserves literal marker-shaped mappings and distinguishes ty
 	checkCoverage([c], readSpec(markdown.replace('{"k":"x"}', JSON.stringify(json))))
 	const mapping = (v: object) => Object.assign(Object.create(null), v)
 	const parse = () => mapping({ ...json, copy: mapping(value) })
-	assert.equal(runModes(c, { parse, parseCore: assert.fail, parseReferences: assert.fail }).length, 2)
+	assert.equal(runModes(c, { parse, parseCore: assert.fail, parseReferences: assert.fail }).length, 3)
 })
 
 test('diagnostic columns count code points on physical lines', () => {

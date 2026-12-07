@@ -1,20 +1,3 @@
-/**
- * Lima Parser — LIMA Is Metadata Annotation
- *
- * Public entry point. The implementation is split per Appendix B's own
- * layering:
- *   - `core.ts`       — Lima Core 1.2, reference-unaware by construction.
- *   - `references2.ts` — the References 2.1 extension layered on Core.
- *   - `references.ts`  — the frozen internal References 1.0 implementation.
- *   - `value.ts`       — the shared Lima Value Model both build on.
- *
- * `parse` is the primary References 2.1 entry point. `parseReferences` is
- * retained as its deprecated compatibility alias.
- */
-
-export { parseCore, type CoreOptions, type Diagnostic } from './core.ts'
-export { LimaError, type LimaDiagnostic, type LimaDiagnosticCode } from './errors.ts'
-export { parseReferences, parse, type ParseMode, type ParseOptions } from './references2.ts'
-export type ReferencesOptions = import('./references2.ts').ParseOptions
-
+export { parseCore, parse, parseReferences, type CoreOptions, type ParseMode, type ParseOptions, type ReferencesOptions } from './api.ts'
+export { LimaError, type Diagnostic, type LimaDiagnostic, type LimaDiagnosticCode } from './errors.ts'
 export { outline, type LimaPoint, type LimaSpan, type LimaOutlineKey, type LimaOutline } from './outline.ts'

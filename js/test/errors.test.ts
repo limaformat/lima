@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { LimaError, type LimaDiagnostic } from '../src/errors.ts'
 
 describe('LimaError', () => {
-	it('is a real Error subclass — instanceof Error holds (Core §11.3)', () => {
+	it('is a real Error subclass — instanceof Error holds', () => {
 		const err = new LimaError({ code: 'INVALID_DATE', message: 'Lima: invalid date "x" at line 1', line: 1 })
 		assert.ok(err instanceof Error)
 		assert.ok(err instanceof LimaError)

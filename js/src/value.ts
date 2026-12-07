@@ -1,200 +1,37 @@
-/**
- * Lima Value Model — a tagged union that stands in for raw JavaScript values
- * everywhere in the parser. Precise integer/float tagging is what a Rust
- * port needs (`i64` vs `f64` are genuinely different representations there,
- * unlike JS's single `number` type) — this module carries that distinction
- * from the moment a scalar is recognised, rather than reconstructing it
- * later from formatting details.
- */
+import type { Token } from './tokens.ts'
 
-import { LimaError } from './errors.ts'
-
-export type LimaValue =
+// §§1–2. Instants store whole epoch seconds. The public binding materialises
+// each occurrence independently, after References has checked the logical size.
+export type Mapping = { kind: 'mapping'; entries: Map<string, Value> }
+export type Sequence = { kind: 'array'; items: Value[] }
+export type Scalar =
 	| { kind: 'null' }
 	| { kind: 'bool'; value: boolean }
-	| { kind: 'int'; value: number }
-	| { kind: 'float'; value: number }
-	| { kind: 'string'; value: string }
-	| { kind: 'instant'; value: Date }
-	| { kind: 'array'; items: LimaValue[] }
-	| { kind: 'mapping'; entries: Map<string, LimaValue> }
+	| { kind: 'int' | 'float' | 'instant'; value: number }
+	| { kind: 'string'; value: string; tokens?: Token[] }
+export type Value = Mapping | Sequence | Scalar
+export const mapping = (): Mapping => ({ kind: 'mapping', entries: new Map() })
+export const sequence = (): Sequence => ({ kind: 'array', items: [] })
+export const nil: Scalar = { kind: 'null' }
 
-export const LNull: LimaValue = { kind: 'null' }
-export const LBool = (value: boolean): LimaValue => ({ kind: 'bool', value })
-export const LInt = (value: number): LimaValue => ({ kind: 'int', value: value === 0 ? 0 : value })
-export const LFloat = (value: number): LimaValue => ({ kind: 'float', value: value === 0 ? 0 : value })
-export const LString = (value: string): LimaValue => ({ kind: 'string', value })
-export const LInstant = (value: Date): LimaValue => ({ kind: 'instant', value })
-export const LArray = (items: LimaValue[]): LimaValue => ({ kind: 'array', items })
-export const LMapping = (entries: Map<string, LimaValue> = new Map()): LimaValue => ({ kind: 'mapping', entries })
-
-/**
- * References §6.2 node-count definition: `nodeCount(scalar) = 1`,
- * `nodeCount(collection) = 1 + sum(nodeCount(child))` — mapping keys do not
- * count as separate nodes.
- */
-export const countNodes = (v: LimaValue): number => {
-	if (v.kind === 'array') return 1 + v.items.reduce((sum, item) => sum + countNodes(item), 0)
-	if (v.kind === 'mapping') {
-		let sum = 1
-		for (const child of v.entries.values()) sum += countNodes(child)
-		return sum
-	}
-	return 1
-}
-
-/**
- * Canonical string representation for interpolation (References §3.5.1).
- * `Number.prototype.toString` already picks the correct fixed-vs-exponential
- * form and digit sequence (ECMAScript is the normative algorithm for both
- * the int and the float rule, within Lima's supported ranges) — this only
- * applies the lexical cleanup the spec requires on top: lowercase `e`, no
- * `+` after `e`, no leading zeros in the exponent.
- */
-export const canonicalString = (v: LimaValue): string => {
-	switch (v.kind) {
-		case 'null': return ''
-		case 'bool': return v.value ? 'true' : 'false'
-		case 'instant': return v.value.toISOString().replace(/\.\d{3}Z$/, 'Z')
-		case 'string': return v.value
-		case 'int':
-		case 'float': {
-			const s = String(v.value)
-			return s.includes('e') || s.includes('E')
-				? s.replace(/[eE]\+?(-?)0*(\d+)/, 'e$1$2')
-				: s
+export function native(value: Value): unknown {
+	switch (value.kind) {
+		case 'mapping': {
+			const object = Object.create(null)
+			for (const [k, child] of value.entries) object[k] = native(child)
+			return object
 		}
-		default: return ''
+		case 'array': return value.items.map(native)
+		case 'instant': return new Date(value.value * 1000)
+		case 'null': return null
+		default: return value.value
 	}
 }
 
-// ─── Partial ingestion: host JS values → LimaValue ────────────────────────
-
-/** References §6.2 partial resource limits. */
-export const PARTIAL_KEY_LENGTH_LIMIT = 128
-export const PARTIAL_VALUE_DEPTH_LIMIT = 16
-export const PARTIAL_COUNT_LIMIT = 128
-export const PARTIAL_NAME_LENGTH_LIMIT = 128
-export const PARTIAL_NODE_LIMIT = 4096
-export const RESULT_NODE_LIMIT = 65536
-/**
- * Nodes a resolution may copy (References §4.1: limits are validated during expansion). Each value is resolved
- * for at most four edge budgets, so a document within RESULT_NODE_LIMIT stays far below this. Past it the result
- * cannot fit, and copying on would only fill the memory: a few KB of references can reach millions of nodes.
- */
-export const RESOLUTION_COPY_LIMIT = 16 * RESULT_NODE_LIMIT
-export const SCALAR_LENGTH_LIMIT = 16384
-
-/**
- * Counts Unicode code points (what every length-limit check in this
- * codebase means by "code points", never UTF-16 code units) without
- * `[...s].length`'s unconditional cost: spreading a string allocates an
- * array of every character just to read its length, ~15x slower than
- * `.length` for a typical short ASCII/BMP string (measured). A surrogate
- * pair (the only case where `.length` and code-point count differ) can
- * only occur for code points above U+FFFF — astral-plane characters like
- * emoji, vanishingly rare in real frontmatter — so scanning for one first
- * and falling back to the exact spread-based count only then keeps the
- * common case (ASCII titles, but also accented Latin/Cyrillic/CJK BMP
- * text, none of which need surrogate pairs) on the fast, allocation-free
- * path.
- */
-export const codepointLength = (s: string): number => {
-	for (let i = 0; i < s.length; i++) {
-		const c = s.charCodeAt(i)
-		if (c >= 0xd800 && c <= 0xdfff) return [...s].length
-	}
-	return s.length
-}
-
-/**
- * Converts and validates a single host value against the Lima Value Model
- * (References §6.2), recursively. `seen` tracks the current recursion path
- * (not every visited object) to detect genuine cycles without rejecting
- * shared, non-cyclic substructure.
- *
- * Host types with no Lima equivalent (functions, symbols, class instances,
- * accessor properties) are rejected outright rather than silently coerced.
- * Negative zero is normalised to positive zero; Date milliseconds are
- * truncated (not rounded) to zero — both per References §6.2.
- *
- * This is the ONLY boundary in the whole implementation that touches JS
- * host-value reflection (`Object.getPrototypeOf`, `getOwnPropertyDescriptor`)
- * — a Rust port has no equivalent step at all, since its partials API takes
- * a native Rust type up front.
- */
-export const ingestPartialValue = (
-	value: any, partialName: string, path: string, depth = 0, seen: Set<unknown> = new Set()
-): LimaValue => {
-	const invalid = (reason: string): never => {
-		throw new LimaError({
-			code: 'INVALID_PARTIAL', partial: partialName, path,
-			message: `Lima: invalid partial "${partialName}" at path "${path}": ${reason}`,
-		})
-	}
-	if (value === null) return LNull
-	if (typeof value === 'boolean') return LBool(value)
-	if (typeof value === 'number') {
-		if (!Number.isFinite(value)) invalid('non-finite number')
-		return LFloat(value)
-	}
-	if (typeof value === 'string') {
-		if (codepointLength(value) > SCALAR_LENGTH_LIMIT) {
-			invalid(`string exceeds maximum length of ${SCALAR_LENGTH_LIMIT} code points`)
-		}
-		return LString(value)
-	}
-	if (value instanceof Date) {
-		if (isNaN(value.getTime())) invalid('invalid date')
-		const year = value.getUTCFullYear()
-		if (year < 1 || year > 9999) invalid(`date year ${year} outside the range 0001-9999`)
-		return LInstant(new Date(Math.floor(value.getTime() / 1000) * 1000))
-	}
-	if (value === undefined || typeof value !== 'object') {
-		invalid('unsupported value type') // undefined, function, symbol, bigint, ...
-	}
-	if (seen.has(value)) invalid('cyclic reference')
-	if (depth >= PARTIAL_VALUE_DEPTH_LIMIT) {
-		invalid(`nesting depth exceeds maximum of ${PARTIAL_VALUE_DEPTH_LIMIT}`)
-	}
-	seen.add(value)
-	let result: LimaValue
-	if (Array.isArray(value)) {
-		result = LArray(value.map((item, i) => {
-			if (Array.isArray(item)) {
-				throw new LimaError({
-					code: 'INVALID_PARTIAL', partial: partialName, path: `${path}[${i}]`,
-					message: `Lima: invalid partial "${partialName}" at path "${path}[${i}]": nested arrays are not supported`,
-				})
-			}
-			return ingestPartialValue(item, partialName, `${path}[${i}]`, depth + 1, seen)
-		}))
-	} else {
-		// Plain-object check: `Object.keys()` alone can't distinguish a class
-		// instance's own data properties from a genuine plain mapping — a
-		// prototype check can. `Object.create(null)` (proto === null) is also
-		// accepted.
-		const proto = Object.getPrototypeOf(value)
-		if (proto !== null && proto !== Object.prototype) invalid('unsupported value type')
-		const entries = new Map<string, LimaValue>()
-		for (const key of Object.keys(value)) {
-			const descriptor = Object.getOwnPropertyDescriptor(value, key)
-			if (!descriptor || !('value' in descriptor)) {
-				throw new LimaError({
-					code: 'INVALID_PARTIAL', partial: partialName, path: `${path}.${key}`,
-					message: `Lima: invalid partial "${partialName}" at path "${path}.${key}": accessor properties are not supported`,
-				})
-			}
-			if (codepointLength(key) > PARTIAL_KEY_LENGTH_LIMIT) {
-				throw new LimaError({
-					code: 'INVALID_PARTIAL', partial: partialName, path: `${path}.${key}`,
-					message: `Lima: invalid partial "${partialName}" at path "${path}.${key}": key exceeds maximum length of ${PARTIAL_KEY_LENGTH_LIMIT} code points`,
-				})
-			}
-			entries.set(key, ingestPartialValue(value[key], partialName, `${path}.${key}`, depth + 1, seen))
-		}
-		result = LMapping(entries)
-	}
-	seen.delete(value)
-	return result
+export function depth(value: Value): number {
+	if (value.kind !== 'array' && value.kind !== 'mapping') return 0
+	let greatest = 0
+	for (const child of value.kind === 'array' ? value.items : value.entries.values())
+		greatest = Math.max(greatest, depth(child))
+	return 1 + greatest
 }

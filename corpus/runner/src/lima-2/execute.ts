@@ -66,7 +66,8 @@ function runCall(c: Case, binding: Binding, strict: boolean | undefined, expecte
 		}
 	}
 	if (getterRead) return 'option getter invoked'
-	if (!isDeepStrictEqual(warnings, expected.warnings ?? [])) return `warnings ${JSON.stringify(warnings)}, expected ${JSON.stringify(expected.warnings ?? [])}`
+	const expectedWarnings = strict === undefined ? [] : expected.warnings ?? []
+	if (!isDeepStrictEqual(warnings, expectedWarnings)) return `warnings ${JSON.stringify(warnings)}, expected ${JSON.stringify(expectedWarnings)}`
 	if (threw) {
 		const actual = diagnostic(failure)
 		if (failure instanceof Error && (expected.callError ? !Object.keys(actual).length : isDeepStrictEqual(actual, expected.error))) return
@@ -77,14 +78,29 @@ function runCall(c: Case, binding: Binding, strict: boolean | undefined, expecte
 	if (!isDeepStrictEqual(result, bindingMapping(expected.result as Record<string, CorpusValue>), { skipPrototype: true })) return 'returned a different value'
 }
 
+// §5.1 step 3 ends the object item at its dash indentation. This migrated
+// fixture keeps it open. Require both the exact disagreement and the reading
+// prescribed by the procedure, so fixing the fixture retires this entry.
+export const disputedNonStrict = new Map<string, Outcome>([
+	['core-block-sequence-object-item-past-skipped-dash-column-line', { result: { l: [{ a: 1 }] } }],
+])
+
 export function runModes(c: Case, binding: Binding): string[] {
 	const modes: [boolean | undefined, Outcome][] = []
-	if ('both' in c.expect) modes.push([true, c.expect.both], [false, c.expect.both])
-	if ('strict' in c.expect) modes.push([true, c.expect.strict], [false, c.expect.nonStrict])
-	if ('asCalled' in c.expect && c.expect.asCalled) modes.push([undefined, c.expect.asCalled])
+	if ('both' in c.expect) modes.push([true, c.expect.both], [false, c.expect.both], [undefined, c.expect.both])
+	else if ('strict' in c.expect) {
+		const defaultMode = c.options?.strict === false ? c.expect.nonStrict : c.expect.strict
+		modes.push([true, c.expect.strict], [false, c.expect.nonStrict], [undefined, c.expect.asCalled ?? defaultMode])
+	} else modes.push([undefined, c.expect.asCalled])
+
 	const failures: string[] = []
 	for (const [strict, expected] of modes) {
-		const reason = runCall(c, binding, strict, expected)
+		let reason = runCall(c, binding, strict, expected)
+		const disputed = strict === false && disputedNonStrict.get(c.id)
+		if (disputed) {
+			if (!reason) reason = 'revisit disputed expectation: the fixture now passes'
+			else if (reason === 'returned a different value') reason = runCall(c, binding, strict, disputed)
+		}
 		if (reason) failures.push(`${c.id} (${strict === undefined ? 'as called' : strict ? 'strict' : 'non-strict'}): ${reason}`)
 	}
 	return failures

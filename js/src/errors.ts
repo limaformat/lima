@@ -1,14 +1,3 @@
-/**
- * Structured internal diagnostics. The public parser API (Core §11.3)
- * remains a plain `Error` with just `.message` — Core §11.3 explicitly
- * permits subclasses as long as `instanceof Error` and `.message` still
- * work, so `LimaError` carries the same message text plus additional,
- * non-normative fields (`code`, `line`, `token`, `key`, `partial`, `path`)
- * that let a caller (or the conformance corpus runner, which imports this
- * module directly rather than duplicating it) inspect *why* a parse failed
- * without re-parsing the message string.
- */
-
 export type LimaDiagnosticCode =
 	| 'INVALID_DOCUMENT'
 	| 'INVALID_ESCAPE'
@@ -37,28 +26,32 @@ export interface LimaDiagnostic {
 	path?: string
 }
 
-/** Appendix E: a line deeper than an inline value continues no value (Core §7.1 rule 5). */
-export const MULTILINE_VALUE_HINT = ' (a value spans lines only after "|")'
-
-/** A line of the source for a message: shortened, and no control or direction character reaches a terminal. */
-export const printableLine = (text: string): string =>
-	(text.length > 120 ? `${text.slice(0, 120)}…` : text).replace(
-		/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,
-		(c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
-	)
-
 export class LimaError extends Error {
-	readonly code!: LimaDiagnosticCode
+	declare readonly code: LimaDiagnosticCode
 	readonly line?: number
 	readonly column?: number
-	readonly token?: string
-	readonly key?: string
-	readonly partial?: string
-	readonly path?: string
+	declare readonly token?: string
+	declare readonly key?: string
+	declare readonly partial?: string
+	declare readonly path?: string
 
 	constructor(diagnostic: LimaDiagnostic) {
 		super(diagnostic.message)
 		this.name = 'LimaError'
 		Object.assign(this, diagnostic)
 	}
+}
+
+export type Diagnostic = LimaDiagnostic & { line: number }
+
+export interface Context {
+	strict: boolean
+	onWarning?: (diagnostic: Diagnostic) => void
+}
+
+export function recover(ctx: Context, code: LimaDiagnosticCode, line: number, detail: string, warn = false, key?: string) {
+	const diagnostic: Diagnostic = { code, line, message: `Lima: ${detail} at line ${line}` }
+	if (key !== undefined) diagnostic.key = key
+	if (ctx.strict) throw new LimaError(diagnostic)
+	if (warn) ctx.onWarning?.(diagnostic)
 }
