@@ -1,4 +1,4 @@
-import { readOptions, type Options } from './options.ts'
+import { exampleOptions, readOptions, type Options } from './options.ts'
 
 // Read the draft's numbered procedures, EBNF and tables directly. Example
 // cells use JSON with \u007c for a pipe; no Markdown renderer is involved.
@@ -41,13 +41,29 @@ function outcome(text: string): Outcome {
 	return { result: JSON.parse(literal(text)) }
 }
 
+const documentBuilders: Record<string, () => string> = {
+	'"junk\\n" + Array.from({length: 129}, (_, i) => i + ":").join("\\n")': () =>
+		'junk\n' + Array.from({ length: 129 }, (_, i) => i + ':').join('\n'),
+	'Array.from({length: 17}, (_, i) => "k" + i + ": $(p)").concat("m: {}", "s: [" + Array(15).fill(0).join(",") + "]", "x: text ${m}").join("\\n")': () =>
+		Array.from({ length: 17 }, (_, i) => `k${i}: $(p)`)
+			.concat('m: {}', 's: [' + Array(15).fill(0).join(',') + ']', 'x: text ${m}').join('\n'),
+}
+
+function readDocument(spelling: string): string {
+	if (Object.hasOwn(documentBuilders, spelling)) return documentBuilders[spelling]()
+	let input: unknown
+	try {
+		input = JSON.parse(spelling)
+	} catch {
+		throw new Error(`expected a JSON string or known document builder, got ${spelling}`)
+	}
+	if (typeof input !== 'string') throw new Error('expected a document string')
+	return input
+}
+
 function readExample(document: string, result: string): Example {
 	const [source, ...options] = document.split('<br>')
-	const spelling = literal(source)
-	const input = spelling === '"junk\\n" + Array.from({length: 129}, (_, i) => i + ":").join("\\n")'
-		? 'junk\n' + Array.from({ length: 129 }, (_, i) => i + ':').join('\n')
-		: JSON.parse(spelling)
-	if (typeof input !== 'string') throw new Error('expected a document string')
+	const input = readDocument(literal(source))
 	const call: Omit<Example, 'expect'> = { input }
 	for (const item of options) {
 		if (item === '`parseCore`') call.api = 'parseCore'
@@ -68,8 +84,9 @@ function readExample(document: string, result: string): Example {
 		return { ...call, expect: { strict, nonStrict } }
 	}
 	if (rest.length) throw new Error(`unexpected example suffix ${rest.join('<br>')}`)
-	const exactCall = (call.options && !Object.keys(call.options).length) || ['null', 'undefined', '[]', 'new (class Options {})()'].includes(call.jsOptions ?? '')
-		|| (call.options && Object.hasOwn(call.options, 'strict'))
+	const argument = call.jsOptions === undefined ? call.options : exampleOptions(call.jsOptions)
+	const exactCall = (call.options !== undefined || call.jsOptions !== undefined)
+		&& (argument == null || !Object.keys(argument).length || Object.hasOwn(argument, 'strict'))
 	return { ...call, expect: exactCall ? { asCalled: outcome(first) } : { both: outcome(first) } }
 }
 

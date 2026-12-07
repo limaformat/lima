@@ -1,0 +1,8 @@
+{
+  "id": "overflow-independent-of-failed-interpolation",
+  "specVersion": "2.0",
+  "rules": ["9.4/step-2/record-an-invalid-interpolation", "9.4/step-5/put-these-errors-and"],
+  "input": "m: {}\nx: $(p)!${m}",
+  "jsOptions": "{partials: {p: \"x\".repeat(16384)}}",
+  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": 2, "column": 4, "token": "$(p)"}}}
+}

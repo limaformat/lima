@@ -1,0 +1,9 @@
+{
+  "id": "example-option-accessor",
+  "specVersion": "2.0",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "examples": ["12.1/example-19"],
+  "input": "junk",
+  "jsOptions": "{get strict() { return false }}",
+  "expect": {"asCalled": {"callError": true}}
+}

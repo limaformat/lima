@@ -37,10 +37,14 @@ function bindingMapping(value: Record<string, CorpusValue>): unknown {
 }
 
 function runCall(c: Case, binding: Binding, strict: boolean | undefined, expected: Outcome): string | undefined {
-	const options = c.jsOptions !== undefined ? exampleOptions(c.jsOptions) : bindingValue(c.options ?? {})
+	let getterRead = false
+	const options = c.jsOptions !== undefined
+		? exampleOptions(c.jsOptions, () => { getterRead = true })
+		: bindingValue(c.options ?? {})
 	const warnings: Partial<Diagnostic>[] = []
 	const onWarning = (w: Diagnostic) => { warnings.push(diagnostic(w)) }
-	const args = strict === undefined ? options : { ...(options as object), strict, onWarning }
+	// Each call owns fresh options. Adding these fields in place preserves accessors.
+	const args = strict === undefined ? options : Object.assign(options ?? {}, { strict, onWarning })
 	const entry = binding[c.api ?? 'parse']
 	const previous = Object.getOwnPropertyDescriptor(Object.prototype, 'mode')
 	let result: unknown
@@ -61,6 +65,7 @@ function runCall(c: Case, binding: Binding, strict: boolean | undefined, expecte
 			else Reflect.deleteProperty(Object.prototype, 'mode')
 		}
 	}
+	if (getterRead) return 'option getter invoked'
 	if (!isDeepStrictEqual(warnings, expected.warnings ?? [])) return `warnings ${JSON.stringify(warnings)}, expected ${JSON.stringify(expected.warnings ?? [])}`
 	if (threw) {
 		const actual = diagnostic(failure)

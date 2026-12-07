@@ -50,6 +50,15 @@ test('reordering numbered decisions with the same set of ordinals invalidates th
 	assert.throws(() => checkCoverage([c], reordered), /unknown rule/)
 })
 
+test('document cells accept registered builders and identify an unknown spelling at its source line', () => {
+	const builder = '"junk\\n" + Array.from({length: 129}, (_, i) => i + ":").join("\\n")'
+	const table = markdown.replace('"k: x"', builder)
+	const input = readSpec(table).examples.get('3/example-1')?.input
+	assert.equal(input?.split('\n').length, 130)
+	assert.ok(input?.endsWith('\n128:'))
+	assert.throws(() => readSpec(table.replace('129', '130')), /specification line 8: .*document builder.*130/)
+})
+
 test('check each diagnostic field combination, the warning list and the input alternative', () => {
 	const invalid = [
 		{ both: { error: { code: 'UNRESOLVED_REFERENCE', line: 1 } } },
@@ -118,6 +127,41 @@ test('as-called passes the exact argument, including instance, null and undefine
 		else if (expression === 'undefined') assert.equal(observed, undefined)
 		else assert.equal((observed as object).constructor.name, 'Options')
 	}
+})
+
+test('accessor examples preserve the supplied option and detect a read even before a call error', () => {
+	const jsOptions = '{get strict() { return false }}'
+	const table = markdown.replace('| `"k: x"` | `{"k":"x"}` |', `| \`"junk"\`<br>Options \`${jsOptions}\` | Call error |`)
+	const c = loadFixture('.', { ...fixture, input: 'junk', jsOptions, expect: { asCalled: { callError: true } } })
+	checkCoverage([c], readSpec(table))
+	const binding: Binding = {
+		parse(_, options) {
+			// Returning a mapping if the descriptor was lost makes the case fail.
+			if (Object.getOwnPropertyDescriptor(options, 'strict')?.get) throw new TypeError('accessor')
+			return {}
+		},
+		parseCore: assert.fail, parseReferences: assert.fail,
+	}
+	assert.deepEqual(runModes(c, binding), [])
+	binding.parse = (_, options) => {
+		void options.strict
+		throw new TypeError('accessor')
+	}
+	assert.match(runModes(c, binding).join('\n'), /getter invoked/)
+})
+
+test('adding explicit modes and a warning callback preserves other option descriptors', () => {
+	const c = loadFixture('.', { ...fixture, jsOptions: '{get partials() { return {} }}', expect: { both: { callError: true } } })
+	const modes: boolean[] = []
+	const parse: Binding['parse'] = (_, options) => {
+		modes.push(options.strict)
+		if (Object.getOwnPropertyDescriptor(options, 'partials')?.get && typeof options.onWarning === 'function') {
+			throw new TypeError('accessor')
+		}
+		return {}
+	}
+	assert.deepEqual(runModes(c, { parse, parseCore: assert.fail, parseReferences: assert.fail }), [])
+	assert.deepEqual(modes, [true, false])
 })
 
 test('example JSON preserves literal marker-shaped mappings and distinguishes typed instants during execution', () => {

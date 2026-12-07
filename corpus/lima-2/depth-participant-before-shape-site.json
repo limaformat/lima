@@ -7,17 +7,8 @@
     "9.4/step-4/check-final-depth-and",
     "9.4/step-5/put-these-errors-and"
   ],
+  "examples": ["12.1/example-23"],
   "input": "x: $(p)\ns:\n- ${x}",
-  "options": {
-    "partials": {
-      "p": [
-        {
-          "k": {
-            "k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {}}}}}}}}}}}}}
-          }
-        }
-      ]
-    }
-  },
+  "jsOptions": "{partials: {p: [Array.from({length: 14}).reduce(v => ({k: v}), {})]}}",
   "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": 1, "column": 4, "token": "$(p)"}}}
 }

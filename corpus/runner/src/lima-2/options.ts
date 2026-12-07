@@ -2,7 +2,19 @@ import type { CorpusValue } from '../corpus-values.ts'
 
 // Closed vocabulary for the JavaScript expressions printed in the draft.
 // Factories create fresh host values for each call; fixture text is never run.
-const expressions: Record<string, () => unknown> = {
+const expressions: Record<string, (onGetterRead?: () => void) => unknown> = {
+	'{get strict() { return false }}': onGetterRead => ({
+		get strict() {
+			onGetterRead?.()
+			return false
+		},
+	}),
+	'{get partials() { return {} }}': onGetterRead => ({
+		get partials() {
+			onGetterRead?.()
+			return {}
+		},
+	}),
 	'partial-cycle': () => {
 		const p: Record<string, unknown> = {}
 		p.self = p
@@ -27,8 +39,12 @@ const expressions: Record<string, () => unknown> = {
 	'{partials: {p: Array.from({length: 16}).reduce(v => ({k: v}), {})}}': () => ({
 		partials: { p: Array.from({ length: 16 }).reduce<object>(v => ({ k: v }), {}) },
 	}),
+	'{partials: {p: [Array.from({length: 14}).reduce(v => ({k: v}), {})]}}': () => ({
+		partials: { p: [Array.from({ length: 14 }).reduce<object>(v => ({ k: v }), {})] },
+	}),
 	'{partials: {p: Array(4095).fill(0)}}': () => ({ partials: { p: Array(4095).fill(0) } }),
 	'{partials: {p: "x".repeat(9000)}}': () => ({ partials: { p: 'x'.repeat(9000) } }),
+	'{partials: {p: "x".repeat(16384)}}': () => ({ partials: { p: 'x'.repeat(16384) } }),
 	'{partials: {[Symbol()]: 0}}': () => ({ partials: { [Symbol()]: 0 } }),
 	'{partials: {p: {[Symbol()]: 0}}}': () => ({ partials: { p: { [Symbol()]: 0 } } }),
 	'{partials: {p: Array(1)}}': () => ({ partials: { p: Array(1) } }),
@@ -37,9 +53,9 @@ const expressions: Record<string, () => unknown> = {
 	'{partials: {a: Array(4096).fill(0), b: NaN}}': () => ({ partials: { a: Array(4096).fill(0), b: NaN } }),
 }
 
-export function exampleOptions(expression: string): unknown {
+export function exampleOptions(expression: string, onGetterRead?: () => void): unknown {
 	if (!Object.hasOwn(expressions, expression)) throw new Error(`unknown options expression ${expression}`)
-	return expressions[expression]()
+	return expressions[expression](onGetterRead)
 }
 
 export type Options = Record<string, CorpusValue>
