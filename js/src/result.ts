@@ -1,29 +1,34 @@
 import { LimaError, type LimaDiagnosticCode } from './errors.ts'
-import { DEPTH, length, RESULT_NODES, STRING_LENGTH } from './limits.ts'
+import { DEPTH, codePointCount, RESULT_NODES, STRING_LENGTH } from './limits.ts'
 import type { Token } from './tokens.ts'
 import type { Value } from './value.ts'
 
-// §9.4 step 5. At an identical position the lower priority number wins.
+// §9.4 step 5. Shape takes precedence over a limit at the same insertion.
 const conditions = {
-	interpolation: { priority: 0, code: 'INVALID_INTERPOLATION', message: 'cannot interpolate this collection' },
-	shape: { priority: 1, code: 'INVALID_REFERENCE_SHAPE', message: 'reference inserts an array as an array element' },
-	length: { priority: 2, code: 'RESOURCE_LIMIT', message: `interpolated string exceeds ${STRING_LENGTH} characters` },
-	depth: { priority: 3, code: 'RESOURCE_LIMIT', message: `result depth exceeds ${DEPTH}` },
-	nodes: { priority: 4, code: 'RESOURCE_LIMIT', message: `result node count exceeds ${RESULT_NODES}` },
-	unresolved: { priority: 5, code: 'UNRESOLVED_REFERENCE', message: 'unresolved reference' },
-} satisfies Record<string, { priority: number; code: LimaDiagnosticCode; message: string }>
-export type Failure = { kind: keyof typeof conditions; site?: Token }
+	interpolation: { code: 'INVALID_INTERPOLATION', message: 'cannot interpolate this collection' },
+	shape: { code: 'INVALID_REFERENCE_SHAPE', message: 'reference inserts an array as an array element' },
+	length: { code: 'RESOURCE_LIMIT', message: `interpolated string exceeds ${STRING_LENGTH} characters` },
+	depth: { code: 'RESOURCE_LIMIT', message: `result depth exceeds ${DEPTH}` },
+	nodes: { code: 'RESOURCE_LIMIT', message: `result node count exceeds ${RESULT_NODES}` },
+	unresolved: { code: 'UNRESOLVED_REFERENCE', message: 'unresolved reference' },
+} satisfies Record<string, { code: LimaDiagnosticCode; message: string }>
+export type Failure = { kind: keyof typeof conditions; site: Token }
 
-export function first(a?: Token, b?: Token): Token | undefined {
+function compareSites(a: Token, b: Token): number {
+	if (a.line.number !== b.line.number) return a.line.number - b.line.number
+	return a.physical - b.physical
+}
+
+export function earliestSite(a?: Token, b?: Token): Token | undefined {
 	if (!a || !b) return a ?? b
-	return a.line.number < b.line.number || a.line.number === b.line.number && a.physical <= b.physical ? a : b
+	return compareSites(a, b) <= 0 ? a : b
 }
 
 export function earlier(a?: Failure, b?: Failure): Failure | undefined {
 	if (!a || !b) return a ?? b
-	const line = (a.site?.line.number ?? 1) - (b.site?.line.number ?? 1)
-	const offset = (a.site?.physical ?? -1) - (b.site?.physical ?? -1)
-	return (line || offset || conditions[a.kind].priority - conditions[b.kind].priority) <= 0 ? a : b
+	const order = compareSites(a.site, b.site)
+	if (order === 0 && b.kind === 'shape') return b
+	return order <= 0 ? a : b
 }
 
 export interface Insertion {
@@ -41,48 +46,56 @@ interface Summary {
 
 // Immutable logical copies share children. Sum each edge's contribution but
 // measure each distinct node only once, before allocating the public tree.
-export function checkResult(root: Value, insertions: Map<Value, Insertion>, failure?: Failure) {
-	const measured = new Map<Value, Summary>()
-	function measure(v: Value): Summary {
-		const previous = measured.get(v)
-		if (previous) return previous
-		const insertion = insertions.get(v)
-		// Copies differ only in provenance. Reuse the backing root's summary
-		// too, so many copies of one wide collection never rescan its edges.
-		if (insertion) {
-			const source = measure(insertion.source)
-			const copy = { ...source, any: first(source.any, insertion.participant),
-				deepest: first(source.deepest, insertion.participant) }
-			measured.set(v, copy)
-			return copy
-		}
-		const summary: Summary = { nodes: 1, depth: 0 }
-		if (v.kind === 'mapping' || v.kind === 'array') {
-			summary.depth = 1
-			for (const child of v.kind === 'mapping' ? v.entries.values() : v.items) {
-				if (v.kind === 'array' && child.kind === 'array')
-					failure = earlier(failure, { kind: 'shape', site: insertions.get(child)!.site })
-				const s = measure(child)
-				summary.nodes = Math.min(RESULT_NODES + 1, summary.nodes + s.nodes)
-				summary.any = first(summary.any, s.any)
-				if (s.depth + 1 > summary.depth) {
-					summary.depth = s.depth + 1
-					summary.deepest = s.deepest
-				} else if (s.depth + 1 === summary.depth) summary.deepest = first(summary.deepest, s.deepest)
-			}
-		}
-		measured.set(v, summary)
-		return summary
+interface Measurement {
+	insertions: Map<number, Insertion>
+	measured: Map<number, Summary>
+	failure?: Failure
+}
+
+function measure(state: Measurement, v: Value): Summary {
+	const { measured, insertions } = state
+	const previous = measured.get(v.id)
+	if (previous) return previous
+	const insertion = insertions.get(v.id)
+	// Copies differ only in provenance. Reuse the backing root's summary
+	// too, so many copies of one wide collection never rescan its edges.
+	if (insertion) {
+		const source = measure(state, insertion.source)
+		const copy = { ...source, any: earliestSite(source.any, insertion.participant),
+			deepest: earliestSite(source.deepest, insertion.participant) }
+		measured.set(v.id, copy)
+		return copy
 	}
-	const total = measure(root)
-	if (total.depth > DEPTH + 1) failure = earlier(failure, { kind: 'depth', site: total.deepest })
-	if (total.nodes > RESULT_NODES) failure = earlier(failure, { kind: 'nodes', site: total.any })
+	const summary: Summary = { nodes: 1, depth: 0 }
+	if (v.kind === 'mapping' || v.kind === 'array') {
+		summary.depth = 1
+		for (const child of v.kind === 'mapping' ? Object.values(v.entries) : v.items) {
+			if (v.kind === 'array' && child.kind === 'array')
+				state.failure = earlier(state.failure, { kind: 'shape', site: insertions.get(child.id)!.site })
+			const s = measure(state, child)
+			summary.nodes = Math.min(RESULT_NODES + 1, summary.nodes + s.nodes)
+			summary.any = earliestSite(summary.any, s.any)
+			if (s.depth + 1 > summary.depth) {
+				summary.depth = s.depth + 1
+				summary.deepest = s.deepest
+			} else if (s.depth + 1 === summary.depth) summary.deepest = earliestSite(summary.deepest, s.deepest)
+		}
+	}
+	measured.set(v.id, summary)
+	return summary
+}
+
+export function checkResult(root: Value, insertions: Map<number, Insertion>, initial?: Failure) {
+	const state: Measurement = { measured: new Map(), insertions, failure: initial }
+	const total = measure(state, root)
+	let failure = state.failure
+	if (total.depth > DEPTH + 1) failure = earlier(failure, { kind: 'depth', site: total.deepest! })
+	if (total.nodes > RESULT_NODES) failure = earlier(failure, { kind: 'nodes', site: total.any! })
 	if (failure) {
 		const { code, message } = conditions[failure.kind]
-		const site = failure.site
-		const line = site?.line.number ?? 1
-		const location = site && { column: 1 + length(site.line.text.slice(0, site.physical)), token: site.token }
-		throw new LimaError({ code, line, ...location,
-			message: `Lima: ${message}${site ? ' ' + site.token : ''} at line ${line}` })
+		const { line, physical, token } = failure.site
+		const column = 1 + codePointCount(line.text.slice(0, physical))
+		throw new LimaError({ code, line: line.number, column, token,
+			message: `Lima: ${message} ${token} at line ${line.number}` })
 	}
 }

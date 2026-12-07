@@ -1,0 +1,5 @@
+{
+  "id": "cycle-with-invalid-interpolation",
+  "rules": ["9.2/step-3/for-interpolation-check-the", "9.2/step-5/an-invalid-interpolation-or"],
+  "examples": ["9.2/example-9"]
+}

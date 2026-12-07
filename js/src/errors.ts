@@ -28,6 +28,7 @@ export interface LimaDiagnostic {
 
 export class LimaError extends Error {
 	declare readonly code: LimaDiagnosticCode
+	// Own fields mask JavaScriptCore's source locations on Error.
 	readonly line?: number
 	readonly column?: number
 	declare readonly token?: string
@@ -49,9 +50,9 @@ export interface Context {
 	onWarning?: (diagnostic: Diagnostic) => void
 }
 
-export function recover(ctx: Context, code: LimaDiagnosticCode, line: number, detail: string, warn = false, key?: string) {
+export function recover(ctx: Context, code: LimaDiagnosticCode, line: number, detail: string, recovery?: { warn: true; key?: string }) {
 	const diagnostic: Diagnostic = { code, line, message: `Lima: ${detail} at line ${line}` }
-	if (key !== undefined) diagnostic.key = key
+	if (recovery?.key !== undefined) diagnostic.key = recovery.key
 	if (ctx.strict) throw new LimaError(diagnostic)
-	if (warn) ctx.onWarning?.(diagnostic)
+	if (recovery?.warn) ctx.onWarning?.(diagnostic)
 }

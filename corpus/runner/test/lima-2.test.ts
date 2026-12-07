@@ -7,6 +7,8 @@ import { readSpec } from '../src/lima-2/spec.ts'
 import { checkCoverage, loadFixture } from '../src/lima-2/suite.ts'
 import { runModes, type Binding } from '../src/lima-2/execute.ts'
 
+const isCallError = (error: unknown) => error instanceof TypeError
+
 const markdown = [
 	'## 3. Keys',
 	'1. Decode.',
@@ -134,7 +136,7 @@ test('compare warnings emitted before a throw in delivery order, and require exa
 			for (const warning of warnings) options?.onWarning?.({ ...warning, message: 'free wording' })
 			throw Object.assign(new Error('free wording'), error, extra)
 		},
-		parseCore: assert.fail, parseReferences: assert.fail,
+		isCallError, parseCore: assert.fail, parseReferences: assert.fail,
 	}) satisfies Binding
 	assert.deepEqual(runModes(c, binding([first, second])), [])
 	assert.equal(runModes(c, binding([second, first])).length, 2)
@@ -149,7 +151,7 @@ test('as-called passes the exact argument, including instance, null and undefine
 			received = args
 			throw new TypeError('invalid argument')
 		}
-		assert.deepEqual(runModes(c, { parse, parseCore: assert.fail, parseReferences: assert.fail }), [])
+		assert.deepEqual(runModes(c, { parse, isCallError, parseCore: assert.fail, parseReferences: assert.fail }), [])
 		assert.equal(received.length, 2)
 		const observed = received[1]
 		if (expression === 'null') assert.equal(observed, null)
@@ -169,7 +171,7 @@ test('accessor examples preserve the supplied option and detect a read even befo
 			if (Object.getOwnPropertyDescriptor(options, 'strict')?.get) throw new TypeError('accessor')
 			return {}
 		},
-		parseCore: assert.fail, parseReferences: assert.fail,
+		isCallError, parseCore: assert.fail, parseReferences: assert.fail,
 	}
 	assert.deepEqual(runModes(c, binding), [])
 	binding.parse = (_, options) => {
@@ -190,7 +192,7 @@ test('adding explicit modes and a warning callback preserves other option descri
 		}
 		return {}
 	}
-	assert.deepEqual(runModes(c, { parse, parseCore: assert.fail, parseReferences: assert.fail }), [])
+	assert.deepEqual(runModes(c, { parse, isCallError, parseCore: assert.fail, parseReferences: assert.fail }), [])
 	assert.deepEqual(modes, [true, false, undefined])
 })
 
@@ -206,23 +208,22 @@ test('published values preserve literal marker-shaped mappings and distinguish i
 	const marker = { $type: 'int', value: 1 }
 	const result = { $type: 'instant', value: 'text', copy: marker, date: utc, text: utc }
 	const input = ['"$type": instant', 'value: text', 'copy: {"$type": int, value: 1}', 'date: 2024-01-01', 'text: "' + utc + '"'].join('\n')
-	const c = published(input, result)
+	const c = published(input, { ...result, date: { $instant: utc } })
 	assert.deepEqual(c.expect, { both: { result: { ...result, copy: { $type: 'mapping', value: marker }, date: { $type: 'instant', value: utc } } } })
 	const mapping = (v: object) => Object.assign(Object.create(null), v)
 	const parse = () => mapping({ ...result, copy: mapping(marker) })
-	assert.equal(runModes(c, { parse, parseCore: assert.fail, parseReferences: assert.fail }).length, 3)
-	assert.deepEqual(runModes(c, { parse: () => mapping({ ...parse(), date: new Date(utc) }), parseCore: assert.fail, parseReferences: assert.fail }), [])
+	assert.equal(runModes(c, { parse, isCallError, parseCore: assert.fail, parseReferences: assert.fail }).length, 3)
+	assert.deepEqual(runModes(c, { parse: () => mapping({ ...parse(), date: new Date(utc) }), isCallError, parseCore: assert.fail, parseReferences: assert.fail }), [])
 })
 
-test('published numbers retain the kinds of their source scalars, including partials', () => {
-	const values = [1, 1, 1, 0.25]
-	const c = published('x: [1, 1e0, 1.0, .25]\np: $(data)', { x: values, p: { n: 1 } }, '{partials: {data: {n: 1}}}')
+test('printed number kinds are independent of document and partial values', () => {
+	const cell = '{"x":[1,1e0,1.0,0.25],"p":{"n":1.0},"1.0":"1e0"}'
+	const c = readSpec(markdown.replace('{"k":"x"}', cell)).examples.get('3/example-1')!
 	const float = (value: number) => ({ $type: 'float', value })
-	assert.deepEqual(c.expect, { both: { result: { x: [1, float(1), float(1), float(0.25)], p: { n: float(1) } } } })
+	assert.deepEqual(c.expect, { both: { result: { x: [1, float(1), float(1), float(0.25)], p: { n: float(1) }, '1.0': '1e0' } } })
 })
 
-test('report unreadable kinds and malformed row outcomes at the example', () => {
-	assert.throws(() => published('x: ${d}\nd: 2024-01-01', { x: '2024-01-01T00:00:00Z' }), /specification line 8: cannot determine the scalar kind/)
+test('report malformed result cells and diagnostic positions at the example', () => {
 	assert.throws(() => readSpec(markdown.replace('{"k":"x"}', '[]')), /specification line 8: expected a result mapping/)
 	const invalid = readSpec(markdown.replace('`{"k":"x"}`', 'Error `{"code":"INVALID_NUMBER","line":2}`'))
 	assert.throws(() => loadFixture('.', supplement, invalid.examples), /diagnostic line 2 outside document/)
@@ -233,4 +234,26 @@ test('diagnostic columns count code points on physical lines', () => {
 	const c = { ...fixture, input: 'k: 1\rx: 😀\t ${z}', expect: { both: { error } } }
 	loadFixture('.', c)
 	assert.throws(() => loadFixture('.', { ...c, input: c.input.replace('😀', 'ab') }), /token absent/)
+})
+
+
+test('a different host exception cannot satisfy a call-error case', () => {
+	const c = loadFixture('.', { ...fixture, input: null, expect: { asCalled: { callError: true } } })
+	const binding: Binding = {
+		parse() { throw new TypeError('internal exception') },
+		parseCore: assert.fail, parseReferences: assert.fail,
+		isCallError: error => error instanceof TypeError && error.message === 'invalid argument',
+	}
+	assert.equal(runModes(c, binding).length, 1)
+	binding.parse = () => { throw new TypeError('invalid argument') }
+	assert.deepEqual(runModes(c, binding), [])
+})
+
+test('repeated result text and number spellings are scanned outside quoted strings', () => {
+	const row = (cell: string) => readSpec(markdown.replace('{"k":"x"}', () => cell)).examples.get('3/example-1')!
+	assert.deepEqual(row('{"x":"🌱".repeat(3),"y":"1e5","z":[1e0,1]}').expect, {
+		both: { result: { x: '🌱🌱🌱', y: '1e5', z: [{ $type: 'float', value: 1 }, 1] } },
+	})
+	for (const cell of ['{"x":01}', '{"x":1e}', '{"x":"a".repeat(16385)}'])
+		assert.throws(() => row(cell), /specification line 8/)
 })

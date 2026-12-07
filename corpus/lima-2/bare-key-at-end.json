@@ -1,0 +1,7 @@
+{
+  "id": "bare-key-at-end",
+  "specVersion": "2.0",
+  "rules": ["5.1/step-2/after-an-entry-whose"],
+  "input": "a:",
+  "expect": {"both": {"result": {"a": null}}}
+}

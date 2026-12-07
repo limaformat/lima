@@ -1,3 +1,4 @@
+import { nextCodePoint } from './chars.ts'
 import { UNICODE_KEY_RANGES } from './unicode-key-table.ts'
 
 const unicodeKeyCategory = (codePoint: number): number => {
@@ -24,11 +25,11 @@ export const isKeyCharacterCodePoint = (c: number): boolean => {
 }
 
 export function isValidUnquotedKey(name: string, allowSlash = false): boolean {
-	let first = true
-	for (const c of name) {
-		const cp = c.codePointAt(0)!
-		if (first ? !isKeyInitialCodePoint(cp) : !isKeyCharacterCodePoint(cp) && !(allowSlash && c === '/')) return false
-		first = false
+	if (name.length === 0) return false
+	for (let offset = 0; offset < name.length;) {
+		const cp = name.codePointAt(offset)!
+		if (offset === 0 ? !isKeyInitialCodePoint(cp) : !isKeyCharacterCodePoint(cp) && !(allowSlash && cp === 47)) return false
+		offset = nextCodePoint(name, offset)
 	}
-	return !first
+	return true
 }

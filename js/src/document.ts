@@ -1,45 +1,64 @@
-import { skipSpace } from './chars.ts'
-import type { Key } from './keys.ts'
+import { lookAhead, skipSpace } from './chars.ts'
+import { blockKey, type Key } from './keys.ts'
 import { LimaError } from './errors.ts'
-import { DOCUMENT_BYTES, limit } from './limits.ts'
+import { DOCUMENT_BYTES, TOP_ENTRIES, limit } from './limits.ts'
 
 export interface Line {
 	number: number
 	text: string
 	indent: number
-	first: number
+	contentStart: number
+	offset: number
+	raw: string
 	topKey?: Key
 }
 
-// §2 step 3. Count without allocating until the original document passes both checks.
-function documentBytes(input: string): number {
-	if (!/[^\x00-\x7f]/.test(input)) return input.length
+// Capturing the separator keeps its physical width alongside each line.
+const lineBreak = /(\r\n|\r|\n)/g
+
+// §2 step 3. Count bytes without encoding a second copy of the input.
+export function unicodeBytes(input: string): number {
 	let bytes = 0
-	let number = 1
-	let previous = ''
+	let offset = 0
 	for (const c of input) {
 		const cp = c.codePointAt(0)!
-		if (cp >= 0xd800 && cp <= 0xdfff) throw new LimaError({
-			code: 'INVALID_DOCUMENT', line: number, message: `Lima: invalid Unicode scalar value at line ${number}`,
-		})
+		if (cp >= 0xd800 && cp <= 0xdfff) {
+			let line = 1
+			for (const match of input.matchAll(lineBreak)) {
+				if (match.index >= offset) break
+				line++
+			}
+			throw new LimaError({ code: 'INVALID_DOCUMENT', line, message: `Lima: invalid Unicode scalar value at line ${line}` })
+		}
 		bytes += cp < 128 ? 1 : cp < 2048 ? 2 : cp < 65536 ? 3 : 4
-		if (c === '\r' || c === '\n' && previous !== '\r') number++
-		previous = c
+		offset += c.length
 	}
 	return bytes
 }
 
-export function documentLines(input: string, physicalLine?: (text: string) => void): Line[] {
+export function documentBytes(input: string): number {
+	// Speed only: for ASCII the code-unit count equals the UTF-8 byte count.
+	return /[^\x00-\x7f]/.test(input) ? unicodeBytes(input) : input.length
+}
+
+export function documentLines(input: string): Line[] {
 	if (documentBytes(input) > DOCUMENT_BYTES) limit('document bytes', DOCUMENT_BYTES, 1)
 	const lines: Line[] = []
-	for (const raw of input.split(/\r\n|\r|\n/)) {
-		physicalLine?.(raw)
+	const parts = input.split(lineBreak)
+	let offset = 0, count = 0
+	for (let i = 0; i < parts.length; i += 2) {
+		const raw = parts[i]
 		let end = raw.length
-		while (end && raw[end - 1] === ' ') end--
+		while (end > 0 && raw[end - 1] === ' ') end--
 		const text = raw.slice(0, end)
 		let indent = 0
-		while (text[indent] === ' ') indent++
-		lines.push({ text, number: lines.length + 1, indent, first: skipSpace(text, indent, end) })
+		while (lookAhead(text, indent) === ' ') indent++
+		const contentStart = skipSpace(text, indent, end)
+		// §2 step 4. Speed only: reuse the lexical key in the block reader.
+		const topKey = contentStart === 0 ? blockKey(text, 0) : undefined
+		if (topKey?.valid && ++count > TOP_ENTRIES) limit('top-level entries', TOP_ENTRIES, 1)
+		lines.push({ topKey, text, number: lines.length + 1, indent, raw, offset, contentStart })
+		if (i + 1 < parts.length) offset += raw.length + parts[i + 1].length
 	}
 	return lines
 }

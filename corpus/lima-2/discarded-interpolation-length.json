@@ -1,0 +1,5 @@
+{
+  "id": "discarded-interpolation-length",
+  "rules": ["9.4/step-2/record-an-invalid-interpolation", "9.2/step-3/for-interpolation-check-the"],
+  "examples": ["9.4/example-6"]
+}

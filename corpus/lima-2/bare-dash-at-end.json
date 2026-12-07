@@ -1,0 +1,7 @@
+{
+  "id": "bare-dash-at-end",
+  "specVersion": "2.0",
+  "rules": ["5.2/step-1/after-the-dash-pass"],
+  "input": "s:\n  -",
+  "expect": {"both": {"result": {"s": [null]}}}
+}

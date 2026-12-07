@@ -1,0 +1,11 @@
+{
+  "id": "strict-unresolved-spelling-length",
+  "specVersion": "2.0",
+  "rules": ["9.4/step-2/record-an-invalid-interpolation"],
+  "input": "x: $(p)${missing}",
+  "jsOptions": "{partials: {p: \"x\".repeat(16384)}}",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 8, "token": "${missing}"}},
+    "nonStrict": {"error": {"code": "RESOURCE_LIMIT", "line": 1, "column": 4, "token": "$(p)"}}
+  }
+}

@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { isCallError, parse } from '../src/api.ts'
 import { LimaError, type LimaDiagnostic } from '../src/errors.ts'
 
 describe('LimaError', () => {
@@ -26,16 +27,24 @@ describe('LimaError', () => {
 		assert.strictEqual(err.token, undefined)
 	})
 
-	it('is catchable and narrowable via instanceof in a normal try/catch', () => {
-		const throwIt = () => {
-			throw new LimaError({ code: 'INVALID_PARTIAL', message: 'Lima: invalid partial "p" at path "x": reason' })
-		}
-		try {
-			throwIt()
-			assert.fail('Expected an exception')
-		} catch (e) {
-			assert.ok(e instanceof LimaError)
-			if (e instanceof LimaError) assert.strictEqual(e.code, 'INVALID_PARTIAL')
-		}
+	it('a partial error has no document position', () => {
+		assert.throws(() => parse('', { partials: { p: NaN } }), error => {
+			assert.ok(error instanceof LimaError)
+			assert.equal(error.code, 'INVALID_PARTIAL')
+			assert.equal(error.line, undefined)
+			assert.equal(error.column, undefined)
+			assert.equal(error.partial, 'p')
+			return true
+		})
+	})
+})
+
+it('only a call-contract check produces a binding argument error', () => {
+	const invalidInput = () => parse(0 as unknown as string)
+	assert.throws(invalidInput, error => {
+		assert.ok(error instanceof TypeError)
+		assert.ok(isCallError(error))
+		assert.equal(isCallError(new TypeError(error.message)), false)
+		return true
 	})
 })

@@ -2,6 +2,7 @@ import { parse } from './api.ts'
 import { readDocument } from './block.ts'
 import type { Line } from './document.ts'
 import { LimaError, type LimaDiagnostic } from './errors.ts'
+import { separator } from './keys.ts'
 import type { EditorEvents } from './reader.ts'
 
 export interface LimaPoint {
@@ -56,35 +57,28 @@ export function outline(input: string): LimaOutline {
 	// Keep editor spans relative to the BOM-free buffer, while the reader
 	// still sees the BOM when recognising keys and reporting diagnostics.
 	const origin = input.startsWith('\uFEFF') ? 1 : 0
-	const lines: { start: number; width: number }[] = []
-	let physicalOffset = 0
 	function point(line: Line, units: number): LimaPoint {
-		const start = lines[line.number - 1].start
+		const start = line.offset
 		return { line: line.number, column: units + 1 - (line.number === 1 ? origin : 0), offset: start + units - origin }
 	}
 	const editor: EditorEvents = {
 		path: [],
-		physicalLine(raw) {
-			lines.push({ start: physicalOffset, width: raw.length })
-			physicalOffset += raw.length
-			physicalOffset += input.startsWith('\r\n', physicalOffset) ? 2 : 1
-		},
 		mark: () => keys.length,
 		rewind: mark => { keys.length = mark },
 		key(line, key, name) {
 			const start = point(line, key.colon)
-			const units = input[origin + start.offset + 1] === ' ' || input[origin + start.offset + 1] === '\t' ? 2 : 1
+			const units = separator(line.raw, key.colon) ? 2 : 1
 			keys.push({ key: name, path: [...editor.path, name],
 				span: { start: point(line, key.start), end: point(line, key.end) },
 				separator: { start, end: { ...start, column: start.column + units, offset: start.offset + units } } })
 		},
 		comment(line, start) {
-			const { start: lineStart, width } = lines[line.number - 1]
+			const width = line.raw.length
 			comments.push({ start: point(line, start),
-				end: { line: line.number, column: width + 1 - (line.number === 1 ? origin : 0), offset: lineStart + width - origin } })
+				end: { line: line.number, column: width + 1 - (line.number === 1 ? origin : 0), offset: line.offset + width - origin } })
 		},
 	}
-	try { readDocument(input, { strict: false, onWarning: report, references: false, editor }) }
+	try { readDocument(input, { nextId: 0, strict: false, onWarning: report, references: false, editor }) }
 	catch (error) {
 		if (!(error instanceof LimaError)) throw error
 		report({ ...error, message: error.message })

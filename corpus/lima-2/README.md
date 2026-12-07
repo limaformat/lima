@@ -1,6 +1,6 @@
 # Lima 2.0 conformance cases
 
-Each JSON file is a complete case or a supplement to a published example. Run `bun src/lima-2.ts` from `corpus/runner` to load and validate the suite. The gate also runs it with `--execute` to compare each call with the TypeScript binding's result and diagnostics. [Language specification](../../docs/lima-spec.md) · [Case schema](../schema/lima-2.schema.json)
+Each JSON file is a complete case or a supplement to a published example. Run `bun src/lima-2.ts` from `corpus/runner` to load and validate the suite. The TypeScript conformance tests compare each call with the binding's result and diagnostics under Bun and Node. Use `--execute` to run the cases directly. [Language specification](../../docs/lima-spec.md) · [Case schema](../schema/lima-2.schema.json)
 
 ## Rule and example identifiers
 
@@ -19,7 +19,7 @@ Every case lists one or more `rules`. For a published example, edit the document
 
 A supplement contains the case `id`, its `examples` and `rules` lists, and optionally `from`, `rewritten` and `notes`. Each positional example ID belongs to exactly one supplement. Identical rows can share a supplement and execute as one case. If their calls or outcomes diverge, give each its own supplement and case ID.
 
-The loader preserves the scalar kinds that share a JSON spelling in §2. For example, a document scalar of `1e3` supplies the float kind for a result printed as `1000`. When the kind is ambiguous, the reader handles direct scalar members, flat flow sequences of plain scalars and supplied partials. It reports the specification line if the source form needs another reading.
+The loader reads each result directly from its cell. A decimal point or exponent marks a float and a singleton `$instant` object marks a UTC instant.
 
 ## Reading a case
 
@@ -29,7 +29,7 @@ The loader preserves the scalar kinds that share a JSON spelling in §2. For exa
 - An outcome has exactly one of `result`, `error` and `callError: true`. `warnings` defaults to an empty list and applies to all three forms. Each diagnostic gives every applicable §10 field. Readers compare warnings in callback order, including warnings before an error. Messages and hints are binding prose.
 - A result is a mapping. JSON strings, nulls, booleans, arrays and mappings represent the corresponding Lima values. An ordinary JSON number in a result is a safe integer. The `int` and `float` markers have a numeric `value`. An `instant` marker carries its whole-second UTC spelling. A nested mapping containing a literal `$type` member uses `{"$type":"mapping","value":{…}}`. The root always supplies mapping members directly. The JavaScript public API exposes both numeric kinds as `number`. Other bindings can compare the kind as well.
 - `options` describes data arguments, including intentionally invalid ones. Partial values also support the shared `host-number` and `host-date` markers. `jsOptions` selects a fresh host fixture. For a printed example its key is the expression in the document cell and the factory constructs that value. Reading an option getter fails the case even if the binding subsequently reports a call error. The runner never evaluates text from a case. `inheritedMode` supplies the inherited property only during the call.
-- Four named host fixtures cover inputs that JSON trees cannot express. `partial-cycle` gives `p.self` pointing to `p`. `shared-partial` gives `p` two occurrences of the same mapping with literal text `${x}`. `partial-root-accessor` puts a throwing getter at `partials.p`. `partial-array-accessor` puts one at `p[0]`. Bindings with typed option or partial APIs can identify host-only calls from these representations.
+- Named host fixtures cover inputs that JSON trees cannot express. `partial-cycle` gives `p.self` pointing to `p`. `shared-partial` gives `p` two occurrences of the same mapping with literal text `${x}`. `partial-root-accessor` puts a throwing getter at `partials.p`. `partial-array-accessor` puts one at `p[0]`. `partial-hole-at-node-limit` leaves index 4095 of a 4096-element array empty after 4095 zeroes. `partial-array-symbol-and-hole` adds an enumerable symbol to a single-hole array. Bindings with typed option or partial APIs can identify host-only calls from these representations.
 
 The schema references the existing case schema by its declared resource ID. Register both schema files with an external JSON Schema validator. The repository checker resolves the references locally.
 
@@ -49,22 +49,22 @@ The starting inventory was the 650 active Core cases and 156 active References c
 | Core 1.3 | 167 | 79 | 7 | 0 |
 | References 2.0 | 136 | 113 | 11 | 0 |
 | References 2.1 | 20 | 14 | 0 | 0 |
-| Specification examples | | | | 143 |
-| Additional procedure and boundary cases | | | | 42 |
-| **Total** | **806** | **544** | **38** | **185** |
+| Specification examples | | | | 146 |
+| Additional procedure and boundary cases | | | | 64 |
+| **Total** | **806** | **544** | **38** | **210** |
 
-The 767 files cover 183 rules and 156 example rows. Each section below counts a case once if it cites any rule in that section or its subsections. A case can exercise several sections. The last column counts example rows at their location in the draft.
+The 792 files cover 183 rules and 159 example rows. Each section below counts a case once if it cites any rule in that section or its subsections. A case can exercise several sections. The last column counts example rows at their location in the draft.
 
 | Section | Rules | Carried | Rewritten | New | Example rows |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 2 · Processing | 6 | 31 | 1 | 31 | 7 |
 | 3 · Keys and quotes | 24 | 65 | 7 | 20 | 2 |
-| 4 · Inline values | 18 | 70 | 9 | 36 | 25 |
-| 5 · Block ownership | 25 | 214 | 7 | 29 | 17 |
+| 4 · Inline values | 18 | 70 | 9 | 37 | 25 |
+| 5 · Block ownership | 25 | 214 | 7 | 34 | 17 |
 | 6 · Scalars | 26 | 50 | 4 | 28 | 10 |
-| 7 · Limits | 9 | 18 | 0 | 4 | 0 |
-| 8 · Partials | 7 | 25 | 1 | 20 | 4 |
-| 9 · Evaluation | 16 | 94 | 10 | 36 | 22 |
+| 7 · Limits | 9 | 18 | 0 | 9 | 0 |
+| 8 · Partials | 7 | 25 | 1 | 23 | 4 |
+| 9 · Evaluation | 16 | 94 | 10 | 48 | 25 |
 | 10 · Diagnostics and hints | 52 | 25 | 2 | 58 | 0 |
 | 11 · YAML boundary | | | | | 1 |
 | 12 · Changed readings and calls | | | | | 68 |

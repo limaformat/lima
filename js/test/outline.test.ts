@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { outline, parse, parseCore, LimaError } from '../src/index.ts'
+import { outline, parseCore, LimaError } from '../src/index.ts'
 import { loadSuite } from '../../corpus/runner/src/lima-2/suite.ts'
 
 const paths = (source: string) => outline(source).keys.map((key) => key.path)
@@ -230,16 +230,18 @@ describe('outline', () => {
 })
 
 const corpusRoot = join(import.meta.dirname, '..', '..', 'corpus')
-const corpusInputs = loadSuite(corpusRoot).cases.filter((c): c is typeof c & {input: string} => typeof c.input === 'string').map(({ id, input }) => ({ id, input }))
-for (const { id, input } of corpusInputs) {
+const corpusInputs = loadSuite(corpusRoot).cases.filter((c): c is typeof c & {input: string} => typeof c.input === 'string')
+for (const c of corpusInputs) {
+	const { id, input } = c
 	test(`outline corpus: ${id}`, () => {
-		try { parse(input, { strict: true }) } catch (error) {
-			if (!(error instanceof LimaError)) throw error
-			assert.partialDeepStrictEqual(outline(input).diagnostics[0], { code: error.code, line: error.line })
-			return
-		}
 		const result = outline(input)
-		assert.deepStrictEqual(result.diagnostics, [])
+		// outline always uses the default References call. Compare its first
+		// diagnostic directly with the published outcome for that call.
+		if (!c.options && !c.jsOptions && !c.inheritedMode && c.api !== 'parseCore') {
+			const expected = 'both' in c.expect ? c.expect.both : 'strict' in c.expect ? c.expect.strict : c.expect.asCalled
+			if (expected.error) assert.partialDeepStrictEqual(result.diagnostics[0], expected.error)
+			else assert.deepEqual(result.diagnostics, [])
+		}
 		const physical = buffer(input)
 		for (const key of result.keys) {
 			assert.strictEqual(Object.keys(parseCore(physical.slice(key.span.start.offset, key.span.end.offset) + ':', { strict: false }))[0], key.key)
@@ -254,7 +256,15 @@ for (const { id, input } of corpusInputs) {
 			}
 		}
 		// Structural paths exclude keys synthesized by reference substitution.
-		visit(parseCore(input), [])
+		if (result.diagnostics.every(d => d.code !== 'RESOURCE_LIMIT' && d.code !== 'INVALID_DOCUMENT')) {
+			// A recovered mapping can still carry keys after an erroneous line.
+			let core
+			try { core = parseCore(input, { strict: false }) }
+			catch (error) {
+				if (!(error instanceof LimaError)) throw error
+			}
+			if (core) visit(core, [])
+		}
 	})
 }
 

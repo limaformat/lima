@@ -15,7 +15,7 @@ export function limit(quantity: string, maximum: number, line: number): never {
 	throw new LimaError({ code: 'RESOURCE_LIMIT', line, message: `Lima: ${quantity} exceeds ${maximum} at line ${line}` })
 }
 
-export function length(text: string): number {
+export function codePointCount(text: string): number {
 	let n = 0
 	for (const _ of text) n++
 	return n
@@ -23,5 +23,5 @@ export function length(text: string): number {
 
 // An encoded string occupies at least one unit per code point.
 export function tooLong(text: string, maximum: number): boolean {
-	return text.length > maximum && length(text) > maximum
+	return text.length > maximum && codePointCount(text) > maximum
 }

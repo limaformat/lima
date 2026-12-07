@@ -1,4 +1,4 @@
-import { next } from './chars.ts'
+import { lookAhead, nextCodePoint } from './chars.ts'
 import type { Line } from './document.ts'
 import { isKeyInitialCodePoint, isKeyCharacterCodePoint } from './key-grammar.ts'
 
@@ -17,18 +17,20 @@ export interface Token {
 export function scanTokens(text: string, line: Line, physical: number, offset = 0): Token[] {
 	const tokens: Token[] = []
 	for (let i = text.indexOf('$'); i >= 0; i = text.indexOf('$', i + 1)) {
-		const partial = text[i + 1] === '('
-		if (!partial && text[i + 1] !== '{') continue
+		const opener = lookAhead(text, i + 1)
+		const partial = opener === '('
+		if (!partial && opener !== '{') continue
 		let j = i + 2
 		const path: string[] = []
 		while (j < text.length && isKeyInitialCodePoint(text.codePointAt(j)!)) {
 			const start = j
-			j = next(text, j)
+			j = nextCodePoint(text, j)
 			while (j < text.length && (isKeyCharacterCodePoint(text.codePointAt(j)!)
-				|| partial && path.length === 0 && text[j] === '/')) j = next(text, j)
+				|| partial && path.length === 0 && text[j] === '/')) j = nextCodePoint(text, j)
 			path.push(text.slice(start, j))
-			if (text[j] !== '.') {
-				if (text[j] === (partial ? ')' : '}')) {
+			const delimiter = lookAhead(text, j)
+			if (delimiter !== '.') {
+				if (delimiter === (partial ? ')' : '}')) {
 					tokens.push({ line, physical: physical + i, token: text.slice(i, j + 1),
 						start: offset + i, end: offset + j + 1, partial, path })
 					i = j

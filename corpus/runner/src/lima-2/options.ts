@@ -15,6 +15,12 @@ const expressions: Record<string, (onGetterRead?: () => void) => unknown> = {
 			return {}
 		},
 	}),
+	'partial-hole-at-node-limit': () => ({ partials: { p: Array(4095).fill(0).concat(Array(1)) } }),
+	'partial-array-symbol-and-hole': () => ({ partials: { p: Object.assign(Array(1), { [Symbol()]: 0 }) } }),
+	'{partials: {p: "y".repeat(16382)}}': () => ({ partials: { p: 'y'.repeat(16382) } }),
+	'{partials: {p: ["x".repeat(16382), null]}}': () => ({ partials: { p: ['x'.repeat(16382), null] } }),
+	'{partials: {p: "🌱".repeat(8192)}}': () => ({ partials: { p: '🌱'.repeat(8192) } }),
+	'{partials: {p: "🌱".repeat(8193)}}': () => ({ partials: { p: '🌱'.repeat(8193) } }),
 	'partial-cycle': () => {
 		const p: Record<string, unknown> = {}
 		p.self = p

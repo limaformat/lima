@@ -1,0 +1,8 @@
+{
+  "id": "interpolation-literal-code-points",
+  "specVersion": "2.0",
+  "rules": ["9.4/step-2/record-an-invalid-interpolation"],
+  "input": "v: 🌱$(p)🌱\nx: see ${m}\nm: {}",
+  "jsOptions": "{partials: {p: \"y\".repeat(16382)}}",
+  "expect": {"both": {"error": {"code": "INVALID_INTERPOLATION", "line": 2, "column": 8, "token": "${m}"}}}
+}

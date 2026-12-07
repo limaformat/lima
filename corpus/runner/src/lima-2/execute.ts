@@ -6,7 +6,7 @@ import type { Case } from './suite.ts'
 import { exampleOptions } from './options.ts'
 
 type Entry = (input: string, options?: any) => unknown
-export type Binding = Record<'parse' | 'parseCore' | 'parseReferences', Entry>
+export type Binding = Record<'parse' | 'parseCore' | 'parseReferences', Entry> & { isCallError(error: unknown): boolean }
 
 function diagnostic(value: unknown): Partial<Diagnostic> {
 	const fields = ['code', 'line', 'column', 'token', 'key', 'partial', 'path'] as const
@@ -70,7 +70,10 @@ function runCall(c: Case, binding: Binding, strict: boolean | undefined, expecte
 	if (!isDeepStrictEqual(warnings, expectedWarnings)) return `warnings ${JSON.stringify(warnings)}, expected ${JSON.stringify(expectedWarnings)}`
 	if (threw) {
 		const actual = diagnostic(failure)
-		if (failure instanceof Error && (expected.callError ? !Object.keys(actual).length : isDeepStrictEqual(actual, expected.error))) return
+		const matches = expected.callError
+			? binding.isCallError(failure) && Object.keys(actual).length === 0
+			: isDeepStrictEqual(actual, expected.error)
+		if (failure instanceof Error && matches) return
 		return `threw ${JSON.stringify(actual)}; expected ${expected.error ? JSON.stringify(expected.error) : expected.callError ? 'call error' : 'a mapping'}`
 	}
 	if (!expected.result) return `returned a value; expected ${JSON.stringify(expected.error ?? 'call error')}`

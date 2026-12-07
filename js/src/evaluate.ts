@@ -1,184 +1,271 @@
-import { EDGES, STRING_LENGTH, length } from './limits.ts'
-import { checkResult, earlier, first, type Failure, type Insertion } from './result.ts'
+import { EDGES, STRING_LENGTH, codePointCount } from './limits.ts'
+import { checkResult, earlier, earliestSite, type Failure, type Insertion } from './result.ts'
 import { scalarText } from './scalars.ts'
 import type { Token } from './tokens.ts'
-import { mapping, nil, type Mapping, type Scalar, type Value } from './value.ts'
+import { mapping, nil, sequence, type Mapping, type Nodes, type Scalar, type Value } from './value.ts'
 
 type Selection = { value: Value; budget: number; via?: Token }
-type Completion = { value: Value; unresolved?: Failure; hard?: Failure }
-type Text = { text: string; size: number }
+type Completion = { value: Value; resolved: boolean }
+type Missing = { site: Token; target?: number }
+
+// An incomplete value at its own site. Keep the required children and selected
+// targets so a hard failure can block its callers even across a cycle.
+interface Demand {
+	requires: number[]
+	missing: Missing[]
+	hard?: Failure
+	size: number
+	success?: Token
+}
+
+interface Evaluation {
+	document: Mapping
+	partials: Mapping
+	ids: Nodes
+	strict: boolean
+	insertions: Map<number, Insertion>
+	unfinishedKinds: Set<number>
+	unfinishedValues: Set<number>
+	completed: Map<number, Completion>[]
+	demands: Map<number, Demand>
+}
+
 const pure = (v: Value): Token | undefined =>
 	v.kind === 'string' && v.tokens?.length === 1 && v.value === v.tokens[0].token ? v.tokens[0] : undefined
 
-export function evaluate(document: Mapping, partials: Mapping, strict: boolean): Value {
-	const insertions = new Map<Value, Insertion>()
-	const unfinishedKinds = new Set<Value>()
-	const unfinishedValues = new Set<Value>()
-	const completed = Array.from({ length: EDGES + 1 }, () => new Map<Value, Completion>())
-	const shapes = Array.from({ length: EDGES + 1 }, () => new Map<Value, boolean>())
-	const texts = new Map<Value, Text>()
+// §9.2 steps 1–2. Selecting a field needs only the mapping's outer kind.
+function select(state: Evaluation, token: Token, budget: number): Selection | undefined {
+	if (budget === 0) return
+	const namespace = token.partial ? state.partials : state.document
+	const root = namespace.entries[token.path[0]]
+	if (!root) return
+	let current: Selection = { value: root, budget: budget - 1 }
+	for (let i = 1; i < token.path.length; i++) {
+		const seen = expose(state, current)
+		if (seen?.value.kind !== 'mapping') return
+		const member = seen.value.entries[token.path[i]]
+		if (!member) return
+		current = { value: member, budget: seen.budget, via: seen.via }
+	}
+	return current
+}
 
-	// §9.2 steps 1–2. Expose only an alias's outer kind during path traversal.
-	// Completing the mapping here would introduce dependencies on its siblings.
-	function select(token: Token, budget: number): Selection | undefined {
-		if (!budget) return
-		const namespace = token.partial ? partials : document
-		const root = namespace.entries.get(token.path[0])
-		if (!root) return
-		let current: Selection = { value: root, budget: budget - 1 }
-		for (let i = 1; i < token.path.length; i++) {
-			const seen = expose(current)
-			if (seen?.value.kind !== 'mapping') return
-			const member = seen.value.entries.get(token.path[i])
-			if (!member) return
-			current = { value: member, budget: seen.budget, via: seen.via }
+function expose(state: Evaluation, selection: Selection): Selection | undefined {
+	const { value, budget, via } = selection
+	const alias = pure(value)
+	if (!alias) return selection
+	if (state.unfinishedKinds.has(value.id)) return
+	state.unfinishedKinds.add(value.id)
+	const next = select(state, alias, budget)
+	const target = next && expose(state, next)
+	state.unfinishedKinds.delete(value.id)
+	if (target) return { ...target, via: earliestSite(earliestSite(via, alias), target.via) }
+}
+
+// §9.3 steps 1–2. A later element can decide shape after an unresolved one.
+function invalidShape(state: Evaluation, selection: Selection): boolean {
+	const outer = expose(state, selection)
+	if (!outer) return false
+	const { value, budget } = outer
+	if (value.kind !== 'array') return value.kind === 'mapping'
+	return value.items.some(item => {
+		const kind = expose(state, { value: item, budget })?.value.kind
+		return kind === 'array' || kind === 'mapping'
+	})
+}
+
+// §9.3 step 3. Shape and completeness have established a scalar or an
+// array of scalars. Stop before joining an oversized replacement.
+function asText(value: Value): { text: string; size: number } {
+	if (value.kind !== 'array') {
+		const text = scalarText(value as Scalar)
+		return { text, size: codePointCount(text) }
+	}
+	const parts: string[] = []
+	let size = 0
+	for (const element of value.items) {
+		const part = scalarText(element as Scalar)
+		size += codePointCount(part) + (parts.length > 0 ? 2 : 0)
+		if (size > STRING_LENGTH) return { size, text: '' }
+		parts.push(part)
+	}
+	return { size, text: parts.join(', ') }
+}
+
+function substitute(state: Evaluation, source: Extract<Value, { kind: 'string' }>, budget: number): Completion {
+	const ownSite = budget === EDGES
+	const isPure = pure(source)
+	const parts: string[] = []
+	const missing: Missing[] = []
+	let end = 0, size = 0, retained = 0
+	let success: Token | undefined
+	let hard: Failure | undefined
+	for (const token of source.tokens!) {
+		const literal = source.value.slice(end, token.start)
+		size += codePointCount(literal)
+		parts.push(literal)
+		end = token.end
+		const target = select(state, token, budget)
+		if (!isPure && target && invalidShape(state, target)) {
+			hard = earlier(hard, { kind: 'interpolation', site: token })
+			continue
 		}
-		return current
-	}
-
-	function expose(selection: Selection): Selection | undefined {
-		const { value, budget, via } = selection
-		const alias = pure(value)
-		if (!alias) return selection
-		if (unfinishedKinds.has(value)) return
-		unfinishedKinds.add(value)
-		const next = select(alias, budget)
-		const target = next && expose(next)
-		unfinishedKinds.delete(value)
-		if (target) return { ...target, via: first(first(via, alias), target.via) }
-	}
-
-	// §9.3 steps 1–2. A later collection element decides shape even if an
-	// earlier element is unresolved. Repeated conversions share the shape scan.
-	function invalidShape(selection: Selection): boolean {
-		const outer = expose(selection)
-		if (!outer) return false
-		const { value, budget } = outer
-		if (value.kind !== 'array') return value.kind === 'mapping'
-		const cache = shapes[budget]
-		const known = cache.get(value)
-		if (known !== undefined) return known
-		const invalid = value.items.some(item => {
-			const kind = expose({ value: item, budget })?.value.kind
-			return kind === 'array' || kind === 'mapping'
-		})
-		cache.set(value, invalid)
-		return invalid
-	}
-
-	// Called only for a complete target after its shape check. A size above
-	// the bound suffices for the caller's check, without allocating its text.
-	function asText(value: Value): Text {
-		value = insertions.get(value)?.source ?? value
-		const known = texts.get(value)
-		if (known) return known
-		let result: Text
-		if (value.kind === 'array') {
-			const parts: string[] = []
-			let size = 0
-			for (const element of value.items) {
-				const part = asText(element)
-				size += part.size + (parts.length ? 2 : 0)
-				if (size > STRING_LENGTH) break
-				parts.push(part.text)
+		const result = target && complete(state, target.value, target.budget)
+		if (!result?.resolved) {
+			missing.push({ site: token, target: target?.value.id })
+			if (ownSite && !state.strict) {
+				retained += codePointCount(token.token)
+				parts.push(token.token)
 			}
-			result = { size, text: size > STRING_LENGTH ? '' : parts.join(', ') }
+		} else if (isPure) {
+			const copy = { ...result.value, id: state.ids.nextId++ }
+			const prior = state.insertions.get(result.value.id)
+			const participant = earliestSite(earliestSite(token, target!.via), prior?.participant)!
+			state.insertions.set(copy.id, { source: prior?.source ?? result.value, site: token, participant })
+			return { value: copy, resolved: true }
 		} else {
-			const text = scalarText(value as Scalar)
-			result = { text, size: length(text) }
+			const replacement = asText(result.value)
+			success ??= token
+			size += replacement.size
+			if (size + retained <= STRING_LENGTH) parts.push(replacement.text)
 		}
-		texts.set(value, result)
-		return result
 	}
+	const tail = source.value.slice(end)
+	size += codePointCount(tail)
+	if (size > STRING_LENGTH) hard = earlier(hard, { kind: 'length', site: success! })
+	const resolved = hard === undefined && missing.length === 0
+	if (ownSite && !resolved) {
+		const requires: number[] = []
+		for (const { target } of missing) if (target !== undefined) requires.push(target)
+		state.demands.set(source.id, { requires, missing, hard, size, success })
+	}
+	if (hard || size + retained > STRING_LENGTH) return { value: nil(state.ids), resolved: false }
+	parts.push(tail)
+	return { value: { id: state.ids.nextId++, kind: 'string', value: parts.join('') }, resolved }
+}
 
-	function substitute(source: Extract<Value, { kind: 'string' }>, budget: number): Completion {
-		const text = source.value
-		const isPure = pure(source)
-		const parts: string[] = []
-		let end = 0, size = 0
-		let success: Token | undefined
+function completeChild(state: Evaluation, child: Value, budget: number, requires: number[]): Value {
+	const result = complete(state, child, budget)
+	if (!result.resolved) requires.push(child.id)
+	return result.value
+}
+
+// §9.2 steps 3–4. A trial supplies a copy only when every required branch
+// completes with its remaining budget. Diagnostics belong to full-budget sites.
+function complete(state: Evaluation, source: Value, budget: number): Completion {
+	const cache = state.completed[budget]
+	const known = cache.get(source.id)
+	if (known) return known
+	if (state.unfinishedValues.has(source.id)) return { value: source, resolved: false }
+	state.unfinishedValues.add(source.id)
+	let result: Completion
+	if (source.kind === 'array' || source.kind === 'mapping') {
+		const requires: number[] = []
+		let value
+		if (source.kind === 'array') {
+			value = sequence(state.ids)
+			for (const item of source.items) value.items.push(completeChild(state, item, budget, requires))
+		} else {
+			value = mapping(state.ids)
+			for (const k in source.entries) value.entries[k] = completeChild(state, source.entries[k], budget, requires)
+		}
+		result = { value, resolved: requires.length === 0 }
+		if (budget === EDGES && !result.resolved)
+			state.demands.set(source.id, { requires, missing: [], size: 0 })
+	} else if (source.kind === 'string' && source.tokens?.length) result = substitute(state, source, budget)
+	else result = { value: source, resolved: true }
+	state.unfinishedValues.delete(source.id)
+	cache.set(source.id, result)
+	return result
+}
+
+// Visit strongly connected components in dependency-first order (Kosaraju).
+// A chain of blocked callers can be much longer than the trial edge budget.
+function dependencyGroups(demands: Map<number, Demand>): number[][] {
+	const callers = new Map<number, number[]>()
+	for (const id of demands.keys()) callers.set(id, [])
+	for (const [id, demand] of demands)
+		for (const target of demand.requires) callers.get(target)?.push(id)
+
+	const finished: number[] = []
+	const seen = new Set<number>()
+	for (const root of demands.keys()) {
+		const stack = [{ id: root, done: false }]
+		while (stack.length > 0) {
+			const { id, done } = stack.pop()!
+			if (done) finished.push(id)
+			else if (!seen.has(id)) {
+				seen.add(id)
+				stack.push({ id, done: true })
+				for (const caller of callers.get(id)!) stack.push({ id: caller, done: false })
+			}
+		}
+	}
+	seen.clear()
+	const groups: number[][] = []
+	for (const root of finished.reverse()) {
+		if (seen.has(root)) continue
+		const group: number[] = [], stack = [root]
+		while (stack.length > 0) {
+			const id = stack.pop()!
+			if (seen.has(id)) continue
+			seen.add(id)
+			group.push(id)
+			for (const target of demands.get(id)!.requires)
+				if (demands.has(target)) stack.push(target)
+		}
+		groups.push(group)
+	}
+	return groups
+}
+
+// §9.2 step 5 and §9.4 step 2. External blockers are already known when
+// a group is visited. A cause on any member blocks the whole group.
+function diagnose(state: Evaluation): Failure | undefined {
+	const blocked = new Set<number>()
+	let failure: Failure | undefined
+	for (const group of dependencyGroups(state.demands)) {
+		const members = new Set(group)
 		let hard: Failure | undefined
-		let unresolved: Failure | undefined
-		for (const token of source.tokens!) {
-			const literal = text.slice(end, token.start)
-			parts.push(literal)
-			size += length(literal)
-			end = token.end
-			const target = select(token, budget)
-			if (!isPure && target && invalidShape(target)) {
-				hard = earlier(hard, { kind: 'interpolation', site: token })
-				continue
+		let cyclicOverflow: Failure | undefined
+		let cyclicMiss: Failure | undefined
+		let blockedByChild = false
+		for (const id of group) {
+			const demand = state.demands.get(id)!
+			hard = earlier(hard, demand.hard)
+			if (demand.requires.some(target => blocked.has(target))) blockedByChild = true
+			let size = demand.size, cyclicSize = 0
+			for (const { site, target } of demand.missing) {
+				if (target !== undefined && blocked.has(target)) continue
+				const cyclic = target !== undefined && members.has(target)
+				if (state.strict) {
+					const miss: Failure = { kind: 'unresolved', site }
+					if (cyclic) cyclicMiss = earlier(cyclicMiss, miss)
+					else failure = earlier(failure, miss)
+				} else if (cyclic) cyclicSize += codePointCount(site.token)
+				else size += codePointCount(site.token)
 			}
-			const result = target && complete(target.value, target.budget)
-			if (result && result.hard) {
-				hard = earlier(hard, result.hard)
-			} else if (!result || result.unresolved) {
-				unresolved = earlier(unresolved, { kind: 'unresolved', site: token })
-				if (!strict) {
-					parts.push(token.token)
-					size += length(token.token)
-				}
-			} else if (isPure) {
-				const copy = { ...result.value }
-				const prior = insertions.get(result.value)
-				const participant = first(first(token, target!.via), prior?.participant)!
-				insertions.set(copy, { source: prior?.source ?? result.value, site: token, participant })
-				return { value: copy }
-			} else {
-				const replacement = asText(result.value)
-				success = first(success, token)
-				size += replacement.size
-				if (size <= STRING_LENGTH) parts.push(replacement.text)
+			if (demand.success && size + cyclicSize > STRING_LENGTH) {
+				const overflow: Failure = { kind: 'length', site: demand.success }
+				if (size > STRING_LENGTH) hard = earlier(hard, overflow)
+				else cyclicOverflow = earlier(cyclicOverflow, overflow)
 			}
 		}
-		const tail = text.slice(end)
-		size += length(tail)
-		if (size > STRING_LENGTH) hard = earlier(hard, { kind: 'length', site: success })
-		if (hard) return { value: nil, hard, unresolved }
-		parts.push(tail)
-		return { value: { kind: 'string', value: parts.join('') }, unresolved }
+		// With no independent cause, recover the cyclic spellings at their
+		// own sites. A resulting overflow keeps its originating position.
+		if (!blockedByChild && !hard) hard = cyclicOverflow
+		if (blockedByChild || hard) for (const id of group) blocked.add(id)
+		else failure = earlier(failure, cyclicMiss)
+		failure = earlier(failure, hard)
 	}
+	return failure
+}
 
-	// §9.2 steps 3–5. Siblings inherit the same budget. Summaries retain the
-	// earliest hard and unresolved sites separately: a failed trial propagates
-	// its hard failure, while its caller owns any unresolved occurrence.
-	function complete(source: Value, budget: number): Completion {
-		const cache = completed[budget]
-		const cycle = unfinishedValues.has(source)
-		// A repeated completion demand is unresolved unless a required branch
-		// has a hard failure. Inspect the remaining budget even on a cycle:
-		// cutting the trial here could hide the failure in a sibling. Every
-		// revisit spends an edge, so (source, budget) is never re-entered.
-		const known = cache.get(source)
-		if (known) return known
-		unfinishedValues.add(source)
-		let result: Completion
-		if (source.kind === 'array' || source.kind === 'mapping') {
-			let hard: Failure | undefined
-			let unresolved: Failure | undefined
-			function child(value: Value): Value {
-				const c = complete(value, budget)
-				hard = earlier(hard, c.hard)
-				unresolved = earlier(unresolved, c.unresolved)
-				return c.value
-			}
-			let value: Value
-			if (source.kind === 'array') value = { kind: 'array', items: source.items.map(child) }
-			else {
-				value = mapping()
-				for (const [k, v] of source.entries) value.entries.set(k, child(v))
-			}
-			result = { value, hard, unresolved }
-		} else if (source.kind === 'string' && source.tokens?.length) result = substitute(source, budget)
-		else result = { value: source }
-		if (!cycle) unfinishedValues.delete(source)
-		cache.set(source, result)
-		// The caller of a cyclic trial owns the unresolved token's position.
-		if (cycle && !result.hard) return { value: nil, unresolved: { kind: 'unresolved' } }
-		return result
-	}
-
-	const result = complete(document, EDGES)
-	checkResult(result.value, insertions, earlier(result.hard, strict ? result.unresolved : undefined))
+export function evaluate(document: Mapping, partials: Mapping, ctx: Nodes & { strict: boolean }): Value {
+	const state: Evaluation = { document, partials, ids: ctx, strict: ctx.strict, insertions: new Map(),
+		unfinishedKinds: new Set(), unfinishedValues: new Set(), demands: new Map(),
+		completed: Array.from({ length: EDGES + 1 }, () => new Map()) }
+	const result = complete(state, document, EDGES)
+	checkResult(result.value, state.insertions, result.resolved ? undefined : diagnose(state))
 	return result.value
 }

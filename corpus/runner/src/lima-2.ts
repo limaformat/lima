@@ -8,7 +8,7 @@ if (import.meta.main) {
 	console.log(`Lima 2.0: ${cases.length} cases, ${spec.rules.size} rules, ${spec.examples.size} examples`)
 	if (args.length) {
 		const { runModes } = await import('./lima-2/execute.ts')
-		const binding = await import('../../../js/src/index.ts')
+		const binding = await import('./lima-2/typescript.ts')
 		const failures = cases.flatMap(c => runModes(c, binding))
 		for (const failure of failures) console.error(failure)
 		if (failures.length) process.exitCode = 1

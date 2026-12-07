@@ -123,8 +123,6 @@ if "$js"; then
         node node_modules/typescript/bin/tsc --noEmit
         npm --ignore-scripts test
         npm --ignore-scripts run test:node
-        bun src/lima-2.ts --execute
-        node src/lima-2.ts --execute
     )
     (
         cd compat

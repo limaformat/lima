@@ -2,12 +2,24 @@
 import { LimaError } from './errors.ts'
 import { isValidUnquotedKey } from './key-grammar.ts'
 import { DEPTH, KEY_LENGTH, tooLong, PARTIAL_COUNT, PARTIAL_NODES, STRING_LENGTH } from './limits.ts'
-import { mapping, nil, sequence, type Mapping, type Value } from './value.ts'
+import { mapping, nil, sequence, type Mapping, type Nodes, type Value } from './value.ts'
+
+function hasMappingPrototype(value: object): boolean {
+	const proto = Object.getPrototypeOf(value)
+	return proto === null || Object.getPrototypeOf(proto) === null
+}
+
+function instantMilliseconds(value: object): number | undefined {
+	// The built-in Date tag works across realms and prototype changes. A
+	// custom tag can be an accessor, so use only the intrinsic in that case.
+	if (!(Symbol.toStringTag in value) && Object.prototype.toString.call(value) !== '[object Date]') return
+	try { return Date.prototype.getTime.call(value) }
+	catch { return undefined }
+}
 
 export function plainObject(value: unknown): value is Record<string, unknown> {
-	if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-	const proto = Object.getPrototypeOf(value)
-	return proto === null || proto === Object.prototype
+	return value !== null && typeof value === 'object' && !Array.isArray(value) &&
+		hasMappingPrototype(value) && instantMilliseconds(value) === undefined
 }
 
 function compareNames(left: string, right: string): number {
@@ -16,7 +28,7 @@ function compareNames(left: string, right: string): number {
 		const next = other.next()
 		if (next.done) return 1
 		const diff = c.codePointAt(0)! - next.value.codePointAt(0)!
-		if (diff) return diff
+		if (diff !== 0) return diff
 	}
 	return other.next().done ? 0 : -1
 }
@@ -41,59 +53,65 @@ function names(object: object, partial?: string, path?: string): string[] {
 	return strings.sort(compareNames)
 }
 
-export function copyPartials(object: Record<string, unknown>): Mapping {
-	const result = mapping()
+interface PartialReader {
+	ids: Nodes
+	count: number
+	ancestors: Set<object>
+}
+
+function member(state: PartialReader, parent: object, key: string, partial: string, path: string, level: number): Value {
+	const d = Object.getOwnPropertyDescriptor(parent, key)
+	if (!d || !Object.hasOwn(d, 'value')) invalid('expected an own data element', partial, path)
+	const value: unknown = d.value
+	if (++state.count > PARTIAL_NODES) invalid(`partial nodes exceed ${PARTIAL_NODES}`)
+	if (value === null) return nil(state.ids)
+	if (typeof value === 'string') {
+		if (!validText(value, STRING_LENGTH)) invalid(`invalid string (maximum ${STRING_LENGTH} characters)`, partial, path)
+		return { id: state.ids.nextId++, kind: 'string', value }
+	}
+	if (typeof value === 'boolean') return { id: state.ids.nextId++, kind: 'bool', value }
+	if (typeof value === 'number' && Number.isFinite(value)) return { id: state.ids.nextId++, kind: 'float', value: value === 0 ? 0 : value }
+	if (typeof value !== 'object') invalid('unrepresentable value', partial, path)
+	if (!Array.isArray(value)) {
+		const milliseconds = instantMilliseconds(value)
+		if (milliseconds !== undefined) {
+			const year = new Date(milliseconds).getUTCFullYear()
+			if (!(year >= 1 && year <= 9999)) invalid('invalid instant', partial, path)
+			return { id: state.ids.nextId++, kind: 'instant', epochSeconds: Math.floor(milliseconds / 1000) }
+		}
+		if (!hasMappingPrototype(value)) invalid('unrepresentable value', partial, path)
+	}
+	if (Array.isArray(parent) && Array.isArray(value)) invalid('direct array element is an array', partial, path)
+	if (state.ancestors.has(value)) invalid('cyclic partial', partial, path)
+	if (level > DEPTH) invalid(`partial depth exceeds ${DEPTH}`, partial, path)
+	state.ancestors.add(value)
+	let collection: Value
+	if (Array.isArray(value)) {
+		for (const symbol of Object.getOwnPropertySymbols(value))
+			if (Object.prototype.propertyIsEnumerable.call(value, symbol)) invalid('non-string partial key', partial, path)
+		const array = sequence(state.ids)
+		for (let i = 0; i < value.length; i++) array.items.push(member(state, value, String(i), partial, `${path}[${i}]`, level + 1))
+		collection = array
+	} else {
+		const record = mapping(state.ids)
+		for (const k of names(value, partial, path)) {
+			if (!validText(k, KEY_LENGTH)) invalid(`invalid key (maximum ${KEY_LENGTH} characters)`, partial, path)
+			record.entries[k] = member(state, value, k, partial, path + '.' + k, level + 1)
+		}
+		collection = record
+	}
+	state.ancestors.delete(value)
+	return collection
+}
+
+export function copyPartials(ids: Nodes, object: Record<string, unknown>): Mapping {
+	const result = mapping(ids)
 	const ordered = names(object)
 	for (const name of ordered) {
 		if (!validText(name, KEY_LENGTH) || !isValidUnquotedKey(name, true))
 			invalid(`invalid partial name "${name}" (maximum ${KEY_LENGTH} characters)`, name)
 	}
-	let nodes = 0
-	const ancestors = new Set<object>()
-	function member(parent: object, key: string, partial: string, path: string, level: number): Value {
-		const d = Object.getOwnPropertyDescriptor(parent, key)
-		if (!d || !Object.hasOwn(d, 'value')) invalid('expected an own data element', partial, path)
-		const value: unknown = d.value
-		if (++nodes > PARTIAL_NODES) invalid(`partial nodes exceed ${PARTIAL_NODES}`)
-		if (value === null) return nil
-		if (typeof value === 'string') {
-			if (!validText(value, STRING_LENGTH)) invalid(`invalid string (maximum ${STRING_LENGTH} characters)`, partial, path)
-			return { kind: 'string', value }
-		}
-		if (typeof value === 'boolean') return { kind: 'bool', value }
-		if (typeof value === 'number' && Number.isFinite(value)) return { kind: 'float', value: value === 0 ? 0 : value }
-		if (!Array.isArray(value) && !plainObject(value)) {
-			// The intrinsic recognises an instant from another realm and never
-			// calls a user-supplied method or a Symbol.toStringTag accessor.
-			let milliseconds: number
-			try { milliseconds = Date.prototype.getTime.call(value) }
-			catch { invalid('unrepresentable value', partial, path) }
-			const year = new Date(milliseconds).getUTCFullYear()
-			if (!(year >= 1 && year <= 9999)) invalid('invalid instant', partial, path)
-			return { kind: 'instant', value: Math.floor(milliseconds / 1000) }
-		}
-		if (Array.isArray(parent) && Array.isArray(value)) invalid('direct array element is an array', partial, path)
-		if (ancestors.has(value)) invalid('cyclic partial', partial, path)
-		if (level > DEPTH) invalid(`partial depth exceeds ${DEPTH}`, partial, path)
-		ancestors.add(value)
-		let collection: Value
-		if (Array.isArray(value)) {
-			for (const symbol of Object.getOwnPropertySymbols(value))
-				if (Object.prototype.propertyIsEnumerable.call(value, symbol)) invalid('non-string partial key', partial, path)
-			const array = sequence()
-			for (let i = 0; i < value.length; i++) array.items.push(member(value, String(i), partial, `${path}[${i}]`, level + 1))
-			collection = array
-		} else {
-			const record = mapping()
-			for (const k of names(value, partial, path)) {
-				if (!validText(k, KEY_LENGTH)) invalid(`invalid key (maximum ${KEY_LENGTH} characters)`, partial, path)
-				record.entries.set(k, member(value, k, partial, path + '.' + k, level + 1))
-			}
-			collection = record
-		}
-		ancestors.delete(value)
-		return collection
-	}
-	for (const name of ordered) result.entries.set(name, member(object, name, name, name, 1))
+	const state: PartialReader = { ids, count: 0, ancestors: new Set() }
+	for (const name of ordered) result.entries[name] = member(state, object, name, name, name, 1)
 	return result
 }

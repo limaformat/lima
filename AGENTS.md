@@ -8,8 +8,9 @@
 
 ## Specifications
 
+- `docs/lima-spec.md` specifies Lima 2.0, implemented in TypeScript.
 - `docs/lima-core-1.0-spec.md` and `docs/lima-references-2.0-spec.md` are
-  normative and authoritative for the current implementations.
+  normative for the earlier Core and References implementations.
 - `docs/lima-references-1.0-spec.md` is frozen; it is normative only for the
   frozen References 1.0 conformance corpus (`corpus/references/`). Its
   syntax is not a public API in any implementation.

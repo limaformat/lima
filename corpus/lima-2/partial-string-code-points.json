@@ -1,0 +1,8 @@
+{
+  "id": "partial-string-code-points",
+  "specVersion": "2.0",
+  "rules": ["7/quantity-4/string"],
+  "input": "",
+  "jsOptions": "{partials: {p: \"🌱\".repeat(8193)}}",
+  "expect": {"both": {"result": {}}}
+}
