@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { isTrimWhitespace } from "../../js/src/chars.js";
 import {
   ARRAY_DASH,
   COMMENT,
@@ -36,16 +35,16 @@ test("canonical grammar fragments cover keys and references", () => {
   expect(whole(PARTIAL_REFERENCE).test("$(personen/zoë.name)")).toBe(true);
 });
 
-test("WHITESPACE is Core 1.3 §1 whitespace, the parser's own set", () => {
+test("WHITESPACE is Lima §1 whitespace", () => {
   const whitespace = regExp(`^${WHITESPACE}$`);
   for (let unit = 0; unit <= 0xffff; unit++) {
     if (unit >= 0xd800 && unit <= 0xdfff) continue;
     const character = String.fromCharCode(unit);
-    expect(whitespace.test(character), unit.toString(16)).toBe(isTrimWhitespace(unit));
+    expect(whitespace.test(character), unit.toString(16)).toBe(character.trim() === "");
   }
 });
 
-test("Core 1.3: a # begins a comment at the start of a line or after whitespace", () => {
+test("a # begins a comment at the start of a line or after whitespace", () => {
   const comment = (line: string) => regExp(COMMENT).exec(line)?.[1] ?? null;
   expect(comment("# note")).toBe("# note");
   expect(comment("  # note")).toBe("# note");
@@ -58,7 +57,7 @@ test("Core 1.3: a # begins a comment at the start of a line or after whitespace"
   expect(comment("foo\u0085# c")).toBeNull();
 });
 
-test("Core 1.3: entries take a space or a tab after the colon, and may hold a comment", () => {
+test("entries take a space or a tab after the colon, and may hold a comment", () => {
   const entry = (line: string) => regExp(MAPPING_KEY).exec(line);
   expect(entry("title: Hello")?.[2]).toBe("title");
   expect(entry("title:\tHello")?.[2]).toBe("title");
@@ -77,8 +76,8 @@ test("Core 1.3: entries take a space or a tab after the colon, and may hold a co
   const item = (line: string) => regExp(ARRAY_DASH).exec(line);
   expect(item("- one")?.[1]).toBe("-");
   expect(item("-")?.[1]).toBe("-");
-  expect(item("- # note")?.[3]).toBe("# note");
-  expect(item("- |")?.[2]).toBe("|");
+  expect(item("- # note")?.[2]).toBe("# note");
+  expect(item("- |")?.[2]).toBeUndefined();
   expect(item("-x")).toBeNull();
   expect(item("---")).toBeNull();
 

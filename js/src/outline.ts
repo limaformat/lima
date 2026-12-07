@@ -2,6 +2,9 @@ import { parse } from './api.ts'
 import { readDocument } from './block.ts'
 import type { Line } from './document.ts'
 import { LimaError, type LimaDiagnostic } from './errors.ts'
+import { referenceTargets } from './evaluate.ts'
+import type { Token } from './tokens.ts'
+import type { Mapping, Value } from './value.ts'
 import { separator } from './keys.ts'
 import type { EditorEvents } from './reader.ts'
 
@@ -27,9 +30,18 @@ export interface LimaOutlineKey {
 	readonly separator: LimaSpan
 }
 
+export interface LimaOutlineReference {
+	readonly kind: 'document' | 'partial'
+	readonly token: string
+	readonly span: LimaSpan
+	/** The selected source key and its value kind, when resolution can be verified. */
+	readonly target?: { readonly key: LimaOutlineKey; readonly kind: Value['kind'] } | 'needs-partials'
+}
+
 export interface LimaOutline {
 	readonly offsetUnit: 'utf16-code-unit'
 	readonly keys: readonly LimaOutlineKey[]
+	readonly references: readonly LimaOutlineReference[]
 	readonly comments: readonly LimaSpan[]
 	readonly diagnostics: readonly LimaDiagnostic[]
 }
@@ -38,7 +50,10 @@ export function outline(input: string): LimaOutline {
 	const diagnostics: LimaDiagnostic[] = []
 	const keys: LimaOutlineKey[] = []
 	const comments: LimaSpan[] = []
-	const result: LimaOutline = { offsetUnit: 'utf16-code-unit', keys, comments, diagnostics }
+	const tokens: Token[] = []
+	const references: LimaOutlineReference[] = []
+	const definitions = new Map<Value, LimaOutlineKey>()
+	const result: LimaOutline = { offsetUnit: 'utf16-code-unit', keys, comments, references, diagnostics }
 	const seen = new Set<string>()
 	function report(d: LimaDiagnostic) {
 		const identity = JSON.stringify([d.code, d.line, d.key])
@@ -51,7 +66,7 @@ export function outline(input: string): LimaOutline {
 	catch (error) {
 		if (!(error instanceof LimaError)) throw error
 		report({ ...error, message: error.message })
-		if (error.code === 'RESOURCE_LIMIT' || error.code === 'INVALID_DOCUMENT') return result
+		if (error.code === 'INVALID_DOCUMENT' || error.code === 'RESOURCE_LIMIT' && !error.token) return result
 	}
 
 	// Keep editor spans relative to the BOM-free buffer, while the reader
@@ -63,26 +78,52 @@ export function outline(input: string): LimaOutline {
 	}
 	const editor: EditorEvents = {
 		path: [],
-		mark: () => keys.length,
-		rewind: mark => { keys.length = mark },
+		incomplete: false,
+		tokens,
+		mark: () => [keys.length, tokens.length],
+		rewind: ([keyCount, tokenCount]) => { keys.length = keyCount; tokens.length = tokenCount },
 		key(line, key, name) {
 			const start = point(line, key.colon)
 			const units = separator(line.raw, key.colon) ? 2 : 1
-			keys.push({ key: name, path: [...editor.path, name],
+			const entry = { key: name, path: [...editor.path, name],
 				span: { start: point(line, key.start), end: point(line, key.end) },
-				separator: { start, end: { ...start, column: start.column + units, offset: start.offset + units } } })
+				separator: { start, end: { ...start, column: start.column + units, offset: start.offset + units } } }
+			keys.push(entry)
+			return value => { definitions.set(value, entry) }
 		},
 		comment(line, start) {
-			const width = line.raw.length
-			comments.push({ start: point(line, start),
-				end: { line: line.number, column: width + 1 - (line.number === 1 ? origin : 0), offset: line.offset + width - origin } })
+			comments.push({ start: point(line, start), end: point(line, line.raw.length) })
 		},
 	}
-	try { readDocument(input, { nextId: 0, strict: false, onWarning: report, references: false, editor }) }
+	const ctx = { nextId: 0, strict: false, onWarning: report, references: true, editor }
+	let root: Mapping
+	try { root = readDocument(input, ctx).root }
 	catch (error) {
 		if (!(error instanceof LimaError)) throw error
 		report({ ...error, message: error.message })
 		comments.length = keys.length = 0
+		return result
+	}
+	if (!tokens.length) return result
+
+	// An unreadable collection or an expansion limit leaves the physical
+	// tokens available for hover, without claiming their targets resolve.
+	let targets
+	if (!editor.incomplete) {
+		try { targets = referenceTargets(root, ctx, tokens) }
+		catch (error) {
+			if (!(error instanceof LimaError)) throw error
+			report({ ...error, message: error.message })
+			comments.length = keys.length = 0
+		}
+	}
+	for (const { partial, token, line, physical } of tokens) {
+		const value = targets?.get(token)
+		const target = value && (value === 'needs-partials' ? value : { key: definitions.get(value)!, kind: value.kind })
+		references.push({
+			kind: partial ? 'partial' : 'document', token, target,
+			span: { start: point(line, physical), end: point(line, physical + token.length) },
+		})
 	}
 	return result
 }

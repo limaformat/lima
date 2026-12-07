@@ -18,7 +18,7 @@ export class DocumentStore {
   }
 
   listen(connection: Connection): void {
-    this.documents.onDidOpen(({ document }) => this.refreshNow(document));
+    // TextDocuments emits a content change for the opening text as well.
     this.documents.onDidChangeContent(({ document }) => this.schedule(document));
     this.documents.onDidClose(({ document }) => {
       this.debouncer.cancel(document.uri);

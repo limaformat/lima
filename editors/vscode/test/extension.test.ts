@@ -163,7 +163,7 @@ function textDocument(uri: string, languageId: string, text: string) {
   };
 }
 
-test("Core 1.3 diagnostics reach the editor with code, line and hint", async () => {
+test("Lima diagnostics reach the editor with code, line and hint", async () => {
   strict = true;
   const { activate } = await import("../src/extension.js");
   activate({ subscriptions: [] } as never);
@@ -174,7 +174,7 @@ test("Core 1.3 diagnostics reach the editor with code, line and hint", async () 
       code: "UNSUPPORTED_YAML",
       source: "lima",
       severity: 0,
-      message: expect.stringContaining("quote the value"),
+      message: expect.stringContaining("Quote the value"),
       range: { startLine: 0, startCharacter: 0 },
     },
   ]);

@@ -53,5 +53,6 @@ export function blockScalar(cursor: Cursor, k: number, header: Line, ctx: Reader
 		lastNonempty = true
 		pendingBreaks = 0
 	}
+	ctx.editor?.tokens.push(...tokens)
 	return { id: ctx.nextId++, kind: 'string', value: output.join(''), tokens }
 }

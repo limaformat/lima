@@ -1,6 +1,6 @@
 #!/bin/sh
 # Tools: Git, gitleaks, Bun, Node (see js/package.json) with npm, Go, Cargo with rustfmt and Clippy, and standard
-# shell utilities including tar and mktemp. CI requires every toolchain. Editors have separate CI jobs.
+# shell utilities including tar and mktemp. CI requires every toolchain.
 # On Windows, run `./check.sh` in Git Bash.
 set -eu
 cd "$(dirname "$0")"
@@ -23,6 +23,8 @@ available "gate" "$(missing_tools node tar mktemp)" || fatal=true
 js=true
 available "JS install/build/typecheck/tests and pack, runner and compat install/typecheck/tests, conformance, facts" \
     "$(missing_tools bun npm)" || js=false
+editors=true
+available "editor typechecks, tests, generated grammar and builds" "$(missing_tools bun go)" || editors=false
 go=true
 available "go vet, go test" "$(missing_tools go)" || go=false
 
@@ -132,6 +134,19 @@ if "$js"; then
         npm --ignore-scripts run test:node
     )
     bun scripts/facts.ts --check
+fi
+if "$editors"; then
+    for editor in vscode lsp; do
+        (
+            cd "editors/$editor"
+            bun install --frozen-lockfile --ignore-scripts
+            node node_modules/typescript/bin/tsc --noEmit
+            bun test
+            bun run build
+        )
+    done
+    bun editors/shared/scripts/generate-grammar-fragments.ts --check
+    bun test ./editors/shared
 fi
 
 if "$go"; then

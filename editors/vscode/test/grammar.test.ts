@@ -11,7 +11,8 @@ import { join } from "node:path";
 import { expect, test } from "bun:test";
 import * as oniguruma from "vscode-oniguruma";
 import * as textmate from "vscode-textmate";
-import { CORPUS_GRAMMAR_CASES } from "../../shared/corpus-grammar-cases.js";
+import { loadSuite } from "../../../corpus/runner/src/lima-2/suite.ts";
+import { outline, parseCore, LimaError } from "../../../js/src/index.ts";
 
 const HERE = import.meta.dir;
 const GRAMMAR = join(HERE, "..", "syntaxes", "lima.tmLanguage.json");
@@ -79,46 +80,62 @@ function carries(scopes: string[], scope: string): boolean {
   return scopes.some((candidate) => candidate.includes(scope));
 }
 
-test("comment and quote boundaries match the conformance corpus", async () => {
-  const mismatches: string[] = [];
-  for (const fixture of CORPUS_GRAMMAR_CASES) {
-    const tokens = await scopesFor(fixture.input);
-    for (let offset = 0; offset < fixture.input.length; offset++) {
-      const shouldBeComment =
-        fixture.commentStart !== null && offset >= fixture.commentStart;
-      const hasComment = carries(scopesAt(tokens, offset), "comment");
-      if (hasComment !== shouldBeComment) {
-        mismatches.push(
-          `${fixture.id}: comment scope at offset ${offset} was ${hasComment}, expected ${shouldBeComment}`,
-        );
-      }
+const corpus = loadSuite(join(HERE, "../../..", "corpus")).cases;
 
-      const quote = fixture.quoteRanges.find(
-        ({ range: [start, end] }) => start <= offset && offset < end,
-      );
-      const scopes = scopesAt(tokens, offset);
-      if (quote?.kind === "string") {
-        if (!carries(scopes, `string.quoted.${quote.quote}`)) {
-          mismatches.push(
-            `${fixture.id}: missing ${quote.quote}-string scope at offset ${offset}`,
-          );
-        }
-      } else if (quote?.kind === "key") {
-        if (!carries(scopes, "entity.name.tag.lima")) {
-          mismatches.push(
-            `${fixture.id}: missing quoted-key scope at offset ${offset}`,
-          );
-        }
-      } else if (!shouldBeComment) {
-        if (carries(scopes, "string.quoted")) {
-          mismatches.push(
-            `${fixture.id}: unexpected quote scope at offset ${offset}`,
-          );
+test("Lima 2.0 corpus keys, comments and references have the parser's scopes", async () => {
+  for (const { id, input } of corpus) {
+    if (typeof input !== "string") continue;
+    // The line grammar cannot determine block scalar ownership from indentation.
+    if (/:[ \t]\s*\|\s*$/m.test(input)) continue;
+    try { parseCore(input); }
+    catch (error) {
+      if (error instanceof LimaError) continue; // compare well-formed structural lines
+      throw error;
+    }
+    const result = outline(input);
+    if (result.diagnostics.some(d => d.code === "RESOURCE_LIMIT")) continue;
+    const origin = input.startsWith("\uFEFF") ? 1 : 0;
+    const expected = new Array<string | undefined>(input.length);
+    for (const { span } of result.keys) {
+      expected.fill("entity.name.tag.lima", origin + span.start.offset, origin + span.end.offset);
+    }
+    for (const span of result.comments) {
+      expected.fill("comment.line.number-sign.lima", origin + span.start.offset, origin + span.end.offset);
+    }
+    for (const { kind, span } of result.references) {
+      expected.fill(`variable.other.reference.${kind}.lima`, origin + span.start.offset, origin + span.end.offset);
+    }
+    let base = 0;
+    for (const piece of input.split(/(\r\n|\r|\n)/)) {
+      if (piece && !/^[\r\n]/.test(piece)) {
+        const tokens = await scopesFor(piece);
+        for (const [, stack, start, end] of tokens) {
+          const scope = stack.find(s => s === "entity.name.tag.lima" || s === "comment.line.number-sign.lima" || s.startsWith("variable.other.reference."));
+          for (let offset = start; offset < Math.min(piece.length, end); offset++) {
+            expect(scope, `${id} at ${base + offset}`).toBe(expected[base + offset]);
+          }
         }
       }
+      base += piece.length;
     }
   }
-  expect(mismatches).toEqual([]);
+});
+
+test("quoted values in the Lima 2.0 corpus include their delimiters and escaped characters", async () => {
+  for (const { id, input, expect: outcomes } of corpus) {
+    if (typeof input !== "string") continue;
+    const entry = /^[\w-]+: (["'][^\r\n]*)[\r\n]*$/.exec(input);
+    if (!entry || !("both" in outcomes) || !outcomes.both.result) continue;
+    const line = input.trimEnd();
+    const [comment] = outline(line).comments;
+    const spelling = line.slice(line.indexOf(": ") + 2, comment?.start.offset).trimEnd();
+    const tokens = await scopesFor(line);
+    const start = line.indexOf(spelling);
+    const scope = spelling[0] === "'" ? "string.quoted.single" : "string.quoted.double";
+    for (let at = start; at < start + spelling.length; at++) {
+      expect(carries(scopesAt(tokens, at), scope), id).toBe(true);
+    }
+  }
 });
 
 test("keys, comments, and the key/value colon", async () => {
@@ -129,7 +146,7 @@ test("keys, comments, and the key/value colon", async () => {
   expect(t.some(([x, s]) => x.includes("whole line") && s.some((y) => y.includes("comment")))).toBe(true);
 });
 
-test("Core 1.2 Unicode and gendered keys use the key scope", async () => {
+test("Unicode and gendered keys use the key scope", async () => {
   const t = await scopesFor(
     "größe: German\n題名: Japanese\nautor*in: star\nautor·in: middle\n\u0308mark: no\n*star: no\n·middle: no\n",
   );
@@ -141,7 +158,7 @@ test("Core 1.2 Unicode and gendered keys use the key scope", async () => {
   }
 });
 
-test("Core 1.3: a # begins a comment at the start of a value or after whitespace", async () => {
+test("a # begins a comment at the start of a value or after whitespace", async () => {
   const t = await scopesFor(
     "color: #ff0000\nnote: text # trailing\n  # indented\n- # item\ntab:\t# after a tab\nnbsp: x\u00a0#after-nbsp\n",
   );
@@ -157,7 +174,7 @@ test("Core 1.3: a # begins a comment at the start of a value or after whitespace
   );
 });
 
-test("Core 1.3: a # after any other character is text", async () => {
+test("a # after any other character is text", async () => {
   for (const line of [
     "link: https://example.org/x#section",
     "lang: C#",
@@ -170,14 +187,14 @@ test("Core 1.3: a # after any other character is text", async () => {
   }
 });
 
-test("Core 1.3: \\# stays text; a # after whitespace still begins a comment", async () => {
+test("\\# stays text; a # after whitespace still begins a comment", async () => {
   const t = await scopesFor("escaped: hello\\#literal\nspaced: hello \\#literal #actual\n");
   expect(t.some(([x, s]) => x.includes("literal") && carries(s, "comment"))).toBe(false);
   expect(has(t, "#", "punctuation.definition.comment.lima")).toBe(true);
   expect(has(t, "actual", "comment.line.number-sign.lima")).toBe(true);
 });
 
-test("Core 1.3: in a flow value, a # after , or [ is text, after a space a comment", async () => {
+test("in a flow value, a # after , or [ is text, after a space a comment", async () => {
   const text = await scopesFor("k: [a,#x]\nj: [#x]\nm: {a: x#y}\n");
   expect(text.some(([, s]) => carries(s, "comment"))).toBe(false);
   expect(has(text, "]", "punctuation.definition.sequence.end.lima")).toBe(true);
@@ -198,7 +215,7 @@ test("Core 1.3: in a flow value, a # after , or [ is text, after a space a comme
   expect(has(mapping, "b", "entity.name.tag.lima")).toBe(true);
 });
 
-test("Core 1.3: a tab after the colon separates key and value; other whitespace does not", async () => {
+test("a tab after the colon separates key and value; other whitespace does not", async () => {
   const t = await scopesFor('title:\tHello\n"quoted key":\tx\nflow: {a:\tb}\n');
   for (const key of ["title", '"quoted key"', "a"]) {
     expect(has(t, key, "entity.name.tag.lima"), key).toBe(true);
@@ -208,7 +225,7 @@ test("Core 1.3: a tab after the colon separates key and value; other whitespace 
   expect(has(nbsp, "a", "entity.name.tag.lima")).toBe(false);
 });
 
-test("Core 1.3: key: # note is a key with a comment, and its block follows", async () => {
+test("key: # note is a key with a comment, and its block follows", async () => {
   const t = await scopesFor("author: # who wrote it\n  name: Alice\nlist: # items\n- one\n");
   expect(has(t, "author", "entity.name.tag.lima")).toBe(true);
   expect(has(t, "#", "punctuation.definition.comment.lima")).toBe(true);
@@ -249,7 +266,7 @@ test("keys of object items, and their block scalars, are highlighted", async () 
   expect(has(t, "body", "entity.name.tag.lima")).toBe(true);
   expect(
     t.filter(([x, s]) => x === "|" && carries(s, "keyword.operator.block-scalar.lima")),
-  ).toHaveLength(2);
+  ).toHaveLength(1);
   expect(
     t.filter(([x, s]) => x === "-" && carries(s, "punctuation.definition.list.begin.lima")),
   ).toHaveLength(2);
@@ -264,10 +281,10 @@ test("scalars: bool, null, number, date", async () => {
   expect(has(t, "-12.5e3", "constant.numeric.lima")).toBe(true);
   expect(has(t, "2026-08-12", "constant.other.date.lima")).toBe(true);
   expect(has(t, "2026-08-12T09:00:00Z", "constant.other.date.lima")).toBe(true);
-  expect(has(t, "11.08.2026", "constant.other.date.lima")).toBe(true);
+  expect(has(t, "11.08.2026", "constant.other.date.lima")).toBe(false);
 });
 
-test("References 2.1: Unicode ${document} and $(partial) tokens are references", async () => {
+test("Unicode ${document} and $(partial) tokens are references", async () => {
   const t = await scopesFor(
     "a: ${title}\nb: Hello ${first.name}!\nc: $(author.name)\nd: $(persons/alice.city)\ne: ${größe}\nf: ${autor*in}\ng: $(personen/zoë.name)\n",
   );
@@ -305,7 +322,7 @@ test("literal block scalar marker is |, folded > is not a marker", async () => {
   expect(has(folded, ">", "keyword.operator.block-scalar.lima")).toBe(false);
 });
 
-test("Core 1.3 §6.1.5: key: | # note is the string |, followed by a comment", async () => {
+test("key: | # note is the string |, followed by a comment", async () => {
   const t = await scopesFor("body: | # note\nmore: |x\n");
   expect(has(t, "|", "keyword.operator.block-scalar.lima")).toBe(false);
   expect(has(t, " note", "comment.line.number-sign.lima")).toBe(true);
@@ -313,6 +330,7 @@ test("Core 1.3 §6.1.5: key: | # note is the string |, followed by a comment", a
 
 test("scalars match whole words only", async () => {
   for (const line of [
+    "a: plain 42",
     "a: non-null",
     "b: true-ish",
     "c: version 1.2.3",
@@ -333,6 +351,8 @@ test("a scalar is a whole word of word characters, . and -", async () => {
   // a number with an exponent, a sign or a fraction, and a boolean, each whole
   for (const [line, text, scope] of [
     ["k: 1e-3", "1e-3", "constant.numeric.lima"],
+    ["k: .5", ".5", "constant.numeric.lima"],
+    ["k: -.5", "-.5", "constant.numeric.lima"],
     ["k: 1.5e10", "1.5e10", "constant.numeric.lima"],
     ["k: -1e3", "-1e3", "constant.numeric.lima"],
     ["k: 1e+3", "1e+3", "constant.numeric.lima"],
@@ -395,7 +415,7 @@ test("block sequence dash", async () => {
   expect(has(t, "-", "punctuation.definition.list.begin.lima")).toBe(true);
 });
 
-test("Markdown front matter reads Core 1.3 as a .lima file does", async () => {
+test("Markdown front matter reads Lima 2.0 as a .lima file does", async () => {
   // Without VS Code's Markdown grammar, the injection grammar stands alone:
   // its rule for the front matter block is what VS Code injects.
   const t = await scopesFor(

@@ -1,5 +1,4 @@
 import type { LimaFinding } from "./diagnostics.js";
-import { codepointOffsetToUtf16 } from "../../js/src/reference-tokens2.js";
 
 export interface RangeLike {
   start: { line: number; character: number };
@@ -18,19 +17,19 @@ export function findingRange(
 ): RangeLike {
   const line = Math.max(0, finding.line - 1 + lineOffset);
   const text = lineText(line);
-  const startCodepoint = Math.max(0, finding.column - 1);
-  const startCharacter = codepointOffsetToUtf16(text, startCodepoint);
-  const endCharacter =
-    finding.length && finding.length > 0
-      ? codepointOffsetToUtf16(text, startCodepoint + finding.length)
-      : text.length;
-  const minimumEnd = codepointOffsetToUtf16(text, startCodepoint + 1);
+  const startCodepoint = finding.column - 1;
+  let startCharacter = 0;
+  let codepoints = 0;
+  for (const character of text) {
+    if (codepoints === startCodepoint) break;
+    startCharacter += character.length;
+    codepoints++;
+  }
+  const endCharacter = finding.length === undefined
+    ? text.length : Math.min(text.length, startCharacter + finding.length);
 
   return {
     start: { line, character: startCharacter },
-    end: {
-      line,
-      character: Math.max(endCharacter, minimumEnd),
-    },
+    end: { line, character: endCharacter },
   };
 }

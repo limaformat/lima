@@ -10,10 +10,10 @@ Syntax highlighting, live diagnostics, and reference navigation for
 - **`.lima` files** — a full TextMate grammar: keys, comments, block (`-`)
   and flow (`[ ]`, `{ }`) collections, `|` literal block scalars and `^^`
   continuation lines, scalar types (string, number, boolean, null, date in
-  ISO 8601 / `DD.MM.YYYY` / `DD/MM/YYYY` form), and single/double-quoted
+  ISO date or zoned timestamp form), and single/double-quoted
   strings with their real escape rules.
-- **References <!-- facts:language.references_version -->2.1<!-- /facts --> tokens** — `${document.path}` and `$(partial.path)` are
-  highlighted where they are active (unquoted scalars, flow values); they
+- **Lima 2.0 references** — `${document.path}` and `$(partial.path)` are
+  highlighted where they are active (unquoted scalars and flow values); they
   stay literal inside quoted strings, matching the spec.
 - **Markdown / MDX frontmatter** — the `---` … `---` block at the top of a
   `.md` or `.mdx` file is highlighted as Lima.
@@ -54,7 +54,7 @@ available in Lima frontmatter in Markdown and MDX.
 - `>` folded block scalars — use `|` plus `^^`.
 - YAML anchors, aliases, tags, merge keys, directives, multi-document
   streams.
-- References **1.0** `($key)` / `(%key)` syntax — in References <!-- facts:language.references_version -->2.1<!-- /facts --> these
+- References **1.0** `($key)` / `(%key)` syntax — in Lima 2.0 these
   are ordinary string content.
 
 ## Development
@@ -75,12 +75,12 @@ developing.
 The parser is bundled from `../../js/src` so the checker and the published
 `@limaformat/lima` package never drift. Grammar lives in `syntaxes/`; its
 shared patterns come from `../shared/grammar-fragments.ts` (`bun run
-generate:grammar-fragments` in `../lsp`). Every pattern is RE2 syntax — no
+generate:grammar-fragments` here). Every pattern is RE2 syntax — no
 lookaround, backreference, atomic group or possessive quantifier — which
-`bun test ../shared` in `../lsp` checks with Go's `regexp/syntax`.
+`bun test ../shared` checks with Go's `regexp/syntax`.
 Unquoted keys and reference path components use Oniguruma's Unicode `\p{L}`,
 `\p{M}`, and `\p{N}` properties. VS Code therefore follows the Unicode tables
-in its bundled Oniguruma rather than Core <!-- facts:language.core_version -->1.3<!-- /facts -->'s fixed Unicode <!-- facts:language.unicode_version -->18.0<!-- /facts --> table at
+in its bundled Oniguruma rather than Lima 2.0's fixed Unicode <!-- facts:language.unicode_version -->18.0<!-- /facts --> table at
 newly assigned code points.
 
 ## License

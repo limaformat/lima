@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { outline } from "../../js/src/index.js";
+import { loadSuite } from "../../corpus/runner/src/lima-2/suite.ts";
+import { outline } from "../../js/src/index.ts";
 import {
   SemanticTokenCache,
   documentSemanticTokens,
@@ -11,25 +11,15 @@ import {
 
 const CORPUS = resolve(__dirname, "../..", "corpus");
 
-/** Every corpus input written in its case; generated inputs are left out. */
-function corpusInputs(): { id: string; input: string }[] {
-  return readdirSync(CORPUS, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .flatMap(({ name }) =>
-      readdirSync(resolve(CORPUS, name))
-        .filter((file) => file.endsWith(".json"))
-        .map((file) => JSON.parse(readFileSync(resolve(CORPUS, name, file), "utf8"))),
-    )
-    .filter((fixture): fixture is { id: string; input: string } => typeof fixture.input === "string");
-}
+const cases = loadSuite(CORPUS).cases;
 
 const key = (token: SemanticToken) => `${token.line}:${token.character}:${token.length}:${token.type}`;
 
 test("every key and comment span of outline() is a token, and none overlaps", () => {
-  const cases = corpusInputs();
   expect(cases.length).toBeGreaterThan(500);
   let spans = 0;
   for (const { id, input } of cases) {
+    if (typeof input !== "string") continue;
     const limaOutline = outline(input);
     const tokens = outlineTokens(limaOutline);
     // outline() counts from the input without its byte order mark
@@ -73,7 +63,7 @@ test("tokens of a key and a comment, in UTF-16 code units", () => {
     { line: 0, character: 9, length: 9, type: "comment" },
     { line: 1, character: 0, length: 2, type: "property" },
   ]);
-  // Core 1.3: a comment after the separator leaves the key bare; its block follows
+  // §5.1: a comment after the separator leaves the key bare; its block follows
   expect(documentSemanticTokens("lima", "author: # who\n  name: Alice\nlink: x#top\n")).toEqual([
     { line: 0, character: 0, length: 6, type: "property" },
     { line: 0, character: 8, length: 5, type: "comment" },
@@ -97,9 +87,8 @@ test("front matter tokens count from the start of the Markdown document", () => 
   expect(documentSemanticTokens("plaintext", "title: Hello\n")).toEqual([]);
 });
 
-test("a byte order mark shifts the first line's tokens", () => {
+test("a leading byte order mark prevents the first key and shifts its comment", () => {
   expect(documentSemanticTokens("lima", "\uFEFFa: 1 # c\nb: 2\n")).toEqual([
-    { line: 0, character: 1, length: 1, type: "property" },
     { line: 0, character: 6, length: 3, type: "comment" },
     { line: 1, character: 0, length: 1, type: "property" },
   ]);

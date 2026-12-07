@@ -4,7 +4,7 @@
  * Runs the real Lima parser (bundled from the monorepo) over `.lima`
  * documents and the frontmatter block of Markdown / MDX, and reports the
  * spec's diagnostics — codes, messages, positions — as editor squiggles.
- * Active References 2.0 tokens also provide hover information, and
+ * Active Lima references also provide hover information, and
  * document references can navigate to their target line. Semantic tokens
  * mark keys and comments as the parser's outline() reads them, over the
  * TextMate grammar's colours.

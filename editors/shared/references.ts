@@ -1,17 +1,4 @@
-import {
-  parseCoreWithPositionedReferences,
-  type PositionedReferenceParse,
-  type PositionedValue,
-} from "../../js/src/core.js";
-import {
-  codepointOffsetToUtf16,
-  utf16OffsetToCodepoint,
-  type ReferenceToken2,
-} from "../../js/src/reference-tokens2.js";
-import {
-  resolveDocumentReferenceTarget,
-  type DocumentReferenceTargetResolution,
-} from "../../js/src/references2.js";
+import { outline, type LimaOutlineReference } from "../../js/src/index.ts";
 import { limaDocumentText } from "./document-text.js";
 import type { RangeLike } from "./finding-range.js";
 
@@ -43,11 +30,13 @@ export interface ReferenceDocument {
   getText(): string;
 }
 
-type ReferenceIndex = PositionedReferenceParse & {
-  referencesByLine: Map<number, ReferenceToken2[]>;
-  lines: string[];
+const valueKinds = { array: "sequence", bool: "boolean", int: "integer", float: "float",
+  string: "string", mapping: "mapping", null: "null", instant: "instant" };
+
+type ReferenceIndex = {
+  byLine: Map<number, LimaOutlineReference[]>;
   strictInvalid: boolean;
-  targets: Map<string, DocumentReferenceTargetResolution>;
+  firstLineColumns: number;
 };
 
 type CachedDocument = {
@@ -98,11 +87,10 @@ export class ReferenceResolver {
     }
 
     const selected = limaDocumentText(document.languageId, document.getText());
-    const index = selected ? createReferenceIndex(selected.text, strict) : null;
-    const source =
-      selected && index
-        ? { index, lineOffset: selected.lineOffset }
-        : null;
+    const source = selected && {
+      index: createReferenceIndex(selected.text, strict),
+      lineOffset: selected.lineOffset,
+    };
     this.documents.set(uri, {
       version: document.version,
       languageId: document.languageId,
@@ -120,43 +108,28 @@ export function referenceAtPosition(
   options: ReferenceOptions = {},
 ): LimaReference | null {
   const index = createReferenceIndex(text, options.strict ?? true);
-  return index
-    ? referenceFromIndex(index, position, options.lineOffset ?? 0)
-    : null;
+  return referenceFromIndex(index, position, options.lineOffset ?? 0);
 }
 
 function createReferenceIndex(
   text: string,
   strict: boolean,
-): ReferenceIndex | null {
-  try {
-    const located = parseCoreWithPositionedReferences(text, { strict });
-    return referenceIndex(located, text, false);
-  } catch {
-    if (!strict) return null;
-    try {
-      const located = parseCoreWithPositionedReferences(text, {
-        strict: false,
-      });
-      return referenceIndex(located, text, true);
-    } catch {
-      return null;
-    }
-  }
-}
-
-function referenceIndex(
-  located: PositionedReferenceParse,
-  text: string,
-  strictInvalid: boolean,
 ): ReferenceIndex {
+  const { references, diagnostics } = outline(text);
+  const byLine = new Map<number, LimaOutlineReference[]>();
+  for (const reference of references) {
+    const line = reference.span.start.line - 1;
+    const entries = byLine.get(line);
+    if (entries) entries.push(reference);
+    else byLine.set(line, [reference]);
+  }
+  // Errors from reference evaluation carry their token. A strict Core
+  // error prevents navigation even if the recovering reader found the key.
+  const first = diagnostics[0];
   return {
-    document: located.document,
-    references: located.references,
-    referencesByLine: indexReferencesByLine(located.references),
-    lines: text.split(/\r\n|\r|\n/),
-    strictInvalid,
-    targets: new Map(),
+    byLine,
+    strictInvalid: strict && first !== undefined && first.token === undefined,
+    firstLineColumns: text.startsWith("\uFEFF") ? 1 : 0,
   };
 }
 
@@ -165,127 +138,34 @@ function referenceFromIndex(
   position: PositionLike,
   lineOffset: number,
 ): LimaReference | null {
-  const localLine = position.line - lineOffset;
-  if (localLine < 0) return null;
-
-  const line = index.lines[localLine] ?? "";
-  const cursorCodepoint = utf16OffsetToCodepoint(line, position.character);
-  for (const token of index.referencesByLine.get(localLine) ?? []) {
-    // Reference-token syntax is ASCII, so its UTF-16 and codepoint lengths
-    // are identical. Rule out non-matches before converting the token offset.
-    if (
-      cursorCodepoint < token.offset ||
-      cursorCodepoint >= token.offset + token.token.length
-    ) {
-      continue;
-    }
-    const startCharacter = codepointOffsetToUtf16(line, token.offset);
-    return describeReference(index, token, lineOffset, startCharacter);
-  }
-
-  return null;
-}
-
-function indexReferencesByLine(
-  references: ReferenceToken2[],
-): Map<number, ReferenceToken2[]> {
-  const byLine = new Map<number, ReferenceToken2[]>();
-  for (const reference of references) {
-    const line = reference.line - 1;
-    const lineReferences = byLine.get(line);
-    if (lineReferences) {
-      lineReferences.push(reference);
-    } else {
-      byLine.set(line, [reference]);
-    }
-  }
-  for (const lineReferences of byLine.values()) {
-    lineReferences.sort((left, right) => left.offset - right.offset);
-  }
-  return byLine;
-}
-
-function describeReference(
-  index: ReferenceIndex,
-  token: ReferenceToken2,
-  lineOffset: number,
-  startCharacter: number,
-): LimaReference {
-  const tokenLine = token.line - 1 + lineOffset;
-  const range = lineRange(
-    tokenLine,
-    startCharacter,
-    startCharacter + token.token.length,
+  const line = position.line - lineOffset;
+  const prefix = line === 0 ? index.firstLineColumns : 0;
+  const column = position.character - prefix + 1;
+  const ref = index.byLine.get(line)?.find(({ span }) =>
+    span.start.column <= column && column < span.end.column
   );
-  if (token.partialPath !== undefined) {
-    return {
-      kind: "partial",
-      path: token.partialPath,
-      token: token.token,
-      range,
-      hover:
-        `**Lima partial reference** \`${token.token}\`\n\n` +
-        "Value supplied by the caller; not resolvable in this document.",
-    };
-  }
-
-  const path = token.documentPath!;
-  if (index.strictInvalid) {
-    return {
-      kind: "document",
-      path,
-      token: token.token,
-      range,
-      hover:
-        `**Lima document reference** \`${token.token}\`\n\n` +
-        "Target resolution is unavailable because this document does not " +
-        "parse in the configured strict mode.",
-    };
-  }
-  let resolution: DocumentReferenceTargetResolution;
-  if (index.targets.has(path)) {
-    resolution = index.targets.get(path)!;
+  if (!ref) return null;
+  const { kind, token, span, target } = ref;
+  const path = token.slice(2, -1);
+  const range = lineRange(position.line, span.start.column - 1 + prefix, span.end.column - 1 + prefix);
+  const heading = `**Lima ${kind} reference** \`${token}\`\n\n`;
+  let detail: string;
+  let definition: RangeLike | undefined;
+  if (kind === "partial") {
+    detail = "Value supplied by the caller; not resolvable in this document.";
+  } else if (index.strictInvalid) {
+    detail = "Target resolution is unavailable because this document does not parse in the configured strict mode.";
+  } else if (target === "needs-partials") {
+    detail = `Target \`${path}\` exists, but resolution cannot be verified because this document contains partial values supplied by the caller.`;
+  } else if (target) {
+    const line = target.key.span.start.line - 1 + lineOffset;
+    definition = lineRange(line, 0, 0);
+    const label = valueKinds[target.kind];
+    detail = `Target \`${path}\` (${label}), defined on line ${line + 1}.`;
   } else {
-    resolution = resolveDocumentReferenceTarget(index, path);
-    index.targets.set(path, resolution);
+    detail = `No matching resolvable document path \`${path}\` was found.`;
   }
-  if (resolution.status === "unverifiable-partials") {
-    return {
-      kind: "document",
-      path,
-      token: token.token,
-      range,
-      hover:
-        `**Lima document reference** \`${token.token}\`\n\n` +
-        `Target \`${path}\` exists, but resolution cannot be verified because ` +
-        "this document contains partial values supplied by the caller.",
-    };
-  }
-  if (resolution.status === "unresolved") {
-    return {
-      kind: "document",
-      path,
-      token: token.token,
-      range,
-      hover:
-        `**Lima document reference** \`${token.token}\`\n\n` +
-        `No matching resolvable document path \`${path}\` was found.`,
-    };
-  }
-
-  const target = resolution.target;
-  const definitionLine = Math.max(0, target.line - 1 + lineOffset);
-  return {
-    kind: "document",
-    path,
-    token: token.token,
-    range,
-    definition: lineRange(definitionLine, 0, 0),
-    hover:
-      `**Lima document reference** \`${token.token}\`\n\n` +
-      `Target \`${path}\` (${valueKind(target)}), defined on line ` +
-      `${definitionLine + 1}.`,
-  };
+  return { kind, token, path, range, hover: heading + detail, definition };
 }
 
 function lineRange(
@@ -297,19 +177,4 @@ function lineRange(
     start: { line, character: startCharacter },
     end: { line, character: endCharacter },
   };
-}
-
-function valueKind(value: PositionedValue): string {
-  switch (value.kind) {
-    case "array":
-      return "sequence";
-    case "bool":
-      return "boolean";
-    case "instant":
-      return "instant";
-    case "int":
-      return "integer";
-    default:
-      return value.kind;
-  }
 }

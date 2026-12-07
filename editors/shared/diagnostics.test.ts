@@ -13,7 +13,7 @@ test("invalid flow syntax is an error with a position", () => {
   expect(f[0].severity).toBe("error");
   expect(f[0].code).toBe("INVALID_FLOW_SYNTAX");
   expect(f[0].line).toBe(1);
-  expect(f[0].message.startsWith("Lima:")).toBe(false); // prefix stripped
+  expect(f[0].message).toBe('Lima: forbidden nested collection: "[2]" at line 1');
 });
 
 test("strict mode reports duplicate keys, non-strict warns", () => {
@@ -30,13 +30,13 @@ test("strict mode catches invalid dates, escapes, unterminated strings", () => {
   expect(check('q: "open\n').some((f) => f.code === "INVALID_QUOTE")).toBe(true);
 });
 
-test("Core 1.2 diagnostics include unrecognised-line hints and invalid documents", () => {
+test("Lima diagnostics include unrecognised lines and invalid documents", () => {
   const unrecognised = check("title: ok\nmissing separator\n");
   expect(unrecognised).toMatchObject([
     {
       code: "UNRECOGNIZED_LINE",
       severity: "error",
-      message: expect.stringContaining('a key needs ": " after it'),
+      message: 'Lima: unrecognised line: "missing separator" at line 2',
     },
   ]);
   expect(check("title: \ud800\n")).toMatchObject([
@@ -55,32 +55,32 @@ test("unresolved references are suppressed by default, surfaced when asked", () 
   expect(shown.some((d) => d.code === "UNRESOLVED_REFERENCE")).toBe(true);
 });
 
-test("Core 1.3: YAML node properties and block scalar headers name their cure", () => {
+test("YAML node properties and block scalar headers name their cure", () => {
   expect(check("note: *new*\n")).toMatchObject([
     {
       code: "UNSUPPORTED_YAML",
       severity: "error",
       line: 1,
-      message: expect.stringContaining("YAML reads it as an alias"),
+      message: 'Lima: unsupported YAML spelling: "*new*" at line 1. Quote the value to keep its text',
     },
   ]);
   expect(check("list:\n  - &anchor x\n")).toMatchObject([
-    { code: "UNSUPPORTED_YAML", line: 2, message: expect.stringContaining("quote the value") },
+    { code: "UNSUPPORTED_YAML", line: 2, message: expect.stringContaining("Quote the value") },
   ]);
   // the header's own line, not its first indented line
   expect(check("body: >\n  folded\n")).toMatchObject([
-    { code: "UNSUPPORTED_YAML", line: 1, message: expect.stringContaining('Lima writes "|"') },
+    { code: "UNSUPPORTED_YAML", line: 1, message: expect.stringContaining("Use a mapping key with |") },
   ]);
   // non-strict mode reads them as strings
   expect(check("note: *new*\nbody: >\n", { strict: false })).toEqual([]);
 });
 
-test("Core 1.3: what Core 1.3 reads otherwise is no finding", () => {
+test("Comments, separators and flow collections follow Lima 2.0", () => {
   expect(check("link: https://example.org/x#top\ntags: [a,#x]\n")).toEqual([]);
   expect(check("title:\tHello\n")).toEqual([]);
   expect(check("author: # who wrote it\n  name: Alice\n")).toEqual([]);
   expect(check("m: {k: }\n")).toEqual([]);
   expect(check("tags: [a, #x]\n")).toMatchObject([
-    { code: "INVALID_FLOW_SYNTAX", line: 1, message: expect.stringContaining("unclosed flow sequence") },
+    { code: "INVALID_FLOW_SYNTAX", line: 1, message: expect.stringContaining("unclosed or mismatched flow collection") },
   ]);
 });

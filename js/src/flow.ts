@@ -155,12 +155,13 @@ function readCollection(state: FlowReader, frame: Frame, start: number, end: num
 				continue
 			}
 			const name = memberName(text, key, parent, ctx, line.number)
-			ctx.editor?.key(line, key, name)
+			const recordDefinition = ctx.editor?.key(line, key, name)
 			ctx.editor?.path.push(name)
 			first = skipSpace(text, item.colon + 1, item.end)
 			const child = read(state, first, Math.max(first, last), level + 1, false)
 			if (!child) return undefined
 			parent.entries[name] = child
+			recordDefinition?.(child)
 		} else {
 			ctx.editor?.path.push(String(parent.items.length))
 			const child = read(state, first, last, level + 1, true)
@@ -182,6 +183,7 @@ export function readInline(ctx: Reader, line: Line, scan: ReturnType<typeof scan
 	const pathDepth = editor.path.length
 	const value = read(state, scan.start, scan.end, 0, false)
 	if (value === undefined) {
+		editor.incomplete = true
 		editor.rewind(mark)
 		editor.path.length = pathDepth
 	}

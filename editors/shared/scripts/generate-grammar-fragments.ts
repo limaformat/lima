@@ -11,8 +11,8 @@ import {
   NULL,
   NUMBER,
   PARTIAL_REFERENCE,
-  PLAIN_WORD,
-  WORD,
+  PLAIN_BLOCK,
+  PLAIN_FLOW,
 } from "../grammar-fragments.js";
 
 const ROOT = resolve(__dirname, "../../..");
@@ -29,20 +29,25 @@ for (const [marker, pattern] of [
   ["textmate-document-reference", DOCUMENT_REFERENCE],
   ["textmate-partial-reference", PARTIAL_REFERENCE],
   ["textmate-flow-mapping-key", FLOW_MAPPING_KEY],
-  ["textmate-plain-word", PLAIN_WORD],
+  ["textmate-plain-block", PLAIN_BLOCK],
+  ["textmate-plain-flow", PLAIN_FLOW],
   ["textmate-null", NULL],
   ["textmate-boolean", BOOLEAN],
   ["textmate-date", DATE],
   ["textmate-number", NUMBER],
-  ["textmate-word", WORD],
 ]) {
   const markerLine = `GENERATED:${marker}"`;
   const index = lines.findIndex((line) => line.includes(markerLine));
-  if (index < 0 || lines.slice(index + 1).some((line) => line.includes(markerLine)) || !/^\s*"match": /.test(lines[index + 1])) {
+  if (index < 0 || !/^\s*"match": "/.test(lines[index + 1])) {
     throw new Error(`Missing generated match for ${marker}`);
+  }
+  if (lines.slice(index + 1).some((line) => line.includes(markerLine))) {
+    throw new Error(`Duplicate marker ${marker}`);
   }
   lines[index + 1] = lines[index + 1].replace(/"match": ".*"/, () => `"match": ${JSON.stringify(pattern)}`);
 }
 const generated = lines.join("\n");
 JSON.parse(generated);
-if (generated !== source) writeFileSync(TEXTMATE, generated);
+if (process.argv.includes("--check")) {
+  if (generated !== source) throw new Error("The generated TextMate patterns are stale");
+} else if (generated !== source) writeFileSync(TEXTMATE, generated);

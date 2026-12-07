@@ -72,6 +72,7 @@
     }
   },
   "scripts": {
+    "generate:grammar-fragments": "bun run ../shared/scripts/generate-grammar-fragments.ts",
     "build": "bun run esbuild.mjs",
     "watch": "bun run esbuild.mjs --watch",
     "prepare": "bun run esbuild.mjs",

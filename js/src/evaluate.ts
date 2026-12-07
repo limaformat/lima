@@ -1,3 +1,4 @@
+import { LimaError } from './errors.ts'
 import { EDGES, STRING_LENGTH, codePointCount } from './limits.ts'
 import { checkResult, earlier, earliestSite, type Failure, type Insertion } from './result.ts'
 import { scalarText } from './scalars.ts'
@@ -261,11 +262,45 @@ function diagnose(state: Evaluation): Failure | undefined {
 	return failure
 }
 
-export function evaluate(document: Mapping, partials: Mapping, ctx: Nodes & { strict: boolean }): Value {
-	const state: Evaluation = { document, partials, ids: ctx, strict: ctx.strict, insertions: new Map(),
+function evaluation(document: Mapping, partials: Mapping, ctx: Nodes & { strict: boolean }): Evaluation {
+	return { document, partials, ids: ctx, strict: ctx.strict, insertions: new Map(),
 		unfinishedKinds: new Set(), unfinishedValues: new Set(), demands: new Map(),
 		completed: Array.from({ length: EDGES + 1 }, () => new Map()) }
-	const result = complete(state, document, EDGES)
+}
+
+export function evaluate(document: Mapping, partials: Mapping, ctx: Nodes & { strict: boolean }): Value {
+	return resultOf(evaluation(document, partials, ctx))
+}
+
+function resultOf(state: Evaluation): Value {
+	const result = complete(state, state.document, EDGES)
 	checkResult(result.value, state.insertions, result.resolved ? undefined : diagnose(state))
 	return result.value
+}
+
+// Navigation uses the same edge budget, completion cache and document-wide
+// checks as substitution. Missing caller data makes a selected path provisional.
+export function referenceTargets(document: Mapping, ctx: Nodes & { strict: boolean }, tokens: Token[]) {
+	const state = evaluation(document, mapping(ctx), ctx)
+	try { resultOf(state) }
+	catch (error) {
+		// A bad substitution at another site does not hide a valid definition.
+		if (!(error instanceof LimaError) || error.code === 'RESOURCE_LIMIT') throw error
+	}
+	const hasPartials = tokens.some(token => token.partial)
+	const targets = new Map<string, Value | 'needs-partials' | undefined>()
+	for (const token of tokens) {
+		if (token.partial || targets.has(token.token)) continue
+		const selected = select(state, token, EDGES)
+		let target: Value | 'needs-partials' | undefined
+		if (selected) {
+			if (hasPartials) target = 'needs-partials'
+			else if (complete(state, selected.value, selected.budget).resolved) {
+				// For a pure alias the definition belongs to the value it copies.
+				target = expose(state, selected)!.value
+			}
+		}
+		targets.set(token.token, target)
+	}
+	return targets
 }

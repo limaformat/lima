@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { LimaFinding } from "./diagnostics.js";
+import { check, type LimaFinding } from "./diagnostics.js";
 import { findingRange } from "./finding-range.js";
 
 function finding(overrides: Partial<LimaFinding> = {}): LimaFinding {
@@ -47,5 +47,15 @@ test("converts codepoint columns to UTF-16 around astral characters", () => {
   ).toEqual({
     start: { line: 0, character: 17 },
     end: { line: 0, character: 18 },
+  });
+});
+
+test("an unresolved token with an astral letter ends at its closing brace", () => {
+  const text = "a: 😀 ${𐐀} tail";
+  const [unresolved] = check(text, { ignoreUnresolvedReferences: false });
+  expect(unresolved.message).toBe('Lima: unresolved reference: "${𐐀}" at line 1');
+  expect(findingRange(unresolved, 1, () => text)).toEqual({
+    start: { line: 1, character: 6 },
+    end: { line: 1, character: 11 },
   });
 });

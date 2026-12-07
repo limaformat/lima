@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import { LimaError } from "../../js/src/errors.js";
-import { parse } from "../../js/src/references2.js";
+import { LimaError, parse } from "../../js/src/index.ts";
 import { ReferenceResolver, referenceAtPosition } from "./references.js";
 
 const DOCUMENT = [
@@ -118,7 +117,7 @@ test("ignores quoted and commented reference-shaped text", () => {
   expect(referenceAtPosition(DOCUMENT, { line: 6, character: 24 })).toBeNull();
 });
 
-test("converts the scanner's codepoint column to a UTF-16 editor position", () => {
+test("uses the token's UTF-16 editor position after an emoji", () => {
   const reference = referenceAtPosition(DOCUMENT, { line: 7, character: 12 });
   expect(reference?.range).toEqual({
     start: { line: 7, character: 10 },
@@ -182,6 +181,13 @@ test("uses the configured strict mode when duplicate keys invalidate a document"
   });
 });
 
+test("a pure alias leads to the copied value's definition and type", () => {
+  const text = "value: true\nalias: ${value}\nref: ${alias}";
+  const reference = referenceAtPosition(text, { line: 2, character: 9 });
+  expect(reference?.hover).toContain("(boolean), defined on line 1");
+  expect(reference?.definition?.start.line).toBe(0);
+});
+
 test("matches the real resolver for a two-alias path", () => {
   const text = [
     "c:",
@@ -212,7 +218,7 @@ test("matches the real resolver's unresolved result past the edge limit", () => 
     "",
   ].join("\n");
 
-  expect(parse(text).ref).toBe("${a.x}");
+  expect(parse(text, { strict: false }).ref).toBe("${a.x}");
   const reference = referenceAtPosition(text, { line: 5, character: 9 });
   expect(reference?.definition).toBeUndefined();
   expect(reference?.hover).toContain("No matching resolvable document path");

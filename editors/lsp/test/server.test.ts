@@ -39,7 +39,7 @@ function duplexPair(): [Duplex, Duplex] {
 
 test("diagnostics and references survive the LSP round trip", async () => {
   const [clientStream, serverStream] = duplexPair();
-  const server = createLimaLanguageServer(serverStream, serverStream);
+  const server = createLimaLanguageServer(serverStream, serverStream, { debounceMs: 0 });
   const client = createProtocolConnection(clientStream, clientStream);
   const pending: Array<(params: PublishDiagnosticsParams) => void> = [];
   let notificationCount = 0;
@@ -118,7 +118,8 @@ test("diagnostics and references survive the LSP round trip", async () => {
     await client.sendNotification(DidChangeConfigurationNotification.type, {
       settings: {},
     });
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // A request on the same connection is processed after the notification.
+    await client.sendRequest(HoverRequest.type, { textDocument: { uri }, position: { line: 0, character: 0 } });
     expect(notificationCount).toBe(countBeforeIrrelevantConfig);
 
     const changedAfterConfig = nextDiagnostics();
@@ -250,7 +251,7 @@ test("diagnostics and references survive the LSP round trip", async () => {
       diagnostics: [
         {
           code: "UNRECOGNIZED_LINE",
-          message: expect.stringContaining('a key needs ": " after it'),
+          message: 'Lima: unrecognised line: "missing separator" at line 2',
         },
       ],
     });
@@ -268,7 +269,7 @@ test("diagnostics and references survive the LSP round trip", async () => {
         {
           code: "UNSUPPORTED_YAML",
           severity: 1,
-          message: expect.stringContaining('Lima writes "|"'),
+          message: expect.stringContaining("Use a mapping key with |"),
           range: { start: { line: 1, character: 0 } },
         },
       ],
@@ -295,11 +296,11 @@ test("diagnostics and references survive the LSP round trip", async () => {
     client.dispose();
     server.dispose();
   }
-}, 5_000);
+});
 
 test("semantic tokens mark keys and comments as outline() reads them", async () => {
   const [clientStream, serverStream] = duplexPair();
-  const server = createLimaLanguageServer(serverStream, serverStream);
+  const server = createLimaLanguageServer(serverStream, serverStream, { debounceMs: 0 });
   const client = createProtocolConnection(clientStream, clientStream);
   const opened = new Map<string, () => void>();
   client.onNotification(PublishDiagnosticsNotification.type, ({ uri }) =>
@@ -343,6 +344,18 @@ test("semantic tokens mark keys and comments as outline() reads them", async () 
       0, 13, 4, 1, 0,
     ]);
 
+    const mdx = { uri: "file:///post.mdx" };
+    await open(mdx.uri, "mdx", "---\r\n𐐀: title\r\nr: 😀 ${𐐀}\r\n---\r\n${𐐀}");
+    const at = { textDocument: mdx, position: { line: 2, character: 9 } };
+    expect(await client.sendRequest(HoverRequest.type, at)).toMatchObject({
+      range: { start: { line: 2, character: 6 }, end: { line: 2, character: 11 } },
+      contents: { value: expect.stringContaining("defined on line 2") },
+    });
+    expect(await client.sendRequest(DefinitionRequest.type, at)).toEqual({
+      uri: mdx.uri, range: { start: { line: 1, character: 0 }, end: { line: 1, character: 0 } },
+    });
+    expect(await client.sendRequest(HoverRequest.type, { ...at, position: { line: 4, character: 2 } })).toBeNull();
+
     expect(await tokens("file:///unopened.lima")).toEqual([]);
 
     await client.sendRequest(ShutdownRequest.type);
@@ -350,4 +363,4 @@ test("semantic tokens mark keys and comments as outline() reads them", async () 
     client.dispose();
     server.dispose();
   }
-}, 5_000);
+});

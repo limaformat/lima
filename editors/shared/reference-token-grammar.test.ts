@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { scanReferenceTokens2 } from "../../js/src/reference-tokens2.js";
+import { outline } from "../../js/src/index.ts";
 import { fragmentToJavaScript } from "./grammar-fragments.js";
 
 type TokenKind = "document" | "partial";
@@ -36,47 +36,15 @@ const CASES: { token: string; kind: TokenKind; valid: boolean }[] = [
 
 const root = resolve(__dirname, "../..");
 
-test("the TextMate grammar agrees with the References 2.1 scanner", async () => {
-  const patterns = await editorPatterns();
-
-  for (const example of CASES) {
-    const scanned = scanReferenceTokens2(example.token, undefined);
-    const scannerAccepts =
-      scanned.length === 1 &&
-      scanned[0].token === example.token &&
-      (scanned[0].documentPath === undefined ? "partial" : "document") ===
-        example.kind;
-    expect(scannerAccepts, `scanner: ${example.token}`).toBe(example.valid);
-
-    for (const [editor, byKind] of Object.entries(patterns)) {
-      for (const kind of ["document", "partial"] as const) {
-        expect(
-          fullMatch(byKind[kind], example.token),
-          `${editor}/${kind}: ${example.token} with ${byKind[kind]}`,
-        ).toBe(example.valid && example.kind === kind);
-      }
+test("the TextMate patterns agree with the Lima reference scanner", async () => {
+  const grammar = await Bun.file(resolve(root, "editors/vscode/syntaxes/lima.tmLanguage.json")).json();
+  for (const { token, kind, valid } of CASES) {
+    const scanned = outline(`value: ${token}`).references;
+    expect(scanned.some(ref => ref.token === token && ref.kind === kind), token).toBe(valid);
+    for (const category of ["document", "partial"]) {
+      const pattern = grammar.repository[`reference-${category}`].match;
+      const whole = new RegExp(`^(?:${fragmentToJavaScript(pattern)})$`, "u");
+      expect(whole.test(token), token).toBe(valid && category === kind);
     }
   }
 });
-
-async function editorPatterns(): Promise<
-  Record<string, Record<TokenKind, string>>
-> {
-  const textMate = JSON.parse(
-    await Bun.file(
-      resolve(root, "editors/vscode/syntaxes/lima.tmLanguage.json"),
-    ).text(),
-  ) as {
-    repository: Record<string, { match: string }>;
-  };
-  return {
-    vscode: {
-      document: textMate.repository["reference-document"].match,
-      partial: textMate.repository["reference-partial"].match,
-    },
-  };
-}
-
-function fullMatch(pattern: string, token: string): boolean {
-  return new RegExp(`^(?:${fragmentToJavaScript(pattern)})$`, "u").test(token);
-}

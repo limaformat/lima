@@ -25,8 +25,7 @@ With mise activated in your shell (`mise activate`), you can omit the `mise exec
 
 [`mise.toml`](mise.toml) pins Bun, Node.js, Go and gitleaks for local development and CI; the TypeScript package
 requires Node.js 24.18.0 or later. The gate also needs Cargo with rustfmt and Clippy. Without a toolchain it skips the
-checks that need it and says so; CI requires every toolchain. The editors in `editors/` have their own CI jobs and
-releases.
+checks that need it and says so; CI requires every toolchain. The same gate checks the editor builds, tests and generated grammar.
 
 ## The gate
 

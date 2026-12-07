@@ -218,7 +218,7 @@ function lspLineText(document: TextDocument, line: number): string {
     start,
     end: document.positionAt(endOffset),
   });
-  return text.replace(/\r?\n$/, "");
+  return text.replace(/[\r\n]+$/, "");
 }
 
 function readConfig(

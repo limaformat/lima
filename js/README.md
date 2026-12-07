@@ -39,7 +39,7 @@ tags:
 
 Four functions are exported:
 
-- `outline(input)` — source positions for editor keys, comments and diagnostics.
+- `outline(input)` — editor keys, comments, reference tokens and diagnostics.
 - `parseCore(input, options?)` — the base format only.
 - `parse(input, options?)` — the primary References <!-- facts:language.references_version -->2.1<!-- /facts --> parser; adds
   `${key}` document references and `$(key)` external partials.
@@ -70,10 +70,19 @@ Block scalar content contributes no keys or comments.
 Spans are half-open. Lines and columns start at 1; columns and offsets count
 UTF-16 code units (`offsetUnit: 'utf16-code-unit'`). Positions refer to the raw
 input with a leading BOM removed; CRLF and tabs keep their original widths.
-Diagnostics contain strict `parse`'s first error, followed by non-strict duplicate
-warnings. A resource limit produces diagnostics and no spans. Structure remains
-reference-inert: keys copied by reference substitution have no source occurrence
-and are omitted; only the diagnostic pass evaluates references, without partials.
+Diagnostics contain the first strict parse error and diagnostics from the recovering reader.
+
+`references` lists each active token in source order, including tokens in block
+scalars and earlier duplicate values. Each has a `kind` (document or partial),
+the literal `token` and its `span`. A resolved document token's `target.key`
+is the selected source key, including through mapping aliases. Its
+`target.kind` is the source value's kind. Targets follow non-strict duplicate
+handling and the parser's reference edge budget. If the document contains a
+partial, a selected document path has the target `'needs-partials'`. Missing
+paths and partial tokens have no target. A flow collection that cannot be read
+even in non-strict mode also prevents navigation. Input limits suppress all spans.
+A reference expansion limit suppresses keys, comments and navigation targets,
+while the source tokens remain available for hover.
 
 The **[guide](https://github.com/limaformat/lima/blob/main/docs/guide.md)**
 covers Core <!-- facts:language.core_version -->1.3<!-- /facts --> and References <!-- facts:language.references_version -->2.1<!-- /facts --> syntax, resource limits, strict mode, and the

@@ -43,7 +43,7 @@ function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column
 	const { ctx } = state
 	const text = line.text
 	const name = memberName(text, key, parent, ctx, line.number)
-	ctx.editor?.key(line, key, name)
+	const recordDefinition = ctx.editor?.key(line, key, name)
 	ctx.editor?.path.push(name)
 	const start = skipSpace(text, key.colon + 1, text.length)
 	let value: Value | undefined
@@ -60,6 +60,7 @@ function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column
 		}
 	}
 	parent.entries[name] = value ?? nil(ctx)
+	recordDefinition?.(parent.entries[name])
 	ctx.editor?.path.pop()
 }
 
@@ -115,9 +116,11 @@ function item(state: BlockReader, line: Line): Value | undefined {
 	if (start === text.length) return nil(ctx)
 	const opener = lookAhead(text, start)
 	if (opener === '[' || opener === '{') {
+		const mark = ctx.editor?.mark()
 		const scan = scanInline(line, start, ctx)
 		const value = readInline(ctx, line, scan)
 		if (value?.kind !== 'array') return value
+		if (mark) ctx.editor!.rewind(mark)
 		recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `sequence inside block sequence: ${quotePreview(text.slice(scan.start, scan.end))}`)
 		return nil(ctx)
 	}

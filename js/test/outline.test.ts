@@ -100,6 +100,7 @@ describe('outline', () => {
 			assert.strictEqual(result.diagnostics[0].code, 'RESOURCE_LIMIT')
 			assert.deepStrictEqual(result.keys, [])
 			assert.deepStrictEqual(result.comments, [])
+			assert.deepStrictEqual(result.references, [])
 		})
 	}
 	test('sequence keys and their flow children can have the same name', () => {
@@ -222,6 +223,52 @@ describe('outline', () => {
 			assert.doesNotThrow(() => outline(source))
 		}
 	})
+	test('active references retain their physical UTF-16 spans through flow and block scalar reading', () => {
+		const lines = ['𐐀: value', 'a: [😀 ${𐐀}, "${literal}"] # ${comment}',
+			'body: |', '   ${𐐀}', '   ^^😀${𐐀}', "p: 'isn''t ${literal}'"]
+		const source = lines.join('\r\n')
+		const result = outline(source)
+		assert.deepStrictEqual(result.references.map(r => [r.kind, r.token, r.span.start.line]), [
+			['document', '${𐐀}', 2], ['document', '${𐐀}', 4], ['document', '${𐐀}', 5],
+		])
+		for (const { span, token, target } of result.references) {
+			const line = lines[span.start.line - 1]
+			assert.strictEqual(span.start.column, line.indexOf(token) + 1)
+			assert.strictEqual(span.end.column, span.start.column + token.length)
+			assert.strictEqual(source.slice(span.start.offset, span.end.offset), token)
+			assert.deepStrictEqual(target, { key: result.keys[0], kind: 'string' })
+		}
+	})
+	test('document targets follow aliases within the edge budget and never index a sequence', () => {
+		const result = outline('m: {x: 4}\na: ${m}\nb: ${a}\nc: ${b}\nseq: [x]\nr: ${b.x} ${c.x} ${seq.0}')
+		assert.deepStrictEqual(result.references[1].target, { key: result.keys[0], kind: 'mapping' })
+		assert.deepStrictEqual(result.references.slice(-3).map(r => r.target),
+			[{ key: result.keys[1], kind: 'int' }, undefined, undefined])
+	})
+	test('earlier duplicate values retain their references and target the surviving key', () => {
+		const result = outline('v: before\na: ${v}\na: replaced\nv: after')
+		assert.deepStrictEqual(result.references.map(r => r.target), [{ key: result.keys[3], kind: 'string' }])
+	})
+	test('a flow fallback records its recovered tokens once and discards abandoned mappings', () => {
+		const source = 'x: yes\na: {v: ${x}, missing separator}\nb: {v: ${x}, bad: []}'
+		assert.deepStrictEqual(outline(source).references.map(r => [r.span.start.line, r.target]), [[2, undefined]])
+	})
+	test('a discarded nested sequence contributes no reference sites', () => {
+		const result = outline('x: value\nitems:\n  - [${x}]\n  - ${x}')
+		assert.deepStrictEqual(result.references.map(r => r.span.start.line), [4])
+	})
+	test('a failed interpolation elsewhere leaves an independent definition available', () => {
+		const result = outline('m: {x: 1}\nbad: text ${m}\nref: ${m.x}')
+		assert.strictEqual(result.diagnostics[0].code, 'INVALID_INTERPOLATION')
+		assert.deepStrictEqual(result.references[1].target, { key: result.keys[1], kind: 'int' })
+	})
+	test('partial tokens and missing paths have no target, selected paths need caller data', () => {
+		const refs = outline('m: {a: 1}\nr: ${m.a} $(people/name) ${missing}').references
+		assert.deepStrictEqual(refs.map(r => [r.kind, r.token, r.target]), [
+			['document', '${m.a}', 'needs-partials'], ['partial', '$(people/name)', undefined],
+			['document', '${missing}', undefined],
+		])
+	})
 	test('references are values and diagnostics agree with strict parse', () => {
 		const source = 'a: ${missing}\nb: $(absent)\n'
 		assert.deepStrictEqual(paths(source), [['a'], ['b']])
@@ -243,6 +290,10 @@ for (const c of corpusInputs) {
 			else assert.deepEqual(result.diagnostics, [])
 		}
 		const physical = buffer(input)
+		for (const { span, token, target } of result.references) {
+			assert.strictEqual(physical.slice(span.start.offset, span.end.offset), token)
+			if (target && target !== 'needs-partials') assert.ok(result.keys.includes(target.key))
+		}
 		for (const key of result.keys) {
 			assert.strictEqual(Object.keys(parseCore(physical.slice(key.span.start.offset, key.span.end.offset) + ':', { strict: false }))[0], key.key)
 		}

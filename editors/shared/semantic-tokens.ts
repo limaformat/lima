@@ -4,7 +4,7 @@
  * no editor dependency; the language server and vscode-lima encode the list.
  */
 
-import { outline, type LimaOutline, type LimaSpan } from "../../js/src/index.js";
+import { outline, type LimaOutline, type LimaSpan } from "../../js/src/index.ts";
 import { limaDocumentText } from "./document-text.js";
 
 /**
