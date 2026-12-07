@@ -97,7 +97,9 @@ const command = async (args: string[], cwd: string, extraEnv: Record<string, str
 	return stdout
 }
 
-const wordCountBucket = async (bucket: string): Promise<{ code: number; comments: number }> => {
+type WordCount = { code: number; comments: number }
+
+const wordCountBucket = async (bucket: string): Promise<WordCount> => {
 	const output = await command([
 		process.execPath, 'run', 'scripts/wordcount.ts', '--manifest', 'scripts/wordcount.manifest.json', '--bucket', bucket,
 	], join(repoRoot, 'js'))
@@ -253,7 +255,8 @@ interface Measurements {
 	corpus: ReturnType<typeof corpusFacts>
 	coreWords: number
 	referencesWords: number
-	implementation: { code: number; comments: number }
+	implementation: WordCount
+	readerWords: { lima_core: WordCount; js_yaml_load: WordCount }
 	suite: { cases: number; rules: number; examples: number }
 	tarballBytes: TarballByteCounts
 	jsYamlVersion: string
@@ -270,8 +273,10 @@ const readTarballBytes = selectTarballBytes(
 )
 
 const measure = async (): Promise<Measurements> => {
-	const [implementation, tarballBytes, compatibility] = await Promise.all([
+	const [implementation, limaCore, jsYamlLoad, tarballBytes, compatibility] = await Promise.all([
 		wordCountBucket('lima-2'),
+		wordCountBucket('lima-2-core'),
+		wordCountBucket('js-yaml-load'),
 		readTarballBytes(),
 		compatibilityFacts(),
 	])
@@ -287,6 +292,7 @@ const measure = async (): Promise<Measurements> => {
 		coreWords: countWords(read('docs/lima-core-1.0-spec.md')),
 		referencesWords: countWords(read('docs/lima-references-2.0-spec.md')),
 		implementation,
+		readerWords: { lima_core: limaCore, js_yaml_load: jsYamlLoad },
 		tarballBytes,
 		jsYamlVersion: jsYamlVersion(),
 		compatibility,
@@ -363,6 +369,7 @@ const toFacts = (m: Measurements): FactTree => ({
 	typescript_2: {
 		corpus: m.suite,
 		implementation_words: m.implementation,
+		reader_words: m.readerWords,
 		package_sizes: packageSizeFacts(m.tarballBytes),
 		compatibility_samples: m.compatibility,
 	},

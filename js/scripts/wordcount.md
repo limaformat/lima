@@ -46,17 +46,20 @@ mean repeating that reconstruction.
 ## Running it
 
 ```bash
-# from js/
-bun run wordcount -- --manifest scripts/wordcount.manifest.json --bucket lima-core-1.1
-bun run wordcount -- --manifest scripts/wordcount.manifest.json --bucket lima-references-2.0-additions
-
-# js-yaml: not vendored in this repo — clone the exact pinned tag first
-git clone --depth 1 --branch 5.2.3 https://github.com/nodeca/js-yaml.git /tmp/js-yaml-5.2.3
-bun run wordcount -- --manifest scripts/wordcount.manifest.json --bucket js-yaml-load --root /tmp/js-yaml-5.2.3/src
+# From js/, print each counted module and its contribution.
+bun scripts/wordcount.ts --manifest scripts/wordcount.manifest.json --bucket lima-2-core
+bun scripts/wordcount.ts --manifest scripts/wordcount.manifest.json --bucket js-yaml-load
+bun scripts/wordcount.ts --manifest scripts/wordcount.manifest.json --bucket lima-2
 
 # spec word counts
 wc -w ../docs/lima-core-1.0-spec.md ../docs/lima-references-2.0-spec.md
 ```
+
+The manifest lists the Lima 2.0 Core modules and selects declarations by name in shared
+modules. A shared declaration counts in full, including optional branches and hooks inside
+it. The js-yaml entries count whole load-path modules, including methods shared with the
+writer in tag definitions. The published package embeds those TypeScript sources in its
+source map. The `typescript_2.reader_words` facts use these two buckets.
 
 `lima-core-1.0` and `lima-references-2.0-additions` are additive: the
 "Lima Core + References 2.0" column is their sum, not `lima-core-1.0`

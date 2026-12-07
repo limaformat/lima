@@ -34,8 +34,8 @@
  *   (see wordcount.md's note on core.ts's `parseCoreGeneric`).
  *
  * Usage:
- *   bun run scripts/wordcount.ts --manifest scripts/wordcount.manifest.json --bucket lima-core-1.1
- *   bun run scripts/wordcount.ts --manifest scripts/wordcount.manifest.json --bucket js-yaml-load --root /path/to/js-yaml-5.2.3/src
+ *   bun run scripts/wordcount.ts --manifest scripts/wordcount.manifest.json --bucket lima-2-core
+ *   bun run scripts/wordcount.ts --manifest scripts/wordcount.manifest.json --bucket js-yaml-load
  *
  * Requires the classic TypeScript Compiler API (`ts.createSourceFile`,
  * `ts.forEachChild`, `ts.getLeadingCommentRanges`) — the `typescript`
@@ -59,7 +59,7 @@ type BucketEntry = {
 	 * wordcount.md's note on core.ts's parseCoreGeneric). */
 	stripComments?: string[]
 }
-type Manifest = { buckets: Record<string, { description: string; entries: BucketEntry[] }> }
+type Manifest = { buckets: Record<string, { entries: BucketEntry[]; root?: string; sourceMap?: string }> }
 
 const countWords = (text: string): number => {
 	const trimmed = text.trim()
@@ -96,12 +96,10 @@ const statementNames = (node: any): string[] => {
 	return []
 }
 
-/** Whole-file, unfiltered text (no manifest entry, or a bucket with no include/exclude). */
-const wholeFileText = (sourceText: string): string => sourceText
-
 const manifestFilteredText = (sourceFile: any, sourceText: string, entry: BucketEntry): string => {
 	const wantInclude = entry.include !== undefined
 	const names = new Set(entry.include ?? entry.exclude ?? [])
+	const unmatched = new Set(names)
 	const parts: string[] = []
 
 	// The module doc comment is leading trivia of statement 1 in the AST —
@@ -125,6 +123,7 @@ const manifestFilteredText = (sourceFile: any, sourceText: string, entry: Bucket
 	const stripComments = new Set(entry.stripComments ?? [])
 	for (const stmt of sourceFile.statements) {
 		const declared = statementNames(stmt)
+		for (const name of declared) unmatched.delete(name)
 		const matches = declared.some((n) => names.has(n))
 		const keep = wantInclude ? matches : !matches
 		if (!keep) continue
@@ -132,15 +131,15 @@ const manifestFilteredText = (sourceFile: any, sourceText: string, entry: Bucket
 		parts.push(sourceText.slice(start, stmt.getEnd()))
 	}
 
+	if (unmatched.size) throw new Error(`${entry.file}: unknown declarations: ${[...unmatched].join(', ')}`)
 	return parts.join('\n')
 }
 
-const analyze = (filePath: string, entry?: BucketEntry) => {
-	const sourceText = fs.readFileSync(filePath, 'utf8')
+const analyze = (filePath: string, sourceText: string, entry: BucketEntry) => {
 	const sourceFile = ts.createSourceFile(filePath, sourceText, ts.ScriptTarget.Latest, true)
-	const text = entry && (entry.include || entry.exclude)
+	const text = entry.include || entry.exclude
 		? manifestFilteredText(sourceFile, sourceText, entry)
-		: wholeFileText(sourceText)
+		: sourceText
 
 	// Re-parse the (possibly reduced) text so comment/code splitting runs
 	// over exactly what's being counted, identical to whole-file mode.
@@ -175,6 +174,22 @@ const analyze = (filePath: string, entry?: BucketEntry) => {
 	return { codeWords: countWords(codeText), commentWords: countWords(commentText) }
 }
 
+// Read the unbundled source embedded by the upstream compiler.
+function originalSources(mapPath: string): Map<string, string> {
+	const map = JSON.parse(fs.readFileSync(mapPath, 'utf8'))
+	if (map.version !== 3 || !Array.isArray(map.sources) || !Array.isArray(map.sourcesContent)
+		|| map.sources.length !== map.sourcesContent.length)
+		throw new Error(`${mapPath}: expected a version 3 source map with embedded sources`)
+	const sources = new Map<string, string>()
+	for (const [i, name] of map.sources.entries()) {
+		const file = path.resolve(path.dirname(mapPath), map.sourceRoot ?? '', name)
+		const content = map.sourcesContent[i]
+		if (typeof content !== 'string' || sources.has(file)) throw new Error(`${mapPath}: invalid source for ${name}`)
+		sources.set(file, content)
+	}
+	return sources
+}
+
 const main = () => {
 	const args = process.argv.slice(2)
 	const flag = (name: string): string | undefined => {
@@ -196,11 +211,16 @@ const main = () => {
 		process.exit(1)
 	}
 
-	const root = flag('--root') ?? path.resolve(path.dirname(manifestPath), '../..')
+	const repo = path.resolve(path.dirname(manifestPath), '../..')
+	const checkout = flag('--root')
+	const root = checkout ?? path.resolve(repo, bucket.root ?? '')
+	const sources = !checkout && bucket.sourceMap ? originalSources(path.resolve(repo, bucket.sourceMap)) : undefined
 	let totalCode = 0, totalComment = 0
 	for (const entry of bucket.entries) {
 		const filePath = path.resolve(root, entry.file)
-		const { codeWords, commentWords } = analyze(filePath, entry)
+		const source = sources ? sources.get(filePath) : fs.readFileSync(filePath, 'utf8')
+		if (source === undefined) throw new Error(`${bucket.sourceMap}: missing source for ${entry.file}`)
+		const { codeWords, commentWords } = analyze(filePath, source, entry)
 		console.log(`${entry.file}\tcode=${codeWords}\tcomment=${commentWords}`)
 		totalCode += codeWords
 		totalComment += commentWords
