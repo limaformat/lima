@@ -27,9 +27,9 @@ const keywords = new Set(('$schema $id title description default $defs $ref type
 	'minItems uniqueItems oneOf not items properties propertyNames additionalProperties').split(' '))
 
 // Resolve only local schema resources. In particular, never fetch a $ref.
-function resolve(reference: string, root: Schema): [Schema, Schema] {
+function resolve(reference: string, root: Schema, sharedRoot: Schema): [Schema, Schema] {
 	const [resource, fragment] = reference.split('#')
-	if (resource === 'conformance-case.schema.json') root = shared
+	if (resource === 'conformance-case.schema.json') root = sharedRoot
 	else if (resource !== '') throw new Error(`unknown schema resource ${resource}`)
 	let target: unknown = root
 	for (const part of fragment.slice(1).split('/')) {
@@ -39,11 +39,11 @@ function resolve(reference: string, root: Schema): [Schema, Schema] {
 	return [target as Schema, root]
 }
 
-function mismatch(s: Schema, value: unknown, path: string, root: Schema): string | undefined {
+function mismatch(s: Schema, value: unknown, path: string, root: Schema, sharedRoot: Schema): string | undefined {
 	for (const key of Object.keys(s)) if (!keywords.has(key)) throw new Error(`unsupported schema keyword ${key}`)
 	if (s.$ref) {
-		const [target, scope] = resolve(s.$ref, root)
-		const error = mismatch(target, value, path, scope)
+		const [target, scope] = resolve(s.$ref, root, sharedRoot)
+		const error = mismatch(target, value, path, scope, sharedRoot)
 		if (error) return error
 	}
 	const type = value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value
@@ -55,16 +55,16 @@ function mismatch(s: Schema, value: unknown, path: string, root: Schema): string
 	if (s.maximum !== undefined && typeof value === 'number' && value > s.maximum) return `${path}: above maximum`
 	if (s.maxLength !== undefined && typeof value === 'string' && [...value].length > s.maxLength) return `${path}: string too long`
 	if (s.type === 'number' && !Number.isFinite(value)) return `${path}: expected a finite number`
-	if (s.not && !mismatch(s.not, value, path, root)) return `${path}: forbidden value or combination`
+	if (s.not && !mismatch(s.not, value, path, root, sharedRoot)) return `${path}: forbidden value or combination`
 	if (s.oneOf) {
-		const reasons = s.oneOf.map(branch => mismatch(branch, value, path, root))
+		const reasons = s.oneOf.map(branch => mismatch(branch, value, path, root, sharedRoot))
 		if (reasons.filter(reason => reason === undefined).length !== 1) return `${path}: expected one alternative (${reasons.join(' | ')})`
 	}
 	if (Array.isArray(value)) {
 		if (s.minItems && value.length < s.minItems) return `${path}: too few items`
 		if (s.uniqueItems && new Set(value).size !== value.length) return `${path}: duplicate item`
 		if (s.items) for (const [index, item] of value.entries()) {
-			const error = mismatch(s.items, item, `${path}[${index}]`, root)
+			const error = mismatch(s.items, item, `${path}[${index}]`, root, sharedRoot)
 			if (error) return error
 		}
 	}
@@ -72,11 +72,11 @@ function mismatch(s: Schema, value: unknown, path: string, root: Schema): string
 		for (const key of s.required ?? []) if (!Object.hasOwn(value as object, key)) return `${path}: missing ${key}`
 		for (const [key, child] of Object.entries(value as object)) {
 			const location = path + '.' + key
-			if (s.propertyNames && mismatch(s.propertyNames, key, location, root)) return `${location}: invalid key`
+			if (s.propertyNames && mismatch(s.propertyNames, key, location, root, sharedRoot)) return `${location}: invalid key`
 			const field = s.properties && Object.hasOwn(s.properties, key) ? s.properties[key] : s.additionalProperties
 			if (field === false) return `${location}: unknown field`
 			if (typeof field === 'object') {
-				const error = mismatch(field, child, location, root)
+				const error = mismatch(field, child, location, root, sharedRoot)
 				if (error) return error
 			}
 		}
@@ -84,7 +84,8 @@ function mismatch(s: Schema, value: unknown, path: string, root: Schema): string
 	return undefined
 }
 
-export function validate(value: unknown): void {
-	const error = mismatch(schema, value, 'case', schema)
+// The optional roots let tests change one rule in memory.
+export function validate(value: unknown, root: Schema = schema, sharedRoot: Schema = shared): void {
+	const error = mismatch(root, value, 'case', root, sharedRoot)
 	if (error) throw new Error(error)
 }
