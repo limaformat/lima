@@ -70,11 +70,13 @@ test('ASCII document sizes agree with the general UTF-8 count', () => {
 		assert.equal(documentBytes(text), unicodeBytes(text))
 })
 
-test('UTC formatting inverts Gregorian dates across leap years and the epoch', () => {
+test('document instants and supplied UTC text agree across leap years and the epoch', () => {
 	for (const year of ['0001', '0099', '1600', '1900', '1969', '1970', '2000', '9999']) {
 		for (const monthDay of ['01-01', '02-28', '03-01', '12-31']) {
 			const utc = year + '-' + monthDay + 'T23:59:59Z'
-			assert.equal(parse('s: at $(d)', { partials: { d: new Date(utc) } }).s, 'at ' + utc)
+			const d = new Date(utc)
+			assert.deepEqual(parse('d: ' + utc).d, d)
+			assert.equal(parse('s: at $(d)', { partials: { d } }).s, 'at ' + utc)
 		}
 	}
 })
