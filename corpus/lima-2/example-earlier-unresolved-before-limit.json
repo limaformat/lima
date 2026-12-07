@@ -1,12 +1,5 @@
 {
   "id": "example-earlier-unresolved-before-limit",
-  "specVersion": "2.0",
-  "rules": ["9.4/step-5/put-these-errors-and"],
   "examples": ["9.4/example-2"],
-  "input": "x: ${missing}\nk0: $(p)\nk1: $(p)\nk2: $(p)\nk3: $(p)\nk4: $(p)\nk5: $(p)\nk6: $(p)\nk7: $(p)\nk8: $(p)\nk9: $(p)\nk10: $(p)\nk11: $(p)\nk12: $(p)\nk13: $(p)\nk14: $(p)\nk15: $(p)\nk16: $(p)",
-  "jsOptions": "{partials: {p: Array(4095).fill(0)}}",
-  "expect": {
-    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 4, "token": "${missing}"}},
-    "nonStrict": {"error": {"code": "RESOURCE_LIMIT", "line": 2, "column": 5, "token": "$(p)"}}
-  }
+  "rules": ["9.4/step-5/put-these-errors-and"]
 }

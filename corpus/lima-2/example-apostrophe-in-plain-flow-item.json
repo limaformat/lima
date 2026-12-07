@@ -1,8 +1,5 @@
 {
   "id": "example-apostrophe-in-plain-flow-item",
-  "specVersion": "2.0",
-  "rules": ["4.2/step-1/when-a-value-begins", "4.1/step-2/scan-left-to-right"],
   "examples": ["4.2/example-1"],
-  "input": "x: [don't, stop]",
-  "expect": {"both": {"result": {"x": ["don't", "stop"]}}}
+  "rules": ["4.2/step-1/when-a-value-begins", "4.1/step-2/scan-left-to-right"]
 }

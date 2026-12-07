@@ -1,12 +1,5 @@
 {
   "id": "example-inherited-mode",
-  "specVersion": "2.0",
-  "rules": ["2/step-1/check-the-call-contract"],
   "examples": ["12.1/example-4"],
-  "input": "x: ${missing}",
-  "options": {"strict": true},
-  "inheritedMode": "core",
-  "expect": {
-    "asCalled": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 4, "token": "${missing}"}}
-  }
+  "rules": ["2/step-1/check-the-call-contract"]
 }

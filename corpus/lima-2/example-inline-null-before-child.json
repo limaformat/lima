@@ -1,11 +1,5 @@
 {
   "id": "example-inline-null-before-child",
-  "specVersion": "2.0",
-  "rules": ["5.1/step-4/in-any-other-block", "10/core-10/misaligned-content-including-a"],
   "examples": ["5.1/example-2"],
-  "input": "color: null\n  shade: red",
-  "expect": {
-    "strict": {"error": {"code": "INVALID_INDENTATION", "line": 2}},
-    "nonStrict": {"result": {"color": null}}
-  }
+  "rules": ["5.1/step-4/in-any-other-block", "10/core-10/misaligned-content-including-a"]
 }

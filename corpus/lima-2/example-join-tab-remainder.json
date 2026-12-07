@@ -1,8 +1,5 @@
 {
   "id": "example-join-tab-remainder",
-  "specVersion": "2.0",
-  "rules": ["5.3/step-3/start-an-empty-list"],
   "examples": ["5.3/example-4"],
-  "input": "d: |\n  first\n  ^^\n  ^^\t",
-  "expect": {"both": {"result": {"d": "first \t"}}}
+  "rules": ["5.3/step-3/start-an-empty-list"]
 }

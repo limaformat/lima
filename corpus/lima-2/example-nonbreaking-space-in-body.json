@@ -1,8 +1,5 @@
 {
   "id": "example-nonbreaking-space-in-body",
-  "specVersion": "2.0",
-  "rules": ["5.3/step-2/represent-each-collected-empty"],
   "examples": ["5.3/example-9"],
-  "input": "k: |\n  one\n   \n  two",
-  "expect": {"both": {"result": {"k": "one\n \ntwo"}}}
+  "rules": ["5.3/step-2/represent-each-collected-empty"]
 }

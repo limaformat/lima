@@ -1,10 +1,5 @@
 {
   "id": "example-strict-option-type",
-  "specVersion": "2.0",
-  "rules": ["2/step-1/check-the-call-contract"],
   "examples": ["12.1/example-7"],
-  "api": "parseCore",
-  "input": "a: 1",
-  "options": {"strict": "yes"},
-  "expect": {"asCalled": {"callError": true}}
+  "rules": ["2/step-1/check-the-call-contract"]
 }

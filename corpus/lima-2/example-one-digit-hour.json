@@ -1,18 +1,5 @@
 {
   "id": "example-one-digit-hour",
-  "specVersion": "2.0",
-  "rules": [
-    "6/step-5/for-a-value-matching",
-    "6/timestamp-shape",
-    "6/day-time-sep",
-    "6/clock-shape",
-    "6/short-field",
-    "10.1/source-13/date-time-spelling-rejected"
-  ],
   "examples": ["12/example-26"],
-  "input": "d: 2024-03-01T9:00:00Z",
-  "expect": {
-    "strict": {"error": {"code": "INVALID_DATE", "line": 1}},
-    "nonStrict": {"result": {"d": "2024-03-01T9:00:00Z"}, "warnings": [{"code": "INVALID_DATE", "line": 1}]}
-  }
+  "rules": ["6/step-5/for-a-value-matching", "6/timestamp-shape", "6/day-time-sep", "6/clock-shape", "6/short-field", "10.1/source-13/date-time-spelling-rejected"]
 }

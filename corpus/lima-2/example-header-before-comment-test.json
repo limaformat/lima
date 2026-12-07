@@ -1,8 +1,5 @@
 {
   "id": "example-header-before-comment-test",
-  "specVersion": "2.0",
-  "rules": ["4.1/step-1/at-a-block-mapping", "4.1/step-3/outside-a-quoted-region"],
   "examples": ["4.1/example-2"],
-  "input": "k: | # note",
-  "expect": {"both": {"result": {"k": "|"}}}
+  "rules": ["4.1/step-1/at-a-block-mapping", "4.1/step-3/outside-a-quoted-region"]
 }

@@ -1,11 +1,5 @@
 {
   "id": "example-path-past-unresolved-sibling",
-  "specVersion": "2.0",
-  "rules": ["9.2/step-1/select-the-first-component"],
   "examples": ["12/example-40"],
-  "input": "r:\n  n: 7\n  m: ${absent}\nc: ${r}\nx: ${c.n}",
-  "expect": {
-    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 3, "column": 6, "token": "${absent}"}},
-    "nonStrict": {"result": {"r": {"n": 7, "m": "${absent}"}, "c": "${r}", "x": 7}}
-  }
+  "rules": ["9.2/step-1/select-the-first-component"]
 }

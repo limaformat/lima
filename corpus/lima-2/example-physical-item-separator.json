@@ -1,8 +1,5 @@
 {
   "id": "example-physical-item-separator",
-  "specVersion": "2.0",
-  "rules": ["5.2/step-3/otherwise-look-for-a", "5.2/step-4/without-a-separator-read"],
   "examples": ["5.2/example-2"],
-  "input": "s:\n  - k: # note\n  - text # note: x",
-  "expect": {"both": {"result": {"s": ["k:", "text"]}}}
+  "rules": ["5.2/step-3/otherwise-look-for-a", "5.2/step-4/without-a-separator-read"]
 }

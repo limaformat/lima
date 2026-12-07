@@ -1,3 +1,4 @@
+import { exampleResult } from './example-values.ts'
 import { exampleOptions, readOptions, type Options } from './options.ts'
 
 // Read the draft's numbered procedures, EBNF and tables directly. Example
@@ -23,7 +24,7 @@ export type Expectations = { both: Outcome } | { strict: Outcome; nonStrict: Out
 
 export interface Example {
 	input: string
-	api?: string
+	api?: 'parse' | 'parseCore' | 'parseReferences'
 	options?: Options
 	jsOptions?: string
 	inheritedMode?: 'core'
@@ -35,10 +36,10 @@ function literal(cell: string): string {
 	return cell.slice(1, -1)
 }
 
-function outcome(text: string): Outcome {
+function outcome(text: string, input: string, options: unknown): Outcome {
 	if (text === 'Call error') return { callError: true }
 	if (text.startsWith('Error ')) return { error: JSON.parse(literal(text.slice(6))) }
-	return { result: JSON.parse(literal(text)) }
+	return { result: exampleResult(JSON.parse(literal(text)), input, options) }
 }
 
 const documentBuilders: Record<string, () => string> = {
@@ -67,16 +68,20 @@ function readExample(document: string, result: string): Example {
 	const call: Omit<Example, 'expect'> = { input }
 	for (const item of options) {
 		if (item === '`parseCore`') call.api = 'parseCore'
+		else if (item === '`parseReferences`') call.api = 'parseReferences'
+		else if (item === '`parse`') call.api = 'parse'
 		else if (item.startsWith('Options ')) Object.assign(call, readOptions(literal(item.slice(8))))
 		else if (item === 'Inherited in this JavaScript realm: `Object.prototype.mode = "core"`') call.inheritedMode = 'core'
 		else throw new Error(`unknown example qualifier ${item}`)
 	}
+	const argument = call.jsOptions === undefined ? call.options : exampleOptions(call.jsOptions)
+	const readOutcome = (text: string) => outcome(text, input, argument)
 	const [first, ...rest] = result.split('<br>')
 	if (first.startsWith('Strict ')) {
-		const strict = outcome(first.slice(7).replace(/^error /, 'Error '))
+		const strict = readOutcome(first.slice(7).replace(/^error /, 'Error '))
 		const [second, ...warnings] = rest
 		if (!second?.startsWith('Non-strict ')) throw new Error('missing non-strict outcome')
-		const nonStrict = outcome(second.slice(11).replace(/^error /, 'Error '))
+		const nonStrict = readOutcome(second.slice(11).replace(/^error /, 'Error '))
 		if (warnings.length) nonStrict.warnings = warnings.map(warning => {
 			if (!warning.startsWith('Warning ')) throw new Error(`unknown diagnostic ${warning}`)
 			return JSON.parse(literal(warning.slice(8)))
@@ -84,10 +89,9 @@ function readExample(document: string, result: string): Example {
 		return { ...call, expect: { strict, nonStrict } }
 	}
 	if (rest.length) throw new Error(`unexpected example suffix ${rest.join('<br>')}`)
-	const argument = call.jsOptions === undefined ? call.options : exampleOptions(call.jsOptions)
 	const exactCall = (call.options !== undefined || call.jsOptions !== undefined)
 		&& (argument == null || !Object.keys(argument).length || Object.hasOwn(argument, 'strict'))
-	return { ...call, expect: exactCall ? { asCalled: outcome(first) } : { both: outcome(first) } }
+	return { ...call, expect: exactCall ? { asCalled: readOutcome(first) } : { both: readOutcome(first) } }
 }
 
 export function readSpec(markdown: string) {
@@ -149,7 +153,9 @@ export function readSpec(markdown: string) {
 			if (input >= 0) {
 				const result = header.includes('Lima 2.0') ? header.indexOf('Lima 2.0') : header.indexOf('Result')
 				if (result < 0) throw new Error('missing result column')
-				examples.set(section + '/example-' + ++example, readExample(cells[input], cells[result]))
+				const id = section + '/example-' + ++example
+				if (examples.has(id)) throw new Error(`duplicate example ${id}`)
+				examples.set(id, readExample(cells[input], cells[result]))
 			} else if (['7', '10', '10.1'].includes(section)) {
 				const table = header[0].split(' ')[0].toLowerCase()
 				numbered(table, row, cells[0])

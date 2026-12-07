@@ -1,8 +1,5 @@
 {
   "id": "example-plain-key-padding",
-  "specVersion": "2.0",
-  "rules": ["3/step-2/take-the-source-before"],
   "examples": ["12/example-4"],
-  "input": "a : b",
-  "expect": {"both": {"result": {"a": "b"}}}
+  "rules": ["3/step-2/take-the-source-before"]
 }

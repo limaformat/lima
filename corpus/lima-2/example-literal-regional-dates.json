@@ -1,8 +1,5 @@
 {
   "id": "example-literal-regional-dates",
-  "specVersion": "2.0",
-  "rules": ["6/step-6/return-all-remaining-text"],
   "examples": ["6/example-10"],
-  "input": "x: [01.02.2024, 1.2.2024 09:00, 2024/03/01]",
-  "expect": {"both": {"result": {"x": ["01.02.2024", "1.2.2024 09:00", "2024/03/01"]}}}
+  "rules": ["6/step-6/return-all-remaining-text"]
 }

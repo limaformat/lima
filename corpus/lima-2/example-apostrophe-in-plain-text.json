@@ -1,8 +1,5 @@
 {
   "id": "example-apostrophe-in-plain-text",
-  "specVersion": "2.0",
-  "rules": ["4.1/step-2/scan-left-to-right"],
   "examples": ["12/example-1"],
-  "input": "title: Don't panic # draft",
-  "expect": {"both": {"result": {"title": "Don't panic"}}}
+  "rules": ["4.1/step-2/scan-left-to-right"]
 }

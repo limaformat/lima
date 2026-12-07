@@ -1,11 +1,5 @@
 {
   "id": "example-duplicate-diagnostic-fields",
-  "specVersion": "2.0",
-  "rules": ["3/step-3/decode-a-quoted-key"],
   "examples": ["12.1/example-17"],
-  "input": "a: 1\na: 2",
-  "expect": {
-    "strict": {"error": {"code": "DUPLICATE_KEY", "line": 2, "key": "a"}},
-    "nonStrict": {"result": {"a": 2}, "warnings": [{"code": "DUPLICATE_KEY", "line": 2, "key": "a"}]}
-  }
+  "rules": ["3/step-3/decode-a-quoted-key"]
 }

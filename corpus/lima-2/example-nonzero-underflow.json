@@ -1,11 +1,5 @@
 {
   "id": "example-nonzero-underflow",
-  "specVersion": "2.0",
-  "rules": ["6/step-3/for-number-without-fraction", "10/core-29/float-overflow-or-nonzero"],
   "examples": ["6/example-2"],
-  "input": "x: 2e-324",
-  "expect": {
-    "strict": {"error": {"code": "INVALID_NUMBER", "line": 1}},
-    "nonStrict": {"result": {"x": "2e-324"}}
-  }
+  "rules": ["6/step-3/for-number-without-fraction", "10/core-29/float-overflow-or-nonzero"]
 }

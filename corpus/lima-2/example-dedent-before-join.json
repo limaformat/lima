@@ -1,8 +1,5 @@
 {
   "id": "example-dedent-before-join",
-  "specVersion": "2.0",
-  "rules": ["5.3/step-3/start-an-empty-list"],
   "examples": ["5.3/example-5"],
-  "input": "d: |\n    ^^literal\n  end\n",
-  "expect": {"both": {"result": {"d": "  ^^literal\nend"}}}
+  "rules": ["5.3/step-3/start-an-empty-list"]
 }

@@ -1,11 +1,5 @@
 {
   "id": "example-invalid-zoned-components",
-  "specVersion": "2.0",
-  "rules": ["6/step-4/for-date-validate-the", "10/core-30/invalid-component-offset-or"],
   "examples": ["6/example-7"],
-  "input": "x: 2024-02-30T09:00:00Z",
-  "expect": {
-    "strict": {"error": {"code": "INVALID_DATE", "line": 1}},
-    "nonStrict": {"result": {"x": "2024-02-30T09:00:00Z"}}
-  }
+  "rules": ["6/step-4/for-date-validate-the", "10/core-30/invalid-component-offset-or"]
 }

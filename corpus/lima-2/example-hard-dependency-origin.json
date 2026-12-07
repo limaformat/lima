@@ -1,8 +1,5 @@
 {
   "id": "example-hard-dependency-origin",
-  "specVersion": "2.0",
-  "rules": ["9.2/step-5/an-invalid-interpolation-or"],
   "examples": ["9.2/example-6", "12/example-41"],
-  "input": "a: ${b}\nb: see ${m}\nm:\n  k: 1\n",
-  "expect": {"both": {"error": {"code": "INVALID_INTERPOLATION", "line": 2, "column": 8, "token": "${m}"}}}
+  "rules": ["9.2/step-5/an-invalid-interpolation-or"]
 }

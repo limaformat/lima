@@ -1,11 +1,5 @@
 {
   "id": "example-entry-like-item",
-  "specVersion": "2.0",
-  "rules": ["5.2/step-3/otherwise-look-for-a"],
   "examples": ["12/example-6"],
-  "input": "s:\n  - Step 1: Preheat",
-  "expect": {
-    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 2}},
-    "nonStrict": {"result": {"s": ["Step 1: Preheat"]}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 2}]}
-  }
+  "rules": ["5.2/step-3/otherwise-look-for-a"]
 }

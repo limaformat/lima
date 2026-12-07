@@ -1,9 +1,5 @@
 {
   "id": "example-ill-formed-partial-string",
-  "specVersion": "2.0",
-  "rules": ["8.1/step-3/accept-null-booleans-finite"],
   "examples": ["12.1/example-8"],
-  "input": "x: $(p)",
-  "options": {"partials": {"p": "\ud800"}},
-  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p"}}}
+  "rules": ["8.1/step-3/accept-null-booleans-finite"]
 }

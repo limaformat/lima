@@ -22,30 +22,59 @@ const markdown = [
 	'| --- | ---: | --- |',
 	'| Keys | 1 | Keys |',
 ].join('\n')
-const fixture = {
-	specVersion: '2.0', id: 'key', input: 'k: x', rules: ['3/key', '3/step-1/decode', '7/quantity-1/keys'],
-	examples: ['3/example-1'], expect: { both: { result: { k: 'x' } } },
-}
+const rules = ['3/key', '3/step-1/decode', '7/quantity-1/keys']
+const fixture = { specVersion: '2.0', id: 'key', input: 'k: x', rules, expect: { both: { result: { k: 'x' } } } }
+const supplement = { id: 'key', examples: ['3/example-1'], rules }
 
-test('match example arguments and complete outcomes, and check coverage in both directions', () => {
-	const c = loadFixture('.', fixture)
+test('a supplement supplies metadata and the row supplies the call and outcome', () => {
+	const metadata = { ...supplement, from: ['earlier-key'], rewritten: true, notes: 'Key decoding.' }
+	const c = loadFixture('.', metadata, readSpec(markdown).examples)
+	assert.deepEqual(c, { ...fixture, ...metadata, options: undefined })
+
+	const table = markdown
+		.replace('"k: x"` |', '"k: z"`<br>`parseCore`<br>Options `{strict: false}` |')
+		.replace('{"k":"x"}', '{"k":"z"}')
+	assert.deepEqual(loadFixture('.', metadata, readSpec(table).examples), {
+		...metadata, specVersion: '2.0', input: 'k: z', api: 'parseCore', options: { strict: false },
+		expect: { asCalled: { result: { k: 'z' } } },
+	})
+	for (const api of ['parse', 'parseReferences']) {
+		const rows = readSpec(table.replace('`parseCore`', '`' + api + '`')).examples
+		assert.equal(loadFixture('.', metadata, rows).api, api)
+	}
+	assert.throws(() => readSpec(markdown.replace('| Result |', '| Value |')), /missing result column/)
+})
+
+test('each example belongs to exactly one supplement and case IDs are unique', () => {
 	const spec = readSpec(markdown)
+	const c = loadFixture('.', supplement, spec.examples)
+	const complete = loadFixture('.', fixture)
 	checkCoverage([c], spec)
-	assert.throws(() => checkCoverage([c, c], spec), /duplicate case/)
+	assert.throws(() => checkCoverage([c, complete], spec), /duplicate case key/)
+	assert.throws(() => checkCoverage([c, { ...c, id: 'another' }], spec), /duplicate supplement for 3\/example-1/)
+	assert.throws(() => checkCoverage([complete], spec), /missing supplement for 3\/example-1/)
+	assert.throws(() => loadFixture('.', { ...supplement, examples: ['3/example-2'] }, spec.examples), /unknown example 3\/example-2/)
+	const repeatedSection = '\n## 3. More keys\n| Document (JSON string) | Result |\n| --- | --- |\n| `""` | `{}` |'
+	assert.throws(() => readSpec(markdown + repeatedSection), /duplicate example 3\/example-1/)
 	assert.throws(() => checkCoverage([{ ...c, rules: ['3/missing'] }], spec), /unknown rule/)
 	assert.throws(() => checkCoverage([{ ...c, rules: ['3/key'] }], spec), /uncovered rule/)
-	assert.throws(() => checkCoverage([c], readSpec(markdown.replace('1. Decode', '2. Decode'))), /unknown rule/)
-	assert.throws(() => checkCoverage([{ ...c, examples: [] }], spec), /missing example/)
-	assert.throws(() => checkCoverage([{ ...c, options: {} }], spec), /differs from/)
-	assert.throws(() => checkCoverage([{ ...c, api: 'parseCore' }], spec), /differs from/)
-	assert.throws(() => checkCoverage([c], readSpec(markdown.replace('{"k":"x"}', '{"k":"z"}'))), /differs from/)
-	assert.throws(() => readSpec(markdown.replace('| Result |', '| Value |')), /missing result column/)
+})
+
+test('one case can exercise the same published call at two positions', () => {
+	const row = '| `"k: x"` | `{"k":"x"}` |'
+	const table = markdown.replace(row, row + '\n' + row)
+	const spec = readSpec(table)
+	const repeated = { ...supplement, examples: ['3/example-1', '3/example-2'] }
+	const c = loadFixture('.', repeated, spec.examples)
+	checkCoverage([c], spec)
+	assert.deepEqual(c.examples, repeated.examples)
+	assert.throws(() => loadFixture('.', repeated, readSpec(table.replace('{"k":"x"}', '{}')).examples), /separate supplements/)
 })
 
 test('reordering numbered decisions with the same set of ordinals invalidates their citations', () => {
 	const original = readSpec(markdown.replace('1. Decode.', '1. Decode.\n2. Compare.'))
 	const reordered = readSpec(markdown.replace('1. Decode.', '1. Compare.\n2. Decode.'))
-	const c = loadFixture('.', { ...fixture, rules: [...original.rules] })
+	const c = loadFixture('.', { ...supplement, rules: [...original.rules] }, original.examples)
 	checkCoverage([c], original)
 	assert.throws(() => checkCoverage([c], reordered), /unknown rule/)
 })
@@ -132,7 +161,7 @@ test('as-called passes the exact argument, including instance, null and undefine
 test('accessor examples preserve the supplied option and detect a read even before a call error', () => {
 	const jsOptions = '{get strict() { return false }}'
 	const table = markdown.replace('| `"k: x"` | `{"k":"x"}` |', `| \`"junk"\`<br>Options \`${jsOptions}\` | Call error |`)
-	const c = loadFixture('.', { ...fixture, input: 'junk', jsOptions, expect: { asCalled: { callError: true } } })
+	const c = loadFixture('.', supplement, readSpec(table).examples)
 	checkCoverage([c], readSpec(table))
 	const binding: Binding = {
 		parse(_, options) {
@@ -165,15 +194,38 @@ test('adding explicit modes and a warning callback preserves other option descri
 	assert.deepEqual(modes, [true, false, undefined])
 })
 
-test('example JSON preserves literal marker-shaped mappings and distinguishes typed instants during execution', () => {
-	const value = { $type: 'instant', value: '2024-01-01T00:00:00Z' }
-	const expect = { both: { result: { $type: 'instant', value: 'text', copy: { $type: 'mapping', value }, date: value } } }
-	const c = loadFixture('.', { ...fixture, expect })
-	const json = { $type: 'instant', value: 'text', copy: value, date: value.value }
-	checkCoverage([c], readSpec(markdown.replace('{"k":"x"}', JSON.stringify(json))))
+function published(document: string, result: object, options?: string) {
+	const call = '`' + JSON.stringify(document) + '`' + (options === undefined ? '' : '<br>Options `' + options + '`')
+	const row = '| ' + call + ' | `' + JSON.stringify(result) + '` |'
+	const table = markdown.replace('| `"k: x"` | `{"k":"x"}` |', () => row)
+	return loadFixture('.', supplement, readSpec(table).examples)
+}
+
+test('published values preserve literal marker-shaped mappings and distinguish instants from UTC text', () => {
+	const utc = '2024-01-01T00:00:00Z'
+	const marker = { $type: 'int', value: 1 }
+	const result = { $type: 'instant', value: 'text', copy: marker, date: utc, text: utc }
+	const input = ['"$type": instant', 'value: text', 'copy: {"$type": int, value: 1}', 'date: 2024-01-01', 'text: "' + utc + '"'].join('\n')
+	const c = published(input, result)
+	assert.deepEqual(c.expect, { both: { result: { ...result, copy: { $type: 'mapping', value: marker }, date: { $type: 'instant', value: utc } } } })
 	const mapping = (v: object) => Object.assign(Object.create(null), v)
-	const parse = () => mapping({ ...json, copy: mapping(value) })
+	const parse = () => mapping({ ...result, copy: mapping(marker) })
 	assert.equal(runModes(c, { parse, parseCore: assert.fail, parseReferences: assert.fail }).length, 3)
+	assert.deepEqual(runModes(c, { parse: () => mapping({ ...parse(), date: new Date(utc) }), parseCore: assert.fail, parseReferences: assert.fail }), [])
+})
+
+test('published numbers retain the kinds of their source scalars, including partials', () => {
+	const values = [1, 1, 1, 0.25]
+	const c = published('x: [1, 1e0, 1.0, .25]\np: $(data)', { x: values, p: { n: 1 } }, '{partials: {data: {n: 1}}}')
+	const float = (value: number) => ({ $type: 'float', value })
+	assert.deepEqual(c.expect, { both: { result: { x: [1, float(1), float(1), float(0.25)], p: { n: float(1) } } } })
+})
+
+test('report unreadable kinds and malformed row outcomes at the example', () => {
+	assert.throws(() => published('x: ${d}\nd: 2024-01-01', { x: '2024-01-01T00:00:00Z' }), /specification line 8: cannot determine the scalar kind/)
+	assert.throws(() => readSpec(markdown.replace('{"k":"x"}', '[]')), /specification line 8: expected a result mapping/)
+	const invalid = readSpec(markdown.replace('`{"k":"x"}`', 'Error `{"code":"INVALID_NUMBER","line":2}`'))
+	assert.throws(() => loadFixture('.', supplement, invalid.examples), /diagnostic line 2 outside document/)
 })
 
 test('diagnostic columns count code points on physical lines', () => {

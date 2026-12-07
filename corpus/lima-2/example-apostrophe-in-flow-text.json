@@ -1,8 +1,5 @@
 {
   "id": "example-apostrophe-in-flow-text",
-  "specVersion": "2.0",
-  "rules": ["4.2/step-1/when-a-value-begins"],
   "examples": ["12/example-2"],
-  "input": "tags: [don't, panic]",
-  "expect": {"both": {"result": {"tags": ["don't", "panic"]}}}
+  "rules": ["4.2/step-1/when-a-value-begins"]
 }

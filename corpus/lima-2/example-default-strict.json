@@ -1,9 +1,5 @@
 {
   "id": "example-default-strict",
-  "specVersion": "2.0",
-  "rules": ["2/step-1/check-the-call-contract"],
   "examples": ["12/example-8"],
-  "input": "stray",
-  "options": {},
-  "expect": {"asCalled": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}}}
+  "rules": ["2/step-1/check-the-call-contract"]
 }

@@ -1,9 +1,5 @@
 {
   "id": "example-null-partial-set",
-  "specVersion": "2.0",
-  "rules": ["2/step-1/check-the-call-contract"],
   "examples": ["12.1/example-2"],
-  "input": "",
-  "options": {"partials": null},
-  "expect": {"both": {"callError": true}}
+  "rules": ["2/step-1/check-the-call-contract"]
 }

@@ -1,9 +1,5 @@
 {
   "id": "example-invalid-key-path",
-  "specVersion": "2.0",
-  "rules": ["8.1/step-2/visit-values-in-that"],
   "examples": ["12.1/example-13"],
-  "input": "",
-  "jsOptions": "{partials: {p: {[\"k\".repeat(129)]: 0}}}",
-  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p"}}}
+  "rules": ["8.1/step-2/visit-values-in-that"]
 }

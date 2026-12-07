@@ -1,8 +1,5 @@
 {
   "id": "example-whitespace-content-sets-dedent",
-  "specVersion": "2.0",
-  "rules": ["5.3/step-2/represent-each-collected-empty"],
   "examples": ["5.3/example-11"],
-  "input": "k: |\n     \n  one",
-  "expect": {"both": {"result": {"k": "   \none"}}}
+  "rules": ["5.3/step-2/represent-each-collected-empty"]
 }

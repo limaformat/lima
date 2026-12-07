@@ -1,11 +1,5 @@
 {
   "id": "example-array-completion-cycle",
-  "specVersion": "2.0",
-  "rules": ["9.2/step-2/track-unfinished-demands-on", "10/references-4/missing-path-or-component"],
   "examples": ["9.2/example-2"],
-  "input": "list:\n  - ${list}\n",
-  "expect": {
-    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 2, "column": 5, "token": "${list}"}},
-    "nonStrict": {"result": {"list": ["${list}"]}}
-  }
+  "rules": ["9.2/step-2/track-unfinished-demands-on", "10/references-4/missing-path-or-component"]
 }

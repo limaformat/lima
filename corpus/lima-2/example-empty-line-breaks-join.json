@@ -1,8 +1,5 @@
 {
   "id": "example-empty-line-breaks-join",
-  "specVersion": "2.0",
-  "rules": ["5.3/step-3/start-an-empty-list"],
   "examples": ["12/example-38"],
-  "input": "d: |\n  one\n\n  ^^two",
-  "expect": {"both": {"result": {"d": "one\n\ntwo"}}}
+  "rules": ["5.3/step-3/start-an-empty-list"]
 }

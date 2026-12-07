@@ -1,8 +1,5 @@
 {
   "id": "example-doubled-apostrophe-in-value",
-  "specVersion": "2.0",
-  "rules": ["3.1/step-2/decode-only-a-complete"],
   "examples": ["12/example-9"],
-  "input": "x: 'it''s'",
-  "expect": {"both": {"result": {"x": "it's"}}}
+  "rules": ["3.1/step-2/decode-only-a-complete"]
 }

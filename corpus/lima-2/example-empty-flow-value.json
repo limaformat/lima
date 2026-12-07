@@ -1,8 +1,5 @@
 {
   "id": "example-empty-flow-value",
-  "specVersion": "2.0",
-  "rules": ["4.2/step-5/for-each-nonempty-sequence"],
   "examples": ["4.2/example-18"],
-  "input": "x: {k: }",
-  "expect": {"both": {"result": {"x": {"k": null}}}}
+  "rules": ["4.2/step-5/for-each-nonempty-sequence"]
 }

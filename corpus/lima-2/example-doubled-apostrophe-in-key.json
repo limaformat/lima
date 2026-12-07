@@ -1,8 +1,5 @@
 {
   "id": "example-doubled-apostrophe-in-key",
-  "specVersion": "2.0",
-  "rules": ["3.1/step-2/decode-only-a-complete"],
   "examples": ["12/example-10"],
-  "input": "'isn''t': true",
-  "expect": {"both": {"result": {"isn't": true}}}
+  "rules": ["3.1/step-2/decode-only-a-complete"]
 }

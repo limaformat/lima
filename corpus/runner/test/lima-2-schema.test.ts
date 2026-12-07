@@ -18,6 +18,7 @@ const rejectionRules = new Set<Address>()
 const overlappingRules = new Set<Address>()
 
 const base = { id: 'schema-case', specVersion: '2.0', rules: ['one'], input: '', expect: { both: { result: {} } } }
+const supplement = { id: base.id, rules: base.rules, examples: ['3/example-1'] }
 const withExpect = (expect: unknown) => ({ ...base, expect })
 const withOutcome = (outcome: unknown) => withExpect({ both: outcome })
 const withResult = (x: unknown) => withOutcome({ result: { x } })
@@ -139,19 +140,40 @@ rejects('lima#', base, [
 	['properties/jsOptions/type', 'jsOptions', false, 'expected string'],
 	['properties/inheritedMode/const', 'inheritedMode', 'references', 'expected core'],
 	['properties/specVersion/const', 'specVersion', '1.0', 'expected 2.0'],
-	...['id', 'specVersion', 'rules', 'expect'].map((key): Rejection => [`required/${key}`, key, omit, `missing ${key}`, '']),
+	...['id', 'rules'].map((key): Rejection => [`required/${key}`, key, omit, `missing ${key}`, '']),
+	['oneOf', 'input', omit, alternative, ''],
+])
+
+rejects('lima#/oneOf/0', base, [
+	...['specVersion', 'expect'].map((key): Rejection => [`required/${key}`, key, omit, `missing ${key}`, '']),
+	['not', 'examples', supplement.examples, forbidden, ''],
+	['not/required/examples', 'examples', supplement.examples, forbidden, ''],
 	['oneOf', 'inputFile', 'source.lima', alternative, ''],
 	['oneOf', 'input', omit, alternative, ''],
 	...['input', 'inputFile', 'generator'].map((key, index): Rejection =>
 		[`oneOf/${index}/required/${key}`, 'input', omit, `missing ${key}`, '']),
 ])
 
+rejects('lima#/oneOf/1', supplement, [
+	['required/examples', 'examples', omit, 'missing examples', ''],
+	...Object.entries({ input: '', inputFile: 'x.lima', generator: { name: 'nested-mappings', parameters: { depth: 1 } },
+		api: 'parse', options: {}, jsOptions: 'null', inheritedMode: 'core', expect: base.expect, specVersion: '2.0',
+	}).map(([key, value]): Rejection => ['additionalProperties', key, value, 'unknown field']),
+])
+
+rejects('lima#', supplement, [
+	['properties/notes/type', 'notes', false, 'expected string'],
+	['properties/examples/items/pattern', 'examples.0', '3/example-0', 'invalid spelling'],
+])
+
 for (const key of ['rules', 'examples', 'from']) {
-	rejects(`lima#/properties/${key}`, { ...base, [key]: ['one'] }, [
+	const valid = key === 'examples' ? supplement : { ...base, [key]: ['one'] }
+	const item = key === 'examples' ? supplement.examples[0] : 'one'
+	rejects(`lima#/properties/${key}`, valid, [
 		['type', '', 'one', 'expected array'],
 		['items/type', '0', false, 'expected string'],
 		['minItems', '', [], 'too few items'],
-		['uniqueItems', '', ['one', 'one'], 'duplicate item'],
+		['uniqueItems', '', [item, item], 'duplicate item'],
 	], key)
 }
 

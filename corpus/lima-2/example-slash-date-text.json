@@ -1,8 +1,5 @@
 {
   "id": "example-slash-date-text",
-  "specVersion": "2.0",
-  "rules": ["6/step-6/return-all-remaining-text"],
   "examples": ["12/example-17"],
-  "input": "x: [2024/03/01, 2024/03/01 03:04]",
-  "expect": {"both": {"result": {"x": ["2024/03/01", "2024/03/01 03:04"]}}}
+  "rules": ["6/step-6/return-all-remaining-text"]
 }

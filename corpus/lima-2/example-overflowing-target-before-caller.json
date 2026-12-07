@@ -1,9 +1,5 @@
 {
   "id": "example-overflowing-target-before-caller",
-  "specVersion": "2.0",
-  "rules": ["9.4/step-2/record-an-invalid-interpolation", "10/references-7/interpolation-string-length"],
   "examples": ["9.4/example-3"],
-  "input": "label: ${summary}\nsummary: $(p) $(p)",
-  "jsOptions": "{partials: {p: \"x\".repeat(9000)}}",
-  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": 2, "column": 10, "token": "$(p)"}}}
+  "rules": ["9.4/step-2/record-an-invalid-interpolation", "10/references-7/interpolation-string-length"]
 }

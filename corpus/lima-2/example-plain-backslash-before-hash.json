@@ -1,8 +1,5 @@
 {
   "id": "example-plain-backslash-before-hash",
-  "specVersion": "2.0",
-  "rules": ["4.1/step-3/outside-a-quoted-region"],
   "examples": ["12/example-13"],
-  "input": "a: part\\#one",
-  "expect": {"both": {"result": {"a": "part\\#one"}}}
+  "rules": ["4.1/step-3/outside-a-quoted-region"]
 }

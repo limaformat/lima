@@ -1,8 +1,5 @@
 {
   "id": "example-trailing-ideographic-space",
-  "specVersion": "2.0",
-  "rules": ["5.3/step-2/represent-each-collected-empty"],
   "examples": ["5.3/example-10"],
-  "input": "k: |\n  one\n  　",
-  "expect": {"both": {"result": {"k": "one\n　"}}}
+  "rules": ["5.3/step-2/represent-each-collected-empty"]
 }

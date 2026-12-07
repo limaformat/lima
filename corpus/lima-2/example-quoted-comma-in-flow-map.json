@@ -1,8 +1,5 @@
 {
   "id": "example-quoted-comma-in-flow-map",
-  "specVersion": "2.0",
-  "rules": ["4.2/step-1/when-a-value-begins", "4.1/step-2/scan-left-to-right"],
   "examples": ["4.2/example-20"],
-  "input": "x: {a: \"x, y\"}",
-  "expect": {"both": {"result": {"x": {"a": "x, y"}}}}
+  "rules": ["4.2/step-1/when-a-value-begins", "4.1/step-2/scan-left-to-right"]
 }

@@ -1,8 +1,5 @@
 {
   "id": "example-first-separator-and-key-padding",
-  "specVersion": "2.0",
-  "rules": ["3/step-1/at-the-key-s", "3/step-2/take-the-source-before", "3/gap", "3/W"],
   "examples": ["3/example-1"],
-  "input": "a:b: c\n'a ' : b\n42: x",
-  "expect": {"both": {"result": {"42": "x", "a:b": "c", "a ": "b"}}}
+  "rules": ["3/step-1/at-the-key-s", "3/step-2/take-the-source-before", "3/gap", "3/W"]
 }
