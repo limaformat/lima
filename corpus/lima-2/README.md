@@ -4,16 +4,16 @@ Each JSON file is a complete case or a supplement to a published example. Run `b
 
 ## Rule and example identifiers
 
-The checker reads section numbers from Markdown headings. Within each section it uses the following identifiers.
+The checker reads section numbers from Markdown headings. The form classification lists every numbered list, table and EBNF fence in source order within its section. Each entry marks the form as a source of rules or gives a reason for excluding it. When a form is added, removed or moved, update the classification. The checker reports the specification line for unclassified forms and stale entries. [Form classification](../runner/src/lima-2/spec-forms.ts)
 
 | Source in the specification | Identifier | Example |
 | --- | --- | --- |
-| Numbered parser procedure | Section, `step-N`, opening words | `2/step-3/validate-the-original-text` |
-| Production in an EBNF fence in §§3–6 or §8 | Section and left-hand name, omitting offset parameters | `5.4/entry` |
-| Data row of a limit, diagnostic or hint table | Section, first word of the column header in lowercase, one-based row number, opening words of the first cell | `10/core-8/duplicate-in-any-mapping` |
-| Example in a table with a `Document (JSON string)` column | Section and one-based example number in that section | `12.1/example-17` |
+| Step in a rule list | Section, `step-N`, opening words | `2/step-3/validate-the-original-text` |
+| Production in a rule EBNF fence | Section and left-hand name, omitting offset parameters | `5.4/entry` |
+| Data row of a rule table | Section, first word of the first column header in lowercase, one-based row number, opening words of the first cell or the first text cell when the first cell is numeric | `9.3/target-6/utc-instant` |
+| Example in a table marked for example extraction | Section and one-based example number in that section | `12.1/example-17` |
 
-Opening words are the first four runs of ASCII letters or digits, lowercased, or all runs for a shorter label. Including them makes exchanging two numbered rules detectable even when both numbers still exist. Editing those words requires updating the citations. The three release decisions in §11 concern version selection. Its document example exercises the date procedure in §6.
+Opening words are the first four runs of ASCII letters or digits, lowercased, or all runs for a shorter label. Including them makes exchanging two numbered rules detectable even when both numbers still exist. Editing those words requires updating the citations.
 
 Every case lists one or more `rules`. For a published example, edit the document, entry point, options or outcome in its specification row. The loader reads the document cell and the `Result` or `Lima 2.0` cell, including mode-specific diagnostics and warnings. Document cells accept a JSON string or the exact spelling of a registered document builder. Table separators and headers do not count as examples.
 

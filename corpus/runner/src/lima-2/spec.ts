@@ -1,8 +1,7 @@
 import { readResult } from './result-cell.ts'
 import { exampleOptions, readOptions, type Options } from './options.ts'
+import { specForms, type FormKind, type SpecForms } from './spec-forms.ts'
 
-// Read the draft's numbered procedures, EBNF and tables directly. Example
-// cells use JSON with \u007c for a pipe; no Markdown renderer is involved.
 export interface Diagnostic {
 	code: string
 	line?: number
@@ -93,15 +92,41 @@ function readExample(document: string, result: string): Example {
 	return { ...call, expect: exactCall ? { asCalled: outcome(first) } : { both: outcome(first) } }
 }
 
-export function readSpec(markdown: string) {
+function tableCells(line: string | undefined) {
+	if (line === undefined || /^(?: {4}| *\t)/.test(line)) return
+	const cells = line.trim().split(/(?<!\\)\|/)
+	if (cells.length < 2) return
+	if (cells[0] === '') cells.shift()
+	if (cells.at(-1) === '') cells.pop()
+	return cells.map(cell => cell.trim())
+}
+
+function numericCell(cell: string) {
+	return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(cell.replace(/^`(.*)`$/, '$1').trim())
+}
+
+// Read the specification's top-level Markdown blocks directly. Example
+// cells use JSON with \u007c for a pipe.
+export function readSpec(markdown: string, classification: SpecForms = specForms) {
 	const rules = new Set<string>()
 	const examples = new Map<string, Example>()
 	const openings = new Set<string>()
+	const lines = markdown.split(/\r?\n/)
+	const sections = new Map<string, { line: number; forms: number }>()
 	let section = ''
-	let fence = ''
-	let header: string[] = []
-	let row = 0
+	let sectionState = { line: 1, forms: 0 }
+	let list: { marker: string; rules: boolean } | undefined
 	let example = 0
+
+	function classify(kind: FormKind) {
+		const position = ++sectionState.forms
+		const form = classification[section]?.[position - 1]
+		const location = section ? `§${section} form ${position}` : `form ${position} before the first numbered section`
+		if (!form) throw new Error(`unclassified ${kind} at ${location}`)
+		if (form.kind !== kind) throw new Error(`classification for ${location} expects ${form.kind}, found ${kind}`)
+		return form
+	}
+
 	function rule(id: string) {
 		const key = section + '/' + id
 		if (rules.has(key)) throw new Error(`duplicate rule ${key}`)
@@ -116,51 +141,85 @@ export function readSpec(markdown: string) {
 		openings.add(key)
 		rule(`${group}-${ordinal}/${opening}`)
 	}
-	for (const [index, line] of markdown.split(/\r?\n/).entries()) {
+	for (let index = 0; index < lines.length; index++) {
+		const line = lines[index]
 		try {
-			if (line.startsWith('```')) {
-				fence = fence ? '' : line.slice(3)
-				continue
-			}
+			const fence = /^ {0,3}(`{3,}|~{3,})[ \t]*(\S*)/.exec(line)
 			if (fence) {
-				const production = /^(\w[\w-]*)(?:\(\w+\))?\s*=/.exec(line)
-				if (fence === 'ebnf' && production && /^[3-68](\.|$)/.test(section)) rule(production[1])
+				list = undefined
+				const marker = fence[1]
+				const readRules = fence[2] === 'ebnf' && classify('ebnf fence').use === 'rules'
+				const closing = new RegExp(`^ {0,3}${marker[0]}{${marker.length},}[ \t]*$`)
+				const start = index
+				while (lines[++index] !== undefined && !closing.test(lines[index])) {
+					const production = /^ *(\w[\w-]*)(?:\(\w+\))?\s*=/.exec(lines[index])
+					if (readRules && production) rule(production[1])
+				}
+				if (index === lines.length) {
+					index = start
+					throw new Error('unclosed code fence')
+				}
 				continue
 			}
-			const heading = /^#{2,3} (\d+(?:\.\d+)*)\.? /.exec(line)
+			const heading = /^ {0,3}#{2,6} (\d+(?:\.\d+)*)\.? /.exec(line)
 			if (heading) {
 				section = heading[1]
+				if (sections.has(section)) throw new Error(`duplicate section §${section}`)
+				sectionState = { line: index + 1, forms: 0 }
+				sections.set(section, sectionState)
+				list = undefined
 				example = 0
-			}
-			// Section 11 numbers release decisions, which have no parser input.
-			const step = /^(\d+)\. (.+)/.exec(line)
-			if (step && section !== '11') numbered('step', step[1], step[2])
-			if (!line.startsWith('|')) {
-				header = []
 				continue
 			}
-			const cells = line.slice(1, -1).split(/(?<!\\)\|/).map(cell => cell.trim())
-			if (!header.length) {
-				header = cells
-				row = 0
+
+			const step = /^ {0,3}(\d{1,9})([.)])(?:[ \t]+(.*))?$/.exec(line)
+			if (step) {
+				if (list?.marker !== step[2]) list = { marker: step[2], rules: classify('numbered list').use === 'rules' }
+				if (list.rules) numbered('step', step[1], step[3] ?? '')
 				continue
 			}
-			if (cells.length !== header.length || !line.endsWith('|')) throw new Error('unexpected table layout')
-			if (cells.every(cell => /^:?-+:?$/.test(cell))) continue
-			row++
+
+			if (line.trim() && !/^ {2,}\S/.test(line)) list = undefined
+			const header = tableCells(line)
+			if (!header) continue
+			const delimiter = tableCells(lines[index + 1])
+			if (!delimiter?.length || !delimiter.every(cell => /^:?-+:?$/.test(cell))) continue
+			const form = classify('table')
+			if (header.length !== delimiter.length) throw new Error('unexpected table layout')
+			list = undefined
 			const input = header.indexOf('Document (JSON string)')
-			if (input >= 0) {
-				const result = header.includes('Lima 2.0') ? header.indexOf('Lima 2.0') : header.indexOf('Result')
+			const result = header.includes('Lima 2.0') ? header.indexOf('Lima 2.0') : header.indexOf('Result')
+			const readExamples = form.use === 'excluded' && form.examples
+			if (readExamples) {
+				if (input < 0) throw new Error('missing document column')
 				if (result < 0) throw new Error('missing result column')
-				const id = section + '/example-' + ++example
-				if (examples.has(id)) throw new Error(`duplicate example ${id}`)
-				examples.set(id, readExample(cells[input], cells[result]))
-			} else if (['7', '10', '10.1'].includes(section)) {
-				const table = header[0].split(' ')[0].toLowerCase()
-				numbered(table, row, cells[0])
+			}
+			const group = header[0].split(' ')[0].toLowerCase()
+			index++ // Skip the delimiter row.
+			for (let row = 1; ; row++) {
+				const cells = tableCells(lines[index + 1])
+				if (!cells) break
+				index++
+				if (cells.length !== header.length) throw new Error('unexpected table layout')
+				if (readExamples) examples.set(section + '/example-' + ++example, readExample(cells[input], cells[result]))
+				if (form.use === 'rules') {
+					const wording = numericCell(cells[0])
+						? cells.slice(1).find(cell => /[a-z]/i.test(cell) && !numericCell(cell))
+						: cells[0]
+					if (!wording) throw new Error('rule table row has no wording')
+					numbered(group, row, wording)
+				}
 			}
 		} catch (cause) {
 			throw new Error(`specification line ${index + 1}: ${(cause as Error).message}`)
+		}
+	}
+	for (const [number, forms] of Object.entries(classification)) {
+		const found = sections.get(number)
+		if (!found) throw new Error(`specification line ${lines.length}: classification refers to missing section §${number}`)
+		const missing = forms[found.forms]
+		if (missing) {
+			throw new Error(`specification line ${found.line}: missing ${missing.kind} for §${number} form ${found.forms + 1}`)
 		}
 	}
 	return { rules, examples }

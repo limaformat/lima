@@ -1,0 +1,36 @@
+{
+  "id": "interpolation-target-conversions",
+  "specVersion": "2.0",
+  "rules": [
+    "9.3/target-1/string",
+    "9.3/target-2/null",
+    "9.3/target-3/boolean",
+    "9.3/target-4/integer",
+    "9.3/target-5/float",
+    "9.3/target-6/utc-instant",
+    "9.3/target-7/array"
+  ],
+  "input": "text: values [$(values)]\nempty: values [$(empty)]\n",
+  "options": {
+    "partials": {
+      "values": [
+        " a ",
+        null,
+        true,
+        false,
+        {"$type": "int", "value": -42},
+        {"$type": "float", "value": 1e21},
+        {"$type": "instant", "value": "0050-03-01T09:00:00Z"}
+      ],
+      "empty": []
+    }
+  },
+  "expect": {
+    "both": {
+      "result": {
+        "text": "values [ a , , true, false, -42, 1e21, 0050-03-01T09:00:00Z]",
+        "empty": "values []"
+      }
+    }
+  }
+}

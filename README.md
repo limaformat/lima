@@ -13,7 +13,7 @@ The baseline is the YAML 1.2 core schema with the YAML 1.1 timestamp type. [YAML
 
 Lima bounds the input, nesting, strings and reference expansion. It reads a mapping of data with no
 aliases or tags. When a document has several faults, conforming readers select the same error at the
-same source position. One conformance corpus checks values and structured diagnostics across <!-- facts:typescript_2.corpus.cases -->902<!-- /facts --> cases. [Lima conformance corpus](corpus/lima-2/)
+same source position. One conformance corpus checks values and structured diagnostics across <!-- facts:typescript_2.corpus.cases -->903<!-- /facts --> cases. [Lima conformance corpus](corpus/lima-2/)
 
 The [differential test](compat/test/frontmatter.test.ts) compares strict Core with the reference YAML.
 In the 2026-12-07 measurement of 33,711 public front matter blocks, both readers produced a value for

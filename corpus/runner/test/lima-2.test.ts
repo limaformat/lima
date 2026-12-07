@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { readSpec } from '../src/lima-2/spec.ts'
+import type { SpecForms } from '../src/lima-2/spec-forms.ts'
 import { checkCoverage, loadFixture } from '../src/lima-2/suite.ts'
 import { runModes, type Binding } from '../src/lima-2/execute.ts'
 
@@ -24,31 +25,40 @@ const markdown = [
 	'| --- | ---: | --- |',
 	'| Keys | 1 | Keys |',
 ].join('\n')
+const forms: SpecForms = {
+	'3': [
+		{ kind: 'numbered list', use: 'rules' },
+		{ kind: 'ebnf fence', use: 'rules' },
+		{ kind: 'table', use: 'excluded', examples: true, reason: 'Shows a call and its outcome.' },
+	],
+	'7': [{ kind: 'table', use: 'rules' }],
+}
+const readFixtureSpec = (source: string) => readSpec(source, forms)
 const rules = ['3/key', '3/step-1/decode', '7/quantity-1/keys']
 const fixture = { specVersion: '2.0', id: 'key', input: 'k: x', rules, expect: { both: { result: { k: 'x' } } } }
 const supplement = { id: 'key', examples: ['3/example-1'], rules }
 
 test('a supplement supplies metadata and the row supplies the call and outcome', () => {
 	const metadata = { ...supplement, from: ['earlier-key'], rewritten: true, notes: 'Key decoding.' }
-	const c = loadFixture('.', metadata, readSpec(markdown).examples)
+	const c = loadFixture('.', metadata, readFixtureSpec(markdown).examples)
 	assert.deepEqual(c, { ...fixture, ...metadata, options: undefined })
 
 	const table = markdown
 		.replace('"k: x"` |', '"k: z"`<br>`parseCore`<br>Options `{strict: false}` |')
 		.replace('{"k":"x"}', '{"k":"z"}')
-	assert.deepEqual(loadFixture('.', metadata, readSpec(table).examples), {
+	assert.deepEqual(loadFixture('.', metadata, readFixtureSpec(table).examples), {
 		...metadata, specVersion: '2.0', input: 'k: z', api: 'parseCore', options: { strict: false },
 		expect: { asCalled: { result: { k: 'z' } } },
 	})
 	for (const api of ['parse', 'parseReferences']) {
-		const rows = readSpec(table.replace('`parseCore`', '`' + api + '`')).examples
+		const rows = readFixtureSpec(table.replace('`parseCore`', '`' + api + '`')).examples
 		assert.equal(loadFixture('.', metadata, rows).api, api)
 	}
-	assert.throws(() => readSpec(markdown.replace('| Result |', '| Value |')), /missing result column/)
+	assert.throws(() => readFixtureSpec(markdown.replace('| Result |', '| Value |')), /missing result column/)
 })
 
 test('each example belongs to exactly one supplement and case IDs are unique', () => {
-	const spec = readSpec(markdown)
+	const spec = readFixtureSpec(markdown)
 	const c = loadFixture('.', supplement, spec.examples)
 	const complete = loadFixture('.', fixture)
 	checkCoverage([c], spec)
@@ -57,7 +67,7 @@ test('each example belongs to exactly one supplement and case IDs are unique', (
 	assert.throws(() => checkCoverage([complete], spec), /missing supplement for 3\/example-1/)
 	assert.throws(() => loadFixture('.', { ...supplement, examples: ['3/example-2'] }, spec.examples), /unknown example 3\/example-2/)
 	const repeatedSection = '\n## 3. More keys\n| Document (JSON string) | Result |\n| --- | --- |\n| `""` | `{}` |'
-	assert.throws(() => readSpec(markdown + repeatedSection), /duplicate example 3\/example-1/)
+	assert.throws(() => readFixtureSpec(markdown + repeatedSection), /specification line 14: duplicate section §3/)
 	assert.throws(() => checkCoverage([{ ...c, rules: ['3/missing'] }], spec), /unknown rule/)
 	assert.throws(() => checkCoverage([{ ...c, rules: ['3/key'] }], spec), /uncovered rule/)
 })
@@ -65,29 +75,111 @@ test('each example belongs to exactly one supplement and case IDs are unique', (
 test('one case can exercise the same published call at two positions', () => {
 	const row = '| `"k: x"` | `{"k":"x"}` |'
 	const table = markdown.replace(row, row + '\n' + row)
-	const spec = readSpec(table)
+	const spec = readFixtureSpec(table)
 	const repeated = { ...supplement, examples: ['3/example-1', '3/example-2'] }
 	const c = loadFixture('.', repeated, spec.examples)
 	checkCoverage([c], spec)
 	assert.deepEqual(c.examples, repeated.examples)
-	assert.throws(() => loadFixture('.', repeated, readSpec(table.replace('{"k":"x"}', '{}')).examples), /separate supplements/)
+	assert.throws(() => loadFixture('.', repeated, readFixtureSpec(table.replace('{"k":"x"}', '{}')).examples), /separate supplements/)
 })
 
 test('reordering numbered decisions with the same set of ordinals invalidates their citations', () => {
-	const original = readSpec(markdown.replace('1. Decode.', '1. Decode.\n2. Compare.'))
-	const reordered = readSpec(markdown.replace('1. Decode.', '1. Compare.\n2. Decode.'))
+	const original = readFixtureSpec(markdown.replace('1. Decode.', '1. Decode.\n2. Compare.'))
+	const reordered = readFixtureSpec(markdown.replace('1. Decode.', '1. Compare.\n2. Decode.'))
 	const c = loadFixture('.', { ...supplement, rules: [...original.rules] }, original.examples)
 	checkCoverage([c], original)
 	assert.throws(() => checkCoverage([c], reordered), /unknown rule/)
 })
 
+test('classification controls extraction by form position within a section', () => {
+	const source = [
+		'## 9. Values',
+		'1. Background.',
+		'',
+		'The procedure follows.',
+		'',
+		'1. Convert.',
+		'',
+		'2. Return.',
+		'',
+		'```ebnf',
+		'value = "v" ;',
+		'```',
+		'',
+		'| Kind | Result |',
+		'| --- | --- |',
+		'| Text | Verbatim |',
+	].join('\n')
+	const spec = readSpec(source, { '9': [
+		{ kind: 'numbered list', use: 'excluded', reason: 'Describes the background.' },
+		{ kind: 'numbered list', use: 'rules' },
+		{ kind: 'ebnf fence', use: 'rules' },
+		{ kind: 'table', use: 'rules' },
+	] })
+	assert.deepEqual([...spec.rules], ['9/step-1/convert', '9/step-2/return', '9/value', '9/kind-1/text'])
+})
+
+test('a form missing from the classification reports its opening line', () => {
+	for (const [kind, block] of [
+		['numbered list', '1) Convert.'],
+		['table', 'Kind | Result\n--- | ---\nText | Verbatim'],
+		['ebnf fence', '~~~ebnf\nvalue = "v" ;\n~~~'],
+	]) {
+		const source = '## 9. Values\n\n' + block
+		assert.throws(() => readSpec(source, {}), { message: `specification line 3: unclassified ${kind} at §9 form 1` })
+	}
+})
+
+test('stale classification entries report their expected form and specification line', () => {
+	const classification: SpecForms = { '9': [{ kind: 'numbered list', use: 'rules' }] }
+	assert.throws(() => readSpec('## 9. Values\n\n', classification),
+		/specification line 1: missing numbered list for §9 form 1/)
+	assert.throws(() => readSpec('## 8. Partials', classification),
+		/specification line 1: classification refers to missing section §9/)
+	assert.throws(() => readSpec('## 9. Values\n\n| Kind |\n| --- |', classification),
+		/specification line 3: classification for §9 form 1 expects numbered list, found table/)
+})
+
+test('fences of other languages hide apparent rule forms', () => {
+	const source = [
+		'## 9. Values',
+		'````',
+		'## 10. Diagnostics',
+		'1. Convert.',
+		'| Kind |',
+		'| --- |',
+		'```ebnf',
+		'value = "v" ;',
+		'```',
+		'````',
+		'1. Return.',
+	].join('\n')
+	const spec = readSpec(source, { '9': [{ kind: 'numbered list', use: 'rules' }] })
+	assert.deepEqual([...spec.rules], ['9/step-1/return'])
+})
+
+test('a numeric first column takes opening words from the first text column', () => {
+	const source = [
+		'## 9. Values',
+		'| Index | Limit | Rule |',
+		'| --- | --- | --- |',
+		'| 7 | 1e3 | Keep every original spelling intact. |',
+		'| `8` | -1.5 | Join array elements in order. |',
+	].join('\n')
+	const classification: SpecForms = { '9': [{ kind: 'table', use: 'rules' }] }
+	assert.deepEqual([...readSpec(source, classification).rules],
+		['9/index-1/keep-every-original-spelling', '9/index-2/join-array-elements-in'])
+	assert.throws(() => readSpec(source.replace('Join array elements in order.', '42'), classification),
+		/specification line 5: rule table row has no wording/)
+})
+
 test('document cells accept registered builders and identify an unknown spelling at its source line', () => {
 	const builder = '"junk\\n" + Array.from({length: 129}, (_, i) => i + ":").join("\\n")'
 	const table = markdown.replace('"k: x"', builder)
-	const input = readSpec(table).examples.get('3/example-1')?.input
+	const input = readFixtureSpec(table).examples.get('3/example-1')?.input
 	assert.equal(input?.split('\n').length, 130)
 	assert.ok(input?.endsWith('\n128:'))
-	assert.throws(() => readSpec(table.replace('129', '130')), /specification line 8: .*document builder.*130/)
+	assert.throws(() => readFixtureSpec(table.replace('129', '130')), /specification line 8: .*document builder.*130/)
 })
 
 test('check each diagnostic field combination, the warning list and the input alternative', () => {
@@ -163,8 +255,8 @@ test('as-called passes the exact argument, including instance, null and undefine
 test('accessor examples preserve the supplied option and detect a read even before a call error', () => {
 	const jsOptions = '{get strict() { return false }}'
 	const table = markdown.replace('| `"k: x"` | `{"k":"x"}` |', `| \`"junk"\`<br>Options \`${jsOptions}\` | Call error |`)
-	const c = loadFixture('.', supplement, readSpec(table).examples)
-	checkCoverage([c], readSpec(table))
+	const c = loadFixture('.', supplement, readFixtureSpec(table).examples)
+	checkCoverage([c], readFixtureSpec(table))
 	const binding: Binding = {
 		parse(_, options) {
 			// Returning a mapping if the descriptor was lost makes the case fail.
@@ -200,7 +292,7 @@ function published(document: string, result: object, options?: string) {
 	const call = '`' + JSON.stringify(document) + '`' + (options === undefined ? '' : '<br>Options `' + options + '`')
 	const row = '| ' + call + ' | `' + JSON.stringify(result) + '` |'
 	const table = markdown.replace('| `"k: x"` | `{"k":"x"}` |', () => row)
-	return loadFixture('.', supplement, readSpec(table).examples)
+	return loadFixture('.', supplement, readFixtureSpec(table).examples)
 }
 
 test('published values preserve literal marker-shaped mappings and distinguish instants from UTC text', () => {
@@ -218,14 +310,14 @@ test('published values preserve literal marker-shaped mappings and distinguish i
 
 test('printed number kinds are independent of document and partial values', () => {
 	const cell = '{"x":[1,1e0,1.0,0.25],"p":{"n":1.0},"1.0":"1e0"}'
-	const c = readSpec(markdown.replace('{"k":"x"}', cell)).examples.get('3/example-1')!
+	const c = readFixtureSpec(markdown.replace('{"k":"x"}', cell)).examples.get('3/example-1')!
 	const float = (value: number) => ({ $type: 'float', value })
 	assert.deepEqual(c.expect, { both: { result: { x: [1, float(1), float(1), float(0.25)], p: { n: float(1) }, '1.0': '1e0' } } })
 })
 
 test('report malformed result cells and diagnostic positions at the example', () => {
-	assert.throws(() => readSpec(markdown.replace('{"k":"x"}', '[]')), /specification line 8: expected a result mapping/)
-	const invalid = readSpec(markdown.replace('`{"k":"x"}`', 'Error `{"code":"INVALID_NUMBER","line":2}`'))
+	assert.throws(() => readFixtureSpec(markdown.replace('{"k":"x"}', '[]')), /specification line 8: expected a result mapping/)
+	const invalid = readFixtureSpec(markdown.replace('`{"k":"x"}`', 'Error `{"code":"INVALID_NUMBER","line":2}`'))
 	assert.throws(() => loadFixture('.', supplement, invalid.examples), /diagnostic line 2 outside document/)
 })
 
@@ -250,7 +342,7 @@ test('a different host exception cannot satisfy a call-error case', () => {
 })
 
 test('repeated result text and number spellings are scanned outside quoted strings', () => {
-	const row = (cell: string) => readSpec(markdown.replace('{"k":"x"}', () => cell)).examples.get('3/example-1')!
+	const row = (cell: string) => readFixtureSpec(markdown.replace('{"k":"x"}', () => cell)).examples.get('3/example-1')!
 	assert.deepEqual(row('{"x":"🌱".repeat(3),"y":"1e5","z":[1e0,1]}').expect, {
 		both: { result: { x: '🌱🌱🌱', y: '1e5', z: [{ $type: 'float', value: 1 }, 1] } },
 	})
@@ -260,7 +352,7 @@ test('repeated result text and number spellings are scanned outside quoted strin
 
 test('example notation can quote a mapping that looks like an instant or an escape', () => {
 	const cell = '{"x":{"$mapping":{"$instant":"text"}},"y":{"$mapping":{"$mapping":0}}}'
-	const row = readSpec(markdown.replace('{"k":"x"}', () => cell)).examples.get('3/example-1')!
+	const row = readFixtureSpec(markdown.replace('{"k":"x"}', () => cell)).examples.get('3/example-1')!
 	assert.deepEqual(row.expect, { both: { result: { x: { $instant: 'text' }, y: { $mapping: 0 } } } })
 })
 
