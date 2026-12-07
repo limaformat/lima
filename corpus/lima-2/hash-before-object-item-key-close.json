@@ -1,0 +1,7 @@
+{
+  "id": "hash-before-object-item-key-close",
+  "specVersion": "2.0",
+  "rules": ["3/step-1/at-the-key-s", "4.1/step-3/outside-a-quoted-region"],
+  "input": "items:\n  - 'a #': 1",
+  "expect": {"both": {"result": {"items": [{"a #": 1}]}}}
+}

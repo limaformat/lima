@@ -1,0 +1,8 @@
+{
+  "id": "decoded-quoted-string-over-limit",
+  "specVersion": "2.0",
+  "rules": ["7/quantity-4/string", "3.1/step-2/decode-only-a-complete"],
+  "generator": {"name": "repeated-scalar", "parameters": {"key": "v", "codePoint": "'", "length": 32772}},
+  "notes": "Removing the outer quotes and decoding each pair produces 16,385 apostrophes.",
+  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": 1}}}
+}

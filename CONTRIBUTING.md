@@ -34,6 +34,9 @@ tests, the conformance corpus, that `docs/facts.lima` and the documents state wh
 the three implementations against each other, and that the history and staged changes hold no secret. Run it on its
 own and read its exit status.
 
+Run `./check.sh --release` for the TypeScript mutation campaign before a release.
+The ordinary gate checks the mutant inventory. [Campaign report](docs/typescript-mutation-campaign.md)
+
 ## Code and commits
 
 - Everything in the repository is English: code, comments, documentation, commits.

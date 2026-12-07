@@ -53,7 +53,7 @@ The starting inventory was the 650 active Core cases and 156 active References c
 | Additional procedure and boundary cases | | | | 64 |
 | **Total** | **806** | **544** | **38** | **210** |
 
-The 792 files cover 183 rules and 159 example rows. Each section below counts a case once if it cites any rule in that section or its subsections. A case can exercise several sections. The last column counts example rows at their location in the draft.
+The initial 792 files cover 183 rules and 159 example rows. Each section below counts an initial case once if it cites any rule in that section or its subsections. A case can exercise several sections. The last column counts example rows at their location in the draft. Later boundary and procedure cases are listed in the [TypeScript mutation campaign report](../../docs/typescript-mutation-campaign.md).
 
 | Section | Rules | Carried | Rewritten | New | Example rows |
 | --- | ---: | ---: | ---: | ---: | ---: |

@@ -1,0 +1,10 @@
+{
+  "id": "escape-unicode-upper-endpoints",
+  "specVersion": "2.0",
+  "rules": ["3.1/step-3/after-x-u-or", "10/core-20/invalid-double-quoted-escape"],
+  "input": "v: [\"\\U0010ffff\", \"\\udfff\"]",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_ESCAPE", "line": 1}},
+    "nonStrict": {"result": {"v": ["\udbff\udfff", "\\udfff"]}}
+  }
+}

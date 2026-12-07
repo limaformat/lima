@@ -5,6 +5,13 @@
 set -eu
 cd "$(dirname "$0")"
 
+release=false
+case "$#:${1:-}" in
+    0:) ;;
+    1:--release) release=true ;;
+    *) echo 'Usage: ./check.sh [--release]' >&2; exit 2 ;;
+esac
+
 missing_tools() {
     for tool do
         command -v "$tool" >/dev/null 2>&1 || printf ' %s' "$tool"
@@ -23,6 +30,7 @@ available "gate" "$(missing_tools node tar mktemp)" || fatal=true
 js=true
 available "JS install/build/typecheck/tests and pack, runner and compat install/typecheck/tests, conformance, facts" \
     "$(missing_tools bun npm)" || js=false
+if "$release" && ! "$js"; then fatal=true; fi
 editors=true
 available "editor typechecks, tests, generated grammar and builds" "$(missing_tools bun go)" || editors=false
 go=true
@@ -134,6 +142,7 @@ if "$js"; then
         npm --ignore-scripts run test:node
     )
     bun scripts/facts.ts --check
+    bun js/scripts/mutation.ts --list > "$tmp/mutants"
 fi
 if "$editors"; then
     for editor in vscode lsp; do
@@ -166,3 +175,6 @@ if "$rust"; then
 fi
 
 # Restore the cross-language differential run when Rust and Go implement Lima 2.0.
+if "$release"; then
+    bun js/scripts/mutation.ts
+fi

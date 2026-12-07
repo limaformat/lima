@@ -57,7 +57,7 @@ describe('diagnostic messages', () => {
 	const examples = {
 		INVALID_DOCUMENT: ['a: ok\r\nb: \ud800', '"\\ud800" at line 2'],
 		INVALID_ESCAPE: ['a: "\\0"', '"\\\\0" at line 1. Write \\u0000'],
-		INVALID_QUOTE: ['a: "half', '"\\"half" at line 1. Close quoted values on the same line'],
+		INVALID_QUOTE: ['a: "half', 'unclosed quoted value: "\\"half" at line 1. Close quoted values on the same line'],
 		INVALID_DATE: ['a: 2024-02-30', '"2024-02-30"'],
 		INVALID_NUMBER: ['a: 1e500', '"1e500"'],
 		INVALID_REFERENCE_SHAPE: ['a: [1]\nb: [${a}]', '"${a}"'],
@@ -85,7 +85,7 @@ describe('diagnostic messages', () => {
 		['UNRECOGNIZED_LINE', '\u00a0a: 1', '"a: 1" at line 1. U+00A0 before key'],
 		['UNRECOGNIZED_LINE', '%YAML 1.2', '"%YAML 1.2" at line 1. Remove the YAML directive'],
 		['UNRECOGNIZED_LINE', '---\t', '"---" at line 1. YAML document marker'],
-		['INVALID_QUOTE', 'a: "closed" trailing', '"\\"closed\\" trailing"'],
+		['INVALID_QUOTE', 'a: "closed" trailing', 'text after closing quote: "\\"closed\\" trailing"'],
 		['INVALID_FLOW_SYNTAX', 'a: [[1] extra]', '"[1] extra" at line 1. Quote the entire value'],
 		['INVALID_FLOW_SYNTAX', 'a: {k: [1]}', '"[1]"'],
 		['INVALID_FLOW_SYNTAX', 'a: [1,,2]', 'empty flow item in "[1,,2]"'],
@@ -100,6 +100,18 @@ describe('diagnostic messages', () => {
 		it(`quotes the subject of ${code} for ${JSON.stringify(input.slice(0, 30))}`,
 			() => throwsWithMessage(input, code, snippet))
 	}
+
+	it('gives the eight-digit escape hint only for surrogate values', () => {
+		for (const escape of ['\\ud800', '\\udfff'])
+			throwsWithMessage('v: "' + escape + '"', 'INVALID_ESCAPE', 'one eight-digit \\U escape')
+		assert.throws(() => parse('v: "\\q"'), { message: /^Lima: invalid escape: .* at line 1$/ })
+	})
+
+	it('limits malformed-key hints to the candidate before its first separator', () => {
+		throwsWithMessage(':bad key: value', 'UNRECOGNIZED_LINE', 'Quote a key containing whitespace')
+		for (const line of ['a?: value', 'a..b: value'])
+			assert.throws(() => parse(line), { code: 'UNRECOGNIZED_LINE', message: /^Lima: unrecognised line: .* at line 1$/ })
+	})
 
 	it('shortens a long line at a code-point boundary and escapes controls and quotes', () => {
 		const start = 'a'.repeat(111)

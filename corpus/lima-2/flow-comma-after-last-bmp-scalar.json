@@ -1,0 +1,7 @@
+{
+  "id": "flow-comma-after-last-bmp-scalar",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-4/for-a-matched-frame"],
+  "input": "v: [x\uffff,y]",
+  "expect": {"both": {"result": {"v": ["x\uffff", "y"]}}}
+}

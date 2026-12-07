@@ -89,7 +89,7 @@ compatibility_samples:
   diverging: 2
 typescript_2:
   corpus:
-    cases: 792
+    cases: 809
     rules: 183
     examples: 159
   implementation_words:

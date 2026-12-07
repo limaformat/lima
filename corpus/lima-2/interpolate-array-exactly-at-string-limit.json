@@ -1,0 +1,8 @@
+{
+  "id": "interpolate-array-exactly-at-string-limit",
+  "specVersion": "2.0",
+  "rules": ["9.3/step-3/after-the-shape-passes", "9.4/step-2/record-an-invalid-interpolation"],
+  "input": "x: $(p)${n}\nn:\ny: ${x}!",
+  "jsOptions": "{partials: {p: [\"x\".repeat(16382), null]}}",
+  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": 3, "column": 4, "token": "${x}"}}}
+}

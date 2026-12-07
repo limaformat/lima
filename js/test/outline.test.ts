@@ -269,6 +269,19 @@ describe('outline', () => {
 			['document', '${missing}', undefined],
 		])
 	})
+	test('an expansion limit retains physical references and clears their targets', () => {
+		const input = '# comment\ns: ' + 'x'.repeat(16384) + '\nv: x${s}'
+		const result = outline(input)
+		assert.deepEqual(result.keys, [])
+		assert.deepEqual(result.comments, [])
+		assert.deepEqual(result.references.map(r => [r.token, r.target]), [['${s}', undefined]])
+		assert.partialDeepStrictEqual(result.diagnostics, [{ code: 'RESOURCE_LIMIT', line: 3, token: '${s}' }])
+
+		const recovered = outline('missing: ${absent}\n' + input)
+		assert.deepEqual(recovered.diagnostics.map(d => [d.code, d.line, d.token]), [
+			['UNRESOLVED_REFERENCE', 1, '${absent}'], ['RESOURCE_LIMIT', 4, '${s}'],
+		])
+	})
 	test('references are values and diagnostics agree with strict parse', () => {
 		const source = 'a: ${missing}\nb: $(absent)\n'
 		assert.deepStrictEqual(paths(source), [['a'], ['b']])
