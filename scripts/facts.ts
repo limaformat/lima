@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url'
 // The existing word-count tool uses this same classic compiler API.
 // @ts-ignore — typescript-classic has no bundled declarations under this alias
 import * as ts from '../js/node_modules/typescript-classic/lib/typescript.js'
-import { loadCorpus, DEFAULT_SUITES, type SuiteName } from '../corpus/runner/src/loader'
 import { loadSuite } from '../corpus/runner/src/lima-2/suite.ts'
 import { parseCore } from '../js/src/api'
 import { formatFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes, type FactTree, type TarballByteCounts } from './facts-lib'
@@ -169,40 +168,53 @@ const jsYamlVersion = (): string => {
 	return pkg.version
 }
 
-const corpusFacts = async () => {
-	const corpusRoot = join(repoRoot, 'corpus')
-	const core10Manifest = JSON.parse(read('corpus/manifests/core-1.0.json')) as { baselineCaseCount: number; specVersion: string }
-	const core11Manifest = JSON.parse(read('corpus/manifests/core-1.1.json')) as { supersedes: string[] }
+const countCaseFiles = (directory: string): number =>
+	readdirSync(join(repoRoot, 'corpus', directory), { withFileTypes: true })
+		.filter((entry) => entry.isFile() && entry.name.endsWith('.json')).length
+
+const corpusFacts = () => {
+	const core10Manifest = JSON.parse(read('corpus/manifests/core-1.0.json')) as {
+		baselineCaseCount: number; specVersion: string; cases: { id: string }[]
+	}
+	const core11Manifest = JSON.parse(read('corpus/manifests/core-1.1.json')) as { supersedes: string[]; cases: { id: string }[] }
 	const core13Manifest = JSON.parse(read('corpus/manifests/core-1.3.json')) as { supersedes: string[] }
-	const standalone: Partial<Record<SuiteName, number>> = {}
-	for (const suite of DEFAULT_SUITES) {
-		const loaded = await loadCorpus(corpusRoot, [suite])
-		if (loaded.failures.length) throw new Error(`${suite}: ${loaded.failures.length} corpus load failure(s)`)
-		standalone[suite] = loaded.cases.length
-	}
-	const legacyReferences = await loadCorpus(corpusRoot, ['references-1.0'])
-	if (legacyReferences.failures.length) throw new Error('references-1.0 corpus has load failures')
-	const loaded = await loadCorpus(corpusRoot)
-	if (loaded.failures.length) throw new Error(`default corpus has ${loaded.failures.length} load failure(s)`)
-	const defaultBySuite = Object.fromEntries(DEFAULT_SUITES.map((suite) => [suite, 0]))
-	for (const testCase of loaded.cases) {
-		const suite = `${testCase.spec}-${testCase.specVersion}`
-		if (!Object.hasOwn(defaultBySuite, suite)) throw new Error(`unexpected default corpus suite ${suite} in ${testCase.sourceFile}`)
-		defaultBySuite[suite]++
-	}
-	const coreCases = loaded.cases.filter((item) => item.spec === 'core').length
-	const referencesCases = loaded.cases.length - coreCases
+	const superseded = new Set([...core11Manifest.supersedes, ...core13Manifest.supersedes])
+	const countSuperseded = (cases: { id: string }[]) => cases.filter(({ id }) => superseded.has(id)).length
+
+	const core10 = countCaseFiles('core')
+	const core11 = countCaseFiles('core-1.1')
+	const core12 = countCaseFiles('core-1.2')
+	const core13 = countCaseFiles('core-1.3')
+	const references20 = countCaseFiles('references-2.0')
+	const references21 = countCaseFiles('references-2.1')
+	const core10InDefault = core10 - countSuperseded(core10Manifest.cases)
+	const core11InDefault = core11 - countSuperseded(core11Manifest.cases)
+	const coreCases = core10InDefault + core11InDefault + core12 + core13
+	const referencesCases = references20 + references21
 	return {
-		standalone,
-		defaultBySuite,
-		legacyReferences: legacyReferences.cases.length,
-		core10Baseline: core10Manifest.baselineCaseCount,
-		core10ErrataVersion: core10Manifest.specVersion,
-		core11Supersedes: core11Manifest.supersedes.length,
-		core13Supersedes: core13Manifest.supersedes.length,
-		total: loaded.cases.length,
-		coreCases,
-		referencesCases,
+		suites: {
+			core_1_0: {
+				cases: core10,
+				cases_in_default: core10InDefault,
+				baseline_cases: core10Manifest.baselineCaseCount,
+				latest_errata_version: core10Manifest.specVersion,
+			},
+			core_1_1: {
+				cases: core11,
+				cases_in_default: core11InDefault,
+				superseded_core_1_0_cases: core11Manifest.supersedes.length,
+			},
+			core_1_2: { cases: core12, cases_in_default: core12 },
+			core_1_3: {
+				cases: core13,
+				cases_in_default: core13,
+				superseded_earlier_cases: core13Manifest.supersedes.length,
+			},
+			references_1_0: { cases: countCaseFiles('references') },
+			references_2_0: { cases: references20, cases_in_default: references20 },
+			references_2_1: { cases: references21, cases_in_default: references21 },
+		},
+		default: { cases: coreCases + referencesCases, core_cases: coreCases, references_cases: referencesCases },
 	}
 }
 
@@ -251,7 +263,7 @@ interface Measurements {
 	coreVersion: string
 	referencesVersion: string
 	unicodeVersion: string
-	corpus: Awaited<ReturnType<typeof corpusFacts>>
+	corpus: ReturnType<typeof corpusFacts>
 	coreWords: number
 	referencesWords: number
 	implementation: { code: number; comments: number }
@@ -284,7 +296,7 @@ const measure = async (): Promise<Measurements> => {
 		coreVersion: specVersion('docs/lima-core-1.0-spec.md', 'Core'),
 		referencesVersion: specVersion('docs/lima-references-2.0-spec.md', 'References'),
 		unicodeVersion: /Unicode (\d+\.\d+)/.exec(read('docs/lima-core-1.0-spec.md'))?.[1] ?? (() => { throw new Error('could not read Unicode version from Core spec') })(),
-		corpus: await corpusFacts(),
+		corpus: corpusFacts(),
 		coreWords: countWords(read('docs/lima-core-1.0-spec.md')),
 		referencesWords: countWords(read('docs/lima-references-2.0-spec.md')),
 		implementation,
@@ -327,31 +339,7 @@ const toFacts = (m: Measurements): FactTree => ({
 		lima_type_or_boundary_exclusions: EDITORIAL_LANGUAGE_DESIGN_SPLIT.limaTypeOrBoundaryExclusions,
 		regex_lookaround_or_backreference_constructs: m.languageDesign.regexLookaroundOrBackreferenceConstructs,
 	},
-	corpus: {
-		suites: {
-			core_1_0: {
-				cases: m.corpus.standalone['core-1.0'],
-				cases_in_default: m.corpus.defaultBySuite['core-1.0'],
-				baseline_cases: m.corpus.core10Baseline,
-				latest_errata_version: m.corpus.core10ErrataVersion,
-			},
-			core_1_1: {
-				cases: m.corpus.standalone['core-1.1'],
-				cases_in_default: m.corpus.defaultBySuite['core-1.1'],
-				superseded_core_1_0_cases: m.corpus.core11Supersedes,
-			},
-			core_1_2: { cases: m.corpus.standalone['core-1.2'], cases_in_default: m.corpus.defaultBySuite['core-1.2'] },
-			core_1_3: {
-				cases: m.corpus.standalone['core-1.3'],
-				cases_in_default: m.corpus.defaultBySuite['core-1.3'],
-				superseded_earlier_cases: m.corpus.core13Supersedes,
-			},
-			references_1_0: { cases: m.corpus.legacyReferences },
-			references_2_0: { cases: m.corpus.standalone['references-2.0'], cases_in_default: m.corpus.defaultBySuite['references-2.0'] },
-			references_2_1: { cases: m.corpus.standalone['references-2.1'], cases_in_default: m.corpus.defaultBySuite['references-2.1'] },
-		},
-		default: { cases: m.corpus.total, core_cases: m.corpus.coreCases, references_cases: m.corpus.referencesCases },
-	},
+	corpus: m.corpus,
 	word_counts: {
 		specifications: {
 			lima_core: m.coreWords,

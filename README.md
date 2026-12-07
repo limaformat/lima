@@ -92,11 +92,9 @@ sizes further down are their evidence, not the point.
 
   Strict mode checks a closed list of conditions (Core §10.1) and nothing else; non-strict mode skips what it cannot
   read, and the same list says what that is.
-- **One answer in every language.** TypeScript, Rust and Go implement the same specification independently. They
-  pass the same <!-- facts:corpus.default.core_cases -->650<!-- /facts --> Core <!-- facts:language.core_version -->1.3<!-- /facts --> and <!-- facts:corpus.default.references_cases -->156<!-- /facts --> References <!-- facts:language.references_version -->2.1<!-- /facts --> conformance cases — values, error codes and source lines alike —
-  and in every CI run they parse the same <!-- facts:differential_test.documents -->100,000<!-- /facts --> random documents in both modes and must agree on every value,
-  warning and error. A disagreement is a defect or a gap in the specification, and once decided it becomes a corpus
-  case.
+- **Conformance tests across implementations.** Rust and Go share the earlier Core and References corpus. TypeScript
+  runs the Lima 2.0 suite. The last three-language differential comparison used <!-- facts:differential_test.documents -->100,000<!-- /facts --> random documents in both modes.
+  Resolved disagreements become corpus cases.
 - **Types without guessing.** `true` and `false` are the only booleans, so `country: NO` stays the string `"NO"` —
   YAML 1.1's wider set is the well-known ["Norway problem"](https://hitchdev.com/strictyaml/why/implicit-typing-removed/).
   Dates have fixed formats, without the locale ambiguity of `MM/DD/YYYY` and `DD/MM/YYYY`; integers outside the safe
@@ -171,11 +169,11 @@ Reproduce the implementation counts from `js/` with `bun run wordcount -- --mani
 ## Status
 
 - [x] Lima Core <!-- facts:language.core_version -->1.3<!-- /facts --> specification — final ([`docs/lima-core-1.0-spec.md`](docs/lima-core-1.0-spec.md), under its 1.0 name so that published links keep working)
-- [x] Frozen Core 1.0 conformance baseline — a byte-identical <!-- facts:corpus.suites.core_1_0.baseline_cases -->149<!-- /facts -->-case 1.0.0 baseline, count-pinned and content-hash protected, with additive Core errata through <!-- facts:corpus.suites.core_1_0.latest_errata_version -->1.0.10<!-- /facts --> on top ([`corpus/`](corpus/), design rationale in [`docs/corpus-design/`](docs/corpus-design/))
+- [x] Frozen Core 1.0 conformance baseline — a byte-identical <!-- facts:corpus.suites.core_1_0.baseline_cases -->149<!-- /facts -->-case 1.0.0 baseline, with manifest counts and hashes and additive Core errata through <!-- facts:corpus.suites.core_1_0.latest_errata_version -->1.0.10<!-- /facts --> ([`corpus/`](corpus/), design rationale in [`docs/corpus-design/`](docs/corpus-design/))
 - [x] Frozen Core 1.1 conformance corpus — <!-- facts:corpus.suites.core_1_1.cases -->126<!-- /facts --> cases in `corpus/core-1.1/`, pinned the same way, superseding <!-- facts:corpus.suites.core_1_1.superseded_core_1_0_cases -->8<!-- /facts --> Core 1.0 cases ([decision](docs/decisions/top-level-indentation-after-inline-value.md))
 - [x] Core 1.2 conformance cases — <!-- facts:corpus.suites.core_1_2.cases -->150<!-- /facts --> cases in `corpus/core-1.2/`: keys in any script, and a case for every row of the table of what each kind of line does
-- [x] Differential test in CI — TypeScript, Rust, and Go parse the same random documents (<!-- facts:differential_test.parses_per_implementation -->200,000<!-- /facts --> parses per implementation and run) and must agree on every value, warning and error ([`docs/corpus-design/`](docs/corpus-design/README.md#14-differential-test))
-- [x] Lima References <!-- facts:language.references_version -->2.1<!-- /facts --> specification — final with a <!-- facts:corpus.default.references_cases -->156<!-- /facts -->-case additive corpus; TypeScript, Rust, and Go pass the complete suite through their public References <!-- facts:language.references_version -->2.1<!-- /facts --> APIs ([spec](docs/lima-references-2.0-spec.md), [coverage](docs/corpus-design/coverage/references-2.0.md))
+- [x] Three-language differential test for the earlier release (<!-- facts:differential_test.parses_per_implementation -->200,000<!-- /facts --> parses per implementation and run) ([corpus design](docs/corpus-design/README.md#14-differential-test))
+- [x] Lima References <!-- facts:language.references_version -->2.1<!-- /facts --> specification — final with a <!-- facts:corpus.default.references_cases -->156<!-- /facts -->-case additive corpus used by Rust and Go ([spec](docs/lima-references-2.0-spec.md), [coverage](docs/corpus-design/coverage/references-2.0.md))
 - [x] TypeScript/JavaScript implementation — published as [`@limaformat/lima`](js/)
 - [x] Rust implementation — published as [`lima`](rust/)
 - [x] Go implementation — published as [`github.com/limaformat/lima/go`](go/)
@@ -193,16 +191,14 @@ Core 1.2 (2026-10-30) lets an unquoted key be written in any script, and
 gendered (`größe`, `題名`, `autor*in`), with References 2.1 reaching every such
 key, and states in one table what each kind of line does where it stands.
 
-The runnable reference API in every implementation is **Core <!-- facts:language.core_version -->1.3<!-- /facts --> plus
-References <!-- facts:language.references_version -->2.1<!-- /facts -->**.
+Rust and Go implement **Core <!-- facts:language.core_version -->1.3<!-- /facts --> plus
+References <!-- facts:language.references_version -->2.1<!-- /facts -->**. TypeScript implements **Lima 2.0**.
 
 An earlier **References 1.0** was published briefly in mid-2026 and superseded
 almost immediately by References 2.0, which is deliberately not
 syntax-compatible with it. Its [frozen specification](docs/lima-references-1.0-spec.md)
-and <!-- facts:corpus.suites.references_1_0.cases -->101<!-- /facts -->-case corpus stay in the repository — the corpus still runs, protected by
-the same content-hash manifests, as a regression guard on internal code — but
-References 1.0 is not a target current implementations are asked to hit and its
-`($key)` / `(%key)` syntax is not a public parsing entry point anywhere.
+and <!-- facts:corpus.suites.references_1_0.cases -->101<!-- /facts -->-case corpus stay in the repository. Rust and Go run the corpus against
+their internal References 1.0 readers as a regression test.
 
 ## Specification
 
@@ -215,7 +211,10 @@ The specifications are self-contained; no design-history documents are part of t
 
 ## Conformance corpus
 
-Lima ships an implementation-independent conformance test corpus so that every implementation can be verified against the same normative cases. TypeScript, Rust, and Go each pass all <!-- facts:corpus.default.core_cases -->650<!-- /facts --> Core <!-- facts:language.core_version -->1.3<!-- /facts --> and <!-- facts:corpus.default.references_cases -->156<!-- /facts --> References <!-- facts:language.references_version -->2.1<!-- /facts --> cases, plus a frozen <!-- facts:corpus.suites.references_1_0.cases -->101<!-- /facts -->-case References 1.0 regression corpus (see Status). The corpus itself lives in [`corpus/`](corpus/); its architecture, diagnostic model, and coverage matrix are documented in [`docs/corpus-design/README.md`](docs/corpus-design/README.md).
+TypeScript runs the <!-- facts:typescript_2.corpus.cases -->792<!-- /facts -->-case [Lima 2.0 suite](corpus/lima-2/).
+Rust and Go read the earlier suites directly until they implement Lima 2.0. Those suites contain
+<!-- facts:corpus.default.core_cases -->650<!-- /facts --> Core <!-- facts:language.core_version -->1.3<!-- /facts --> and
+<!-- facts:corpus.default.references_cases -->156<!-- /facts --> References <!-- facts:language.references_version -->2.1<!-- /facts --> conformance cases after applying the manifest supersessions. [Corpus design and coverage](docs/corpus-design/README.md)
 
 ## Measured repository facts
 
@@ -252,8 +251,8 @@ With mise activated in your shell (`mise activate`), you can omit the `mise exec
 CI runs `./check.sh` on Ubuntu 24.04, macOS 15 and Windows Server 2025 at the minimum Node.js version pinned in
 `mise.toml`. An extra Ubuntu job overrides only Node.js to test the newest version.
 On Windows, run `./check.sh` in Git Bash. Exact npm tarball byte counts are measured on Linux.
-The gate runs the Go and Rust checks and the three-language differential on all three systems. Local runs report
-unavailable toolchains, and CI requires them all.
+The gate runs the TypeScript, Go, and Rust checks on all three systems. Local runs report unavailable toolchains,
+and CI requires them all.
 
 From `js/`, `corpus/runner/` or `compat/`, run `bun run test` for Bun or `bun run test:node` for Node.js.
 Both runtimes execute the same TypeScript test files with `node:test` and `node:assert/strict`.

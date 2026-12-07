@@ -24,9 +24,9 @@ describe('materialize', () => {
 		assert.strictEqual(result.toISOString(), '2024-03-01T09:00:00.000Z')
 	})
 
-	it('materializes int and float markers without losing their asserted kind', () => {
-		assert.deepStrictEqual(materialize({ $type: 'int', value: 42 }), { $numkind: 'int', value: 42 })
-		assert.deepStrictEqual(materialize({ $type: 'float', value: 42 }), { $numkind: 'float', value: 42 })
+	it('materializes int and float markers to JavaScript numbers', () => {
+		assert.strictEqual(materialize({ $type: 'int', value: 42 }), 42)
+		assert.strictEqual(materialize({ $type: 'float', value: 42 }), 42)
 	})
 
 	it('throws for a malformed instant value', () => {

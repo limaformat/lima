@@ -1,5 +1,6 @@
 # Coverage Matrix: Lima References 1.0
-This matrix complements the full Core matrix. A References runner must additionally pass all Core cases.
+This matrix complements the full Core matrix. Rust and Go read this frozen
+suite directly as a regression test for their internal References 1.0 readers.
 ## Legend
 - **positive**: valid success case
 - **fallback**: tolerant non-strict behavior

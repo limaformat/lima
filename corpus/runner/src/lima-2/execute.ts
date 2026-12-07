@@ -1,4 +1,4 @@
-import { materialize, type CorpusValue } from '../corpus-values.ts'
+import { materializeMapping, type CorpusValue } from '../corpus-values.ts'
 import { isDeepStrictEqual } from 'node:util'
 import { hasOnlySafeOwnDataProperties } from '../normalize.ts'
 import type { Diagnostic, Outcome } from './spec.ts'
@@ -19,28 +19,11 @@ function diagnostic(value: unknown): Partial<Diagnostic> {
 	return Object.fromEntries(present.map(key => [key, d[key]]))
 }
 
-// JavaScript's public number representation erases the abstract numeric kind.
-// Keep dates as Dates, even when the expected string would spell the same UTC time.
-function bindingValue(value: CorpusValue): unknown {
-	if (Array.isArray(value)) return value.map(bindingValue)
-	if (value === null || typeof value !== 'object') return value
-	if ('$type' in value) {
-		if (value.$type === 'float' || value.$type === 'int') return value.value
-		if (value.$type === 'mapping') return bindingMapping(value.value as Record<string, CorpusValue>)
-		return materialize(value)
-	}
-	return bindingMapping(value)
-}
-
-function bindingMapping(value: Record<string, CorpusValue>): unknown {
-	return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, bindingValue(v)]))
-}
-
 function runCall(c: Case, binding: Binding, strict: boolean | undefined, expected: Outcome): string | undefined {
 	let getterRead = false
 	const options = c.jsOptions !== undefined
 		? exampleOptions(c.jsOptions, () => { getterRead = true })
-		: bindingValue(c.options ?? {})
+		: materializeMapping(c.options ?? {})
 	const warnings: Partial<Diagnostic>[] = []
 	const onWarning = (w: Diagnostic) => { warnings.push(diagnostic(w)) }
 	// Each call owns fresh options. Adding these fields in place preserves accessors.
@@ -78,7 +61,7 @@ function runCall(c: Case, binding: Binding, strict: boolean | undefined, expecte
 	}
 	if (!expected.result) return `returned a value; expected ${JSON.stringify(expected.error ?? 'call error')}`
 	if (!hasOnlySafeOwnDataProperties(result)) return 'result has unsafe mapping properties'
-	if (!isDeepStrictEqual(result, bindingMapping(expected.result as Record<string, CorpusValue>), { skipPrototype: true })) return 'returned a different value'
+	if (!isDeepStrictEqual(result, materializeMapping(expected.result as Record<string, CorpusValue>), { skipPrototype: true })) return 'returned a different value'
 }
 
 export function runModes(c: Case, binding: Binding): string[] {

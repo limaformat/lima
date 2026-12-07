@@ -65,14 +65,10 @@ diagnostic is about when one applies.
 
 ## Warnings
 
-The frozen Core spec (§11.2) defines `onWarning`'s own parameter as the
-minimal `{ message: string; line: number }` — not the richer
-`LimaDiagnostic` above, which is a corpus-internal comparison concept, the
-same as it is for thrown errors. The corpus runner classifies a captured
-warning message through the same adapter used for thrown errors
-(`corpus/runner/src/legacy-adapter.ts`), producing a `LimaDiagnostic` to
-compare against `expect.warnings` — the public `js/` API itself only ever
-exposes the two-field shape the spec requires.
+The earlier Core spec (§11.2) defines the warning callback parameter as
+`{ message: string; line: number }`. Lima 2.0 passes a structured
+diagnostic to `onWarning`. The TypeScript Lima 2.0 runner captures those
+diagnostics and compares their fields in emission order.
 
 ## Code groups
 

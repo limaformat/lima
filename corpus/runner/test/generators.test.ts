@@ -9,7 +9,7 @@ describe('repeated-scalar', () => {
 		assert.strictEqual(result.partials, undefined)
 	})
 
-	it('matches the parameters used by corpus/core/scalar-limit-above.json', () => {
+	it('generates one code point above the Lima 2.0 scalar limit', () => {
 		const result = runGenerator('repeated-scalar', { key: 'value', codePoint: 'x', length: 16385 })
 		assert.strictEqual(result.input, 'value: ' + 'x'.repeat(16385))
 	})
@@ -126,7 +126,7 @@ describe('partial-node-tree', () => {
 describe('result-node-expansion', () => {
 	it('produces topLevelKeys references to the same partial', () => {
 		const result = runGenerator('result-node-expansion', { topLevelKeys: 3, partialNodes: 5 })
-		assert.strictEqual(result.input, 'k0: (%big)\nk1: (%big)\nk2: (%big)')
+		assert.strictEqual(result.input, 'k0: $(big)\nk1: $(big)\nk2: $(big)')
 		const [value] = Object.values(result.partials!) as unknown[][]
 		assert.strictEqual(1 + value.length, 5)
 	})
@@ -138,11 +138,11 @@ describe('result-node-expansion', () => {
 			keyPrefix: 'item',
 			partialName: 'shared',
 		})
-		assert.strictEqual(result.input, 'item0: (%shared)\nitem1: (%shared)')
+		assert.strictEqual(result.input, 'item0: $(shared)\nitem1: $(shared)')
 		assert.deepStrictEqual(Object.keys(result.partials!), ['shared'])
 	})
 
-	it('emits References 2.0 partial tokens when requested', () => {
+	it('accepts the explicit syntax used by the Lima 2.0 fixture', () => {
 		const generated = runGenerator('result-node-expansion', {
 			topLevelKeys: 2,
 			partialNodes: 2,
@@ -150,6 +150,14 @@ describe('result-node-expansion', () => {
 			referenceSyntax: '2.0',
 		})
 		assert.strictEqual(generated.input, 'k0: $(shared)\nk1: $(shared)')
+	})
+
+	it('rejects References 1.0 partial syntax', () => {
+		assert.throws(() => runGenerator('result-node-expansion', {
+			topLevelKeys: 2,
+			partialNodes: 2,
+			referenceSyntax: '1.0',
+		}), { message: /referenceSyntax/ })
 	})
 })
 

@@ -1,24 +1,18 @@
 # Lima Conformance Corpus – Design Package
 
-**Status:** implemented — a byte-frozen <!-- facts:corpus.suites.core_1_0.baseline_cases -->149<!-- /facts -->-case Core 1.0.0 baseline with
+TypeScript runs the [Lima 2.0 suite](../../corpus/lima-2/). Rust and Go read
+the earlier Core and References suites directly until they implement Lima
+2.0. Both run the frozen References 1.0 regression suite.
+
+The earlier corpus includes a byte-frozen <!-- facts:corpus.suites.core_1_0.baseline_cases -->149<!-- /facts -->-case Core 1.0.0 baseline with
 additive Core errata through <!-- facts:corpus.suites.core_1_0.latest_errata_version -->1.0.10<!-- /facts --> on top (<!-- facts:corpus.suites.core_1_0.cases -->218<!-- /facts --> Core 1.0 cases total), a
 frozen <!-- facts:corpus.suites.core_1_1.cases -->126<!-- /facts -->-case Core 1.1 corpus that supersedes <!-- facts:corpus.suites.core_1_1.superseded_core_1_0_cases -->8<!-- /facts --> of them,
 <!-- facts:corpus.suites.core_1_2.cases -->150<!-- /facts --> Core 1.2 cases, a frozen <!-- facts:corpus.suites.core_1_3.cases -->167<!-- /facts -->-case Core 1.3 corpus that supersedes
 <!-- facts:corpus.suites.core_1_3.superseded_earlier_cases -->3<!-- /facts --> cases of Core 1.0 and 1.1 (<!-- facts:corpus.default.core_cases -->650<!-- /facts --> current Core cases in all), plus <!-- facts:corpus.suites.references_2_0.cases -->136<!-- /facts --> References 2.0 cases and
-<!-- facts:corpus.suites.references_2_1.cases -->20<!-- /facts --> References 2.1 cases; all counts are pinned by tests. The baseline also includes <!-- facts:corpus.suites.references_1_0.cases -->101<!-- /facts --> byte-frozen References 1.0 cases: that
-extension was published briefly in mid-2026 and superseded almost immediately
-by References 2.0, so the 1.0 corpus is kept and still run as a regression
-guard on internal code, not as a conformance target anyone is asked to claim.
-Verified from `corpus/runner/` with the suite commands described below. This
-document is the design rationale the corpus was
-built from; §11's "Implementation order" is a historical record of how
-that happened, not an open plan. Where this document and the actual
-corpus disagree, the corpus and its passing tests are authoritative — file
-an issue rather than trusting stale prose here.
-**Normative basis:** Lima Core 1.1 (1.0 for its frozen baseline), Lima References 1.0, and Lima References
-2.0 Final as a separate conformance target
-**First implementation:** TypeScript/Bun (`@limaformat/lima`)
-**Long-term goal:** the same corpus validates TypeScript, Rust, and further implementations
+<!-- facts:corpus.suites.references_2_1.cases -->20<!-- /facts --> References 2.1 cases. The <!-- facts:corpus.suites.references_1_0.cases -->101<!-- /facts --> References 1.0 cases preserve coverage for the briefly published extension that References 2.0 superseded.
+
+Sections 1–12 record the design of the earlier corpus. The specifications
+and checked-in cases are authoritative for each version.
 
 ## 1. Required architecture
 
@@ -39,11 +33,8 @@ case-name.json   # metadata, options, and expectation; refers to the
                   # sidecar via the "inputFile" field instead of "input"
 ```
 
-As of this writing, every case uses the inline form; none currently use a
-`.lima` sidecar. The sidecar mechanism (`inputFile`, handled by
-`corpus/runner/src/loader.ts`) stays fully implemented and covered by its
-own test (`corpus/runner/test/loader.test.ts`) so it is available the next
-time a case needs it, rather than being a dead code path.
+The earlier suites use inline case data. The Lima 2.0 suite uses both
+inline inputs and sidecars for byte-exact inputs.
 
 Further exceptions:
 
@@ -58,14 +49,17 @@ Versioned suite layout:
 ```text
 corpus/core/             # Core 1.0, frozen
 corpus/core-1.1/         # Core 1.1, frozen; its manifest names the Core 1.0 cases it supersedes
+corpus/core-1.2/         # Core 1.2
+corpus/core-1.3/         # Core 1.3, frozen; its manifest lists earlier cases it supersedes
 corpus/references/       # References 1.0, frozen
 corpus/references-2.0/   # References 2.0 Final
-corpus/manifests/        # byte-level protection for the frozen suites
+corpus/references-2.1/   # References 2.1
+corpus/lima-2/           # Lima 2.0
+corpus/manifests/        # paths, IDs and hashes for the frozen suites
 ```
 
-The legacy directories were intentionally not moved. Their paths remain stable,
-and checked-in SHA-256 manifests detect removal, addition, ID changes, and
-content changes in either frozen suite.
+The frozen directories keep stable paths. Their manifests record the
+SHA-256 hashes and case counts for the frozen baselines and additive errata.
 
 ## 2. Why JSON, with `.lima` available for the input?
 
@@ -157,16 +151,10 @@ explicitly exercises the deprecated `parseReferences` alias, while
 itself under test (e.g. the References 1.0/2.0 entry-point-equivalence
 pair, R-120/C-210).
 
-Every `spec: "core"` case is additionally cross-checked against `parse`
-(References 2.0) by the runner itself, not just `parseCore` — see
-`corpus/runner/src/run.ts`'s `crossCheckResultAgainstParse` /
-`crossCheckErrorAgainstParse`. This is not configurable per case; it is how
-the corpus verifies that Core's native builder and the References layer's
-positioned builder agree on referenceless input — the same value on
-success, the same diagnostic code and line on error. It closed a gap where
-nearly every Core case used to run only through the internal References 1.0
-resolver instead of any public entry point
-(`docs/review-2026-09-followups.md` P1 #6, CR-M4).
+The earlier TypeScript runner cross-checked Core cases against both
+`parseCore` and References 2.0 `parse` to verify that the two public
+entry points produced the same value or diagnostic code and line for
+referenceless input. See `docs/review-2026-09-followups.md` P1 #6, CR-M4.
 
 ## 5. Language-neutral values
 
@@ -323,9 +311,8 @@ a plain string (input only, the four above) or `{ input, partials }`.
 - **`result-node-expansion`** — `topLevelKeys` (positive integer),
   `partialNodes` (positive integer), optional `keyPrefix` (default `"k"`),
   optional `partialName` (default `"big"`), and optional `referenceSyntax`
-  (`"1.0"` by default, `"2.0"` for `$(name)`). Produces `topLevelKeys`
-  top-level keys, each a pure reference to the same `partialNodes`-node
-  partial. Since a pure reference is a structural deep copy (References
+  (`"2.0"`). Produces `topLevelKeys` top-level keys, each with a `$(name)`
+  reference to the same `partialNodes`-node partial. Since a pure reference is a structural deep copy (References
   §3.1), each reference multiplies the final result's node count
   independently — this is the "128 top-level keys each referencing the
   same 4,096-node partial" scenario from §6. Tests the total-result-node
@@ -441,22 +428,16 @@ corpus/
 
 ## 13. Versioned execution
 
-Run suites independently:
+Run the TypeScript Lima 2.0 suite from `corpus/runner/`.
 
 ```text
-bun run run:core-1
-bun run run:references-1
-bun run run:references-2
+bun run run
 ```
 
-The default `bun run run` runs the current conformance target: Core <!-- facts:language.core_version -->1.3<!-- /facts -->
-(<!-- facts:corpus.default.core_cases -->650<!-- /facts --> cases) plus References <!-- facts:language.references_version -->2.1<!-- /facts --> (<!-- facts:corpus.default.references_cases -->156<!-- /facts --> cases), <!-- facts:corpus.default.cases -->806<!-- /facts --> in all.
-`bun run run:core-1` runs the frozen Core 1.0 corpus alone, whose <!-- facts:corpus.suites.core_1_1.superseded_core_1_0_cases -->8<!-- /facts --> superseded cases a Core 1.1 parser
-fails by design. `bun run
-run:references-1` still runs the frozen References 1.0 baseline (101) as an
-internal regression guard, but it is not part of the default and not a
-target anyone claims. TypeScript, Rust, and Go all pass the default target
-through their public APIs.
+Until they implement Lima 2.0, the Rust and Go corpus tests read the earlier
+suites directly. Their conformance target includes <!-- facts:corpus.default.core_cases -->650<!-- /facts --> Core <!-- facts:language.core_version -->1.3<!-- /facts -->
+cases after applying the manifest supersessions and <!-- facts:corpus.default.references_cases -->156<!-- /facts --> References <!-- facts:language.references_version -->2.1<!-- /facts -->
+cases, <!-- facts:corpus.default.cases -->806<!-- /facts --> in all. Both test the frozen References 1.0 suite separately.
 
 `docs/corpus-design/` (originally `testkorpus-design/`, filed under `docs/`
 since it is non-normative but, unlike an archive, still actively
@@ -488,7 +469,6 @@ bun src/differential.ts --rust ../../rust/target/release/examples/differential \
   --go /tmp/lima-differential-go [--seeds 1,2,3,4|random] [--docs 25000]
 ```
 
-CI runs it with seeds 1–4 and 25,000 documents each and fails on any
-disagreement. Agreement is not correctness — three implementations can share
-a mistake — so a disagreement found here becomes a corpus case once it is
-decided.
+The last shared CI run used seeds 1–4 and 25,000 documents each. The gate
+will resume the cross-language comparison when Rust and Go implement Lima
+2.0. Resolved disagreements become corpus cases.

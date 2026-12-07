@@ -1,7 +1,7 @@
 # Coverage Matrix: Lima References 2.0
 
-**Status:** final corpus — <!-- facts:corpus.suites.references_2_0.cases -->136<!-- /facts --> cases; TypeScript, Rust, and Go each pass the
-full suite through their public References 2.0 APIs.
+**Status:** final corpus with <!-- facts:corpus.suites.references_2_0.cases -->136<!-- /facts --> cases. Rust and Go read this suite directly
+until they implement Lima 2.0.
 **Normative basis:** `docs/lima-references-2.0-spec.md` Final.
 
 A References 2.0 implementation must additionally pass the unchanged Core 1.0

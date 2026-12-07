@@ -1,5 +1,6 @@
 # Coverage Matrix: Lima Core 1.0 and 1.1
 This matrix derives the corpus work directly from the normative Core rules. The IDs are coverage IDs, not necessarily later case IDs.
+Rust and Go read the earlier Core suites directly until they implement Lima 2.0.
 ## Legend
 - **positive**: valid success case
 - **fallback**: tolerant non-strict behavior
@@ -274,9 +275,7 @@ Two existing cases changed expectation, not classification:
 unquoted flow key `{($a): v}` / `{${a}: v}` is now dropped (`m: {}`); each
 case's quoted-key half still demonstrates the token staying literal. The
 frozen References 1.0 case was amended once, with its manifest `sha256`
-and `corpus/runner/src/manifests.ts`'s `BASELINE_DIGESTS` re-pinned in the
-same commit — the deliberate, reviewable baseline-amendment path that the
-BLOCKER 1 fix established.
+and the TypeScript runner's former baseline digest updated in the same commit.
 
 `docs/decisions/structural-indentation-unicode-whitespace.md` is
 unaffected: it governs whether Unicode whitespace is *indentation*, not
@@ -414,10 +413,7 @@ Diagnostic with message and line), is now covered: `parseCore`/
 string; line: number }) => void` option (Core §11.2's exact shape) and
 never emit to `console.warn` — the four existing duplicate-key-warning
 cases (`core.keys.duplicate.*-warning`) are compared against
-`expect.warnings` for real now (the corpus runner's `invokeParser` wires
-`onWarning` through the same message-classifying adapter used for thrown
-errors — see `corpus/runner/src/run.ts` — instead of capturing
-`console.warn` output, which no longer happens at all).
+`expect.warnings` via the callback.
 
 **C-210** (Core treats `($key)`/`(%key)` as plain strings) is covered by
 `core.api.parse-core-never-resolves-references`, which calls `parseCore`
@@ -480,16 +476,10 @@ caller could) produces byte-identical output to calling it without one,
 in both modes, with `(%key)` staying an unresolved literal string either
 way — confirmed against actual output before writing anything.
 
-**Resolved without a dedicated corpus case:** the schema's own `api`
-field documentation already states that `api: "core"` cases must not set
-`options.partials` (`parseCore` has no such option), and the runner's
-core-api branch (`corpus/runner/src/run.ts`) never forwards `partials`
-to `parseCore` regardless of what a case sets — so a corpus case could
-only ever prove the *runner* doesn't forward it, not that `parseCore`
-itself tolerates an untyped caller passing it. Covered instead by two
-unit tests in `js/src/misc.test.ts` that import `parseCore` directly and
-bypass the type constraint, the same reasoning as R-032/R-137 in
-`coverage/references.md`.
+The earlier corpus schema disallows `options.partials` in `api: "core"`
+cases. Direct calls bypassing the TypeScript option type checked how
+`parseCore` handled that property, using the same approach as R-032/R-137
+in `coverage/references.md`.
 
 This closes the Core Appendix A portion of the audit. The last item —
 the References Appendix "host-language types in partials" row — turned

@@ -17,38 +17,39 @@ export type CorpusValue =
 	| NumberKindMarker
 	| HostNumberMarker
 	| HostDateMarker
+	| MappingMarker
 	| CorpusMapping
 
-export interface InstantMarker {
+interface InstantMarker {
 	$type: 'instant'
 	value: string
 }
 
-export interface NumberKindMarker {
+interface NumberKindMarker {
 	$type: 'int' | 'float'
 	value: number
 }
 
-export interface NumberKindValue {
-	$numkind: 'int' | 'float'
-	value: number
-}
+type HostNumberLiteral = 'nan' | 'infinity' | '-infinity' | '-0'
 
-export type HostNumberLiteral = 'nan' | 'infinity' | '-infinity' | '-0'
-
-export interface HostNumberMarker {
+interface HostNumberMarker {
 	$type: 'host-number'
 	value: HostNumberLiteral
 }
 
-export type HostDateSentinel = 'invalid' | 'year-underflow' | 'year-overflow'
+type HostDateSentinel = 'invalid' | 'year-underflow' | 'year-overflow'
 
-export interface HostDateMarker {
+interface HostDateMarker {
 	$type: 'host-date'
 	value: HostDateSentinel
 }
 
-export interface CorpusMapping {
+interface MappingMarker {
+	$type: 'mapping'
+	value: CorpusMapping
+}
+
+interface CorpusMapping {
 	[key: string]: CorpusValue
 }
 
@@ -89,10 +90,13 @@ export function materialize(value: CorpusValue): unknown {
 			}
 			case 'int':
 			case 'float':
-				return { $numkind: value.$type, value: value.value as number } satisfies NumberKindValue
+				// JavaScript's public number representation erases the abstract numeric kind.
+				return value.value
+			case 'mapping':
+				return materializeMapping(value.value as CorpusMapping)
 			case 'host-number': {
 				const literal = value.value as HostNumberLiteral
-				if (!(literal in HOST_NUMBERS)) {
+				if (!Object.hasOwn(HOST_NUMBERS, literal)) {
 					throw new Error(`materialize: unknown host-number literal "${literal}"`)
 				}
 				return HOST_NUMBERS[literal]
@@ -121,9 +125,9 @@ export function materialize(value: CorpusValue): unknown {
 		}
 	}
 
-	const result: Record<string, unknown> = {}
-	for (const [key, entry] of Object.entries(value as CorpusMapping)) {
-		result[key] = materialize(entry)
-	}
-	return result
+	return materializeMapping(value as CorpusMapping)
+}
+
+export function materializeMapping(value: CorpusMapping): Record<string, unknown> {
+	return Object.fromEntries(Object.entries(value).map(([key, member]) => [key, materialize(member)]))
 }

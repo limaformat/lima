@@ -18,15 +18,6 @@ describe('corpusValuesEqual', () => {
 		assert.strictEqual(corpusValuesEqual(NaN, 1), false)
 	})
 
-	it('requires an exact numeric kind for tagged expectations', () => {
-		const int = { $numkind: 'int', value: 1000 }
-		const float = { $numkind: 'float', value: 1000 }
-		assert.strictEqual(corpusValuesEqual(float, float), true)
-		assert.strictEqual(corpusValuesEqual(int, float), false)
-		assert.strictEqual(corpusValuesEqual(float, 1000), true)
-		assert.strictEqual(corpusValuesEqual(1000, float), false)
-	})
-
 	it('compares Dates as UTC instants, by timestamp not identity', () => {
 		const a = new Date('2024-03-01T09:00:00Z')
 		const b = new Date('2024-03-01T09:00:00Z')
@@ -84,11 +75,11 @@ describe('diffCorpusValues', () => {
 		assert.deepStrictEqual(diffs, ['$.a.b: expected 2, got 1'])
 	})
 
-	it('describes numeric kind mismatches explicitly', () => {
+	it('compares numeric-looking mappings by their members', () => {
 		assert.deepStrictEqual(diffCorpusValues(
+			{ x: { $numkind: 'int', value: 1000, extra: true } },
 			{ x: { $numkind: 'int', value: 1000 } },
-			{ x: { $numkind: 'float', value: 1000 } },
-		), ['$.x: expected float 1000, got int 1000'])
+		), ['$.x.extra: unexpected key in actual result'])
 	})
 })
 
