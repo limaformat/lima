@@ -36,7 +36,7 @@ const CASES: { token: string; kind: TokenKind; valid: boolean }[] = [
 
 const root = resolve(__dirname, "../..");
 
-test("all editor grammars agree with the References 2.1 scanner", async () => {
+test("the TextMate grammar agrees with the References 2.1 scanner", async () => {
   const patterns = await editorPatterns();
 
   for (const example of CASES) {
@@ -69,64 +69,12 @@ async function editorPatterns(): Promise<
   ) as {
     repository: Record<string, { match: string }>;
   };
-  const sublime = await Bun.file(
-    resolve(root, "editors/lsp/syntaxes/lima.sublime-syntax"),
-  ).text();
-  const emacs = await Bun.file(
-    resolve(root, "editors/lsp/emacs/lima-mode.el"),
-  ).text();
-
   return {
     vscode: {
       document: textMate.repository["reference-document"].match,
       partial: textMate.repository["reference-partial"].match,
     },
-    sublime: {
-      document: sublimePattern(sublime, "reference-document"),
-      partial: sublimePattern(sublime, "reference-partial"),
-    },
-    emacs: {
-      document: emacsPattern(emacs, "document-reference"),
-      partial: emacsPattern(emacs, "partial-reference"),
-    },
   };
-}
-
-function sublimePattern(source: string, context: string): string {
-  const section = source.slice(source.indexOf(`\n  ${context}:`));
-  const match = section.match(/\n    - match: '([^']+)'/);
-  if (!match) throw new Error(`missing Sublime pattern for ${context}`);
-  return match[1];
-}
-
-function emacsPattern(source: string, name: string): string {
-  const marker = `(defconst lima--${name}-regexp`;
-  const start = source.indexOf(marker);
-  if (start < 0) throw new Error(`missing Emacs pattern for ${name}`);
-  const literal = source
-    .slice(start + marker.length)
-    .match(/^\s*"((?:\\.|[^"])*)"/);
-  if (!literal) throw new Error(`invalid Emacs pattern for ${name}`);
-  return emacsToJavaScript(JSON.parse(`"${literal[1]}"`) as string);
-}
-
-function emacsToJavaScript(pattern: string): string {
-  const openGroup = "__LIMA_OPEN_GROUP__";
-  const closeGroup = "__LIMA_CLOSE_GROUP__";
-  let translated = pattern
-    .replaceAll("[:alnum:]", String.raw`\p{L}\p{N}`)
-    .replaceAll(String.raw`\p{^}`, String.raw`\p{M}`)
-    .replaceAll(String.raw`\|`, "|")
-    .replaceAll("\\(?:", openGroup)
-    .replaceAll("\\)", closeGroup)
-    .replaceAll("(", "\\(")
-    .replaceAll(")", "\\)")
-    .replaceAll(openGroup, "(?:")
-    .replaceAll(closeGroup, ")");
-  if (translated.startsWith("\\${")) {
-    translated = `\\$\\{${translated.slice(3, -1)}\\}`;
-  }
-  return translated;
 }
 
 function fullMatch(pattern: string, token: string): boolean {

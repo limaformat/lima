@@ -114,7 +114,7 @@ structure, or strict mode throws.
 
 ## Review (Codex CLI, 2026-10-28)
 
-The first review of the implementation found five issues; the maintainer accepted all fixes:
+The first review of the implementation found these issues; the maintainer accepted all fixes:
 
 1. Strict mode still dropped an indented line after a block had ended: below a block mapping's base indentation
    (`a:` / `  b: c` / ` x: y`), and after a `|` scalar that a comment at column 0 ended. The check now knows a
@@ -125,10 +125,7 @@ The first review of the implementation found five issues; the maintainer accepte
 3. A last `key:` without a line terminator was `null` in Rust and Go and no key in TypeScript, and the specification
    said neither: §4, §5.1 and Appendix D now say that the end of the input ends the last line. TypeScript's non-strict
    result changes with it.
-4. The tree-sitter fix had broken a valid input (`a:` / blank / `  # comment` / `  x: 1`): the scanner now takes the
-   indentation of the next content line past comment and blank lines (§7.1 rule 7), and the generated tree-sitter
-   corpus pins both shapes.
-5. The packages were still at 0.5.1: they move to 0.6.0 with the release.
+4. The packages were still at 0.5.1: they move to 0.6.0 with the release.
 
 ## Compact sequences
 
@@ -155,7 +152,6 @@ left the implementations to differ. The maintainer accepted all proposals:
    begins with `[` is read as an inline value is.
 4. The References 2.0 specification names Core 1.1 as its base.
 5. Code comments and package texts name Core 1.1.
-6. The tree-sitter grammar learns compact sequences after the release.
 
 Also found: whitespace-only lines could make the Go package panic, and Go lost an object item's keys after a blank or
 comment line, both already in 0.5.1; both are fixed. One divergence stays open, outside this decision: a line
@@ -178,8 +174,7 @@ structured documents found, all already in 0.5.1: in Go, a negative number as an
 sequence, an empty `|` as a later key of an object item read `"|"`, a first line that is neither entry nor item made
 the block a mapping, and a skipped line ended an object item; in TypeScript and Rust, an unclosed `{` as an item was
 accepted in strict mode. And one the comparison cannot find, since all three agreed: `| # c` below the top level was a
-block scalar, which §6.1.5 and §15.7 rule out (the marker stands alone); the tree-sitter scanner made it an error
-node, and dropped the `|` of `a: | x`. All are fixed, with corpus cases (and two pinned tree-sitter trees); the gate
+block scalar, which §6.1.5 and §15.7 rule out. These cases are fixed and covered by the corpus. The gate
 runs four seeds of 25,000 documents with no disagreement, and sixteen more seeds (about 770,000 parses per
 implementation) found none either.
 
@@ -202,8 +197,6 @@ No blocker. The findings, and what was done:
    They found at once that Go read a duplicate key among more than 128 top-level entries before the key-count limit;
    it now counts first, as TypeScript and Rust do.
 5. Shrinking could turn one disagreement into another; it now keeps the mode and the odd one out.
-6. `a: | x` had no tree-sitter tree pinned; it has one now. Pinning the skipped-line cases also showed that the
-   grammar made a line skipped between an object item's keys an error node; it is an unrecognised line there now.
 
 ## Indentation by Unicode whitespace
 
@@ -237,7 +230,6 @@ No blocker. The findings, and what was done:
 3. Appendix D's `item-separator` admitted the newline that ends the line; it no longer does. (Review 6: it first
    excluded every line terminator of §1, U+2028 and U+2029 too, which §7.2 and all three implementations accept
    after a dash; it now excludes U+000A only, the one character that ends a line after §3.)
-4. Stale counts in the tree-sitter documentation; they are gone rather than updated, since the scripts know them.
 
 Also after this review: strict mode had become 16–19 % slower than in 0.5.1 in TypeScript and Rust, and Go 6 % in both
 modes, measured on the hadley sites' front matter. The checks now work on positions and reuse what the parser already

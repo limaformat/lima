@@ -18,10 +18,7 @@ const markerFiles = [
 	'rust/README.md',
 	'go/README.md',
 	'editors/lsp/README.md',
-	'editors/jetbrains/README.md',
-	'editors/tree-sitter-lima/README.md',
 	'editors/vscode/README.md',
-	'editors/zed/README.md',
 	'js/scripts/wordcount.md',
 	'docs/corpus-design/README.md',
 	'docs/corpus-design/coverage/core.md',
@@ -241,18 +238,8 @@ const compatibilityFacts = async () => {
 }
 
 const editorFacts = () => {
-	const jetbrainsBuild = read('editors/jetbrains/build.gradle.kts')
-	const value = (pattern: RegExp, name: string): string => {
-		const match = pattern.exec(jetbrainsBuild)?.[1]
-		if (!match) throw new Error(`could not read ${name} from editors/jetbrains/build.gradle.kts`)
-		return match
-	}
 	const lspPackage = JSON.parse(read('editors/lsp/package.json')) as { engines: { node: string } }
 	return {
-		jetbrainsPluginVersion: value(/^version = "([^"]+)"/m, 'JetBrains plugin version'),
-		jetbrainsSinceBuild: value(/sinceBuild = "([^"]+)"/, 'JetBrains since-build'),
-		jetbrainsMinimumIdeVersion: value(/intellijIdeaCommunity\("([^"]+)"\)/, 'JetBrains IDE version'),
-		lsp4ijMinimumVersion: value(/lsp4ij:([^"]+)"/, 'LSP4IJ version'),
 		nodeMinimumVersion: lspPackage.engines.node.replace(/^>=/, ''),
 	}
 }
@@ -325,10 +312,6 @@ const toFacts = (m: Measurements): FactTree => ({
 		runtime_dependencies_by_package: m.runtimeDependencies,
 	},
 	editors: {
-		jetbrains_plugin_version: m.editors.jetbrainsPluginVersion,
-		jetbrains_minimum_ide_build: m.editors.jetbrainsSinceBuild,
-		jetbrains_minimum_ide_version: m.editors.jetbrainsMinimumIdeVersion,
-		lsp4ij_minimum_version: m.editors.lsp4ijMinimumVersion,
 		node_minimum_version: m.editors.nodeMinimumVersion,
 	},
 	language: { core_version: m.coreVersion, references_version: m.referencesVersion, unicode_version: m.unicodeVersion },

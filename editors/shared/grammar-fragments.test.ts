@@ -5,8 +5,6 @@ import {
   COMMENT,
   DOCUMENT_REFERENCE,
   DOUBLE_QUOTED_KEY,
-  EMACS_KEY,
-  EMACS_WHITESPACE,
   FLOW_MAPPING_KEY,
   KEY,
   MAPPING_KEY,
@@ -14,7 +12,6 @@ import {
   UNQUOTED_KEY,
   WHITESPACE,
   fragmentToJavaScript,
-  onigurumaFragmentToEmacs,
 } from "./grammar-fragments.js";
 
 const regExp = (fragment: string): RegExp =>
@@ -41,12 +38,10 @@ test("canonical grammar fragments cover keys and references", () => {
 
 test("WHITESPACE is Core 1.3 §1 whitespace, the parser's own set", () => {
   const whitespace = regExp(`^${WHITESPACE}$`);
-  const emacs = new RegExp(`^${EMACS_WHITESPACE}$`, "u");
   for (let unit = 0; unit <= 0xffff; unit++) {
     if (unit >= 0xd800 && unit <= 0xdfff) continue;
     const character = String.fromCharCode(unit);
     expect(whitespace.test(character), unit.toString(16)).toBe(isTrimWhitespace(unit));
-    expect(emacs.test(character), unit.toString(16)).toBe(isTrimWhitespace(unit));
   }
 });
 
@@ -92,12 +87,4 @@ test("Core 1.3: entries take a space or a tab after the colon, and may hold a co
   expect(flow("a:\t1}")?.[1]).toBe("a");
   expect(flow("a:}")).toBeNull();
   expect(flow("a: #x}")?.[3]).toBe("#x}");
-});
-
-test("the supported Oniguruma subset renders to Emacs syntax", () => {
-  expect(onigurumaFragmentToEmacs("a(?:b|c)*")).toBe(String.raw`a\(?:b\|c\)*`);
-  expect(EMACS_KEY).toContain(String.raw`\(?:\\.\|[^"\\]\)*`);
-  expect(EMACS_KEY).toContain("[:alnum:]");
-  // U+00B7 itself, not the six characters of its escape
-  expect(EMACS_KEY).toContain("_:*\u00b7-]");
 });

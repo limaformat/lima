@@ -234,6 +234,11 @@ This is a monorepo: implementations live alongside the specification and corpus 
 - [`rust/`](rust/) — [`lima`](https://crates.io/crates/lima) on crates.io.
 - [`go/`](go/) — [`github.com/limaformat/lima/go`](https://pkg.go.dev/github.com/limaformat/lima/go) on pkg.go.dev.
 
+## Editors
+
+The [VS Code extension](editors/vscode/) and the [language server](editors/lsp/) provide Lima editor support.
+The tree-sitter grammar, Zed extension, JetBrains plugin, Emacs mode and Sublime syntax were shelved and remain in the git history.
+
 ## Contributing
 
 Start from the repository root. [`mise.toml`](mise.toml) pins Bun, Node.js, Go and gitleaks.

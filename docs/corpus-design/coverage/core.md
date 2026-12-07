@@ -378,7 +378,7 @@ and the default run leaves them out.
 | C-283 | §7.1 | Block sequence | A line at the dash's column that is no item ends no object item in non-strict mode; strict mode throws | pair | both |
 | C-284 | §7.1 | Indentation | A skipped line's indentation counts: at column 0 it ends a bare key's block before it opens; as a bare key's first, deeper line it sets the block's base indentation; at an object item's key column it gives a bare key there no block | positive | non-strict |
 | C-285 | §9 | Limits | The top-level key count is checked before any entry is read: a duplicate among 129 entries does not come first (Go threw `DUPLICATE_KEY`) | error | strict |
-| C-286 | §6.1.5 | Block scalar | `\| x` is the string `"\| x"` (the tree-sitter scanner dropped its `\|`) | positive | both |
+| C-286 | §6.1.5 | Block scalar | `\| x` is the string `"\| x"` | positive | both |
 | C-287 | §1, §7.1 | Indentation | Indentation is spaces only: a line whose spaces are followed by other whitespace (U+00A0, U+3000) is unrecognised — at column 0, as a bare key's first line, at a block's base, below it, in an object item — skipped, or an error in strict mode (TypeScript counted the whitespace as indentation) | pair | both |
 | C-288 | §1, §7.1 | Indentation | A blank or comment line stays one whatever whitespace precedes it; a dash may be followed by any whitespace | positive | both |
 | C-289 | §6.1.5 | Block scalar | In a `\|` scalar other whitespace is content, and a line of it at the key's column ends the scalar; strict mode then throws for the deeper line after it (TypeScript and Rust dropped it) | pair | both |
@@ -388,9 +388,7 @@ and the default run leaves them out.
 Found while implementing: the TypeScript scanner took a top-level `key:` at the
 very end of the input for no key (it wanted a newline or a space after the
 colon), where every nested level and the other implementations read it as
-`null`; and the tree-sitter grammar opened a block at a comment indented after
-an inline value, and failed at a blank line after a top-level comment line —
-both since fixed (`editors/tree-sitter-lima/src/scanner.c`).
+`null`.
 
 C-268–C-276 come from Codex's second review and a three-way differential test
 of random documents (TypeScript, Rust and Go on the same inputs, about 400,000
@@ -401,9 +399,7 @@ specification said otherwise: agreement is not correctness. C-284–C-286 come
 from the fourth review; C-287–C-289 settle the one divergence the
 differential test had left out until then, indentation by Unicode whitespace,
 which §1 and §7.1 now define; C-290 comes from the fifth review, again a rule
-all three implementations broke alike. The tree-sitter grammar does not show a compact
-sequence as a sequence yet (no error node; the items are missing from the
-tree; `docs/follow-ups.md`).
+all three implementations broke alike.
 
 ## Known implementation gaps
 

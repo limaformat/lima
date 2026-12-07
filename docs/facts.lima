@@ -9,10 +9,6 @@ packages:
     rust: 0
     go: 0
 editors:
-  jetbrains_plugin_version: "0.1.0"
-  jetbrains_minimum_ide_build: "242"
-  jetbrains_minimum_ide_version: "2024.2"
-  lsp4ij_minimum_version: "0.21.0"
   node_minimum_version: "22"
 language:
   core_version: "1.3"

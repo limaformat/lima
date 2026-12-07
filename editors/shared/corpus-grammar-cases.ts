@@ -61,10 +61,7 @@ const APPROXIMATED = new Set([
  * 1.3 and References 2.1, one case per line: the grammars read line by line.
  * The comment oracle is the parser's own boundary on that line, so a line
  * inside a `|` block scalar, whose `#` is content, cannot be judged alone;
- * fixtures with block scalars are left out. Offsets are JavaScript/UTF-16
- * offsets, as TextMate counts them, and Emacs buffer positions for these
- * lines, which hold no character outside the BMP; the Sublime generator turns
- * them into the UTF-8 byte columns its syntax tests count.
+ * fixtures with block scalars are left out. Offsets count UTF-16 code units.
  */
 export const CORPUS_GRAMMAR_CASES: CorpusGrammarCase[] = [
   ...readCorpusDirectory("core"),

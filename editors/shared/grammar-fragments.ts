@@ -1,10 +1,5 @@
 /**
- * Patterns the TextMate, Sublime and Emacs grammars share; scripts/
- * generate-grammar-fragments.ts writes them into each grammar.
- *
- * Every TextMate and Sublime pattern is written in RE2 syntax, which the
- * editors' Oniguruma reads alike: no lookaround, no backreference, no atomic
- * group and no possessive quantifier (re2-syntax.test.ts checks every one).
+ * The generated TextMate patterns use RE2 syntax, which Oniguruma accepts.
  * A code point is written `\x{…}`, which both read. Where a rule once looked
  * around a token, it now consumes what it looked at, in a group apart from
  * the token's scope, or tests a word boundary (`\b`, `\B`).
@@ -135,32 +130,3 @@ export const NUMBER = String.raw`${NUMBER_START}(?:\.\d+)?(?:${EXPONENT})?\b`;
 export function fragmentToJavaScript(fragment: string): string {
   return fragment.replaceAll("\\x{", "\\u{");
 }
-
-/** Translate the mechanically shared fragment subset to Emacs regexp syntax. */
-export function onigurumaFragmentToEmacs(fragment: string): string {
-  return fragment
-    .replaceAll("(?:", String.raw`\(?:`)
-    .replaceAll(")", String.raw`\)`)
-    .replaceAll("|", String.raw`\|`);
-}
-
-// Emacs regexp has no general-category property syntax equivalent to
-// Oniguruma's. Its Unicode-aware POSIX alnum class follows the Unicode tables
-// built into the running Emacs, and category `^` covers combining marks.
-// U+00B7 is written as an escape outside String.raw: Bun's transpiler turns a
-// literal non-ASCII character in a raw template into the text `\u00B7`,
-// which an Emacs character class reads as six ASCII characters.
-const EMACS_INITIAL = String.raw`[[:alnum:]_]`;
-const EMACS_CHARACTER = `[[:alnum:]_:*\u00B7-]\\|\\p{^}`;
-const EMACS_SEGMENT = `${EMACS_INITIAL}\\(?:${EMACS_CHARACTER}\\)*`;
-const EMACS_PARTIAL_NAME = `${EMACS_INITIAL}\\(?:${EMACS_CHARACTER}\\|/\\)*`;
-export const EMACS_KEY = `${EMACS_SEGMENT}\\|'[^']*'\\|"\\(?:\\\\.\\|[^"\\\\]\\)*"`;
-export const EMACS_DOCUMENT_REFERENCE = String.raw`\${${EMACS_SEGMENT}\(?:\.${EMACS_SEGMENT}\)*}`;
-export const EMACS_PARTIAL_REFERENCE = String.raw`\$(${EMACS_PARTIAL_NAME}\(?:\.${EMACS_SEGMENT}\)*)`;
-
-/** Core 1.3 §1 whitespace as an Emacs character class of the characters themselves. */
-export const EMACS_WHITESPACE = `[${WHITESPACE_RANGES.map(([first, last]) =>
-  first === last
-    ? String.fromCodePoint(first)
-    : `${String.fromCodePoint(first)}-${String.fromCodePoint(last)}`,
-).join("")}]`;
