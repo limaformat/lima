@@ -4,7 +4,7 @@ const scalars = [
 	'null', '~', 'true', 'false', 'True', 'NULL', '09', '-18', '0o13', '0x1c', '+12',
 	'-0.0', '3.75', '.5', '12.', '4e-3', '.inf', '-.Inf', '.NaN', 'yes', 'off',
 	'2032-02-29', '2031-02-29', '2032-08-03T08:45:14Z', '2032-08-03T08:45+02:30',
-	'2032-08-03 08:45:14 -0230', '2032-08-03T08:45:14.25Z', 'west#ridge', 'left:right',
+	'?\u00a0 b', '2032-08-03 08:45:14 -0230', '2032-08-03T08:45:14.25Z', 'west#ridge', 'left:right',
 	"pilot's map", '樹と山', '"chapter: 樹 #4"', "'it''s quiet'", '"a \\"quote\\""',
 ]
 
@@ -50,7 +50,7 @@ export function* generatedDocuments(seed: number, count: number): Generator<Fron
 			if (random() < 0.25) lines.push(indent + '# detail')
 			switch (depth === 0 ? 'inline' : pick(['inline', 'mapping', 'sequence', 'literal'])) {
 				case 'inline':
-					lines.push(field + ' ' + inline(2) + pick(['', ' # detail']))
+					lines.push(field + ' ' + inline(depth) + pick(['', ' # detail']))
 					break
 				case 'mapping':
 					lines.push(field, ...fields(indent + '  ', depth - 1))
@@ -60,12 +60,12 @@ export function* generatedDocuments(seed: number, count: number): Generator<Fron
 					break
 				case 'literal': {
 					lines.push(field + pick([' |', ' |-']))
-					if (random() < 0.1) lines.push(indent + ' \t')
+					if (random() < 0.2) lines.push(indent + pick([' \t', '    ']))
 					for (const text of [pick(['ridge', '葉 #', 'stone:']), pick(['^^more', 'end', ''])]) {
 						if (text.startsWith('^^')) usesLineJoin = true
 						lines.push(indent + '  ' + text + pick(['', '  ', '\t ', ' \t']))
 					}
-					const suffix = pick(['', ' # detail', ' field: value', ' continuation', ' \t'])
+					const suffix = pick(['', '\t# detail', ' # detail', ' field: value', ' continuation', ' \t'])
 					if (suffix) lines.push(indent + suffix)
 					break
 				}
@@ -77,7 +77,7 @@ export function* generatedDocuments(seed: number, count: number): Generator<Fron
 	for (let i = 0; i < count; i++) {
 		const newline = pick(['\n', '\r\n', '\r'])
 		usesLineJoin = false
-		const source = fields('', 2).join(newline) + pick(['', newline])
+		const source = fields('', pick([0, 1, 2])).join(newline) + pick(['', newline])
 		yield { source, usesLineJoin }
 	}
 }

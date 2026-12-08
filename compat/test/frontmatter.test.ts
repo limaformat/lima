@@ -26,17 +26,12 @@ const examples = {
 	'empty document': [''],
 }
 
-function compareDocuments(label: string, inputs: Iterable<FrontmatterDocument>) {
+function compareDocuments(label: string, inputs: Iterable<FrontmatterDocument>, minimumAccepted = 0) {
 	test('strict Core against YAML, ' + label, () => {
 		const limaErrors: Record<string, number> = {}
-		let same = 0, referenceErrors = 0, lineJoinAdditions = 0, differences = 0, index = 0
-		let first: { index: number; source: string; actual: unknown; expected: unknown } | undefined
+		let same = 0, referenceErrors = 0, lineJoinAdditions = 0, index = 0
 		for (const { source, usesLineJoin } of inputs) {
 			index++
-			if (usesLineJoin) {
-				lineJoinAdditions++
-				continue
-			}
 			let yaml: unknown, lima: unknown
 			try {
 				yaml = readReferenceYaml(source)
@@ -53,15 +48,23 @@ function compareDocuments(label: string, inputs: Iterable<FrontmatterDocument>) 
 				continue
 			}
 			const actual = comparisonValue(lima), expected = comparisonValue(yaml)
-			if (isDeepStrictEqual(actual, expected)) same++
-			else {
-				differences++
-				first ??= { index, source, actual, expected }
+			const context = `${label}, document ${index}, input ${JSON.stringify(source)}`
+			if (usesLineJoin) {
+				// Replace the generator's continuation markers with two literal characters.
+				// Both readers accepted the original, so both must also read this version.
+				const literal = source.replace(/^( *)\^\^/gm, '$1xx')
+				assert.notEqual(literal, source, context)
+				assert.deepStrictEqual(comparisonValue(parseCore(literal)), comparisonValue(readReferenceYaml(literal)), context)
+				if (!isDeepStrictEqual(actual, expected)) {
+					lineJoinAdditions++
+					continue
+				}
 			}
+			assert.deepStrictEqual(actual, expected, context)
+			same++
 		}
-		console.log(label, JSON.stringify({ same, limaErrors, referenceErrors, lineJoinAdditions, differences }))
-		if (first) assert.deepStrictEqual(first.actual, first.expected,
-			`${label}, document ${first.index}, input ${JSON.stringify(first.source)}`)
+		console.log(label, JSON.stringify({ same, limaErrors, referenceErrors, lineJoinAdditions }))
+		assert.ok(same + lineJoinAdditions >= minimumAccepted, `${label} needs ${minimumAccepted} comparisons`)
 	})
 }
 
@@ -70,6 +73,8 @@ compareDocuments('literal continuation', [
 	{ source: 'caption: |\n  red\n  ^^blue\n', usesLineJoin: true },
 	{ source: 'caption: |-\n  red\n  ^^blue\n', usesLineJoin: true },
 ])
-const count = Number(process.env.LIMA_YAML_DOCUMENTS_PER_SEED ?? 768)
+const gateCount = 8192
+const count = Number(process.env.LIMA_YAML_DOCUMENTS_PER_SEED ?? gateCount)
 assert.ok(Number.isSafeInteger(count) && count > 0, 'LIMA_YAML_DOCUMENTS_PER_SEED must be a positive safe integer')
-for (const seed of [13, 37, 61, 97]) compareDocuments('generated seed ' + seed, generatedDocuments(seed, count))
+for (const seed of [13, 37, 61, 97])
+	compareDocuments('generated seed ' + seed, generatedDocuments(seed, count), count >= gateCount ? 750 : 0)
