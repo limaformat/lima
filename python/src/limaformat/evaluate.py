@@ -50,9 +50,10 @@ class _Evaluation:
         self.unfinished_values: set[int] = set()
         self.completed: list[dict[int, _Completion]] = [{} for _ in range(EDGES + 1)]
         self.demands: dict[int, _Demand] = {}
-        # Repeated interpolation of one value reuses its shape and text instead of visiting its elements again.
+        # Repeated interpolation of one array, also through distinct aliases or copies, reuses its shape and text
+        # instead of visiting its elements again.
         self.shapes: dict[tuple[int, int], bool] = {}
-        self.texts: dict[int, tuple[str, int]] = {}
+        self.texts: dict[int, tuple[object, str, int]] = {}
 
 
 def _pure(v: Value) -> Token | None:
@@ -99,37 +100,36 @@ def _expose(state: _Evaluation, selection: _Selection) -> _Selection | None:
 
 
 # §9.3 steps 1–2. A later element can decide shape after an unresolved one. The tree is immutable and no alias is
-# being exposed when a substitution asks, so the answer depends only on the selected value and its budget.
+# being exposed when a substitution asks, so the answer for an array depends only on it and the budget left after
+# exposing it, whichever alias selected it.
 def _invalid_shape(state: _Evaluation, selection: _Selection) -> bool:
-    key = (selection.value.id, selection.budget)
-    known = state.shapes.get(key)
-    if known is None:
-        known = state.shapes[key] = _check_shape(state, selection)
-    return known
-
-
-def _check_shape(state: _Evaluation, selection: _Selection) -> bool:
     outer = _expose(state, selection)
     if outer is None:
         return False
     value = outer.value
     if value.kind != 'array':
         return value.kind == 'mapping'
+    key = (value.id, outer.budget)
+    known = state.shapes.get(key)
+    if known is None:
+        known = state.shapes[key] = any(_is_collection(state, _Selection(item, outer.budget)) for item in value.items)
+    return known
 
-    def collection(item: Value) -> bool:
-        exposed = _expose(state, _Selection(item, outer.budget))
-        return exposed is not None and exposed.value.kind in ('array', 'mapping')
 
-    return any(collection(item) for item in value.items)
+def _is_collection(state: _Evaluation, selection: _Selection) -> bool:
+    exposed = _expose(state, selection)
+    return exposed is not None and exposed.value.kind in ('array', 'mapping')
 
 
 # §9.3 step 3. Shape and completeness have established a scalar or an array of scalars. A completed value never
-# changes, so its text is rendered once.
+# changes and copies of an array share its items, so their text is rendered once. The cache keeps what it keys alive,
+# so the identity stays unique.
 def _as_text(state: _Evaluation, value: Value) -> tuple[str, int]:
-    known = state.texts.get(value.id)
+    backing = value.items if value.kind == 'array' else value
+    known = state.texts.get(id(backing))
     if known is None:
-        known = state.texts[value.id] = _render(value)
-    return known
+        known = state.texts[id(backing)] = (backing, *_render(value))
+    return known[1], known[2]
 
 
 # Stop before joining an oversized replacement.

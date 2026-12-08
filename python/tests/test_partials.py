@@ -126,19 +126,45 @@ class Key:
     __str__ = __repr__
 
 
-def test_repeated_interpolation_renders_and_checks_a_value_once(monkeypatch):
+def count_evaluation(monkeypatch):
     calls = {'scalar_text': 0, '_expose': 0}
     for name in calls:
         def counted(*args, original=getattr(evaluate, name), name=name):
             calls[name] += 1
             return original(*args)
         monkeypatch.setattr(evaluate, name, counted)
+    return calls
+
+
+def test_repeated_interpolation_renders_and_checks_a_value_once(monkeypatch):
+    calls = count_evaluation(monkeypatch)
     document = 'a: [' + ', '.join(['1'] * 256) + ']\ns: ' + ' '.join(['${a}'] * 256)
     with pytest.raises(LimaError) as raised:
         parse(document)
     assert (raised.value.code, raised.value.line, raised.value.column) == ('RESOURCE_LIMIT', 2, 4)
     # One rendering and one shape check of the 256 elements, not one per token.
     assert calls['scalar_text'] <= 256 and calls['_expose'] <= 2 * 256 + 1
+
+
+def aliased_array(aliases, last):
+    tokens = ''.join(f'${{m.k{i}}}' for i in range(aliases))
+    members = '\n'.join(f'  k{i}: ${{a}}' for i in range(aliases))
+    return f"a: [{', '.join(['1'] * 256 + last)}]\nm:\n{members}\ns: {tokens}", tokens
+
+
+def test_interpolation_through_aliases_checks_and_renders_an_array_once(monkeypatch):
+    calls = count_evaluation(monkeypatch)
+    # The array is incomplete, so every alias stays unresolved after its shape check.
+    document, tokens = aliased_array(256, ['${missing}'])
+    assert parse(document, strict=False)['s'] == tokens
+    assert calls['_expose'] <= 4 * 256 + 257
+    # Each alias completes to a copy of the same array, rendered once until the string overflows.
+    calls.update(scalar_text=0, _expose=0)
+    document, _ = aliased_array(64, [])
+    with pytest.raises(LimaError) as raised:
+        parse(document)
+    assert (raised.value.code, raised.value.line, raised.value.column) == ('RESOURCE_LIMIT', 67, 4)
+    assert calls['scalar_text'] <= 256 and calls['_expose'] <= 4 * 64 + 257
 
 
 def test_a_non_string_key_is_refused_at_its_collection():
