@@ -28,11 +28,12 @@ function valueEnd(text: string, start: number, end: number, ctx: Reader, line: n
 	return quote(c) || c === '[' || c === '{' ? unpadded : last
 }
 
-// §4.1. Only a leading quote or flow opener can protect a hash in a value.
-export function scanInline(line: Line, start: number, ctx: Reader) {
+// §4.1. Only a leading quote or flow opener can protect a hash in a value. A caller that has already
+// diagnosed leading whitespace passes the end of that run as checked.
+export function scanInline(line: Line, start: number, ctx: Reader, checked = start) {
 	const text = line.text
 	const onWide = (i: number) => checkPadding(text[i], ctx, line.number)
-	checkPadding(text.slice(start, skipSpace(text, start, text.length)), ctx, line.number)
+	checkPadding(text.slice(checked, skipSpace(text, checked, text.length)), ctx, line.number)
 	const opener = lookAhead(text, start)
 	let tail = start
 	let flow

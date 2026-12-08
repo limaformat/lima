@@ -191,7 +191,7 @@ def _item(state: _BlockReader, line: Line) -> Value:
                 return _object_item(state, line, key)
             recover(ctx, 'UNRECOGNIZED_LINE', line.number, f'invalid key in sequence item: {quote_preview(trim(text))}',
                     warn=True, hint=key_hint(key.spelling))
-        scan = scan_inline(line, start, ctx)
+        scan = scan_inline(line, start, ctx, key_start)
         return plain(ctx, line, scan.start, scan.end)
     scan = scan_inline(line, start, ctx)
     if _is_block_scalar_header(text[start:scan.end]):

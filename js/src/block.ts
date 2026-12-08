@@ -167,7 +167,7 @@ function item(state: BlockReader, line: Line): Value | undefined {
 			recover(ctx, 'UNRECOGNIZED_LINE', line.number, `invalid key in sequence item: ${quotePreview(text.trim())}`,
 				{ warn: true, hint: keyHint(key.spelling) })
 		}
-		const scan = scanInline(line, start, ctx)
+		const scan = scanInline(line, start, ctx, keyStart)
 		return plain(ctx, line, scan.start, scan.end)
 	}
 	const scan = scanInline(line, start, ctx)

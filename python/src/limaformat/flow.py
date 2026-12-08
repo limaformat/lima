@@ -58,14 +58,17 @@ def _value_end(text: str, start: int, end: int, ctx: Reader, line: int) -> int:
     return unpadded if quote(c) or c == '[' or c == '{' else last
 
 
-# §4.1. Only a leading quote or flow opener can protect a hash in a value.
-def scan_inline(line: Line, start: int, ctx: Reader) -> Scan:
+# §4.1. Only a leading quote or flow opener can protect a hash in a value. A caller that has already diagnosed
+# leading whitespace passes the end of that run as checked.
+def scan_inline(line: Line, start: int, ctx: Reader, checked: int | None = None) -> Scan:
     text = line.text
+    if checked is None:
+        checked = start
 
     def on_wide(i: int) -> None:
         check_padding(text[i], ctx, line.number)
 
-    check_padding(text[start:skip_space(text, start, len(text))], ctx, line.number)
+    check_padding(text[checked:skip_space(text, checked, len(text))], ctx, line.number)
     opener = look_ahead(text, start)
     tail = start
     flow = None

@@ -10,6 +10,8 @@ The package's major version follows the Lima language's major version.
 - A comment that starts inside an unclosed flow collection ends the value, even when the comment holds another
   hash after whitespace. Strict mode reports the unclosed collection rather than whitespace inside the comment,
   and non-strict mode keeps the text before the comment.
+- A sequence item with an invalid key and whitespace other than padding before it warns about that whitespace
+  once, not again when the item is kept as text.
 
 ## [2.0.0] — 2026-12-08
 
