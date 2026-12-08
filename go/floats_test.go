@@ -33,15 +33,20 @@ func referenceFloat(t *testing.T, spelling string) (value float64, inRange bool)
 	return nearest, true
 }
 
+// A spelling as a failure shows it: a long one by its two ends and its length.
+func abbreviated(spelling string) string {
+	if len(spelling) <= 60 {
+		return spelling
+	}
+	return fmt.Sprintf("%s…%s (%d characters)", spelling[:30], spelling[len(spelling)-20:], len(spelling))
+}
+
 // Read the spelling with both readers, strictly and not, as text and as bytes, and compare each reading with the
 // value, or with a number error where the value is not in range.
 func readsAs(t *testing.T, spelling string, value float64, inRange bool) {
 	t.Helper()
 	document := "n: " + spelling
-	shown := spelling
-	if len(shown) > 60 {
-		shown = fmt.Sprintf("%s…%s (%d characters)", shown[:30], shown[len(shown)-20:], len(shown))
-	}
+	shown := abbreviated(spelling)
 	for _, mode := range []lima.ParseMode{lima.ModeReferences, lima.ModeCore} {
 		var warnings []lima.Diagnostic
 		options := lenient(&warnings)
@@ -107,25 +112,42 @@ func TestDecimalsRoundAsExactArithmeticDoes(t *testing.T) {
 		"1e309", "4.9e-324", "5e-324", "2.5e-324", "2.4e-324", "1e-400", "-2e-324", "0.1e-999", "9007199254740993.0",
 		"123456789012345678901234567890.5e-10", ".5", "-.5e1", "1E5", "1e+5", "0.0", "-0e0"}
 	// The midpoints of binary64: of zero and the least value, of the first two values, of the two values at 2⁵³
-	// and of the greatest value and the infinity. Each is written out exactly, and with a digit more or less.
+	// and of the greatest value and the infinity. Each is written out exactly, and so are its neighbours on either
+	// side, near and far: the midpoint's digits as an integer coefficient with zeros appended, less one and plus one.
 	midpoints := []*big.Rat{
 		new(big.Rat).SetFrac(big.NewInt(1), new(big.Int).Lsh(big.NewInt(1), 1075)),
 		new(big.Rat).SetFrac(big.NewInt(3), new(big.Int).Lsh(big.NewInt(1), 1075)),
 		new(big.Rat).SetInt64(1<<53 + 1),
 		new(big.Rat).SetInt(new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 1024), new(big.Int).Lsh(big.NewInt(1), 970))),
 	}
+	powerOfTen := func(exponent int) *big.Int {
+		return new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(exponent)), nil)
+	}
 	for _, midpoint := range midpoints {
 		exact := strings.TrimRight(midpoint.FloatString(1075), "0")
 		if strings.HasSuffix(exact, ".") {
 			exact += "0"
 		}
-		spellings = append(spellings, exact, exact+"1", exact+strings.Repeat("0", 900)+"1", "-"+exact,
-			exact[:len(exact)-1]+"4"+strings.Repeat("9", 900))
-		// The same digits without a point, as an integer with an exponent.
+		// The same digits without a point: the midpoint is coefficient × 10^-len(fraction).
 		whole, fraction, _ := strings.Cut(exact, ".")
-		digits := strings.TrimLeft(whole+fraction, "0")
-		spellings = append(spellings, fmt.Sprintf("%se-%d", digits, len(fraction)), fmt.Sprintf("%s1e-%d", digits, len(fraction)+1),
-			fmt.Sprintf("%s%s1e-%d", digits, strings.Repeat("0", 900), len(fraction)+901))
+		coefficient, _ := new(big.Int).SetString(whole+fraction, 10)
+		spellings = append(spellings, exact, "-"+exact, fmt.Sprintf("%se-%d", coefficient, len(fraction)))
+		for _, zeros := range []int{1, 901} {
+			scaled := new(big.Int).Mul(coefficient, powerOfTen(zeros))
+			places := len(fraction) + zeros
+			for _, side := range []int{-1, 1} {
+				neighbour := new(big.Int).Add(scaled, big.NewInt(int64(side)))
+				withPoint := new(big.Rat).SetFrac(neighbour, powerOfTen(places)).FloatString(places)
+				withExponent := fmt.Sprintf("%se-%d", neighbour, places)
+				for _, spelling := range []string{withPoint, withExponent} {
+					// A neighbour lies on its own side of the midpoint, or the test reads another value than it says.
+					if value, valid := new(big.Rat).SetString(spelling); !valid || value.Cmp(midpoint) != side {
+						t.Fatalf("%s is not on side %+d of the midpoint %s", abbreviated(spelling), side, abbreviated(exact))
+					}
+					spellings = append(spellings, spelling)
+				}
+			}
+		}
 	}
 	// Spellings of every length around the 800 digits that a decimal of binary64 can need.
 	random := rand.New(rand.NewSource(1))
