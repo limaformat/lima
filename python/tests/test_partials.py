@@ -119,8 +119,17 @@ def test_an_interpolated_array_stops_at_the_string_bound():
     assert at_bound == '=' + 'x' * 9000 + ', ' + 'y' * 7381 and len(at_bound) == 16384
 
 
+class Key:
+    def __repr__(self):
+        raise AssertionError('the reader ran caller code')
+
+    __str__ = __repr__
+
+
 def test_a_non_string_key_is_refused_at_its_collection():
     assert refused({1: 0}) == (None, None)
+    assert refused({10 ** 4500: 0}) == (None, None)
+    assert refused({'p': {Key(): 0}}) == ('p', 'p')
     assert refused({'a': 0, ('b',): 0}) == (None, None)
     assert refused({'p': {'k': [{2: 0}]}}) == ('p', 'p.k[0]')
 

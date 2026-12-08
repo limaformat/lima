@@ -97,13 +97,25 @@ def _scalar_form(text: str) -> str | None:
     return None
 
 
+_SAFE_INTEGER_DIGITS = len(str(SAFE_INTEGER))
+
+
+# §6 step 3. A spelling of more digits than the largest safe integer is out of range without converting it, which
+# also keeps Python's limit on integer conversion out of reach.
+def _safe_integer(text: str) -> int | None:
+    if len(text.lstrip('-')) > _SAFE_INTEGER_DIGITS:
+        return None
+    value = int(text)
+    return value if abs(value) <= SAFE_INTEGER else None
+
+
 def key_requires_quotes(text: str) -> bool:
     form = _scalar_form(text)
     if form == 'null':
         return text != 'null'
     if form == 'int':
-        value = int(text)
-        return abs(value) > SAFE_INTEGER or str(value) != text
+        value = _safe_integer(text)
+        return value is None or str(value) != text
     return form in ('float', 'date', 'timestamp', 'yaml')
 
 
@@ -124,8 +136,8 @@ def convert(text: str, ctx: Context, nodes: Nodes, line: int) -> Value | None:
             return Value(nodes, 'float', spelling=text, value=value if value != 0 else 0.0)
         recover(ctx, 'INVALID_NUMBER', line, f'number outside binary64 range: {quote_preview(text)}')
     elif form == 'int':
-        value = int(text)
-        if abs(value) <= SAFE_INTEGER:
+        value = _safe_integer(text)
+        if value is not None:
             return Value(nodes, 'int', spelling=text, value=value)
         recover(ctx, 'INVALID_NUMBER', line, f'integer outside safe range: {quote_preview(text)}', warn=True,
                 hint='Quote the value to keep its text')

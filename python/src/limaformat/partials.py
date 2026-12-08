@@ -43,7 +43,7 @@ def _names(mapping_value: dict[Any, Any], partial: str | None = None, path: str 
         _invalid(f'partial count exceeds {PARTIAL_COUNT}')
     for key in mapping_value:
         if type(key) is not str:
-            _invalid(f'non-string partial key: {quote_preview(repr(key))}', partial, path)
+            _invalid('non-string partial key', partial, path)
     return sorted(mapping_value)
 
 

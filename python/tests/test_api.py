@@ -159,6 +159,19 @@ def test_ill_formed_input_is_reported_at_its_physical_line(source, line):
     assert (raised.value.code, raised.value.line) == ('INVALID_DOCUMENT', line)
 
 
+@pytest.mark.parametrize('digits', [17, 4301, 16000])
+def test_a_long_integer_is_out_of_range_as_a_value_and_needs_quotes_as_a_key(digits):
+    with pytest.raises(LimaError) as raised:
+        parse_core('k: ' + '9' * digits)
+    assert (raised.value.code, raised.value.line) == ('INVALID_NUMBER', 1)
+    warnings = []
+    assert parse_core('k: -' + '9' * digits, strict=False, on_warning=warnings.append) == {'k': '-' + '9' * digits}
+    assert [(w.code, w.line) for w in warnings] == [('INVALID_NUMBER', 1)]
+    with pytest.raises(LimaError) as raised:
+        parse_core('9' * digits + ': v')
+    assert (raised.value.code, raised.value.line) == ('UNSUPPORTED_YAML', 1)
+
+
 def test_partials_are_validated_before_the_document():
     with pytest.raises(LimaError) as raised:
         parse(b'\xff', partials={'bad.name': 1})
