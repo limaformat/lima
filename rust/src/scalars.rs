@@ -386,17 +386,58 @@ pub(crate) fn convert<'a>(text: &'a str, ctx: &mut Reader<'_>, line: usize) -> R
     Ok(kind.map(|kind| ctx.nodes.node(kind)))
 }
 
-/// §9.3: ECMAScript's `Number::toString` in radix ten, without the plus sign of a positive exponent. Rust's
-/// exponent format selects the same shortest digits that round-trip. Only the notation differs.
+/// Whether twice a positive finite float is exactly the odd number `odd_multiple` times ten to the `power`. A float
+/// is an odd number times a power of two, and so is `odd_multiple` × 5^power × 2^power: the two are equal when
+/// their odd numbers and their powers of two are.
+fn is_half_of(value: f64, odd_multiple: u128, power: i32) -> bool {
+    let bits = value.to_bits();
+    let (fraction, biased_exponent) = (bits & ((1 << 52) - 1), (bits >> 52) as i32);
+    let (mantissa, exponent) =
+        if biased_exponent == 0 { (fraction, -1074) } else { (fraction | 1 << 52, biased_exponent - 1075) };
+    let zeros = mantissa.trailing_zeros();
+    let (odd, power_of_two) = (u128::from(mantissa >> zeros), exponent + zeros as i32);
+    // A product too large for the arithmetic is larger than any number it is compared with here.
+    let times_fives =
+        |number: u128| 5u128.checked_pow(power.unsigned_abs()).and_then(|fives| fives.checked_mul(number));
+    power_of_two + 1 == power
+        && if power >= 0 { times_fives(odd_multiple) == Some(odd) } else { times_fives(odd) == Some(odd_multiple) }
+}
+
+/// The digits of ECMAScript's `Number::toString` for a positive finite float, and the power of ten of the first
+/// one: the fewest digits that read back as the float, of several such spellings the closest to it, and of two
+/// equally close the one with the even last digit. Rust's exponent format gives the fewest digits and a closest
+/// spelling, but of two equally close not always the even one: 1000000000000000.25 lies midway between …0.2 and
+/// …0.3, and Rust writes …0.3. So an odd last digit is looked at again.
+fn shortest_digits(value: f64) -> (String, i32) {
+    let scientific = format!("{value:e}");
+    let (mantissa, exponent) = scientific.split_once('e').expect("the exponent format has an exponent");
+    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
+    let exponent = exponent.parse::<i32>().expect("the exponent is an integer");
+    // At most seventeen digits distinguish a float.
+    let number = digits.parse::<u64>().expect("the digits of a float are a number");
+    if number % 2 == 0 {
+        return (digits, exponent);
+    }
+    let last_place = exponent - (digits.len() as i32 - 1);
+    for neighbour in [number - 1, number + 1] {
+        // A neighbour with another count of digits would be a shorter spelling, and there is none.
+        let spelling = neighbour.to_string();
+        let equally_close = is_half_of(value, u128::from(number) + u128::from(neighbour), last_place);
+        if spelling.len() == digits.len() && equally_close && format!("{spelling}e{last_place}").parse() == Ok(value) {
+            return (spelling, exponent);
+        }
+    }
+    (digits, exponent)
+}
+
+/// §9.3: ECMAScript's `Number::toString` in radix ten, without the plus sign of a positive exponent.
 pub(crate) fn float_text(value: f64) -> String {
     if value == 0.0 {
         return "0".to_owned();
     }
-    let scientific = format!("{:e}", value.abs());
-    let (mantissa, exponent) = scientific.split_once('e').expect("the exponent format has an exponent");
-    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
+    let (digits, exponent) = shortest_digits(value.abs());
     // The value is 0.digits times ten to the n, the form in which ECMAScript states the notation thresholds.
-    let n = exponent.parse::<i32>().expect("the exponent is an integer") + 1;
+    let n = exponent + 1;
     let k = digits.len() as i32;
     let sign = if value < 0.0 { "-" } else { "" };
     if k <= n && n <= 21 {

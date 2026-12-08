@@ -95,7 +95,7 @@ compatibility_samples:
   diverging: 2
 typescript_2:
   corpus:
-    cases: 1023
+    cases: 1024
     rules: 211
     examples: 221
   limits:

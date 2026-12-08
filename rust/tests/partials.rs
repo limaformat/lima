@@ -160,6 +160,38 @@ fn supplied_floats_interpolate_as_ecmascript_spells_them() {
     }
 }
 
+// Number::toString takes the fewest digits that read back as the float and, of two such spellings equally close to
+// it, the one whose last digit is even. Each float here lies midway between two: its exact decimal, which each sum
+// gives without rounding, has one digit more than they and ends in 5.
+#[test]
+fn a_float_midway_between_two_spellings_takes_the_even_digit() {
+    let cases = [
+        (1e15 + 0.25, "1000000000000000.2"),
+        (1e15 + 0.75, "1000000000000000.8"),
+        (1e14 + 0.125, "100000000000000.12"),
+        (1e14 + 0.375, "100000000000000.38"),
+        (1e14 + 0.625, "100000000000000.62"),
+        (1e14 + 0.875, "100000000000000.88"),
+        (2f64.powi(50) + 0.25, "1125899906842624.2"),
+        (2f64.powi(50) + 1.75, "1125899906842625.8"),
+        // 2⁻²⁵ is 2.98023223876953125e-8.
+        (2f64.powi(-25), "2.9802322387695312e-8"),
+        // 2⁻²⁴ is 5.9604644775390625e-8, but the spelling with the even digit reads back as the float below it: a
+        // power of two is nearer to its lower neighbour than to its upper one.
+        (2f64.powi(-24), "5.960464477539063e-8"),
+    ];
+    for (value, spelling) in cases {
+        for (value, sign) in [(value, ""), (-value, "-")] {
+            let partials = mapping([("p", Value::Float(value))]);
+            let result = read("x: $(p)\ny: <$(p)>", &partials).unwrap();
+            assert_eq!(result.get("x"), Some(&Value::Float(value)));
+            assert_eq!(result.get("y"), Some(&text(&format!("<{sign}{spelling}>"))), "{value:e}");
+            // The spelling is one of the float: read as a number, it is that float again.
+            assert_eq!(format!("{sign}{spelling}").parse(), Ok(value));
+        }
+    }
+}
+
 #[test]
 fn supplied_scalars_interpolate_by_their_kind() {
     let list = vec![Value::Integer(1), Value::Float(2.5), text("a"), Value::Boolean(true), Value::Null];
