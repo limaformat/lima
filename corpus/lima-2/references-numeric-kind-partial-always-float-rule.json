@@ -1,6 +1,6 @@
 {
   "id": "references-numeric-kind-partial-always-float-rule",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.3/step-3/after-the-shape-passes"],
   "from": ["references-2.numeric-kind.partial-always-float-rule"],
   "input": "label: $(n1)|$(n2)",

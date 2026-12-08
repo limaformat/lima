@@ -1,6 +1,6 @@
 {
   "id": "core-key-bare-at-end-of-input",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-2/after-an-entry-whose", "3/block-sep"],
   "from": ["core.keys.bare.end-of-input.strict", "core.keys.bare.end-of-input"],
   "api": "parseCore",

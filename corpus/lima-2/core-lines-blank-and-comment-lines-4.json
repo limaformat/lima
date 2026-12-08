@@ -1,6 +1,6 @@
 {
   "id": "core-lines-blank-and-comment-lines-4",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-1/an-open-block-scalar"],
   "from": ["core.lines.blank-and-comment-lines-4"],
   "api": "parseCore",

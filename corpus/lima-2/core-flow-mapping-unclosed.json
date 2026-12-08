@@ -1,6 +1,6 @@
 {
   "id": "core-flow-mapping-unclosed",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.2/step-3/a-closer-must-match"],
   "from": ["core.flow-mapping.unclosed.non-strict", "core.flow-mapping.unclosed.strict"],
   "api": "parseCore",

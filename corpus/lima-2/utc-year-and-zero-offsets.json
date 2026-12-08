@@ -1,6 +1,6 @@
 {
   "id": "utc-year-and-zero-offsets",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["6/step-4/for-date-validate-the"],
   "input": "x: [0001-01-01T00:00:00-00:00, 9999-12-31T23:59:59+00:00]",
   "expect": {

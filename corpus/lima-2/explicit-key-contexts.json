@@ -3,7 +3,7 @@
   "rules": [
     "10/core-36/explicit-yaml-key-indicator"
   ],
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "input": "? map: x\nitems:\n  - ? k: v\n  - ?\n  - ?word\nflow: [? k: v, ?, ?word, \"? key\", \"a: b\", a[b: c]]\nmap: {? k: v, a: ? b}\nmissing: {? k}",
   "expect": {
     "strict": {

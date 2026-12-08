@@ -1,6 +1,6 @@
 {
   "id": "core-block-sequence-unicode-whitespace-after-dash",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.2/step-1/after-the-dash-pass"],
   "notes": "A dash before U+00A0 begins no item (§1). The whitespace is reported and the line is skipped.",
   "from": ["core.block-sequence.unicode-whitespace-after-dash.strict", "core.block-sequence.unicode-whitespace-after-dash"],

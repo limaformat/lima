@@ -1,6 +1,6 @@
 {
   "id": "block-string-over-limit",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "5.3/step-4/remove-trailing-zero-length",
     "10/core-7/block-scalar-string-length",

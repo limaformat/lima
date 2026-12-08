@@ -1,6 +1,6 @@
 {
   "id": "core-lone-surrogate-key",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "2/step-3/validate-the-original-text",
     "10/core-1/ill-formed-input-text"

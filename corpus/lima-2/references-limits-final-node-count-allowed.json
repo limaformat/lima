@@ -1,6 +1,6 @@
 {
   "id": "references-limits-final-node-count-allowed",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.4/step-4/check-final-depth-and"],
   "from": ["references-2.limits.final-node-count.allowed"],
   "input": "k0: $(small)\nk1: $(small)\nk2: $(small)\n",

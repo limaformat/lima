@@ -1,6 +1,6 @@
 {
   "id": "core-comments-hash-after-feff",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.1/step-3/outside-a-quoted-region"],
   "from": ["core.comments.hash-after-feff.strict", "core.comments.hash-after-feff"],
   "api": "parseCore",

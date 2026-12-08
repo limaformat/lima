@@ -1,6 +1,6 @@
 {
   "id": "references-limits-partial-count-allowed",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["8.1/step-1/after-2-has-checked", "7/quantity-6/supplied-partials"],
   "from": ["references-2.limits.partial-count.allowed"],
   "generator": {"name": "partial-count", "parameters": {"count": 128}},

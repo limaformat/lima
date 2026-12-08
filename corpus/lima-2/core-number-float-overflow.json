@@ -1,6 +1,6 @@
 {
   "id": "core-number-float-overflow",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["6/step-3/for-number-without-fraction"],
   "from": ["core.numbers.float-overflow.non-strict", "core.numbers.float-overflow.strict"],
   "api": "parseCore",

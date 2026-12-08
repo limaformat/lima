@@ -1,6 +1,6 @@
 {
   "id": "core-flow-nesting-depth-exceeds-one",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.2/step-6/check-nesting-only-on"],
   "from": ["core.flow-nesting.depth-exceeds-one.non-strict", "core.flow-nesting.depth-exceeds-one.strict"],
   "api": "parseCore",

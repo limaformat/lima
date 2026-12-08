@@ -1,6 +1,6 @@
 {
   "id": "core-lines-blank-and-comment-lines-7",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-2/after-an-entry-whose"],
   "from": ["core.lines.blank-and-comment-lines-7"],
   "api": "parseCore",

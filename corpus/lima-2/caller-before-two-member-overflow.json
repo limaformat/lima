@@ -1,6 +1,6 @@
 {
   "id": "caller-before-two-member-overflow",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "9.4/step-2/record-an-invalid-interpolation"
   ],

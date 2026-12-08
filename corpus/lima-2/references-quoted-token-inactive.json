@@ -1,6 +1,6 @@
 {
   "id": "references-quoted-token-inactive",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.1/step-1/during-syntactic-reading-associate"],
   "from": ["references-2.activity.quoted-token.inactive"],
   "input": "source: 42\nvalue: \"${source}\"\n",

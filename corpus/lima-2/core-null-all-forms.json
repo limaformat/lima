@@ -1,6 +1,6 @@
 {
   "id": "core-null-all-forms",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["6/step-2/read-null-word-as", "6/null-word"],
   "from": ["core.null.all-forms"],
   "api": "parseCore",

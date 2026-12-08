@@ -1,6 +1,6 @@
 {
   "id": "core-separator-nbsp-is-no-separator",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3/step-1/at-the-key-s"],
   "from": ["core.separator.nbsp-is-no-separator.strict", "core.separator.nbsp-is-no-separator"],
   "api": "parseCore",

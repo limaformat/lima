@@ -1,6 +1,6 @@
 {
   "id": "core-lines-scalar-hash-line-is-content-1",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.3/step-1/starting-on-the-line"],
   "from": ["core.lines.scalar-hash-line-is-content-1"],
   "api": "parseCore",

@@ -1,6 +1,6 @@
 {
   "id": "core-string-double-quote-unterminated-escaped-quote",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.1/step-4/trim-the-surviving-whole"],
   "from": [
     "core.strings.double-quote.unterminated-escaped-quote.non-strict",

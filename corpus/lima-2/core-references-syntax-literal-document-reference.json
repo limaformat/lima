@@ -1,6 +1,6 @@
 {
   "id": "core-references-syntax-literal-document-reference",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["2/step-1/check-the-call-contract"],
   "from": ["core.references-syntax.literal-document-reference"],
   "api": "parseCore",

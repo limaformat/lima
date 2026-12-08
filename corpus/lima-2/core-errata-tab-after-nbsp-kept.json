@@ -1,6 +1,6 @@
 {
   "id": "core-errata-tab-after-nbsp-kept",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.3/step-2/remove-the-body-indentation"],
   "from": ["core.errata.tab-after-nbsp-kept.strict", "core.errata.tab-after-nbsp-kept"],
   "api": "parseCore",

@@ -1,6 +1,6 @@
 {
   "id": "core-unknown-escape",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3.1/step-3/after-x-u-or"],
   "from": ["core.strings.unknown-escape.non-strict", "core.strings.unknown-escape.strict"],
   "api": "parseCore",

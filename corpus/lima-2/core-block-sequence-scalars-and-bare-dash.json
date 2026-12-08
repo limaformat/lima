@@ -1,6 +1,6 @@
 {
   "id": "core-block-sequence-scalars-and-bare-dash",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.2/step-1/after-the-dash-pass", "5.4/item", "5.4/item-value", "5.4/sequence"],
   "from": ["core.block-sequence.scalars-and-bare-dash"],
   "api": "parseCore",

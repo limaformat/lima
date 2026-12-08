@@ -1,6 +1,6 @@
 {
   "id": "unresolved-warnings-after-core-and-syntax-warnings",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.4/step-6/with-no-candidate-return", "10/references-4/missing-path-or-component", "2/step-6/for-a-core-call", "9.1/step-2/in-each-eligible-span"],
   "notes": "Core warns as it reads, invalid openers are reported before lookup, and kept tokens when the value is returned.",
   "input": "x: ${gone}\njunk\ny: ${",

@@ -1,6 +1,6 @@
 {
   "id": "own-keys-through-reference",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3/step-2/take-the-source-before", "9.2/step-1/select-the-first-component"],
   "input": "\"__proto__\": {constructor: ok}\nx: ${__proto__.constructor}",
   "expect": {"both": {"result": {"__proto__": {"constructor": "ok"}, "x": "ok"}}}

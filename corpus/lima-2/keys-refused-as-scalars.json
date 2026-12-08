@@ -3,7 +3,7 @@
   "rules": [
     "10/core-38/typed-unquoted-key-requiring"
   ],
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "input": "2023-02-29: day\n2024-06-01T04:05: time\n9007199254740992: integer\n1e9999: float",
   "expect": {
     "strict": {

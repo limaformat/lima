@@ -1,6 +1,6 @@
 {
   "id": "references-value-model-negative-zero-normalized",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["8.1/step-3/accept-null-booleans-finite"],
   "from": ["references-2.value-model.negative-zero-normalized"],
   "input": "a: $(n)",

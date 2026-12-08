@@ -1,6 +1,6 @@
 {
   "id": "flow-hash-after-mismatched-closer",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.1/step-3/outside-a-quoted-region", "4.2/step-3/a-closer-must-match"],
   "notes": "A mismatched closer closes nothing. The suffix is plain text, so the hash after the wide space stays text on recovery.",
   "input": "k: [a}\u00a0#c",

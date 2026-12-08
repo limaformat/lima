@@ -1,6 +1,6 @@
 {
   "id": "core-indentation-unicode-whitespace-blank-and-comment",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-1/an-open-block-scalar"],
   "notes": "Lines of U+00A0, or of U+00A0 before a hash, are neither empty nor comment lines (§1). They are skipped as invalid indentation.",
   "from": ["core.indentation.unicode-whitespace.blank-and-comment.strict", "core.indentation.unicode-whitespace.blank-and-comment"],

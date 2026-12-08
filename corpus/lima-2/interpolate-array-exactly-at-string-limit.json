@@ -1,6 +1,6 @@
 {
   "id": "interpolate-array-exactly-at-string-limit",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "9.3/step-3/after-the-shape-passes",
     "9.4/step-2/record-an-invalid-interpolation"

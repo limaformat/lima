@@ -1,6 +1,6 @@
 {
   "id": "core-block-scalar-unicode-space-line-ends-scalar",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.3/step-1/starting-on-the-line"],
   "notes": "The line of U+00A0 is not empty (§1). At offset zero it ends the scalar as an other line.",
   "from": ["core.block-scalar.unicode-space-line-ends-scalar"],

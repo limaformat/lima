@@ -1,6 +1,6 @@
 {
   "id": "balancing-pair-hides-comma-and-quote",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.2/step-2/outside-quote-regions-push", "4.2/step-4/for-a-matched-frame"],
   "input": "x: [pre{a,\"b}, tail]",
   "expect": {"both": {"result": {"x": ["pre{a,\"b}", "tail"]}}}

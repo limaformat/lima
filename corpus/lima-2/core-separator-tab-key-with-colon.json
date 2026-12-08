@@ -1,6 +1,6 @@
 {
   "id": "core-separator-tab-key-with-colon",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3/step-1/at-the-key-s"],
   "from": ["core.separator.tab-key-with-colon.strict", "core.separator.tab-key-with-colon"],
   "api": "parseCore",

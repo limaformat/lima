@@ -3,7 +3,7 @@
   "rules": [
     "10/core-38/typed-unquoted-key-requiring"
   ],
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "input": "items:\n  - 0x1F: v\n    True: v\n    FALSE: v\n    NULL: v\n    1e3: v\n    1.75: v\n    2024-06-01: v\n    2024-02-31: v\n    2024-06-01T04:05: v\n    9007199254740992: v\n    1e9999: v\n    ~: v\n    -0: v\nflow: {+42: v, 2024: y, null: n, true: b, false: f, \"1e3\": s}",
   "expect": {
     "strict": {

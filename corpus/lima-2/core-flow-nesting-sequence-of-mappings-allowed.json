@@ -1,6 +1,6 @@
 {
   "id": "core-flow-nesting-sequence-of-mappings-allowed",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "4.2/step-6/check-nesting-only-on",
     "4.3/flow-seq",

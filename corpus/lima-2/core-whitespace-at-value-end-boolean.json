@@ -1,6 +1,6 @@
 {
   "id": "core-whitespace-at-value-end-boolean",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.1/step-4/trim-the-surviving-whole"],
   "from": ["core.values.whitespace-at-end-boolean"],
   "api": "parseCore",

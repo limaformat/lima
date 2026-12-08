@@ -1,6 +1,6 @@
 {
   "id": "core-yaml-header-block-scalar-hash-and-continuation",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.3/step-3/start-an-empty-list"],
   "from": [
     "core.yaml-header.block-scalar-hash-and-continuation.strict",

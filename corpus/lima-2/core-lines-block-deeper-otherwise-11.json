@@ -1,6 +1,6 @@
 {
   "id": "core-lines-block-deeper-otherwise-11",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-4/in-any-other-block", "10/core-18/bare-block-scalar-marker"],
   "from": ["core.lines.block-deeper-otherwise-11-strict", "core.lines.block-deeper-otherwise-11"],
   "rewritten": true,

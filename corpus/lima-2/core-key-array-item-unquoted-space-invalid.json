@@ -1,6 +1,6 @@
 {
   "id": "core-key-array-item-unquoted-space-invalid",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.2/step-3/otherwise-look-for-a"],
   "from": ["core.keys.array-item.unquoted-space-invalid"],
   "rewritten": true,

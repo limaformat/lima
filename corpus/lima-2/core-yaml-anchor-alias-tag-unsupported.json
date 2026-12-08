@@ -1,6 +1,6 @@
 {
   "id": "core-yaml-anchor-alias-tag-unsupported",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["6/step-1/if-the-first-character"],
   "from": ["core.appendix-a.yaml-anchor-alias-tag-unsupported"],
   "api": "parseCore",

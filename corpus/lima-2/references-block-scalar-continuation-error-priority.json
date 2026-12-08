@@ -1,6 +1,6 @@
 {
   "id": "references-block-scalar-continuation-error-priority",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.1/step-2/in-each-eligible-span"],
   "from": ["references-2.block-scalar.continuation.error-priority-physical-position"],
   "input": "a: |\n  first\n  ^^second\n  ^^third\n  ^^${missing1} fourth\nb: Value ${missing2}\n",

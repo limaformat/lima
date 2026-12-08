@@ -1,6 +1,6 @@
 {
   "id": "invalid-key-at",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "3/step-1/at-the-key-s"
   ],

@@ -1,6 +1,6 @@
 {
   "id": "partial-structural-mapping",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "8.1/step-4/for-a-container-reject"
   ],

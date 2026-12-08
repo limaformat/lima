@@ -1,6 +1,6 @@
 {
   "id": "document-utf8-width-boundaries",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "7/quantity-1/original-document",
     "2/step-3/validate-the-original-text"

@@ -1,6 +1,6 @@
 {
   "id": "wide-leading-key-text",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["10/core-39/whitespace-other-than-padding"],
   "notes": "Wide whitespace at key edges stays in the name. A delimited key must end at its closing quote, so U+00A0 before the colon makes the quoted key invalid and its line is skipped.",
   "input": "list:\n  -  \u00a0\"name\": x\n     next: y\nmap: {\u2009 \t: three, \u00a001: two, 01\u00a0: one}\n'printed'\u00a0: yes\nitems:\n  -  \u00a0  : padded",

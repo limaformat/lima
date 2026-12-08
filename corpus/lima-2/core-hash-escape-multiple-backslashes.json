@@ -1,6 +1,6 @@
 {
   "id": "core-hash-escape-multiple-backslashes",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.1/step-3/outside-a-quoted-region"],
   "from": ["core.strings.unquoted.hash-escape.multiple-backslashes"],
   "rewritten": true,

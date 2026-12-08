@@ -1,6 +1,6 @@
 {
   "id": "core-block-scalar-indented-unicode-space-is-content",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.3/step-2/remove-the-body-indentation"],
   "from": ["core.block-scalar.indented-unicode-space-is-content"],
   "api": "parseCore",

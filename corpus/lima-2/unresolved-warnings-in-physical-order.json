@@ -1,6 +1,6 @@
 {
   "id": "unresolved-warnings-in-physical-order",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.4/step-6/with-no-candidate-return", "10/references-4/missing-path-or-component", "9.2/step-3/for-interpolation-check-the"],
   "input": "b: ${y} and ${x}\na: ${b}\nc:\n  - ${a.k}\n  - $(p)\nok: 1\nd: ${ok} ${zz}",
   "expect": {

@@ -1,6 +1,6 @@
 {
   "id": "document-utf8-byte-excess",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["7/quantity-1/original-document"],
   "generator": {"name": "document-bytes", "parameters": {"length": 65537, "fillCodePoint": "é"}},
   "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": 1}}}

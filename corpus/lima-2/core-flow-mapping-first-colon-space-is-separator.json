@@ -1,6 +1,6 @@
 {
   "id": "core-flow-mapping-first-colon-space-is-separator",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3/step-1/at-the-key-s"],
   "from": ["core.flow-mapping.first-colon-space-is-separator"],
   "api": "parseCore",

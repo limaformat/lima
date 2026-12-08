@@ -1,6 +1,6 @@
 {
   "id": "core-yaml-node-properties-tag-nested",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["6/step-1/if-the-first-character"],
   "from": ["core.yaml-node-properties.tag-nested.strict", "core.yaml-node-properties.tag-nested"],
   "api": "parseCore",

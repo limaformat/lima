@@ -1,6 +1,6 @@
 {
   "id": "core-key-nested-dot",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-5/at-b-an-entry"],
   "from": ["core.keys.nested.dot.strict"],
   "api": "parseCore",

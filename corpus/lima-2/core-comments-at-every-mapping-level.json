@@ -1,6 +1,6 @@
 {
   "id": "core-comments-at-every-mapping-level",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.1/step-3/outside-a-quoted-region", "5.4/comment"],
   "from": ["core.comments.at-every-mapping-level"],
   "api": "parseCore",

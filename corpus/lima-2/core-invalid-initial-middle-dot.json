@@ -1,6 +1,6 @@
 {
   "id": "core-invalid-initial-middle-dot",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3/step-2/take-the-source-before"],
   "from": ["core.keys.invalid-initial-middle-dot-strict"],
   "api": "parseCore",

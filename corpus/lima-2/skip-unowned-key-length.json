@@ -1,6 +1,6 @@
 {
   "id": "skip-unowned-key-length",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["2/step-5/read-core-structure-5", "5.1/step-4/in-any-other-block"],
   "input": "a: 1\n  kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk: value\nb: 2",
   "expect": {

@@ -1,6 +1,6 @@
 {
   "id": "references-chains-four-edges",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "9.2/step-1/select-the-first-component",
     "7/quantity-9/chain-of-references"

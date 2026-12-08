@@ -1,6 +1,6 @@
 {
   "id": "timestamp-shapes-outside-loose-date-time",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["6/step-5/for-a-value-matching", "6/timestamp-shape", "6/loose-date-time", "10/core-31/other-timestamp-shape-6"],
   "notes": "Two spaces, a tab, lowercase letters, one-digit fields, an offset without minutes, a missing zone and missing seconds stay text.",
   "api": "parseCore",

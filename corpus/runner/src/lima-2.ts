@@ -8,7 +8,7 @@ if (import.meta.main) {
 	const probe = args[0] === '--probe' ? args.slice(1) : undefined
 	if (probe ? probe.length === 0 : args.length && !(args.length === 1 && args[0] === '--execute')) throw new Error(usage)
 	const { cases, spec } = loadSuite(join(import.meta.dirname, '..', '..'))
-	console.log(`Lima 2.0: ${cases.length} cases, ${spec.rules.size} rules, ${spec.examples.size} examples`)
+	console.log(`Lima 2.1: ${cases.length} cases, ${spec.rules.size} rules, ${spec.examples.size} examples`)
 	if (probe) {
 		const { runCorpus } = await import('./lima-2/protocol.ts')
 		const { calls, failures, inexpressible } = runCorpus(cases, probe)

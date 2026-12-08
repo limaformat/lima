@@ -1,6 +1,6 @@
 {
   "id": "core-limits-key-length-decoded-quoted",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3.1/step-3/after-x-u-or"],
   "from": ["core.limits.key-length.decoded-quoted"],
   "api": "parseCore",

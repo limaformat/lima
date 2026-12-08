@@ -1,6 +1,6 @@
 {
   "id": "core-block-scalar-marker-with-comment-nested",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "4.1/step-1/at-a-block-mapping"
   ],

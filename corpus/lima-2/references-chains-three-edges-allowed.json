@@ -1,6 +1,6 @@
 {
   "id": "references-chains-three-edges-allowed",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.2/step-1/select-the-first-component", "7/quantity-9/chain-of-references"],
   "from": ["references-2.chains.maximum.three-edges-allowed"],
   "input": "a: ${b}\nb: ${c}\nc: ${d}\nd: 42\n",

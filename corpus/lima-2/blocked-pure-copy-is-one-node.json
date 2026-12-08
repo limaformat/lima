@@ -1,6 +1,6 @@
 {
   "id": "blocked-pure-copy-is-one-node",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "9.4/step-3/examine-the-logical-result"
   ],

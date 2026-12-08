@@ -1,6 +1,6 @@
 {
   "id": "core-keys-single-quoted-key-no-escape-item",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.2/step-3/otherwise-look-for-a"],
   "from": [
     "core.keys.single-quoted-key-no-escape-item.strict",

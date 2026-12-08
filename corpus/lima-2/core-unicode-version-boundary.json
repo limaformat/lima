@@ -1,6 +1,6 @@
 {
   "id": "core-unicode-version-boundary",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3/step-2/take-the-source-before"],
   "from": ["core.keys.unicode-version-boundary"],
   "api": "parseCore",

@@ -1,6 +1,6 @@
 {
   "id": "core-api-parse-core-never-resolves-references",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["2/step-1/check-the-call-contract"],
   "from": ["core.api.parse-core-never-resolves-references"],
   "api": "parseCore",

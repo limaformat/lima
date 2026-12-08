@@ -1,6 +1,6 @@
 {
   "id": "core-lines-block-other-line-at-base-5",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-5/at-b-an-entry"],
   "from": ["core.lines.block-other-line-at-base-5-strict", "core.lines.block-other-line-at-base-5"],
   "api": "parseCore",

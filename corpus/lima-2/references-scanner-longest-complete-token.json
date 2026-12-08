@@ -1,6 +1,6 @@
 {
   "id": "references-scanner-longest-complete-token",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.1/step-2/in-each-eligible-span"],
   "from": ["references-2.scanner.longest-complete-token.precedence"],
   "input": "a: A\nb: B\nvalue: ${a}${b}\n",

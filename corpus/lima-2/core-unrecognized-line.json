@@ -1,6 +1,6 @@
 {
   "id": "core-unrecognized-line",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-5/at-b-an-entry"],
   "from": ["core.document.unrecognized-line.strict"],
   "api": "parseCore",

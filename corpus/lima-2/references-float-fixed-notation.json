@@ -1,6 +1,6 @@
 {
   "id": "references-float-fixed-notation",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.3/step-3/after-the-shape-passes"],
   "from": ["references-2.float.fixed-notation"],
   "input": "f1: 3.14\nf2: -0.5\nlabel: ${f1}|${f2}\n",

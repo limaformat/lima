@@ -1,6 +1,6 @@
 {
   "id": "invalid-mode-before-document",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["2/step-1/check-the-call-contract"],
   "input": "\ud800",
   "options": {"mode": "invalid"},

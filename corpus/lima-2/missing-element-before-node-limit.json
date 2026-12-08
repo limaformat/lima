@@ -1,6 +1,6 @@
 {
   "id": "missing-element-before-node-limit",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["8.1/step-2/visit-values-in-that"],
   "input": "",
   "jsOptions": "partial-hole-at-node-limit",

@@ -1,6 +1,6 @@
 {
   "id": "core-hash-escape-double-quoted-preserved",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3.1/step-3/after-x-u-or"],
   "from": [
     "core.strings.hash-escape.double-quoted.non-strict",

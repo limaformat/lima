@@ -1,6 +1,6 @@
 {
   "id": "core-comments-hash-after-text-trailing-whitespace-in-blocks",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.1/step-3/outside-a-quoted-region"],
   "from": [
     "core.comments.hash-after-text-trailing-whitespace-in-blocks.strict",

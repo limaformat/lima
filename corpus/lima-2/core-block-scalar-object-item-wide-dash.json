@@ -1,6 +1,6 @@
 {
   "id": "core-block-scalar-object-item-wide-dash",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.3/step-1/starting-on-the-line"],
   "from": ["core.block-scalar.object-item-wide-dash.strict", "core.block-scalar.object-item-wide-dash"],
   "api": "parseCore",

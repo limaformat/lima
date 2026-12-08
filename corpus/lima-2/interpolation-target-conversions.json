@@ -1,6 +1,6 @@
 {
   "id": "interpolation-target-conversions",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "9.3/target-1/string",
     "9.3/target-2/null",

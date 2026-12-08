@@ -1,6 +1,6 @@
 {
   "id": "references-interpolation-unresolved",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.2/step-3/for-interpolation-check-the"],
   "from": [
     "references-2.interpolation.unresolved.non-strict",

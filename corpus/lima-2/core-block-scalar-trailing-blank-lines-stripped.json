@@ -1,6 +1,6 @@
 {
   "id": "core-block-scalar-trailing-blank-lines-stripped",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.3/step-4/remove-trailing-zero-length"],
   "from": ["core.block-scalar.trailing-blank-lines-stripped"],
   "api": "parseCore",

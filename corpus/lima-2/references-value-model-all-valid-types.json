@@ -1,6 +1,6 @@
 {
   "id": "references-value-model-all-valid-types",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["8.1/step-3/accept-null-booleans-finite"],
   "from": ["references-2.value-model.all-valid-types"],
   "input": "n: $(n)\nb: $(b)\nnum: $(num)\ns: $(s)\ni: $(i)\na: $(a)\nm: $(m)\n",

@@ -1,6 +1,6 @@
 {
   "id": "references-validation-error-names-partial-and-path",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["8.1/step-2/visit-values-in-that"],
   "from": ["references-2.validation.error-names-partial-and-path"],
   "input": "value: a perfectly ordinary document",

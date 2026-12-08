@@ -1,6 +1,6 @@
 {
   "id": "core-date-excluded-forms",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["6/step-5/for-a-value-matching", "6/loose-date-time"],
   "from": ["core.dates.excluded-forms"],
   "rewritten": true,

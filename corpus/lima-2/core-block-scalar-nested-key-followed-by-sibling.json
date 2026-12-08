@@ -1,6 +1,6 @@
 {
   "id": "core-block-scalar-nested-key-followed-by-sibling",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.3/step-1/starting-on-the-line"],
   "from": ["core.block-scalar.nested-key-followed-by-sibling"],
   "api": "parseCore",

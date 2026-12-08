@@ -1,6 +1,6 @@
 {
   "id": "object-item-key-offset-at-wide-whitespace",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.2/step-3/otherwise-look-for-a", "5.4/item", "5.1/step-3/in-an-object-item"],
   "notes": "After the dash only padding is passed over. The wide whitespace is the first character of the key, and its offset owns the siblings.",
   "api": "parseCore",

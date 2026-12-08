@@ -1,6 +1,6 @@
 {
   "id": "references-syntax-namespace-colon-disambiguation",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.2/step-1/select-the-first-component"],
   "from": ["references-2.syntax.namespace-colon.disambiguation"],
   "input": "\"a:b\": document\ndocumentResult: ${a:b}\npartialResult: $(a:b)\n",

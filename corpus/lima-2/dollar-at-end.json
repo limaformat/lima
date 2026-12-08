@@ -1,6 +1,6 @@
 {
   "id": "dollar-at-end",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.1/step-2/in-each-eligible-span"],
   "input": "a: cost $",
   "expect": {"both": {"result": {"a": "cost $"}}}

@@ -1,6 +1,6 @@
 {
   "id": "references-value-model-nested-arrays-invalid",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["8.1/step-4/for-a-container-reject"],
   "from": ["references-2.value-model.nested-arrays-invalid"],
   "input": "a: $(arr)",

@@ -3,7 +3,7 @@
   "rules": [
     "10/core-39/whitespace-other-than-padding"
   ],
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "input": "list: [plain,  leaf, tree　, a b, a　#tag]\nmap: {name:  1, \"　\": 2, key : x}\nend: ok",
   "expect": {
     "strict": {

@@ -4,7 +4,7 @@
     "9.4/step-4/check-final-depth-and",
     "9.4/step-5/put-these-errors-and"
   ],
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "input": "alias: ${record}\nrecord:\n  batch: $(p)\n  missing: ${absent}\nk0: ${alias.batch}\nk1: ${alias.batch}\nk2: ${alias.batch}\nk3: ${alias.batch}\nk4: ${alias.batch}\nk5: ${alias.batch}\nk6: ${alias.batch}\nk7: ${alias.batch}\nk8: ${alias.batch}\nk9: ${alias.batch}\nk10: ${alias.batch}\nk11: ${alias.batch}\nk12: ${alias.batch}\nk13: ${alias.batch}\nk14: ${alias.batch}\nk15: ${alias.batch}",
   "options": {
     "partials": {

@@ -1,6 +1,6 @@
 {
   "id": "core-messages-plain-continuation",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-4/in-any-other-block", "10.1/source-5/an-inline-scalar-followed"],
   "from": ["core.messages.plain-continuation.strict"],
   "api": "parseCore",

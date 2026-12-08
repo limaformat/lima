@@ -3,7 +3,7 @@
   "rules": [
     "10/core-39/whitespace-other-than-padding"
   ],
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "input": "na me : hill\nmap: {na me : hill, ok: yes}\nseq:\n  - na me : hill\na: ok",
   "expect": {
     "strict": {

@@ -1,6 +1,6 @@
 {
   "id": "core-bare-key-comment-only-value-nested",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-2/after-an-entry-whose"],
   "from": ["core.bare-key.comment-only-value-nested.strict", "core.bare-key.comment-only-value-nested"],
   "api": "parseCore",

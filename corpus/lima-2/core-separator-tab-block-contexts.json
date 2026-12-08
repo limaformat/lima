@@ -1,6 +1,6 @@
 {
   "id": "core-separator-tab-block-contexts",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.2/step-3/otherwise-look-for-a", "3/tab"],
   "from": ["core.separator.tab-block-contexts.strict", "core.separator.tab-block-contexts"],
   "api": "parseCore",

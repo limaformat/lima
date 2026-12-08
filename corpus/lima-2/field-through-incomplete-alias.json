@@ -1,6 +1,6 @@
 {
   "id": "field-through-incomplete-alias",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "9.4/step-4/check-final-depth-and",
     "9.4/step-5/put-these-errors-and"

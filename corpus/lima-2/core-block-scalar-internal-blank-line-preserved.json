@@ -1,6 +1,6 @@
 {
   "id": "core-block-scalar-internal-blank-line-preserved",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.3/step-4/remove-trailing-zero-length"],
   "from": ["core.block-scalar.internal-blank-line-preserved"],
   "api": "parseCore",

@@ -1,6 +1,6 @@
 {
   "id": "references-mode-multiple-tokens-force-interpolation",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.1/step-3/if-one-active-token"],
   "from": ["references-2.mode.multiple-tokens-force-interpolation"],
   "input": "a: X\nb: Y\nc: ${a}${b}\n",

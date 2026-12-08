@@ -1,6 +1,6 @@
 {
   "id": "references-limits-resolution-copy-budget",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.4/step-4/check-final-depth-and"],
   "from": ["references-2.limits.resolution-copy-budget"],
   "inputFile": "references-limits-resolution-copy-budget.lima",

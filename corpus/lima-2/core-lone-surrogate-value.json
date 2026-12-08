@@ -1,6 +1,6 @@
 {
   "id": "core-lone-surrogate-value",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["2/step-3/validate-the-original-text"],
   "from": ["core.keys.lone-surrogate-value"],
   "api": "parseCore",

@@ -1,6 +1,6 @@
 {
   "id": "references-canonical-null-empty-string",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.3/step-3/after-the-shape-passes"],
   "from": ["references-2.canonical.null-empty-string"],
   "input": "n: null\nlabel: before ${n} after\n",

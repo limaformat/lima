@@ -1,6 +1,6 @@
 {
   "id": "mixed-whitespace-run-at-key-edges",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3/step-2/take-the-source-before", "10/core-39/whitespace-other-than-padding"],
   "notes": "Recognition sets aside the whole run of whitespace at each end of a key. The spelling keeps it between its space-and-tab boundaries.",
   "api": "parseCore",

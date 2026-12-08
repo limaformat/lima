@@ -1,6 +1,6 @@
 {
   "id": "core-indentation-first-entry-or-item-decides",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-2/after-an-entry-whose", "10/core-14/remaining-other-line-at"],
   "from": [
     "core.indentation.first-entry-or-item-decides.strict",

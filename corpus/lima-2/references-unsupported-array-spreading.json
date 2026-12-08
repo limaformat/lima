@@ -1,6 +1,6 @@
 {
   "id": "references-unsupported-array-spreading",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.4/step-3/examine-the-logical-result"],
   "from": ["references-2.unsupported.array-spreading"],
   "input": "keywords:\n  - $(baseTags)\n  - extra\n",

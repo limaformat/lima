@@ -1,6 +1,6 @@
 {
   "id": "references-limits-final-nesting-depth-allowed",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.4/step-4/check-final-depth-and"],
   "from": ["references-2.limits.final-nesting-depth.allowed"],
   "input": "a:\n  k:\n    k:\n      k:\n        k:\n          k:\n            k:\n              k:\n                k:\n                  k:\n                    k:\n                      k:\n                        k:\n                          k:\n                            k:\n                              k:\n                                k: v\nwrapper:\n  inner: ${a.k}\n",

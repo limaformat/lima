@@ -1,6 +1,6 @@
 {
   "id": "core-number-safe-integer-boundary",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["6/step-3/for-number-without-fraction"],
   "from": ["core.numbers.safe-integer-boundary"],
   "api": "parseCore",

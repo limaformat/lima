@@ -1,6 +1,6 @@
 {
   "id": "core-unquoted-string-fallback",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["6/step-7/return-all-remaining-text"],
   "from": ["core.strings.unquoted.fallback"],
   "api": "parseCore",

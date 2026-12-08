@@ -1,6 +1,6 @@
 {
   "id": "references-canonical-string-unchanged",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.3/step-3/after-the-shape-passes"],
   "from": ["references-2.canonical.string-unchanged"],
   "input": "s: hello world\nlabel: Value: ${s}\n",

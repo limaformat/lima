@@ -1,6 +1,6 @@
 {
   "id": "core-block-sequence-compact-dash-alone-and-tab",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.2/step-1/after-the-dash-pass"],
   "from": [
     "core.block-sequence.compact.dash-alone-and-tab.strict",

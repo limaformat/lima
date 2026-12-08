@@ -1,6 +1,6 @@
 {
   "id": "core-key-section-5-1-punctuation-valid",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3/step-2/take-the-source-before"],
   "from": ["core.keys.section-5-1-punctuation-valid"],
   "api": "parseCore",

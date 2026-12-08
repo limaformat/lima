@@ -1,6 +1,6 @@
 {
   "id": "core-yaml-header-folded-and-text",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["6/step-1/if-the-first-character"],
   "from": ["core.yaml-header.folded-and-text.strict", "core.yaml-header.folded-and-text"],
   "api": "parseCore",

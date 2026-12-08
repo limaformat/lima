@@ -1,6 +1,6 @@
 {
   "id": "core-flow-sequence-unclosed-at-end-of-input",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.2/step-3/a-closer-must-match"],
   "from": ["core.flow-sequence.unclosed.strict"],
   "api": "parseCore",

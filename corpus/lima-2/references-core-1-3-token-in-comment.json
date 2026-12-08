@@ -1,6 +1,6 @@
 {
   "id": "references-core-1-3-token-in-comment",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.1/step-1/during-syntactic-reading-associate"],
   "from": ["references-2.core-1-3.token-in-comment.strict", "references-2.core-1-3.token-in-comment"],
   "input": "a: 42\nb: #${a}\n",

@@ -1,6 +1,6 @@
 {
   "id": "core-indentation-after-inline-value",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-4/in-any-other-block"],
   "from": ["core.indentation.after-inline-value.non-strict", "core.indentation.after-inline-value.strict"],
   "api": "parseCore",

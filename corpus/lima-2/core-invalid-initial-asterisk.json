@@ -1,6 +1,6 @@
 {
   "id": "core-invalid-initial-asterisk",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3/step-2/take-the-source-before"],
   "from": ["core.keys.invalid-initial-asterisk-strict"],
   "api": "parseCore",

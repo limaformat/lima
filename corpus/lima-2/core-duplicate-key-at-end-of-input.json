@@ -1,6 +1,6 @@
 {
   "id": "core-duplicate-key-at-end-of-input",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3/step-3/decode-a-quoted-key"],
   "from": ["core.keys.duplicate.strict-throws-with-key-and-line", "core.keys.duplicate.top-level-warning"],
   "api": "parseCore",

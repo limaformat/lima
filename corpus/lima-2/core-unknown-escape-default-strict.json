@@ -1,6 +1,6 @@
 {
   "id": "core-unknown-escape-default-strict",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["2/step-1/check-the-call-contract", "3.1/step-3/after-x-u-or"],
   "from": ["core.api.strict-defaults-to-false"],
   "rewritten": true,

@@ -1,6 +1,6 @@
 {
   "id": "shape-with-several-timestamp-spelling-errors",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["6/step-5/for-a-value-matching"],
   "input": "d: 2024-2-30t9:00:00. +1:00",
   "expect": {

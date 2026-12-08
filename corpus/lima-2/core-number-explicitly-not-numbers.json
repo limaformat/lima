@@ -1,6 +1,6 @@
 {
   "id": "core-number-explicitly-not-numbers",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "6/step-3/for-number-without-fraction"
   ],

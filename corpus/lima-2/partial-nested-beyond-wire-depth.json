@@ -1,6 +1,6 @@
 {
   "id": "partial-nested-beyond-wire-depth",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["8.1/step-4/for-a-container-reject"],
   "notes": "A partial far deeper than the limit, supplied through a host fixture because the probe wire bounds its nesting.",
   "input": "",

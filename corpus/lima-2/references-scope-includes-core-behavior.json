@@ -1,6 +1,6 @@
 {
   "id": "references-scope-includes-core-behavior",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["2/step-6/for-a-core-call"],
   "from": ["references-2.scope.includes-core-behavior"],
   "input": "a: 42\nb: true\nc: hello\nd: [1, 2, 3]\n",

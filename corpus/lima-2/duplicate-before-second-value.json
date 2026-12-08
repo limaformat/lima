@@ -1,6 +1,6 @@
 {
   "id": "duplicate-before-second-value",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["2/step-5/read-core-structure-5", "3/step-3/decode-a-quoted-key"],
   "input": "a: 1\na: \"\\q\"",
   "expect": {

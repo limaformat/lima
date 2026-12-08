@@ -1,6 +1,6 @@
 {
   "id": "references-limits-final-node-count-above",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.4/step-4/check-final-depth-and", "7/quantity-8/result-nodes-in-references"],
   "from": [
     "references-2.limits.final-node-count.above.strict",

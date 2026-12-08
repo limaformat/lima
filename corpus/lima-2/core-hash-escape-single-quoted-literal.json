@@ -1,6 +1,6 @@
 {
   "id": "core-hash-escape-single-quoted-literal",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3.1/step-1/start-immediately-after-the", "3.1/single", "3.1/quoted"],
   "from": ["core.strings.hash-escape.single-quoted.literal"],
   "api": "parseCore",

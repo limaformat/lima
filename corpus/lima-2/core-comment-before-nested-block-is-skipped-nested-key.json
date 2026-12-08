@@ -1,6 +1,6 @@
 {
   "id": "core-comment-before-nested-block-is-skipped-nested-key",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-2/after-an-entry-whose"],
   "from": ["core.document.comment-before-nested-block-is-skipped.nested-key"],
   "api": "parseCore",

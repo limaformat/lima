@@ -3,7 +3,7 @@
   "rules": [
     "10/core-36/explicit-yaml-key-indicator"
   ],
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "input": "a: ?  b\ns:\n  - ? b\nf: [?  b, {k: ?　b}]",
   "expect": {
     "both": {

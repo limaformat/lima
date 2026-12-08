@@ -1,6 +1,6 @@
 {
   "id": "core-block-scalar-continuation-bare-dropped",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.3/step-3/start-an-empty-list"],
   "from": ["core.block-scalar.continuation.bare-dropped"],
   "api": "parseCore",

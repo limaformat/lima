@@ -1,6 +1,6 @@
 {
   "id": "result-nodes-65536",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "7/quantity-8/result-nodes-in-references",
     "9.4/step-1/evaluate-all-surviving-document",

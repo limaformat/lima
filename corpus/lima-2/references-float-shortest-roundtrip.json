@@ -1,6 +1,6 @@
 {
   "id": "references-float-shortest-roundtrip",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.3/step-3/after-the-shape-passes"],
   "from": ["references-2.float.shortest-roundtrip"],
   "input": "f: 0.30000000000000004\nlabel: Value: ${f}\n",

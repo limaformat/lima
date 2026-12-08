@@ -1,6 +1,6 @@
 {
   "id": "invalid-key-after-last-counted-entry",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "2/step-4/count-all-lexically-recognised"
   ],

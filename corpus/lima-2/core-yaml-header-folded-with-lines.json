@@ -1,6 +1,6 @@
 {
   "id": "core-yaml-header-folded-with-lines",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or"],
   "rewritten": true,
   "from": ["core.yaml-header.folded-with-lines.strict", "core.yaml-header.folded-with-lines"],

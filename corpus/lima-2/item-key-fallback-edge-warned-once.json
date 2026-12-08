@@ -1,6 +1,6 @@
 {
   "id": "item-key-fallback-edge-warned-once",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.2/step-1/after-the-dash-pass", "5.2/step-3/otherwise-look-for-a", "10/core-15/item-looking-like-an", "10/core-39/whitespace-other-than-padding"],
   "notes": "The whitespace after the item's padding is diagnosed once, before the invalid key, and kept in the recovered text.",
   "input": "s:\n- \u00a0bad key: v",

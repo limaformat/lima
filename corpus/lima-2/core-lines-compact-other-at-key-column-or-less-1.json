@@ -1,6 +1,6 @@
 {
   "id": "core-lines-compact-other-at-key-column-or-less-1",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-2/after-an-entry-whose"],
   "from": ["core.lines.compact-other-at-key-column-or-less-1"],
   "api": "parseCore",

@@ -16,7 +16,7 @@ const faulty = (mode = '') => [process.execPath, join(import.meta.dirname, 'prot
 const altered = (mode: string) => [process.execPath, join(import.meta.dirname, 'altered-probe.ts'), mode]
 
 const fixture = (expect: object, extra: object = {}) => loadFixture('.', {
-	specVersion: '2.0', id: 'probe-case', input: 'a: 1', rules: ['2/step-1/check-the-call-contract'], expect, ...extra,
+	specVersion: '2.1', id: 'probe-case', input: 'a: 1', rules: ['2/step-1/check-the-call-contract'], expect, ...extra,
 })
 
 const s = (value: string): Tagged => ({ type: 'string', value })
@@ -160,7 +160,7 @@ test('every request producer refuses a marker that is not of its kind before con
 // known, and one check reads the value whether a case file or a direct request gives it.
 test('a number of a case is checked by its role, however the case comes in', () => {
 	const file = (members: string) => loadFixture('.', readCaseFile(
-		`{"specVersion": "2.0", "id": "probe-case", "input": "x: 1", "rules": ["2/step-1/check-the-call-contract"], ${members}}`))
+		`{"specVersion": "2.1", "id": "probe-case", "input": "x: 1", "rules": ["2/step-1/check-the-call-contract"], ${members}}`))
 	const partial = (p: string) => file(`"options": {"partials": {"p": ${p}}}, "expect": {"both": {"result": {"x": 1}}}`)
 	const result = (x: string) => file(`"expect": {"both": {"result": {"x": ${x}}}}`)
 	// An int marker and an unmarked number of a result are integers, spelled as integers.

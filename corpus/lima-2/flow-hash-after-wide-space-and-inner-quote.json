@@ -1,6 +1,6 @@
 {
   "id": "flow-hash-after-wide-space-and-inner-quote",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.1/step-3/outside-a-quoted-region", "4.2/step-3/a-closer-must-match"],
   "notes": "A hash after wide whitespace starts no comment, also after a closing quote (§§1, 4.1). The item has text after its closing quote and is kept as text.",
   "input": "k: [\"a\"\u00a0#c]",

@@ -1,6 +1,6 @@
 {
   "id": "core-duplicate-key-nested-warning",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3/step-3/decode-a-quoted-key"],
   "from": ["core.keys.duplicate.nested-mapping-warning"],
   "api": "parseCore",

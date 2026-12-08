@@ -1,6 +1,6 @@
 {
   "id": "loose-date-time-invalid-components",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["6/step-5/for-a-value-matching", "6/loose-date-time", "6/loose-zone", "10/core-31/other-timestamp-shape-6", "6/step-4/for-date-validate-the"],
   "notes": "The date spelling of each value fails \u00a76 step 4, so each stays text. The YAML 1.1 timestamp type accepts offsets up to 23:59 and years outside 0001 to 9999.",
   "api": "parseCore",

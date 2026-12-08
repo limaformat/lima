@@ -1,6 +1,6 @@
 {
   "id": "core-limits-scalar-length-hash-after-text",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["2/step-5/read-core-structure-5"],
   "from": ["core.limits.scalar-length-hash-after-text.strict", "core.limits.scalar-length-hash-after-text"],
   "api": "parseCore",

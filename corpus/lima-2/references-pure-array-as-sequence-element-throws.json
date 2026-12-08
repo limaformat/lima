@@ -1,6 +1,6 @@
 {
   "id": "references-pure-array-as-sequence-element-throws",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.4/step-3/examine-the-logical-result"],
   "from": ["references-2.pure.array-as-sequence-element.non-strict"],
   "input": "a:\n  - x\nitems: [${a}, y]\n",

@@ -1,6 +1,6 @@
 {
   "id": "exhausted-path-before-blocking",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "9.2/step-5/an-invalid-interpolation-or"
   ],

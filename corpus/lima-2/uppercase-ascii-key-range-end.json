@@ -1,6 +1,6 @@
 {
   "id": "uppercase-ascii-key-range-end",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3/initial", "3/key-char", "8/reference"],
   "input": "ZZ: ok\nx: ${ZZ}",
   "expect": {"both": {"result": {"ZZ": "ok", "x": "ok"}}}

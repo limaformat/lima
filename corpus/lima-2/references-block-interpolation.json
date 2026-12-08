@@ -1,6 +1,6 @@
 {
   "id": "references-block-interpolation",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.1/step-2/in-each-eligible-span"],
   "from": ["references-2.interpolation.block-scalar.basic"],
   "input": "author: Alice\ndescription: |\n  Written by ${author}.\n",

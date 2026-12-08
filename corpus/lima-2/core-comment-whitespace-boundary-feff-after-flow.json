@@ -1,6 +1,6 @@
 {
   "id": "core-comment-whitespace-boundary-feff-after-flow",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.1/step-3/outside-a-quoted-region"],
   "notes": "U+FEFF after the closing bracket is text (§1), so the hash starts no comment and the collection has trailing text.",
   "from": ["core.comments.whitespace-boundary.feff-keeps-flow"],

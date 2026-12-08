@@ -1,6 +1,6 @@
 {
   "id": "core-lines-compact-deeper-3",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-3/in-an-object-item"],
   "from": ["core.lines.compact-deeper-3-strict", "core.lines.compact-deeper-3"],
   "api": "parseCore",

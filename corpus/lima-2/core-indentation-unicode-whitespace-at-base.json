@@ -1,6 +1,6 @@
 {
   "id": "core-indentation-unicode-whitespace-at-base",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-5/at-b-an-entry"],
   "notes": "Wide whitespace before a key is reported and belongs to the key's spelling (§§1, 3).",
   "from": ["core.indentation.unicode-whitespace.at-base.strict", "core.indentation.unicode-whitespace.at-base"],

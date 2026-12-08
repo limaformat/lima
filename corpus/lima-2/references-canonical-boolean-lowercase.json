@@ -1,6 +1,6 @@
 {
   "id": "references-canonical-boolean-lowercase",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.3/step-3/after-the-shape-passes"],
   "from": ["references-2.canonical.boolean-lowercase"],
   "input": "b1: true\nb2: false\nlabel: ${b1}/${b2}\n",

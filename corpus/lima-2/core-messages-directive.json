@@ -1,6 +1,6 @@
 {
   "id": "core-messages-directive",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-5/at-b-an-entry", "10.1/source-4/directive-beginning-with-or"],
   "from": ["core.messages.directive.strict"],
   "api": "parseCore",

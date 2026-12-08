@@ -1,6 +1,6 @@
 {
   "id": "core-separator-tab-quoted-key",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3/step-1/at-the-key-s"],
   "from": ["core.separator.tab-quoted-key.strict", "core.separator.tab-quoted-key"],
   "api": "parseCore",

@@ -1,6 +1,6 @@
 {
   "id": "core-errata-single-quoted-key-no-escape",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3.1/step-1/start-immediately-after-the"],
   "from": ["core.errata.single-quoted-key-no-escape.strict", "core.errata.single-quoted-key-no-escape"],
   "api": "parseCore",

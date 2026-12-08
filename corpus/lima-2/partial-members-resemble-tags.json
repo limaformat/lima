@@ -1,6 +1,6 @@
 {
   "id": "partial-members-resemble-tags",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["8.1/step-5/copy-every-accepted-value", "9.2/step-4/a-successful-pure-reference"],
   "notes": "Members named like the probe protocol's tags are ordinary members, copied intact.",
   "input": "x: $(p)\ny: $(q)",

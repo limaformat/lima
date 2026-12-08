@@ -1,6 +1,6 @@
 {
   "id": "unknown-option-spelled-in-snake-case",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["2/step-1/check-the-call-contract"],
   "notes": "on_warning is not an option name. A binding whose own spelling of onWarning it is declines the call.",
   "input": "",

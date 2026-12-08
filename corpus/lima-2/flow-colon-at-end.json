@@ -1,6 +1,6 @@
 {
   "id": "flow-colon-at-end",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.2/step-1/when-a-value-begins"],
   "input": "x: {a:",
   "expect": {

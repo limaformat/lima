@@ -1,6 +1,6 @@
 {
   "id": "core-trailing-spaces",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["2/step-3/validate-the-original-text"],
   "from": ["core.normalization.trailing-spaces.stripped"],
   "api": "parseCore",

@@ -1,6 +1,6 @@
 {
   "id": "references-cycles-two-key-cycle",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.2/step-2/track-unfinished-demands-on"],
   "from": ["references-2.cycles.two-key-cycle.non-strict", "references-2.cycles.two-key-cycle.strict"],
   "input": "a: ${b}\nb: ${a}\n",

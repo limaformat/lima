@@ -17,7 +17,7 @@ const invalidKey = 'invalid key'
 const rejectionRules = new Set<Address>()
 const overlappingRules = new Set<Address>()
 
-const base = { id: 'schema-case', specVersion: '2.0', rules: ['one'], input: '', expect: { both: { result: {} } } }
+const base = { id: 'schema-case', specVersion: '2.1', rules: ['one'], input: '', expect: { both: { result: {} } } }
 const supplement = { id: base.id, rules: base.rules, examples: ['3/example-1'] }
 const withExpect = (expect: unknown) => ({ ...base, expect })
 const withOutcome = (outcome: unknown) => withExpect({ both: outcome })
@@ -139,7 +139,7 @@ rejects('lima#', base, [
 	['properties/input/oneOf/1/type', 'input', false, 'expected null'],
 	['properties/jsOptions/type', 'jsOptions', false, 'expected string'],
 	['properties/inheritedMode/const', 'inheritedMode', 'references', 'expected core'],
-	['properties/specVersion/const', 'specVersion', '1.0', 'expected 2.0'],
+	['properties/specVersion/const', 'specVersion', '1.0', 'expected 2.1'],
 	...['id', 'rules'].map((key): Rejection => [`required/${key}`, key, omit, `missing ${key}`, '']),
 	['oneOf', 'input', omit, alternative, ''],
 ])
@@ -157,7 +157,7 @@ rejects('lima#/oneOf/0', base, [
 rejects('lima#/oneOf/1', supplement, [
 	['required/examples', 'examples', omit, 'missing examples', ''],
 	...Object.entries({ input: '', inputFile: 'x.lima', generator: { name: 'nested-mappings', parameters: { depth: 1 } },
-		api: 'parse', options: {}, jsOptions: 'null', inheritedMode: 'core', expect: base.expect, specVersion: '2.0',
+		api: 'parse', options: {}, jsOptions: 'null', inheritedMode: 'core', expect: base.expect, specVersion: '2.1',
 	}).map(([key, value]): Rejection => ['additionalProperties', key, value, 'unknown field']),
 ])
 

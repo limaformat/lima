@@ -1,6 +1,6 @@
 {
   "id": "loose-date-time-forms",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["6/step-5/for-a-value-matching", "6/loose-date-time", "6/loose-zone", "10/core-31/other-timestamp-shape-6"],
   "api": "parseCore",
   "input": "x: [2024-03-01 09:00:00Z, 2024-03-01T09:00:00 Z, 2024-03-01T09:00:00.Z, 2024-03-01T09:00:00.999999999+01:00, 2024-03-01 09:00:00 -0130, 2024-03-01T09:00:00+0000, 2024-03-01 09:00:00.25 +14:00]",

@@ -1,6 +1,6 @@
 {
   "id": "core-block-scalar-smallest-indentation-removed",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.3/step-2/remove-the-body-indentation"],
   "from": ["core.block-scalar.smallest-indentation-removed"],
   "api": "parseCore",

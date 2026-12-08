@@ -1,6 +1,6 @@
 {
   "id": "unknown-escape-nel",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "3.1/step-2/decode-only-a-complete"
   ],

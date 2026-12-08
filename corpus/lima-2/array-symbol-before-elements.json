@@ -1,6 +1,6 @@
 {
   "id": "array-symbol-before-elements",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["8.1/step-2/visit-values-in-that"],
   "input": "",
   "jsOptions": "partial-array-symbol-and-hole",

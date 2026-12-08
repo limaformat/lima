@@ -1,6 +1,6 @@
 {
   "id": "all-partial-names-before-values",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["8.1/step-1/after-2-has-checked"],
   "input": "",
   "options": {"partials": {"a": {"$type": "host-number", "value": "nan"}, "bad.name": 0}},

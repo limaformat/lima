@@ -1,6 +1,6 @@
 {
   "id": "core-lines-blank-and-comment-lines-3",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-1/an-open-block-scalar"],
   "notes": "U+00A0 before a hash makes no comment line (§1). The line is an other line.",
   "from": ["core.lines.blank-and-comment-lines-3"],

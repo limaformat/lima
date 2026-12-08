@@ -1,6 +1,6 @@
 {
   "id": "core-limits-document-bytes-above",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "2/step-3/validate-the-original-text",
     "7/quantity-1/original-document",

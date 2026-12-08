@@ -1,6 +1,6 @@
 {
   "id": "references-mapping-interpolation-error",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.3/step-1/expose-the-selected-value"],
   "from": ["references-2.interpolation.mapping.error.strict", "references-2.interpolation.mapping.error"],
   "input": "person:\n  name: Alice\nlabel: Person: ${person}\n",

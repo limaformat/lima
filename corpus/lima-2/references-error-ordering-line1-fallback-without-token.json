@@ -1,6 +1,6 @@
 {
   "id": "references-error-ordering-line1-fallback-without-token",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["2/step-5/read-core-structure-5"],
   "from": ["references-2.error-ordering.line1-fallback-without-token"],
   "generator": {"name": "nested-mappings", "parameters": {"depth": 17}},

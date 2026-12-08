@@ -1,6 +1,6 @@
 {
   "id": "folded-yaml-specification-example",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or"],
   "notes": "The folded scalar of YAML 1.2.2 example 8.10 under a key. The less indented comment ends the body.",
   "api": "parseCore",

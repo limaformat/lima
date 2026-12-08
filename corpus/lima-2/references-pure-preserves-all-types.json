@@ -1,6 +1,6 @@
 {
   "id": "references-pure-preserves-all-types",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.2/step-4/a-successful-pure-reference"],
   "from": ["references-2.pure.preserves-all-types"],
   "input": "s: hello\nb: true\nn: null\ni: 42\nf: 3.14\nd: 2024-03-01\ncs: ${s}\ncb: ${b}\ncn: ${n}\nci: ${i}\ncf: ${f}\ncd: ${d}\n",

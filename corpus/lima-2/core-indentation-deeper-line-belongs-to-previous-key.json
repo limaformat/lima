@@ -1,6 +1,6 @@
 {
   "id": "core-indentation-deeper-line-belongs-to-previous-key",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-2/after-an-entry-whose"],
   "from": ["core.indentation.deeper-line-belongs-to-previous-key"],
   "api": "parseCore",

@@ -1,6 +1,6 @@
 {
   "id": "core-space-before-colon",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3/step-2/take-the-source-before"],
   "from": ["core.keys.quoted.space-before-colon.non-strict", "core.keys.quoted.space-before-colon.strict"],
   "rewritten": true,

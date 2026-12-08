@@ -1,6 +1,6 @@
 {
   "id": "folded-empty-line-diagnostics",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or", "5.3/step-2/remove-the-body-indentation", "10/core-40/tab-on-an-empty"],
   "notes": "The surplus spaces of the leading empty line are a more indented string, so the break after them stays.",
   "api": "parseCore",

@@ -1,6 +1,6 @@
 {
   "id": "core-single-quoted-key-including-empty",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3.1/step-1/start-immediately-after-the"],
   "from": ["core.keys.quoted.single-quoted-including-empty"],
   "api": "parseCore",

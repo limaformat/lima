@@ -1,6 +1,6 @@
 {
   "id": "core-flow-nesting-depth-two-via-mapping",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.2/step-6/check-nesting-only-on"],
   "from": [
     "core.flow-nesting.depth-two-via-mapping.non-strict",

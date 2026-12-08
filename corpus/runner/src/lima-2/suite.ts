@@ -18,7 +18,7 @@ interface Metadata {
 }
 
 export interface Case extends Metadata, Omit<Example, 'input'> {
-	specVersion: '2.0'
+	specVersion: '2.1'
 	examples?: string[]
 	input: string | null
 	messageIncludes?: string[]
@@ -48,7 +48,7 @@ export function loadFixture(directory: string, value: unknown, rows?: ReadonlyMa
 		for (let i = 1; i < published.length; i++) {
 			if (!isDeepStrictEqual(first, published[i])) throw new Error(`${examples[0]} and ${examples[i]} need separate supplements`)
 		}
-		const joined: CaseFile = { ...metadata, ...first, specVersion: '2.0' }
+		const joined: CaseFile = { ...metadata, ...first, specVersion: '2.1' }
 		validate(joined)
 		return { ...materializeFixture(directory, joined), examples }
 	}

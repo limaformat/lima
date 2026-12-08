@@ -1,6 +1,6 @@
 {
   "id": "core-block-sequence-unclosed-flow-mapping-item",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.2/step-2/if-the-first-character"],
   "from": [
     "core.block-sequence.unclosed-flow-mapping-item.strict",

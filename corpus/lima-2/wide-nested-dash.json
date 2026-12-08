@@ -1,6 +1,6 @@
 {
   "id": "wide-nested-dash",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["10/core-39/whitespace-other-than-padding"],
   "notes": "A dash before U+00A0 begins no item (§1). The whitespace is reported and the text is the item's value.",
   "input": "list:\n  - -\u00a0word\n  - end",

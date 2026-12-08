@@ -1,6 +1,6 @@
 {
   "id": "blank-line-at-end",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-1/an-open-block-scalar"],
   "input": "a: x\n\n",
   "expect": {"both": {"result": {"a": "x"}}}

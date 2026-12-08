@@ -1,6 +1,6 @@
 {
   "id": "references-partial-name-length-limit",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.2/step-1/select-the-first-component"],
   "from": ["references-2.partials.unicode-length-limit"],
   "input": "value: $(題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題)\n",

@@ -1,6 +1,6 @@
 {
   "id": "core-separator-tab-key-count-limit",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["2/step-4/count-all-lexically-recognised"],
   "from": ["core.separator.tab-key-count-limit.strict", "core.separator.tab-key-count-limit"],
   "api": "parseCore",

@@ -1,6 +1,6 @@
 {
   "id": "references-unsupported-references-in-keys-remain-literal",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.1/step-1/during-syntactic-reading-associate"],
   "from": ["references-2.unsupported.references-in-keys-remain-literal"],
   "rewritten": true,

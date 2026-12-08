@@ -1,6 +1,6 @@
 {
   "id": "loose-date-time-contexts",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["6/step-5/for-a-value-matching", "6/loose-date-time", "6/loose-zone", "10/core-31/other-timestamp-shape-6", "3/step-3/decode-a-quoted-key", "9.3/target-6/utc-instant"],
   "notes": "A comment is removed first. As a key the spelling is text. Interpolation uses the source spelling. Quotes make text.",
   "input": "at: 2024-03-01 09:00:00 +0100 # note\n2024-03-01 09:00:00Z: key\ns: on ${at}\nq: \"2024-03-01 09:00:00Z\"\n",

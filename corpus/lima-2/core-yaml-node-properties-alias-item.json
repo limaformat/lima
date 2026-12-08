@@ -1,6 +1,6 @@
 {
   "id": "core-yaml-node-properties-alias-item",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["6/step-1/if-the-first-character"],
   "from": ["core.yaml-node-properties.alias-item.strict", "core.yaml-node-properties.alias-item"],
   "api": "parseCore",

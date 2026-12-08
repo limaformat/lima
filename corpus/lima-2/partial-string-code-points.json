@@ -1,6 +1,6 @@
 {
   "id": "partial-string-code-points",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "7/quantity-4/string"
   ],

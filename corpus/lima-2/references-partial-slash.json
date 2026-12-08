@@ -1,6 +1,6 @@
 {
   "id": "references-partial-slash",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["8/partial-name"],
   "from": ["references-2.partials.slash-key.literal"],
   "input": "author: $(persons/alice)\n",

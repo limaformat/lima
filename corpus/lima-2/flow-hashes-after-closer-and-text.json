@@ -1,6 +1,6 @@
 {
   "id": "flow-hashes-after-closer-and-text",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.1/step-3/outside-a-quoted-region", "4.2/step-2/outside-quote-regions-push"],
   "notes": "Text after the balancing pair's closer rules out a comment after it, so none of the hashes starts one.",
   "input": "k: [a{}        x########]",

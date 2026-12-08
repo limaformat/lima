@@ -1,6 +1,6 @@
 {
   "id": "block-key-hash-after-wide-whitespace",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3/step-1/at-the-key-s", "3/step-2/take-the-source-before", "10/core-39/whitespace-other-than-padding"],
   "notes": "After leading wide whitespace a quote is ordinary, so a hash in the key is outside a quoted region. A recognised key reports the wide whitespace before it. A malformed candidate is skipped without that check.",
   "api": "parseCore",

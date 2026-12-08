@@ -1,6 +1,6 @@
 {
   "id": "core-scalar-limit-above",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["2/step-5/read-core-structure-5", "7/quantity-4/string", "10/core-6/produced-inline-or-fallback"],
   "from": ["core.limits.scalar.above"],
   "api": "parseCore",

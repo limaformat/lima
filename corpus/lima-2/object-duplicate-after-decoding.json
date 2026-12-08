@@ -1,6 +1,6 @@
 {
   "id": "object-duplicate-after-decoding",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3/step-3/decode-a-quoted-key", "5.1/step-3/in-an-object-item"],
   "input": "s:\n- name: first\n  \"na\\x6de\": second\nx: ${s}",
   "expect": {

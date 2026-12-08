@@ -1,6 +1,6 @@
 {
   "id": "core-indentation-inconsistent",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-4/in-any-other-block"],
   "from": ["core.indentation.inconsistent.non-strict", "core.indentation.inconsistent.strict"],
   "api": "parseCore",

@@ -1,6 +1,6 @@
 {
   "id": "core-strict-blank-and-comment-lines-accepted",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-1/an-open-block-scalar"],
   "from": ["core.document.blank-and-comment-lines.strict"],
   "api": "parseCore",

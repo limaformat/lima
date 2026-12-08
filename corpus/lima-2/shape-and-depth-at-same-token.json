@@ -1,6 +1,6 @@
 {
   "id": "shape-and-depth-at-same-token",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "9.4/step-3/examine-the-logical-result",
     "9.4/step-4/check-final-depth-and",

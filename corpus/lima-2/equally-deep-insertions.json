@@ -1,6 +1,6 @@
 {
   "id": "equally-deep-insertions",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.4/step-4/check-final-depth-and"],
   "input": "early: $(p)\nr:\n  a:\n    k: $(p)\n  b:\n    k: ${early}",
   "options": {"partials": {"p": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {}}}}}}}}}}}}}}}}},

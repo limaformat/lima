@@ -1,6 +1,6 @@
 {
   "id": "core-indentation-mixed-block-sequence-first",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-5/at-b-an-entry", "10/core-11/entry-item-of-wrong"],
   "from": [
     "core.indentation.mixed-block.sequence-first.strict",

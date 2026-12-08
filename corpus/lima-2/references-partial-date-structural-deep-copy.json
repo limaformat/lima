@@ -1,6 +1,6 @@
 {
   "id": "references-partial-date-structural-deep-copy",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.2/step-4/a-successful-pure-reference"],
   "from": ["references-2.partial.date-structural-deep-copy"],
   "input": "a: $(p)\nb: $(p)\n",

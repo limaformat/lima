@@ -1,6 +1,6 @@
 {
   "id": "core-flow-sequence-quoted-comma-item-content",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.2/step-1/when-a-value-begins"],
   "from": ["core.flow-sequence.quoted-comma-item-content"],
   "api": "parseCore",

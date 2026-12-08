@@ -1,6 +1,6 @@
 {
   "id": "references-chains-source-order-independent",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.2/step-4/a-successful-pure-reference"],
   "from": ["references-2.chains.source-order.independent"],
   "input": "c: ${d}\na: ${b}\nd: 42\nb: ${c}\n",

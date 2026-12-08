@@ -1,6 +1,6 @@
 {
   "id": "core-yaml-node-properties-anchor-in-block-scalar",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.3/step-1/starting-on-the-line"],
   "from": [
     "core.yaml-node-properties.anchor-in-block-scalar.strict",

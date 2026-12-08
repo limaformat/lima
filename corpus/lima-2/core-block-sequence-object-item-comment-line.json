@@ -1,6 +1,6 @@
 {
   "id": "core-block-sequence-object-item-comment-line",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-3/in-an-object-item"],
   "from": [
     "core.block-sequence.object-item.comment-line.strict",

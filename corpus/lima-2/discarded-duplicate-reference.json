@@ -1,6 +1,6 @@
 {
   "id": "discarded-duplicate-reference",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["2/step-6/for-a-core-call", "3/step-3/decode-a-quoted-key"],
   "input": "x: ${missing}\nx: 3\ny: ${x}",
   "expect": {

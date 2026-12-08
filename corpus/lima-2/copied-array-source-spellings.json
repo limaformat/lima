@@ -1,6 +1,6 @@
 {
   "id": "copied-array-source-spellings",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.2/step-4/a-successful-pure-reference", "9.3/step-3/after-the-shape-passes"],
   "input": "a: [-0, -0.0, .50, 1E+02, null, false, 0050-03-01T11:00:00+02:00]\nb: ${a}\ns: values ${b}",
   "expect": {"both": {"result": {

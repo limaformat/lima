@@ -1,6 +1,6 @@
 {
   "id": "references-api-parse-references-deprecated-alias-diagnostic",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["2/step-1/check-the-call-contract"],
   "from": ["references-2.api.parse-references.deprecated-alias-diagnostic"],
   "api": "parseReferences",

@@ -1,6 +1,6 @@
 {
   "id": "core-keys-single-quoted-key-ends-in-backslash-block-contexts",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3.1/step-1/start-immediately-after-the"],
   "from": [
     "core.keys.single-quoted-key-ends-in-backslash-block-contexts.strict",

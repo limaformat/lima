@@ -1,6 +1,6 @@
 {
   "id": "partial-instant-year-endpoints",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["8.1/step-3/accept-null-booleans-finite"],
   "input": "dates: $(p)",
   "options": {"partials": {"p": [{"$type": "instant", "value": "0001-01-01T00:00:00Z"}, {"$type": "instant", "value": "9999-12-31T23:59:59Z"}]}},

@@ -43,7 +43,7 @@ function withExamples(columns: string[], ...rows: string[][]) {
 		() => [line(columns), line(columns.map(() => '---')), ...rows.map(line)].join('\n'))
 }
 const rules = ['3/key', '3/step-1/decode', '7/quantity-1/keys']
-const fixture = { specVersion: '2.0', id: 'key', input: 'k: x', rules, expect: { both: { result: { k: 'x' } } } }
+const fixture = { specVersion: '2.1', id: 'key', input: 'k: x', rules, expect: { both: { result: { k: 'x' } } } }
 const supplement = { id: 'key', examples: ['3/example-1'], rules }
 
 test('a supplement supplies metadata and the row supplies the call and outcome', () => {
@@ -54,7 +54,7 @@ test('a supplement supplies metadata and the row supplies the call and outcome',
 	const table = withExamples(['Document (JSON string)', 'Entry point', 'Options', 'Strictness', 'Result'],
 		['`"k: z"`', '`parseCore`', '`{strict: false}`', 'As called', '`{"k":"z"}`'])
 	assert.deepEqual(loadFixture('.', metadata, readFixtureSpec(table).examples), {
-		...metadata, specVersion: '2.0', input: 'k: z', api: 'parseCore', options: { strict: false },
+		...metadata, specVersion: '2.1', input: 'k: z', api: 'parseCore', options: { strict: false },
 		expect: { asCalled: { result: { k: 'z' } } },
 	})
 	for (const api of ['parse', 'parseReferences']) {

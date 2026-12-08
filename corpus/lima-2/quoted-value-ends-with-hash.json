@@ -1,6 +1,6 @@
 {
   "id": "quoted-value-ends-with-hash",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.1/step-2/scan-left-to-right", "4.1/step-3/outside-a-quoted-region"],
   "notes": "A hash after a space inside the quoted region is content. The comment search starts after the closing quote.",
   "input": "k: \"a #\"",

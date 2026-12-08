@@ -1,6 +1,6 @@
 {
   "id": "depth-through-mapping-alias",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.4/step-4/check-final-depth-and"],
   "input": "through: ${data}\ndata:\n  part: $(p)\nwrapper:\n  middle:\n    child: ${through.part}",
   "options": {"partials": {"p": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {}}}}}}}}}}}}}}}}},

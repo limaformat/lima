@@ -1,6 +1,6 @@
 {
   "id": "discarded-block-item-escape",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "5.2/step-2/if-the-first-character"
   ],

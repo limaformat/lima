@@ -1,6 +1,6 @@
 {
   "id": "references-limits-partial-name-length-above",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["8.1/step-1/after-2-has-checked"],
   "from": ["references-2.limits.partial-name-length.above"],
   "input": "a: 1",

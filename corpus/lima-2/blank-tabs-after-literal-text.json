@@ -3,7 +3,7 @@
   "rules": [
     "5.3/step-2/remove-the-body-indentation"
   ],
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "input": "k: |-\n  \ttext\n  \t\n   \t ",
   "expect": {
     "strict": {

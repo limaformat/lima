@@ -1,6 +1,6 @@
 {
   "id": "core-block-sequence-item-first-bare-key-same-column-sibling",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-2/after-an-entry-whose"],
   "from": ["core.block-sequence.first-bare-key-same-column-sibling"],
   "api": "parseCore",

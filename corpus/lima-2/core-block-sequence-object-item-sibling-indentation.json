@@ -1,6 +1,6 @@
 {
   "id": "core-block-sequence-object-item-sibling-indentation",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-3/in-an-object-item", "5.4/object"],
   "from": ["core.block-sequence.object-item-sibling-indentation"],
   "api": "parseCore",

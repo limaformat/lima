@@ -1,6 +1,6 @@
 {
   "id": "core-limits-duplicates-count-toward-budget",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "2/step-4/count-all-lexically-recognised",
     "7/quantity-2/top-level-entries",

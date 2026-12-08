@@ -1,6 +1,6 @@
 {
   "id": "references-limits-partial-node-budget-allowed",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["8.1/step-2/visit-values-in-that", "7/quantity-7/partial-nodes"],
   "from": ["references-2.limits.partial-node-budget.allowed"],
   "generator": {"name": "partial-node-tree", "parameters": {"totalNodes": 4096}},

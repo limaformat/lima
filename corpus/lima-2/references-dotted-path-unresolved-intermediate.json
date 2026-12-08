@@ -1,6 +1,6 @@
 {
   "id": "references-dotted-path-unresolved-intermediate",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.2/step-1/select-the-first-component"],
   "from": ["references-2.dotted-path.unresolved-intermediate.non-strict"],
   "input": "site:\n  default: null\n  other: hello\na: ${site.missing.claim}\nb: ${site.default.claim}\nc: ${site.other.claim}\n",

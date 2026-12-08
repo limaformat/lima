@@ -1,6 +1,6 @@
 {
   "id": "core-limits-nesting-depth-17-by-comment-only-value",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["2/step-5/read-core-structure-5"],
   "from": [
     "core.limits.nesting-depth-17-by-comment-only-value.strict",

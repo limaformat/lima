@@ -1,6 +1,6 @@
 {
   "id": "core-key-nested-double-quoted-unknown-escape",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3.1/step-3/after-x-u-or"],
   "from": ["core.keys.nested.double-quoted-unknown-escape.strict"],
   "api": "parseCore",

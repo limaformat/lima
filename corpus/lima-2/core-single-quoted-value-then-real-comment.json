@@ -1,6 +1,6 @@
 {
   "id": "core-single-quoted-value-then-real-comment",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3.1/step-1/start-immediately-after-the"],
   "from": ["core.strings.single-quoted.then-real-comment"],
   "api": "parseCore",

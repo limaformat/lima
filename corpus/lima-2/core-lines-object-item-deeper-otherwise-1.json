@@ -1,6 +1,6 @@
 {
   "id": "core-lines-object-item-deeper-otherwise-1",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.1/step-3/in-an-object-item"],
   "from": ["core.lines.object-item-deeper-otherwise-1-strict", "core.lines.object-item-deeper-otherwise-1"],
   "api": "parseCore",

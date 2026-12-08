@@ -1,6 +1,6 @@
 {
   "id": "core-unquoted-key-grammar",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3/step-2/take-the-source-before", "3/key", "3/key-char", "3/name", "3/initial"],
   "from": ["core.keys.unquoted-grammar.accepts-letters-digits-underscore-colon-dash"],
   "api": "parseCore",

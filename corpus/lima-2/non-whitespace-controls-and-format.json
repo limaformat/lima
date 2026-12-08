@@ -1,6 +1,6 @@
 {
   "id": "non-whitespace-controls-and-format",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "6/step-7/return-all-remaining-text"
   ],

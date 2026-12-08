@@ -1,6 +1,6 @@
 {
   "id": "slash-in-member-is-literal",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": [
     "9.1/step-2/in-each-eligible-span",
     "8/partial-name"

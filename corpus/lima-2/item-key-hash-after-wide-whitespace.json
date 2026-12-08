@@ -1,6 +1,6 @@
 {
   "id": "item-key-hash-after-wide-whitespace",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.1/step-3/outside-a-quoted-region", "5.2/step-3/otherwise-look-for-a", "10/core-15/item-looking-like-an", "10/core-39/whitespace-other-than-padding"],
   "notes": "The hash follows whitespace other than padding, so it starts no comment and the separator after the invalid key stays visible. The gap after the dash and the hash each report the same character.",
   "input": "s:\n- \u00a0#c: v",

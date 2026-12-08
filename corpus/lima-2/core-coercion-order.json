@@ -1,6 +1,6 @@
 {
   "id": "core-coercion-order",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["4.1/step-4/trim-the-surviving-whole"],
   "from": ["core.values.coercion-order"],
   "api": "parseCore",

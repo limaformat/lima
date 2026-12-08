@@ -1,6 +1,6 @@
 {
   "id": "core-date-february-30",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["6/step-4/for-date-validate-the"],
   "from": ["core.dates.invalid-component.strict"],
   "api": "parseCore",

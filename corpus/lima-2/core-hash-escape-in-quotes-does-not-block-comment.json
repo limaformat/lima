@@ -1,6 +1,6 @@
 {
   "id": "core-hash-escape-in-quotes-does-not-block-comment",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["3.1/step-3/after-x-u-or"],
   "from": ["core.strings.hash-escape.in-quotes-does-not-block-comment"],
   "api": "parseCore",

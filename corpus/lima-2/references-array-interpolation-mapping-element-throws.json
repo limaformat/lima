@@ -1,6 +1,6 @@
 {
   "id": "references-array-interpolation-mapping-element-throws",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["9.3/step-2/for-an-array-examine"],
   "from": [
     "references-2.array-interpolation.mapping-element-throws.strict",

@@ -1,6 +1,6 @@
 {
   "id": "references-partials-reference-like-string-remains-literal",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["8.1/step-5/copy-every-accepted-value"],
   "from": ["references-2.partials.reference-like-string-remains-literal"],
   "input": "person: $(author)",

@@ -1,6 +1,6 @@
 {
   "id": "nested-dash-body-boundary",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.2/step-2/if-the-first-character"],
   "input": "s:\n  - - x\n   discarded: 1\n  - kept\nnext: yes",
   "expect": {

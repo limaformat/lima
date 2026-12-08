@@ -1,6 +1,6 @@
 {
   "id": "core-yaml-header-strip",
-  "specVersion": "2.0",
+  "specVersion": "2.1",
   "rules": ["5.3/step-4/remove-trailing-zero-length"],
   "from": ["core.yaml-header.strip.strict", "core.yaml-header.strip"],
   "api": "parseCore",
