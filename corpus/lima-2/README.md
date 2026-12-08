@@ -1,6 +1,6 @@
 # Lima 2.0 conformance cases
 
-Each JSON file is a complete case or a supplement to a published example. Run `bun src/lima-2.ts` from `corpus/runner` to load and validate the suite. The TypeScript conformance tests compare each call with the binding's result and diagnostics under Bun and Node. Use `--execute` to run the cases directly. [Language specification](../../docs/lima-spec.md) · [Case schema](../schema/lima-2.schema.json)
+Each JSON file is a complete case or a supplement to a published example. Run `bun src/lima-2.ts` from `corpus/runner` to load and validate the suite. The TypeScript conformance tests compare each call with the binding's result and diagnostics under Bun and Node. Use `--execute` to run the cases directly, or `--probe` to run them through another implementation's probe program. [Language specification](../../docs/lima-spec.md) · [Case schema](../schema/lima-2.schema.json) · [Probe protocol](protocol.md)
 
 ## Rule and example identifiers
 

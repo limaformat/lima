@@ -21,6 +21,19 @@ function diagnostic(value: unknown): Partial<Diagnostic> {
 	return Object.fromEntries(present.map(key => [key, d[key]]))
 }
 
+// A diagnostic message describes its subject: the line, token, decoded key and any quantities the case names.
+export function messageProblem(d: Partial<Diagnostic>, message: unknown, messageIncludes: string[] = []): string | undefined {
+	if (typeof message !== 'string' || !message.trim()) return 'diagnostic has no descriptive message'
+	if (d.line && !new RegExp(`at line ${d.line}(?![0-9])`).test(message)) return `diagnostic message omits line ${d.line}`
+	for (const part of [d.token, d.key, ...messageIncludes]) {
+		if (!part || message.includes(part)) continue
+		// A diagnostic may quote controls, separators or backslashes.
+		const quoted = message.match(/"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/g) ?? []
+		if (!quoted.some(subject => (JSON.parse(subject) as string).includes(part)))
+			return `diagnostic message omits ${JSON.stringify(part)}`
+	}
+}
+
 function runCall(c: Case, binding: Binding, strict: boolean | undefined, expected: Outcome): string | undefined {
 	let getterRead = false
 	const options = c.jsOptions !== undefined
@@ -31,16 +44,7 @@ function runCall(c: Case, binding: Binding, strict: boolean | undefined, expecte
 	function checkedDiagnostic(value: unknown) {
 		const d = diagnostic(value)
 		const message = value && typeof value === 'object' && Reflect.get(value, 'message')
-		if (typeof message !== 'string' || !message.trim()) invalidMessage = 'diagnostic has no descriptive message'
-		else if (d.line && !new RegExp(`at line ${d.line}(?![0-9])`).test(message))
-			invalidMessage = `diagnostic message omits line ${d.line}`
-		else for (const part of [d.token, d.key, ...(c.messageIncludes ?? [])]) {
-			if (!part || message.includes(part)) continue
-			// A diagnostic may quote controls, separators or backslashes.
-			const quoted = message.match(/"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/g) ?? []
-			if (!quoted.some(subject => (JSON.parse(subject) as string).includes(part)))
-				invalidMessage = `diagnostic message omits ${JSON.stringify(part)}`
-		}
+		invalidMessage = messageProblem(d, message, c.messageIncludes) ?? invalidMessage
 		return d
 	}
 	const onWarning = (w: Diagnostic) => { warnings.push(checkedDiagnostic(w)) }
@@ -84,18 +88,23 @@ function runCall(c: Case, binding: Binding, strict: boolean | undefined, expecte
 	binding.checkKinds?.(c, args, expected.result)
 }
 
-export function runModes(c: Case, binding: Binding): string[] {
-	const modes: [boolean | undefined, Outcome][] = []
-	if ('both' in c.expect) modes.push([true, c.expect.both], [false, c.expect.both], [undefined, c.expect.both])
-	else if ('strict' in c.expect) {
+// Each case runs with explicit strictness and as called. Undefined strictness passes the options as supplied.
+export function modes(c: Case): [boolean | undefined, Outcome][] {
+	if ('both' in c.expect) return [[true, c.expect.both], [false, c.expect.both], [undefined, c.expect.both]]
+	if ('strict' in c.expect) {
 		const defaultMode = c.options?.strict === false ? c.expect.nonStrict : c.expect.strict
-		modes.push([true, c.expect.strict], [false, c.expect.nonStrict], [undefined, c.expect.asCalled ?? defaultMode])
-	} else modes.push([undefined, c.expect.asCalled])
+		return [[true, c.expect.strict], [false, c.expect.nonStrict], [undefined, c.expect.asCalled ?? defaultMode]]
+	}
+	return [[undefined, c.expect.asCalled]]
+}
 
+export const modeName = (strict: boolean | undefined): string => strict === undefined ? 'as called' : strict ? 'strict' : 'non-strict'
+
+export function runModes(c: Case, binding: Binding): string[] {
 	const failures: string[] = []
-	for (const [strict, expected] of modes) {
+	for (const [strict, expected] of modes(c)) {
 		const reason = runCall(c, binding, strict, expected)
-		if (reason) failures.push(`${c.id} (${strict === undefined ? 'as called' : strict ? 'strict' : 'non-strict'}): ${reason}`)
+		if (reason) failures.push(`${c.id} (${modeName(strict)}): ${reason}`)
 	}
 	return failures
 }

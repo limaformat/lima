@@ -1,12 +1,22 @@
 import { join } from 'node:path'
 import { loadSuite } from './lima-2/suite.ts'
 
+const usage = 'usage: bun src/lima-2.ts [--execute | --probe <command> [arguments...]]'
+
 if (import.meta.main) {
 	const args = process.argv.slice(2)
-	if (args.length && !(args.length === 1 && args[0] === '--execute')) throw new Error('usage: bun src/lima-2.ts [--execute]')
+	const probe = args[0] === '--probe' ? args.slice(1) : undefined
+	if (probe ? probe.length === 0 : args.length && !(args.length === 1 && args[0] === '--execute')) throw new Error(usage)
 	const { cases, spec } = loadSuite(join(import.meta.dirname, '..', '..'))
 	console.log(`Lima 2.0: ${cases.length} cases, ${spec.rules.size} rules, ${spec.examples.size} examples`)
-	if (args.length) {
+	if (probe) {
+		const { runCorpus } = await import('./lima-2/protocol.ts')
+		const { calls, failures, hostOnly } = runCorpus(cases, probe)
+		for (const call of hostOnly) console.log(`host-only ${call}`)
+		console.log(`${probe.join(' ')}: ${calls} calls, ${failures.length} failed, ${hostOnly.length} host-only`)
+		for (const failure of failures) console.error(failure)
+		if (failures.length) process.exitCode = 1
+	} else if (args.length) {
 		const { runModes } = await import('./lima-2/execute.ts')
 		const binding = await import('./lima-2/typescript.ts')
 		const failures = cases.flatMap(c => runModes(c, binding))
