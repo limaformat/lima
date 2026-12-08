@@ -17,7 +17,8 @@ function wholeSeconds(value: unknown): unknown {
 }
 
 // The shared grammar by construction: every generated document is read by non-strict Lima with exactly the warnings
-// its forms owe, js-yaml accepts it, and the values agree. No document is left out of the comparison.
+// its forms and its wide whitespace owe, js-yaml accepts it, and the values agree. No document is left out of the
+// comparison, and value equality is claimed for this grammar only.
 function compareShared(seed: number, count: number) {
 	test(`non-strict Core against YAML inside the shared grammar, seed ${seed}`, () => {
 		const tally = { documents: 0, strictAccepts: 0, wide: 0, folded: 0, loose: 0, compactOffsets: 0, pairs: 0 }
@@ -32,6 +33,7 @@ function compareShared(seed: number, count: number) {
 				else forms[code] = (forms[code] ?? 0) + 1
 			} })
 			assert.deepStrictEqual(forms, { UNSUPPORTED_YAML: document.folded, INVALID_DATE: document.loose, INVALID_FLOW_SYNTAX: document.pairs }, context)
+			assert.equal(reports, document.whitespace, context)
 			// Strict mode returns the same value when nothing was reported, and refuses otherwise.
 			if (reports + document.folded + document.loose + document.pairs === 0) {
 				assert.deepStrictEqual(parseCore(source), lima, context)
@@ -59,8 +61,9 @@ const count = Number(process.env.LIMA_SHARED_DOCUMENTS_PER_SEED ?? 2500)
 assert.ok(Number.isSafeInteger(count) && count >= 100, 'LIMA_SHARED_DOCUMENTS_PER_SEED must be a safe integer of at least 100')
 for (const seed of [13, 37, 61, 97]) compareShared(seed, count)
 
-// Where non-strict Lima and YAML still part, by intent. Each difference comes with a Lima warning. A change on either
-// side of a row is a change to §11 of the specification.
+// Where non-strict Lima and js-yaml still part. Each difference comes with a Lima warning. All but the last are
+// Lima's intent, and a change on either side of such a row is a change to §11 of the specification. In the last row
+// Lima follows YAML 1.2.2 and js-yaml does not.
 const instant = (text: string) => new Date(text)
 const differences: [label: string, source: string, lima: unknown, warnings: string[], yaml: unknown][] = [
 	['wide whitespace after a dash begins no item', 'tags:\n  -\u00a0east',
@@ -87,10 +90,20 @@ const differences: [label: string, source: string, lima: unknown, warnings: stri
 		{ k: '>' }, ['UNSUPPORTED_YAML', 'INVALID_INDENTATION'], { k: 'text\n' }],
 	['a folded header as a sequence item is text', 's:\n  - >\n    text',
 		{ s: ['>'] }, ['UNSUPPORTED_YAML', 'INVALID_INDENTATION'], { s: ['text\n'] }],
+	['a pair needs padding after its colon', 'x: [a:]',
+		{ x: ['a:'] }, ['INVALID_FLOW_SYNTAX'], { x: [{ a: null }] }],
+	['a value right after a quoted key is text', 'x: ["a":1]',
+		{ x: ['"a":1'] }, ['INVALID_QUOTE'], { x: [{ a: 1 }] }],
+	['the key and the value of a pair keep Lima\'s conversion', 'x: [a: True, 0x10: 1]',
+		{ x: [{ a: 'True' }, { '0x10': 1 }] }, ['INVALID_FLOW_SYNTAX', 'UNSUPPORTED_YAML', 'INVALID_FLOW_SYNTAX', 'UNSUPPORTED_YAML'], { x: [{ a: true }, { 16: 1 }] }],
+	['a join marker in a literal body, read with a whitespace warning only', 'k\u00a0: |-\n  one\n  ^^two\n',
+		{ 'k\u00a0': 'one two' }, ['UNSUPPORTED_YAML'], { 'k\u00a0': 'one\n^^two' }],
+	['js-yaml supplies a line break after a folded body at the end of input, which YAML 1.2.2 does not', 'x: >\n  a',
+		{ x: 'a' }, ['UNSUPPORTED_YAML'], { x: 'a\n' }],
 ]
 
 for (const [label, source, lima, warnings, yaml] of differences) {
-	test(`non-strict Core and YAML part by intent: ${label}`, () => {
+	test(`non-strict Core and js-yaml part: ${label}`, () => {
 		const codes: string[] = []
 		assert.deepStrictEqual(comparisonValue(parseCore(source, { strict: false, onWarning: ({ code }) => codes.push(code) })), lima)
 		assert.deepStrictEqual(codes, warnings)

@@ -8,21 +8,21 @@ Lima diagnostics and reference rejections. It runs under Bun and Node in the gat
 A second test reads, with non-strict `parseCore`, generated documents built inside the grammar that non-strict
 Lima shares with YAML: block and flow collections, literal and folded block scalars, loose date-times, implicit
 pairs in flow sequences, and whitespace other than space and tab wherever it is text in both languages. Every
-document counts. Lima must report exactly the warnings its forms owe, js-yaml must accept the document, and the
-values must agree. An instant has whole seconds, so the comparison drops js-yaml's fraction. js-yaml's timestamp
-type reads an offset without its colon (`+0100`) as text, so the reference reads that document with the colon
-inserted. The same file pins, value against value, the documents where the two readers part by intent. Set
-`LIMA_SHARED_DOCUMENTS_PER_SEED` for a longer run. [Test](test/shared.test.ts) · [Generator](test/shared-generator.ts) · [YAML boundary](../docs/lima-spec.md#11-versions-and-the-yaml-boundary)
+document counts, and value equality is claimed for this grammar only. Lima must report exactly the warnings the
+generator expects, those of its three forms and one for each reported whitespace character, js-yaml must accept the
+document, and the values must agree. An instant has whole seconds, so the comparison drops js-yaml's fraction.
+js-yaml's timestamp type reads an offset without its colon (`+0100`) as text, so the reference reads that document
+with the colon inserted. A folded `>` body whose last line ends the input without a line break is left out:
+js-yaml supplies a final break there, which YAML 1.2.2 and Lima do not, and the reader's own tests check that
+spelling against YAML's rules. The same file pins, value against value, the documents where the two readers part.
+Set `LIMA_SHARED_DOCUMENTS_PER_SEED` for a longer run. [Test](test/shared.test.ts) · [Generator](test/shared-generator.ts) · [YAML boundary](../docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
-A third test reads generated documents that combine that whitespace with comments, quotes, closers, keys, items
-and block scalars, many of them malformed. Every recovery warns, so where js-yaml accepts a document that Lima
-reads with whitespace warnings only, their values must agree. It counts the documents that need another Lima
-recovery and the reasons js-yaml refuses. Set `LIMA_WHITESPACE_DOCUMENTS_PER_SEED` for a longer run.
-[Test](test/whitespace.test.ts) · [Whitespace](../docs/lima-spec.md#1-values-and-source-coordinates)
-
-A fourth test needs no YAML reader. Over the documents of the cross-reader differential, with references and
-partials, a non-strict call that reports no warning returns what strict mode returns, and one that returns where
-strict mode refuses has reported a warning. Set `LIMA_RECOVERY_DOCUMENTS_PER_SEED` for a longer run.
+A third test needs no YAML reader. Its documents come from the cross-reader differential, with references and
+partials: the strict generator's, the grammar above, and a generator that combines whitespace other than space and
+tab with comments, quotes, closers, keys, items and block scalars, many of them malformed. A non-strict call that
+reports no warning returns what strict mode returns, and one that returns where strict mode refuses has reported
+a warning. A reading with whitespace warnings only can still differ from YAML's, as `^^` in a literal body does.
+Set `LIMA_RECOVERY_DOCUMENTS_PER_SEED` for a longer run.
 [Test](test/recovery.test.ts) · [Diagnostics](../docs/lima-spec.md#10-diagnostics)
 
 From `compat/` run `bun run test` or `bun run test:node`.

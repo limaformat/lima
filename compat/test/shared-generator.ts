@@ -4,7 +4,9 @@
 // it is text in both languages. The same seed gives the same documents on every machine.
 //
 // Left out, because the languages differ there by intent: wide whitespace after a dash or as a whole line, a key
-// candidate outside Lima's key grammar, text continued on the next line, and a join marker in a literal body.
+// candidate outside Lima's key grammar, a pair without padding after its colon, text continued on the next line, and
+// a join marker in a literal body. Also left out is a folded `>` body whose last line ends the input without a line
+// break: js-yaml supplies a final break there, which YAML 1.2.2 and Lima do not.
 import { seededRng } from '../../corpus/runner/src/differential.ts'
 
 export interface SharedDocument {
@@ -18,6 +20,8 @@ export interface SharedDocument {
 	folded: number
 	loose: number
 	pairs: number
+	/** The reports of wide whitespace Lima owes: one for each edge of a key, value or item, and for each hash after it. */
+	whitespace: number
 	/** Loose date-times whose offset has no colon. */
 	compactOffsets: number
 }
@@ -38,11 +42,19 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 	const sometimes = (chance: number, text: string) => random() < chance ? text : ''
 	const digits = (length: number) => Array.from({ length }, () => Math.floor(random() * 10)).join('')
 	const two = (limit: number) => String(Math.floor(random() * limit)).padStart(2, '0')
-	let folded = 0, loose = 0, pairs = 0, compactOffsets = 0
+	let folded = 0, loose = 0, pairs = 0, compactOffsets = 0, whitespace = 0
 	// The first character of a document is never wide: js-yaml drops a leading U+FEFF, and a line of wide whitespace
 	// is left out.
 	let started = false
+	// The last content line of the last folded clip body, which must not be the last line of the input.
+	let clipContent = -1
 	const wide = () => pick(started ? WIDE : WIDE.slice(0, -1))
+	// Wide whitespace where Lima reports it once (§1): at an edge of a key, a value or an item.
+	const reported = (chance: number, after = '') => {
+		if (random() >= chance) return ''
+		whitespace++
+		return wide() + after
+	}
 
 	// §6 step 5. Valid components, with each liberty of a loose date-time on its own or together.
 	function looseDateTime(): string {
@@ -68,20 +80,23 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 		if (roll < 0.2) return pick(QUOTED)
 		if (roll < 0.35) return looseDateTime()
 		const text = roll < 0.6 ? pick(TYPED) : pick(WORDS).replace(' ', () => random() < 0.2 ? wide() : ' ')
-		// A hash after wide whitespace starts no comment in either language.
-		return sometimes(0.12, wide()) + text + sometimes(0.12, wide()) + sometimes(0.06, wide() + '#tail')
+		// A hash after wide whitespace starts no comment in either language, and that whitespace is reported. Wide
+		// whitespace before such a tail is inside the text. Without a tail it is the trailing edge.
+		const tail = reported(0.06, '#tail')
+		return reported(0.12) + text + (tail === '' ? reported(0.12) : sometimes(0.12, wide())) + tail
 	}
 
 	// Padding, a comment or the line end follows a value.
 	const tail = (value: string) => value + pick(['', '', '', ' ', ' # note', '\t# note'])
 
-	// Unique names keep duplicate keys, which YAML refuses, out of every mapping.
-	function key(index: number): string {
+	// Unique names keep duplicate keys, which YAML refuses, out of every mapping. A later member of an object item
+	// starts at its key, so that it stands under the first.
+	function key(index: number, leadingEdge = true): string {
 		const name = pick(['k', 'name', '山', 'k_2', 'x-y']) + index
 		const roll = random()
 		if (roll < 0.15) return `"${name} q"`
 		if (roll < 0.2) return `'${name}''s'`
-		return sometimes(0.08, wide() + sometimes(0.3, ' ')) + name + sometimes(0.08, wide())
+		return (leadingEdge ? reported(0.08, pick(['', '', ' '])) : '') + name + reported(0.08)
 	}
 
 	function flow(): string {
@@ -94,7 +109,7 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 			const roll = random()
 			if (roll < 0.3) {
 				pairs++
-				return gap() + key(i) + (random() < 0.7 ? ': ' + scalar() : pick([':', ': '])) + gap()
+				return gap() + key(i) + ': ' + (random() < 0.7 ? scalar() : '') + gap()
 			}
 			if (roll < 0.4) return gap() + '{' + key(i) + ': ' + scalar() + '}' + gap()
 			return gap() + scalar() + gap()
@@ -103,20 +118,27 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 	}
 
 	// §5.3. The first line fixes the indentation. Later lines may be empty, more indented or only surplus spaces.
-	function body(indent: string, isFolded: boolean, lines: string[]) {
+	// Returns the index of the last line with content.
+	function body(indent: string, isFolded: boolean, lines: string[]): number {
 		const margin = indent + pick([' ', '  ', '    '])
 		for (let i = 0; i < Math.floor(random() * 3); i++) lines.push(pick(['', '', margin.slice(1)]))
 		const text = () => pick(isFolded ? [...BODY_LINES, '^^caret'] : BODY_LINES).replace(' ', () => random() < 0.1 ? wide() : ' ')
 		lines.push(margin + text())
+		let lastContent = lines.length - 1
 		for (let i = 0; i < Math.floor(random() * 5); i++) {
 			const roll = random()
-			lines.push(roll < 0.2 ? pick(['', '', margin.slice(1), margin])
-				: roll < 0.4 ? margin + pick([' ', '  ', '\t']) + text()
+			if (roll < 0.2) {
+				lines.push(pick(['', '', margin.slice(1), margin]))
+				continue
+			}
+			lines.push(roll < 0.4 ? margin + pick([' ', '  ', '\t']) + text()
 				: roll < 0.45 ? margin + pick([' ', '  '])
 				: roll < 0.5 ? margin + wide() + text()
 				: margin + text())
+			lastContent = lines.length - 1
 		}
 		for (let i = 0; i < Math.floor(random() * 3); i++) lines.push(pick(['', margin.slice(1)]))
+		return lastContent
 	}
 
 	function block(indent: string, depth: number, lines: string[]) {
@@ -132,15 +154,17 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 				for (let j = 0; j < 1 + Math.floor(random() * 3); j++) {
 					const dash = indent + '  - '
 					const kind = random()
-					if (kind < 0.25) lines.push(dash + key(0) + ': ' + tail(scalar()), indent + '    ' + key(1).trimStart() + ': ' + tail(scalar()))
-					else if (kind < 0.35) lines.push(dash + sometimes(0.3, wide()) + pick(WORDS))
+					if (kind < 0.25) lines.push(dash + key(0) + ': ' + tail(scalar()), indent + '    ' + key(1, false) + ': ' + tail(scalar()))
+					else if (kind < 0.35) lines.push(dash + reported(0.3) + pick(WORDS))
 					else lines.push(dash + tail(scalar()))
 				}
 			} else if (roll < 0.5) {
 				const isFolded = random() < 0.6
 				if (isFolded) folded++
-				lines.push(name + ': ' + (isFolded ? '>' : '|') + pick(['', '-']) + pick(['', '', ' ']))
-				body(indent, isFolded, lines)
+				const chomping = pick(['', '-'])
+				lines.push(name + ': ' + (isFolded ? '>' : '|') + chomping + pick(['', '', ' ']))
+				const lastContent = body(indent, isFolded, lines)
+				if (isFolded && chomping === '') clipContent = lastContent
 			} else {
 				lines.push(name + ': ' + tail(random() < 0.35 ? flow() : scalar()))
 			}
@@ -148,11 +172,14 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 	}
 
 	for (let n = 0; n < count; n++) {
-		folded = loose = pairs = compactOffsets = 0
+		folded = loose = pairs = compactOffsets = whitespace = 0
 		started = false
+		clipContent = -1
 		const lines: string[] = []
 		block('', 2, lines)
-		const source = lines.join(pick(['\n', '\n', '\r\n'])) + pick(['', '\n'])
-		yield { source, yaml: source.replace(COMPACT_OFFSET, '$1:$2'), folded, loose, pairs, compactOffsets }
+		const newline = pick(['\n', '\n', '\r\n'])
+		const ending = pick(['', newline])
+		const source = lines.join(newline) + (clipContent === lines.length - 1 ? newline : ending)
+		yield { source, yaml: source.replace(COMPACT_OFFSET, '$1:$2'), folded, loose, pairs, compactOffsets, whitespace }
 	}
 }

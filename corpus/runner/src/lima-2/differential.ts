@@ -2,8 +2,8 @@
  * Differential run over the probe protocol: generated documents through the TypeScript reference and another
  * implementation, compared on value, selected error and warnings. Messages are binding prose and stay out of the
  * comparison. The documents come from the YAML claim test's generator, each followed by a few entries with
- * references and a set of typed partials, so References evaluation meets realistic front matter, and from the two
- * generators of the non-strict YAML comparison.
+ * references and a set of typed partials, so References evaluation meets realistic front matter, from a generator
+ * that combines wide whitespace with malformed structure, and from the grammar non-strict Lima shares with YAML.
  *
  *   bun src/lima-2/differential.ts [--seeds 13,37] [--documents N] --probe <command> [arguments...]
  *
@@ -125,8 +125,8 @@ export function compareProbes(probe: readonly string[], seeds: number[], documen
 			batch.forEach((request, i) => {
 				const outcome = `${request.entry} ${outcomeName(expected[i])}`
 				tally.outcomes.set(outcome, (tally.outcomes.get(outcome) ?? 0) + 1)
-				// Each side passes the common checks first, so an exception or an empty message fails the run even
-				// when both sides agree on it.
+				// Each side passes the common checks first, so an exception fails the run even when both sides agree
+				// on it.
 				const problem = responseProblem(expected[i], request) ?? responseProblem(actual[i], request)
 				if (problem || !isDeepStrictEqual(comparable(expected[i]), comparable(actual[i]))) tally.differences.push(
 					`seed ${seed}, ${request.id}, strict ${request.strict}, document ${JSON.stringify(request.text)}\n` +
