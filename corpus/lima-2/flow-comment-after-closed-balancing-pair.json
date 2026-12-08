@@ -1,0 +1,14 @@
+{
+  "id": "flow-comment-after-closed-balancing-pair",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region", "4.2/step-2/outside-quote-regions-push"],
+  "notes": "A balancing pair in plain text closes as well, so on recovery the hash after the wide space starts a comment.",
+  "input": "k: [a [b]\u00a0#c]",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {
+      "result": {"k": "[a [b]"},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]
+    }
+  }
+}

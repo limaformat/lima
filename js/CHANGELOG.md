@@ -12,6 +12,10 @@ The package's major version follows the Lima language's major version.
   and non-strict mode keeps the text before the comment.
 - A sequence item with an invalid key and whitespace other than padding before it warns about that whitespace
   once, not again when the item is kept as text.
+- Inside a flow collection, a hash separated from a closing quote or a matched closer by whitespace other than
+  padding starts a comment in non-strict mode, as it already did after the whole value. `k: ["a"\u00a0#c]` now
+  falls back to the text `["a"` with one warning. A mismatched closer still keeps the rest of the line as text.
+  Strict results are unchanged.
 
 ## [2.0.0] — 2026-12-08
 

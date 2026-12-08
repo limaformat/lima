@@ -1,4 +1,4 @@
-import { commentStart, lookAhead, nextCodePoint, padding, skipPadding, skipSpace, startsComment, trimEnd, trimPadding } from './chars.ts'
+import { commentAfterClose, commentStart, lookAhead, nextCodePoint, padding, skipPadding, skipSpace, startsComment, trimEnd, trimPadding } from './chars.ts'
 import type { Line } from './document.ts'
 import { checkPadding, LimaError, lineMessage, quotePreview, recover } from './errors.ts'
 import { checkKey, decode, explicitKey, keyAt, keyHint, memberName, quote, quoteEnd, separator } from './keys.ts'
@@ -41,12 +41,12 @@ export function scanInline(line: Line, start: number, ctx: Reader, checked = sta
 		flow = matchCollection(text, start, onWide)
 		tail = flow.tail
 	} else if (quote(opener)) tail = quoteEnd(text, start, text.length)
-	// After a closing quote or the outer close, recover a comment separated from it solely by whitespace. A
-	// collection scan that stopped at a comment, a mismatched closer or the line end closed nothing.
+	// A collection scan reports the comment it stopped at. After a closing quote or the outer close, a comment can
+	// follow solely whitespace. A scan that stopped at a mismatched closer or the line end closed nothing.
 	const closed = flow ? flow.closed : tail > start
 	const after = skipSpace(text, tail + 1, text.length)
-	const end = closed && after > tail + 1 && text[after] === '#'
-		? after : commentStart(text, start, tail, onWide)
+	const end = flow?.comment ?? (closed && commentAfterClose(text, tail, after)
+		? after : commentStart(text, start, tail, onWide))
 	const hasComment = end < text.length
 	if (hasComment) ctx.editor?.comment(line, end)
 	return { start, end: valueEnd(text, start, end, ctx, line.number), flow, hasComment }
@@ -65,21 +65,29 @@ function matchCollection(text: string, start: number, onWide: (i: number) => voi
 	const frames = new Map<number, Frame>()
 	const stack: Frame[] = []
 	open(text, stack, frames, start, true)
+	// The last closing quote or matched closer, after which a comment can follow other whitespace.
+	let close = -1
+	let comment: number | undefined
 	let i = start + 1
 	for (; i < text.length; i = nextCodePoint(text, i)) {
 		const c = text[i]
 		if (padding(text, i)) continue
-		if (startsComment(text, start, i, onWide)) break
+		if (commentAfterClose(text, close, i) || startsComment(text, start, i, onWide)) {
+			comment = i
+			break
+		}
 		const top = stack[stack.length - 1]
 		const atStart = top.atStart
 		top.atStart = false
 		if (atStart && quote(c)) {
 			i = quoteEnd(text, i, text.length)
 			if (i === text.length) break
+			close = i
 		} else if (c === '[' || c === '{') {
 			open(text, stack, frames, i, atStart && (top.closer === ']' || top.colon >= 0))
 		} else if (c === ']' || c === '}') {
 			if (c !== top.closer) break
+			close = i
 			top.close = i
 			if (top.collection) top.items.push({ start: top.itemStart, end: i, colon: top.colon })
 			stack.pop()
@@ -96,7 +104,7 @@ function matchCollection(text: string, start: number, onWide: (i: number) => voi
 			} else if (top.closer === ']' && /[,[\]{}]/.test(lookAhead(text, i + 1))) top.colon = i
 		}
 	}
-	return { tail: i, frames, closed: stack.length === 0 }
+	return { tail: i, frames, closed: stack.length === 0, comment }
 }
 
 interface FlowReader {

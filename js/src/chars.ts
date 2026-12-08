@@ -49,6 +49,12 @@ export function startsComment(text: string, start: number, i: number, onWide?: (
 	return false
 }
 
+// §4.1 step 3. A hash separated from a closing delimiter solely by whitespace starts a comment. Whitespace other
+// than padding before it is then a value edge, diagnosed there.
+export function commentAfterClose(text: string, close: number, i: number): boolean {
+	return text[i] === '#' && i > close + 1 && skipSpace(text, close + 1, i) === i
+}
+
 export function commentStart(text: string, start: number, from: number, onWide?: (i: number) => void): number {
 	for (let i = text.indexOf('#', from); i >= 0; i = text.indexOf('#', i + 1)) {
 		if (startsComment(text, start, i, onWide)) return i

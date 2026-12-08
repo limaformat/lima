@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from .chars import comment_start, look_ahead, skip_padding, skip_space, starts_comment, trim_end, trim_padding
+from .chars import comment_after_close, comment_start, look_ahead, skip_padding, skip_space, starts_comment, trim_end, trim_padding
 from .errors import Diagnostic, LimaError, check_padding, line_message, quote_preview, recover
 from .keys import check_key, decode, explicit_key, key_at, key_hint, member_name, quote, quote_end, separator
 from .limits import STRING_LENGTH, limit
@@ -38,6 +38,7 @@ class Match:
     tail: int
     frames: dict[int, Frame]
     closed: bool
+    comment: int | None
 
 
 @dataclass
@@ -77,12 +78,16 @@ def scan_inline(line: Line, start: int, ctx: Reader, checked: int | None = None)
         tail = flow.tail
     elif quote(opener):
         tail = quote_end(text, start, len(text))
-    # After a closing quote or the outer close, recover a comment separated from it solely by whitespace. A
-    # collection scan that stopped at a comment, a mismatched closer or the line end closed nothing.
+    # A collection scan reports the comment it stopped at. After a closing quote or the outer close, a comment can
+    # follow solely whitespace. A scan that stopped at a mismatched closer or the line end closed nothing.
     closed = flow.closed if flow is not None else tail > start
     after = skip_space(text, tail + 1, len(text))
-    end = (after if closed and after > tail + 1 and look_ahead(text, after) == '#'
-           else comment_start(text, start, tail, on_wide))
+    if flow is not None and flow.comment is not None:
+        end = flow.comment
+    elif closed and comment_after_close(text, tail, after):
+        end = after
+    else:
+        end = comment_start(text, start, tail, on_wide)
     return Scan(start=start, end=_value_end(text, start, end, ctx, line.number), flow=flow,
                 has_comment=end < len(text))
 
@@ -101,13 +106,17 @@ def _match_collection(text: str, start: int, on_wide) -> Match:
     frames: dict[int, Frame] = {}
     stack: list[Frame] = []
     _open(text, stack, frames, start, True)
+    # The last closing quote or matched closer, after which a comment can follow other whitespace.
+    close = -1
+    comment = None
     i = start + 1
     while i < len(text):
         c = text[i]
         if c == ' ' or c == '\t':
             i += 1
             continue
-        if starts_comment(text, start, i, on_wide):
+        if comment_after_close(text, close, i) or starts_comment(text, start, i, on_wide):
+            comment = i
             break
         top = stack[-1]
         at_start = top.at_start
@@ -116,11 +125,13 @@ def _match_collection(text: str, start: int, on_wide) -> Match:
             i = quote_end(text, i, len(text))
             if i == len(text):
                 break
+            close = i
         elif c == '[' or c == '{':
             _open(text, stack, frames, i, at_start and (top.closer == ']' or top.colon >= 0))
         elif c == ']' or c == '}':
             if c != top.closer:
                 break
+            close = i
             top.close = i
             if top.collection:
                 top.items.append(Item(top.item_start, i, top.colon))
@@ -139,7 +150,7 @@ def _match_collection(text: str, start: int, on_wide) -> Match:
             elif top.closer == ']' and look_ahead(text, i + 1) in (',', '[', ']', '{', '}'):
                 top.colon = i
         i += 1
-    return Match(tail=i, frames=frames, closed=not stack)
+    return Match(tail=i, frames=frames, closed=not stack, comment=comment)
 
 
 class _FlowReader:

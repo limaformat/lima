@@ -62,6 +62,12 @@ def starts_comment(text: str, start: int, i: int, on_wide=None) -> bool:
     return False
 
 
+# §4.1 step 3. A hash separated from a closing delimiter solely by whitespace starts a comment. Whitespace other than
+# padding before it is then a value edge, diagnosed there.
+def comment_after_close(text: str, close: int, i: int) -> bool:
+    return look_ahead(text, i) == '#' and i > close + 1 and skip_space(text, close + 1, i) == i
+
+
 def comment_start(text: str, start: int, from_: int, on_wide=None) -> int:
     i = text.find('#', from_)
     while i >= 0:
