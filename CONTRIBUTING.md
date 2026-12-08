@@ -59,14 +59,35 @@ it; any other tag publishes nothing.
 | `@limaformat/lima` | `js/` | `v<version>` |
 | `@limaformat/lima-language-server` | `editors/lsp/` | `lsp/v<version>` |
 
-Set the version in the package's `package.json` and date the release in its `CHANGELOG.md`. Build `js/` and regenerate
-the measurements with `bun scripts/facts.ts` at the repository root. Run the release gate and wait for CI on every
-supported platform. Then tag that commit and push the tag on its own: GitHub starts no workflow when one push brings
-more than three tags.
+Before the first release:
+
+- The environment `release` in the repository's settings, with the maintainer as required reviewer.
+- A tag ruleset for `v*` and `lsp/v*` that restricts creation to the maintainer and forbids updates and deletions. A
+  release that needs another commit then takes the next version.
+- An npm CLI with the `trust` and `stage` commands, npm 11.15 or later, logged in with write access to the package and
+  with 2FA. The workflow stages with the npm of the pinned Node.js: `mise exec -- npm stage publish --help` succeeds
+  before the first tag.
+- A trusted publisher for each package in its npm settings. It names the repository `limaformat/lima`, the workflow
+  `release.yml` and the environment `release`, and allows staging. The same from the command line:
+
+  ```sh
+  npm trust github <package> --repo limaformat/lima --file release.yml --env release --allow-stage-publish
+  ```
+
+  A new trusted publisher expires if no workflow run uses it before its deadline. Create it right before the package's
+  first tag.
+
+For each release, set the version in the package's `package.json` and date the release in its `CHANGELOG.md`. Build
+`js/` and regenerate the measurements with `bun scripts/facts.ts` at the repository root. Run the release gate and wait
+for CI on every supported platform. Then put an annotated tag on the reviewed commit on `main` and push the tag on its
+own: GitHub starts no workflow when one push brings more than three tags.
 
 ```sh
-git tag v<version>
+git tag -a v<version> -m "Lima <version>"
 git push origin v<version>
+
+git tag -a lsp/v<version> -m "Lima language server <version>"
+git push origin lsp/v<version>
 ```
 
 The language server bundles the Lima source of the commit its tag names, not a published `@limaformat/lima`. To release
@@ -83,22 +104,27 @@ The workflow:
 6. Creates the GitHub release of the tag with the package archive and its `SHA256SUMS`.
 7. Stages the package on npm by trusted publishing, which needs no token. npm adds its own provenance.
 
-The maintainer then publishes the staged package with 2FA: `npm stage list <package>` names its stage,
-`npm stage approve <stage-id>` publishes it, and `npm view <package> dist-tags` verifies the published version. A
-version with a `-` is a prerelease on GitHub and goes to npm under the dist-tag `next`.
+Before approving the environment, check that the tag on GitHub names the reviewed commit on `main`. This prints the
+commit behind the tag and the head of `main`, which are the same unless `main` has moved on since.
 
-The workflow needs this setup once:
+```sh
+git ls-remote origin 'refs/tags/<tag>^{}' refs/heads/main
+```
 
-- The environment `release` in the repository's settings, with the maintainer as required reviewer.
-- A trusted publisher for each package in its npm settings. It names the repository `limaformat/lima`, the workflow
-  `release.yml` and the environment `release`, and allows staging. The same from the command line:
+Steps 6 and 7 are two jobs that run in parallel, so either can fail alone; re-run a failed job from the page of the
+run. Publish on npm only when both have succeeded: the release holds the archive and `SHA256SUMS`, the staged entry is
+the tag's package and version, and its archive is the one the workflow attested. `npm stage approve` asks for 2FA.
 
-  ```sh
-  npm trust github <package> --repo limaformat/lima --file release.yml --env release --allow-stage-publish
-  ```
+```sh
+gh release view <tag> --repo limaformat/lima
+npm stage list <package>
+npm stage download <stage-id>
+gh attestation verify <downloaded-archive> --repo limaformat/lima
+npm stage approve <stage-id>
+npm view <package> dist-tags
+```
 
-  A new trusted publisher expires if no workflow run uses it before its deadline. Create it right before the package's
-  first tag.
+A version with a `-` is a prerelease on GitHub and goes to npm under the dist-tag `next`.
 
 ### VS Code extension
 
