@@ -8,5 +8,5 @@
   ],
   "api": "parseCore",
   "input": "\"a\nb\": value\n",
-  "expect": {"strict": {"error": {"line": 1, "code": "UNRECOGNIZED_LINE"}}, "nonStrict": {"result": {}}}
+  "expect": {"strict": {"error": {"line": 1, "code": "UNRECOGNIZED_LINE"}}, "nonStrict": {"result": {}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 1}, {"code": "UNRECOGNIZED_LINE", "line": 2}]}}
 }

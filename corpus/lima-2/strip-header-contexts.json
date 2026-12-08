@@ -7,7 +7,7 @@
     "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
     "nonStrict": {
       "result": {"flow": ["|", "|-", {"value": "|-"}], "items": [{"body": "one two", "next": "ok"}, "|-", "end"]},
-      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 8}]
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 8}, {"code": "INVALID_INDENTATION", "line": 9}]
     }
   }
 }

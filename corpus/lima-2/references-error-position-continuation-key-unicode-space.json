@@ -6,6 +6,6 @@
   "input": "items:\n  - a: 1\n    b: ${missing}\n",
   "expect": {
     "strict": {"error": {"line": 3, "token": "${missing}", "code": "UNRESOLVED_REFERENCE", "column": 9}},
-    "nonStrict": {"result": {"items": [{"a": 1, "b": "${missing}"}]}}
+    "nonStrict": {"result": {"items": [{"a": 1, "b": "${missing}"}]}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 3, "column": 9, "token": "${missing}"}]}
   }
 }

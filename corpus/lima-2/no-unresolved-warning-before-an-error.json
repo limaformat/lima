@@ -1,0 +1,11 @@
+{
+  "id": "no-unresolved-warning-before-an-error",
+  "specVersion": "2.0",
+  "rules": ["9.4/step-6/with-no-candidate-return", "10/references-4/missing-path-or-component", "9.4/step-5/put-these-errors-and"],
+  "notes": "A call that ends in an error reports no warning for a token it would have kept.",
+  "input": "x: ${gone}\nm: {}\ny: see ${m}",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 4, "token": "${gone}"}},
+    "nonStrict": {"error": {"code": "INVALID_INTERPOLATION", "line": 3, "column": 8, "token": "${m}"}}
+  }
+}

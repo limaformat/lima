@@ -1,0 +1,5 @@
+{
+  "id": "example-implicit-pair-mapping",
+  "examples": ["12.2/example-8"],
+  "rules": ["4.2/step-5/for-each-nonempty-sequence", "10/core-35/implicit-mapping-in-flow"]
+}

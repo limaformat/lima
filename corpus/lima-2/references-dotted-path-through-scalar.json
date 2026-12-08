@@ -8,6 +8,6 @@
     "strict": {
       "error": {"line": 3, "token": "${site.other.claim}", "code": "UNRESOLVED_REFERENCE", "column": 4}
     },
-    "nonStrict": {"result": {"site": {"other": "hello"}, "c": "${site.other.claim}"}}
+    "nonStrict": {"result": {"site": {"other": "hello"}, "c": "${site.other.claim}"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 3, "column": 4, "token": "${site.other.claim}"}]}
   }
 }

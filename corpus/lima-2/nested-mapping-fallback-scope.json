@@ -7,7 +7,7 @@
     "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
     "nonStrict": {
       "result": {"x": ["{bad.key: x, missing}", "tail"]},
-      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}]
+      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}]
     }
   }
 }

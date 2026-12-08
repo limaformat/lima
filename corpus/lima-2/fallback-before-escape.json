@@ -5,6 +5,6 @@
   "input": "x: \"\\q\" extra",
   "expect": {
     "strict": {"error": {"code": "INVALID_QUOTE", "line": 1}},
-    "nonStrict": {"result": {"x": "\"\\q\" extra"}}
+    "nonStrict": {"result": {"x": "\"\\q\" extra"}, "warnings": [{"code": "INVALID_QUOTE", "line": 1}]}
   }
 }

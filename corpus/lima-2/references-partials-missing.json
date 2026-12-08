@@ -7,6 +7,6 @@
   "options": {"partials": {}},
   "expect": {
     "strict": {"error": {"line": 1, "token": "$(missing)", "code": "UNRESOLVED_REFERENCE", "column": 4}},
-    "nonStrict": {"result": {"a": "$(missing)"}}
+    "nonStrict": {"result": {"a": "$(missing)"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 4, "token": "$(missing)"}]}
   }
 }

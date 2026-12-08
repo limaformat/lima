@@ -1,0 +1,12 @@
+{
+  "id": "flow-mapping-item-edges-without-separator",
+  "specVersion": "2.0",
+  "rules": ["4.2/step-5/for-each-nonempty-sequence", "10/core-26/missing-flow-mapping-separator", "10/core-39/whitespace-other-than-padding"],
+  "notes": "Wide whitespace at either edge of a mapping item without a separator is reported before the whole mapping becomes text.",
+  "api": "parseCore",
+  "input": "a: {\u00a0k}\nb: {k\u00a0}\nc: {? k\u00a0}",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"a": "{\u00a0k}", "b": "{k\u00a0}", "c": "{? k\u00a0}"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 2}, {"code": "INVALID_FLOW_SYNTAX", "line": 2}, {"code": "UNSUPPORTED_YAML", "line": 3}, {"code": "UNSUPPORTED_YAML", "line": 3}]}
+  }
+}

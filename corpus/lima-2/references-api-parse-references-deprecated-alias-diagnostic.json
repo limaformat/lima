@@ -7,6 +7,6 @@
   "input": "value: ${missing}\n",
   "expect": {
     "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 1, "token": "${missing}", "column": 8}},
-    "nonStrict": {"result": {"value": "${missing}"}}
+    "nonStrict": {"result": {"value": "${missing}"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 8, "token": "${missing}"}]}
   }
 }

@@ -10,6 +10,6 @@
   "input": "v: \"a\\u12b\"",
   "expect": {
     "strict": {"error": {"line": 1, "code": "INVALID_ESCAPE"}},
-    "nonStrict": {"result": {"v": "a\\u12b"}}
+    "nonStrict": {"result": {"v": "a\\u12b"}, "warnings": [{"code": "INVALID_ESCAPE", "line": 1}]}
   }
 }

@@ -10,6 +10,6 @@
   "input": "title: \"Hello\" trailing",
   "expect": {
     "strict": {"error": {"line": 1, "code": "INVALID_QUOTE"}},
-    "nonStrict": {"result": {"title": "\"Hello\" trailing"}}
+    "nonStrict": {"result": {"title": "\"Hello\" trailing"}, "warnings": [{"code": "INVALID_QUOTE", "line": 1}]}
   }
 }

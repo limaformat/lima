@@ -1,0 +1,5 @@
+{
+  "id": "example-skipped-line-warns",
+  "examples": ["12.2/example-1"],
+  "rules": ["5.1/step-5/at-b-an-entry", "10/core-13/any-remaining-unrecognised-line"]
+}

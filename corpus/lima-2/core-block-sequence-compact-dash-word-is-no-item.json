@@ -7,6 +7,6 @@
   "input": "tags:\n-x\n",
   "expect": {
     "strict": {"error": {"line": 2, "code": "UNRECOGNIZED_LINE"}},
-    "nonStrict": {"result": {"tags": null}}
+    "nonStrict": {"result": {"tags": null}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 2}]}
   }
 }

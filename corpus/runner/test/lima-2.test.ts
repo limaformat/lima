@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { readSpec } from '../src/lima-2/spec.ts'
 import type { SpecForms } from '../src/lima-2/spec-forms.ts'
-import { checkCoverage, loadFixture } from '../src/lima-2/suite.ts'
+import { checkCoverage, loadFixture, loadSuite } from '../src/lima-2/suite.ts'
 import { runModes, type Binding } from '../src/lima-2/execute.ts'
 
 const isCallError = (error: unknown) => error instanceof TypeError
@@ -67,17 +67,22 @@ test('an example table has only known columns, each part once', () => {
 		[['Document (JSON string)', 'Value'], /unknown example column "Value"/],
 		[['Document (JSON string)', 'Entry points', 'Result'], /unknown example column "Entry points"/],
 		[['Document (JSON string)', 'Options', 'Options', 'Result'], /a second options column "Options"/],
-		[['Document (JSON string)', 'Result', 'Lima 2.0'], /a second result column "Lima 2.0"/],
-		[['Document (JSON string)', 'Result', 'Lima 2.0 warnings'], /warnings column "Lima 2.0 warnings" beside "Result"/],
-		[['Document (JSON string)', 'Lima 2.0', 'Warnings'], /warnings column "Warnings" beside "Lima 2.0"/],
+		[['Document (JSON string)', 'Result', 'Lima 2.1'], /a second result column "Lima 2.1"/],
+		[['Document (JSON string)', 'Result', 'Lima 2.1 warnings'], /warnings column "Lima 2.1 warnings" beside "Result"/],
+		[['Document (JSON string)', 'Lima 2.1', 'Warnings'], /warnings column "Warnings" beside "Lima 2.1"/],
+		[['Document (JSON string)', 'Earlier reading', 'Lima 2.0', 'Lima 2.1'], /a second earlier column "Lima 2.0"/],
+		[['Document (JSON string)', 'Lima 2.0'], /missing result column/],
 		[['Document (JSON string)', 'Options'], /missing result column/],
 		[['Options', 'Result'], /missing document column/],
 	]
 	for (const [columns, problem] of failures)
 		assert.throws(() => readFixtureSpec(withExamples(columns, columns.map(() => '`""`'))), problem)
-	const comparison = ['Changed reading and rule', 'Document (JSON string)', 'Earlier reading', 'Lima 2.0', 'Lima 2.0 warnings']
-	assert.deepEqual(readFixtureSpec(withExamples(comparison, ['Change', '`"k: x"`', '`{}`', '`{"k":"x"}`', ''])).examples.get('3/example-1'),
-		{ input: 'k: x', expect: { both: { result: { k: 'x' } } } })
+	// The earlier reading, of the earlier specifications or of Lima 2.0, is described and not read.
+	for (const earlier of ['Earlier reading', 'Lima 2.0']) {
+		const comparison = ['Changed reading and rule', 'Document (JSON string)', earlier, 'Lima 2.1', 'Lima 2.1 warnings']
+		assert.deepEqual(readFixtureSpec(withExamples(comparison, ['Change', '`"k: x"`', '`{}`', '`{"k":"x"}`', ''])).examples.get('3/example-1'),
+			{ input: 'k: x', expect: { both: { result: { k: 'x' } } } })
+	}
 })
 
 test('an example takes a row, or a strict and a non-strict row, with its warnings and options in their own columns', () => {
@@ -256,7 +261,7 @@ test('check each diagnostic field combination, the warning list and the input al
 		{ both: { error: { code: 'UNRESOLVED_REFERENCE', line: 1 } } },
 		{ both: { error: { code: 'DUPLICATE_KEY', line: 1 } } },
 		{ both: { error: { code: 'INVALID_PARTIAL', partial: 'p', path: 'p', line: 1 } } },
-		{ both: { result: {}, warnings: [{ code: 'INVALID_ESCAPE', line: 1 }] } },
+		{ both: { result: {}, warnings: [{ code: 'RESOURCE_LIMIT', line: 1 }] } },
 		{ strict: { callError: true } },
 		{ both: { error: { code: 'INVALID_NUMBER', line: 1 }, result: {} } },
 		{ both: { result: { v: { $type: 'instant', value: 'Monday' } } } },
@@ -487,4 +492,28 @@ test('a diagnostic may identify a decoded key with a Unicode escape', async () =
 	const c = loadFixture('.', { ...fixture, input: '"' + key + '": 1\n"' + key + '": 2',
 		expect: { strict: { error: d }, nonStrict: { result: { [key]: 2 }, warnings: [d] } } })
 	assert.deepEqual(runModes(c, binding), [])
+})
+
+// §10. Every recovery warns. Each row of the diagnostics tables that does not throw in non-strict mode says so, and a
+// case that cites the row shows it: strict mode refuses the document with the row's code, and non-strict mode goes on
+// and reports that code at the same line.
+test('every recovery in the diagnostics tables warns, and a case shows each', () => {
+	const { cases, spec } = loadSuite(join(import.meta.dirname, '..', '..'))
+	const rows = [...spec.ruleRows].filter(([id]) => /^10\/(?:core|references)-/.test(id))
+	let recoveries = 0
+	for (const [id, [, codeCell, , recovery]] of rows) {
+		if (/^Throw\b/.test(recovery)) continue
+		recoveries++
+		assert.match(recovery, /\*\*[Ww]arns?\*\*/, `${id} recovers without a warning`)
+		const code = codeCell.replaceAll('`', '')
+		const shown = cases.some(({ rules, expect }) => {
+			if (!rules.includes(id) || !('strict' in expect)) return false
+			const refused = expect.strict.error
+			return refused?.code === code && expect.nonStrict.warnings?.[0]?.code === code && expect.nonStrict.warnings[0].line === refused.line
+		})
+		assert.ok(shown, `${id}: no case shows the strict ${code} as the first non-strict warning`)
+	}
+	// 8 Core rows and 7 References rows throw in both modes.
+	assert.equal(rows.length - recoveries, 15)
+	assert.ok(recoveries >= 35)
 })

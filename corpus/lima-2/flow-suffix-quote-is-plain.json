@@ -16,7 +16,8 @@
       "result": {
         "x": "[a}, \"",
         "y": "[a], [\""
-      }
+      },
+      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 2}]
     }
   }
 }

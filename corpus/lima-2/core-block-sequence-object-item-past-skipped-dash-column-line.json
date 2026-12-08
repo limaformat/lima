@@ -10,6 +10,6 @@
   "input": "l:\n  - a: 1\n  freetext\n    b: 2\n",
   "expect": {
     "strict": {"error": {"line": 3, "code": "INVALID_INDENTATION"}},
-    "nonStrict": {"result": {"l": [{"a": 1}]}}
+    "nonStrict": {"result": {"l": [{"a": 1}]}, "warnings": [{"code": "INVALID_INDENTATION", "line": 3}, {"code": "INVALID_INDENTATION", "line": 4}]}
   }
 }

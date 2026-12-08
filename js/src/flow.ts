@@ -1,11 +1,11 @@
 import { commentStart, lookAhead, nextCodePoint, padding, skipPadding, skipSpace, startsComment, trimEnd, trimPadding, type CommentScan } from './chars.ts'
 import type { Line } from './document.ts'
 import { checkPadding, LimaError, lineMessage, quotePreview, recover } from './errors.ts'
-import { checkKey, decode, explicitKey, keyAt, keyHint, memberName, quote, quoteEnd, separator } from './keys.ts'
+import { checkKey, decode, explicitKey, keyAt, keyHint, memberName, quote, quoteEnd, separator, type Key } from './keys.ts'
 import { tooLong, limit, STRING_LENGTH } from './limits.ts'
 import { plain, type Reader } from './reader.ts'
 import { blockScalarHint, convert } from './scalars.ts'
-import { mapping, nil, sequence, type Value } from './value.ts'
+import { mapping, nil, sequence, type Mapping, type Value } from './value.ts'
 
 type Item = { start: number; end: number; colon: number }
 type Frame = {
@@ -35,7 +35,7 @@ export function scanInline(line: Line, start: number, ctx: Reader, checked = sta
 	let flow
 	let end
 	if (opener === '[' || opener === '{') {
-		flow = matchCollection(text, start, scan)
+		flow = matchCollection(text, start, scan, !ctx.strict)
 		end = flow.end
 	} else {
 		// An unclosed quote runs to the line end, so no hash follows it.
@@ -55,8 +55,8 @@ function open(text: string, stack: Frame[], frames: Map<number, Frame>, i: numbe
 
 // §4.2. Match once, recording each collection's item and separator boundaries, and find the comment boundary.
 // Balancing pairs inside plain text never introduce item starts. After the outer close, a mismatched closer or the
-// line end, the rest of the line is plain text.
-function matchCollection(text: string, start: number, scan: CommentScan) {
+// line end, the rest of the line is plain text. On recovery the value of a pair in a sequence can start with a quote.
+function matchCollection(text: string, start: number, scan: CommentScan, pairValues: boolean) {
 	const frames = new Map<number, Frame>()
 	const stack: Frame[] = []
 	open(text, stack, frames, start, true)
@@ -72,7 +72,8 @@ function matchCollection(text: string, start: number, scan: CommentScan) {
 			i = quoteEnd(text, i, text.length)
 			if (i === text.length) break
 		} else if (c === '[' || c === '{') {
-			open(text, stack, frames, i, atStart && (top.closer === ']' || top.colon >= 0))
+			// A collection starts a sequence item or follows a mapping member's separator.
+			open(text, stack, frames, i, atStart && (top.closer === ']') === (top.colon < 0))
 		} else if (c === ']' || c === '}') {
 			if (c !== top.closer) break
 			top.close = i
@@ -87,7 +88,7 @@ function matchCollection(text: string, start: number, scan: CommentScan) {
 		} else if (top.collection && c === ':' && top.colon < 0) {
 			if (separator(text, i)) {
 				top.colon = i
-				top.atStart = top.closer === '}'
+				top.atStart = top.closer === '}' || pairValues
 			} else if (top.closer === ']' && /[,[\]{}]/.test(lookAhead(text, i + 1))) top.colon = i
 		}
 	}
@@ -122,7 +123,7 @@ function read(state: FlowReader, start: number, end: number, level: number, mapp
 		if (explicitKey(text, start, end, ctx, line.number)) return plain(ctx, line, start, end)
 		if (level > 0 && (spelling === '|' || spelling === '|-'))
 			recover(ctx, 'UNSUPPORTED_YAML', line.number, 'block scalar header in flow collection',
-				{ warn: true, hint: blockScalarHint })
+				{ hint: blockScalarHint })
 		return convert(spelling, ctx, line.number) ?? plain(ctx, line, start, end, spelling)
 	}
 	if (frame.close !== end - 1) {
@@ -134,6 +135,39 @@ function read(state: FlowReader, start: number, end: number, level: number, mapp
 		return plain(ctx, line, start, end)
 	}
 	return readCollection(state, frame, start, end, level, mappingAllowed)
+}
+
+// §4.2 steps 5–6. Read the value after a valid key's separator and add the member. A caller that has already checked
+// the item's trailing edge passes the trimmed end.
+function readMember(state: FlowReader, parent: Mapping, key: Key, item: Item, level: number, checkedEnd?: number): boolean {
+	const { ctx, line } = state
+	const text = line.text
+	const name = memberName(text, key, parent, ctx, line.number)
+	const recordDefinition = ctx.editor?.key(line, key, name)
+	ctx.editor?.path.push(name)
+	const limit = checkedEnd ?? item.end
+	const start = skipPadding(text, key.colon + 1, limit)
+	checkPadding(text.slice(start, skipSpace(text, start, trimPadding(text, start, limit))), ctx, line.number)
+	const child = read(state, start, checkedEnd ?? valueEnd(text, start, limit, ctx, line.number), level + 1, false)
+	if (!child) return false
+	parent.entries[name] = child
+	recordDefinition?.(child)
+	ctx.editor?.path.pop()
+	return true
+}
+
+// §4.2 step 5. On recovery, a sequence item with a valid key and no collection as its value is the mapping YAML
+// reads: that one pair. Any other item stays text.
+function readPair(state: FlowReader, item: Item, first: number, keyStart: number, end: number, level: number): Value | undefined {
+	const { ctx, line } = state
+	const text = line.text
+	const key = keyAt(text, keyStart, item.colon, first)
+	const opener = lookAhead(text, skipPadding(text, item.colon + 1, end))
+	if (!key.valid || opener === '[' || opener === '{') return
+	checkKey(text, key, ctx, line.number)
+	const pair = mapping(ctx)
+	readMember(state, pair, key, item, level, end)
+	return pair
 }
 
 // §4.2 steps 4–6. Read members of the matched frame in source order.
@@ -150,7 +184,7 @@ function readCollection(state: FlowReader, frame: Frame, start: number, end: num
 	const mark = ctx.editor?.mark()
 	let collectionSpelling: string | undefined
 	for (const item of frame.items) {
-		let first = skipPadding(text, item.start, item.end)
+		const first = skipPadding(text, item.start, item.end)
 		const last = trimPadding(text, first, item.end)
 		const keyStart = skipSpace(text, first, last)
 		checkPadding(text.slice(first, keyStart), ctx, line.number)
@@ -168,6 +202,8 @@ function readCollection(state: FlowReader, frame: Frame, start: number, end: num
 			const explicit = explicitKey(text, first, last, ctx, line.number)
 			if (item.colon < 0) {
 				if (mark !== undefined) ctx.editor!.rewind(mark)
+				// The item's trailing edge is checked before the whole mapping becomes text.
+				valueEnd(text, first, item.end, ctx, line.number)
 				if (!explicit) recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `missing flow mapping separator: ${quotePreview(text.slice(first, last))}`)
 				return plain(ctx, line, start, end)
 			}
@@ -175,32 +211,24 @@ function readCollection(state: FlowReader, frame: Frame, start: number, end: num
 			const key = keyAt(text, keyStart, item.colon, first)
 			if (!checkKey(text, key, ctx, line.number)) {
 				recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `invalid flow mapping key: ${quotePreview(key.spelling)}`,
-					{ warn: true, hint: keyHint(key.spelling) })
+					{ hint: keyHint(key.spelling) })
 				continue
 			}
-			const name = memberName(text, key, parent, ctx, line.number)
-			const recordDefinition = ctx.editor?.key(line, key, name)
-			ctx.editor?.path.push(name)
-			first = skipPadding(text, item.colon + 1, item.end)
-			checkPadding(text.slice(first, skipSpace(text, first, last)), ctx, line.number)
-			const child = read(state, first, valueEnd(text, first, item.end, ctx, line.number), level + 1, false)
-			if (!child) return undefined
-			parent.entries[name] = child
-			recordDefinition?.(child)
+			if (!readMember(state, parent, key, item, level)) return undefined
 		} else {
 			ctx.editor?.path.push(String(parent.items.length))
 			const end = valueEnd(text, first, item.end, ctx, line.number)
 			let child
 			if (item.colon >= 0) {
-				if (!explicitKey(text, first, last, ctx, line.number))
-					recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, 'implicit mapping in flow sequence',
-						{ warn: true, hint: 'Quote the item or write {key: value}' })
-				child = plain(ctx, line, first, end)
+				const explicit = explicitKey(text, first, last, ctx, line.number)
+				if (!explicit) recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, 'implicit mapping in flow sequence',
+					{ hint: 'Quote the item or write {key: value}' })
+				child = (explicit ? undefined : readPair(state, item, first, keyStart, end, level)) ?? plain(ctx, line, first, end)
 			} else child = read(state, first, end, level + 1, true)
 			if (!child) return undefined
 			parent.items.push(child)
+			ctx.editor?.path.pop()
 		}
-		ctx.editor?.path.pop()
 	}
 	return parent
 }

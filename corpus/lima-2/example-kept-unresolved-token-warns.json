@@ -1,0 +1,5 @@
+{
+  "id": "example-kept-unresolved-token-warns",
+  "examples": ["12.2/example-2"],
+  "rules": ["9.4/step-6/with-no-candidate-return", "10/references-4/missing-path-or-component"]
+}

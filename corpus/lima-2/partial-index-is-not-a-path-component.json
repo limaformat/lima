@@ -5,6 +5,6 @@
   "input": "list: [value]\nx: ${list.0}\nm: {0: ok}\ny: ${m.0}",
   "expect": {
     "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 2, "column": 4, "token": "${list.0}"}},
-    "nonStrict": {"result": {"list": ["value"], "x": "${list.0}", "m": {"0": "ok"}, "y": "ok"}}
+    "nonStrict": {"result": {"list": ["value"], "x": "${list.0}", "m": {"0": "ok"}, "y": "ok"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 2, "column": 4, "token": "${list.0}"}]}
   }
 }

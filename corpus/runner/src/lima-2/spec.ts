@@ -70,11 +70,12 @@ function readDocument(spelling: string): string {
 interface Columns { document: number; entry: number; options: number; strictness: number; result: number; warnings: number }
 
 // Every column an example table may have, by the part of an example it gives. A comparison with an earlier reading
-// calls its outcome Lima 2.0 and describes the change and the earlier reading in columns the parser does not read.
+// calls its outcome Lima 2.1 and describes the change and the earlier reading, of the earlier specifications or of
+// Lima 2.0, in columns the parser does not read.
 const COLUMN_NAMES: Record<string, keyof Columns | 'change' | 'earlier'> = {
 	'Changed reading and rule': 'change', 'Document (JSON string)': 'document', 'Entry point': 'entry', Options: 'options',
-	Strictness: 'strictness', 'Earlier reading': 'earlier', Result: 'result', Warnings: 'warnings', 'Lima 2.0': 'result',
-	'Lima 2.0 warnings': 'warnings',
+	Strictness: 'strictness', 'Earlier reading': 'earlier', 'Lima 2.0': 'earlier', Result: 'result', Warnings: 'warnings',
+	'Lima 2.1': 'result', 'Lima 2.1 warnings': 'warnings',
 }
 
 // Each column of an example table is known and gives its part once; warnings are named after their outcome.
@@ -161,6 +162,8 @@ function numericCell(cell: string) {
 // cells use JSON with \u007c for a pipe.
 export function readSpec(markdown: string, classification: SpecForms = specForms) {
 	const rules = new Set<string>()
+	// The cells of each rule table row, by its rule.
+	const ruleRows = new Map<string, string[]>()
 	const examples = new Map<string, Example>()
 	const openings = new Set<string>()
 	const lines = markdown.split(/\r?\n/)
@@ -186,12 +189,14 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 	}
 	// Include a short piece of the rule itself. Swapping two steps or rows
 	// can leave every ordinal present while changing what those ordinals mean.
-	function numbered(group: string, ordinal: string | number, wording: string) {
+	function numbered(group: string, ordinal: string | number, wording: string): string {
 		const opening = wording.toLowerCase().match(/[a-z0-9]+/g)?.slice(0, 4).join('-')
 		const key = `${section}/${group}/${opening}`
 		if (!opening || openings.has(key)) throw new Error(`ambiguous rule opening ${key}`)
 		openings.add(key)
-		rule(`${group}-${ordinal}/${opening}`)
+		const id = `${group}-${ordinal}/${opening}`
+		rule(id)
+		return `${section}/${id}`
 	}
 	for (let index = 0; index < lines.length; index++) {
 		const line = lines[index]
@@ -266,7 +271,7 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 						? cells.slice(1).find(cell => /[a-z]/i.test(cell) && !numericCell(cell))
 						: cells[0]
 					if (!wording) throw new Error('rule table row has no wording')
-					numbered(group, row, wording)
+					ruleRows.set(numbered(group, row, wording), cells)
 				}
 			}
 			flush()
@@ -282,5 +287,5 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 			throw new Error(`specification line ${found.line}: missing ${missing.kind} for §${number} form ${found.forms + 1}`)
 		}
 	}
-	return { rules, examples }
+	return { rules, ruleRows, examples }
 }

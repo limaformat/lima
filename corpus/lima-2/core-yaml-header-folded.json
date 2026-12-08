@@ -1,12 +1,13 @@
 {
   "id": "core-yaml-header-folded",
   "specVersion": "2.0",
-  "rules": ["6/step-1/if-the-first-character"],
+  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or"],
+  "rewritten": true,
   "from": ["core.yaml-header.folded.strict", "core.yaml-header.folded"],
   "api": "parseCore",
   "input": "k: >\n",
   "expect": {
     "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {"result": {"k": ">"}}
+    "nonStrict": {"result": {"k": ""}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}
   }
 }

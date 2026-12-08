@@ -39,7 +39,7 @@ test('wide whitespace diagnostics name the character at the boundary', () => {
 		for (const input of ['a: true' + c, 'a: b' + c + '#c', 'a' + c + ': b', 'a:\n  -' + c + 'b']) {
 			assert.throws(() => parseCore(input), (e: Error) => e.message.includes(cp))
 			const messages: string[] = []
-			parseCore(input, { strict: false, onWarning: w => messages.push(w.message) })
+			parseCore(input, { strict: false, onWarning: w => { if (w.code === 'UNSUPPORTED_YAML') messages.push(w.message) } })
 			assert.equal(messages.length, 1)
 			assert.ok(messages[0].includes(cp))
 		}

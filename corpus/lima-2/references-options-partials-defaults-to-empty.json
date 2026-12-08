@@ -6,6 +6,6 @@
   "input": "a: hello\nb: $(missing)\n",
   "expect": {
     "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 2, "token": "$(missing)", "column": 4}},
-    "nonStrict": {"result": {"a": "hello", "b": "$(missing)"}}
+    "nonStrict": {"result": {"a": "hello", "b": "$(missing)"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 2, "column": 4, "token": "$(missing)"}]}
   }
 }

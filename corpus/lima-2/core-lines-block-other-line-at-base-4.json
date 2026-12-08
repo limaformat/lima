@@ -7,6 +7,6 @@
   "input": "a: 1\nx y: 2\nb: 3\n",
   "expect": {
     "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 2}},
-    "nonStrict": {"result": {"a": 1, "b": 3}}
+    "nonStrict": {"result": {"a": 1, "b": 3}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 2}]}
   }
 }

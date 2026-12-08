@@ -7,5 +7,5 @@
   "api": "parseCore",
   "input": "a:\n  b: 1\n  \u00a0# note\n  \u00a0\n  c: 2\n",
   "rewritten": true,
-  "expect": {"strict": {"error": {"code": "INVALID_INDENTATION", "line": 3}}, "nonStrict": {"result": {"a": {"b": 1, "c": 2}}}}
+  "expect": {"strict": {"error": {"code": "INVALID_INDENTATION", "line": 3}}, "nonStrict": {"result": {"a": {"b": 1, "c": 2}}, "warnings": [{"code": "INVALID_INDENTATION", "line": 3}, {"code": "INVALID_INDENTATION", "line": 4}]}}
 }

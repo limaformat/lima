@@ -1,0 +1,6 @@
+{
+  "id": "example-wide-whitespace-before-dash-key",
+  "examples": ["12.2/example-12"],
+  "rules": ["3/step-2/take-the-source-before", "10/core-12/at-root-offset-zero"],
+  "notes": "YAML reads the key \"\\u00a0-x\". Lima refuses that key candidate (\u00a73) and skips the line."
+}

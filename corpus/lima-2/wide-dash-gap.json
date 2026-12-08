@@ -1,9 +1,13 @@
 {
   "id": "wide-dash-gap",
   "rules": [
-    "10/core-39/whitespace-other-than-padding"
+    "10/core-39/whitespace-other-than-padding",
+    "5.2/step-1/after-the-dash-pass",
+    "10/core-14/remaining-other-line-at"
   ],
+  "notes": "YAML continues the plain scalar: it reads the text \"-\\u00a0east\". Lima has no continued plain text, so the line is skipped.",
   "examples": [
-    "12/example-64"
+    "12/example-64",
+    "12.2/example-11"
   ]
 }

@@ -72,12 +72,13 @@ export function lineMessage(line: number, detail: string, hint?: string): string
 	return `Lima: ${detail} at line ${line}${hint ? `. ${hint}` : ''}`
 }
 
+// §10. Strict mode refuses the condition. Non-strict mode warns and the caller applies the recovery.
 export function recover(ctx: Context, code: LimaDiagnosticCode, line: number, detail: string,
-	recovery?: { warn?: true; key?: string; hint?: string }) {
-	const diagnostic: Diagnostic = { code, line, message: lineMessage(line, detail, recovery?.hint) }
-	if (recovery?.key !== undefined) diagnostic.key = recovery.key
+	context?: { key?: string; hint?: string }) {
+	const diagnostic: Diagnostic = { code, line, message: lineMessage(line, detail, context?.hint) }
+	if (context?.key !== undefined) diagnostic.key = context.key
 	if (ctx.strict) throw new LimaError(diagnostic)
-	if (recovery?.warn) ctx.onWarning?.(diagnostic)
+	ctx.onWarning?.(diagnostic)
 }
 
 /** The scanner has delimited a run of whitespace. Report its first non-padding character. */
@@ -87,6 +88,6 @@ export function checkPadding(run: string, ctx: Context, line: number) {
 		if (skipSpace(run, first, run.length) !== run.length) throw new Error('Expected whitespace at a padding boundary')
 		const cp = run.charCodeAt(first).toString(16).toUpperCase().padStart(4, '0')
 		recover(ctx, 'UNSUPPORTED_YAML', line, `U+${cp} in structural whitespace`,
-			{ warn: true, hint: 'Use a space or tab for padding, or quote the text' })
+			{ hint: 'Use a space or tab for padding, or quote the text' })
 	}
 }

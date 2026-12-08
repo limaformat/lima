@@ -25,12 +25,7 @@
           "a": "|"
         }
       },
-      "warnings": [
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": 2
-        }
-      ]
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}, {"code": "INVALID_INDENTATION", "line": 3}]
     }
   },
   "rewritten": true

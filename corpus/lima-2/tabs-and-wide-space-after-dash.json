@@ -7,7 +7,7 @@
     "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}},
     "nonStrict": {
       "result": {"s": [{"　a": 1}]},
-      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}]
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}, {"code": "INVALID_INDENTATION", "line": 3}]
     }
   }
 }

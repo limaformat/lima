@@ -10,6 +10,6 @@
   "input": "root:\n  a: v\n  - item\n  b: w\n",
   "expect": {
     "strict": {"error": {"line": 3, "code": "INVALID_INDENTATION"}},
-    "nonStrict": {"result": {"root": {"a": "v", "b": "w"}}}
+    "nonStrict": {"result": {"root": {"a": "v", "b": "w"}}, "warnings": [{"code": "INVALID_INDENTATION", "line": 3}]}
   }
 }

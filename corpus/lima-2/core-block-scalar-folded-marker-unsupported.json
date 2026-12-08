@@ -1,7 +1,8 @@
 {
   "id": "core-block-scalar-folded-marker-unsupported",
   "specVersion": "2.0",
-  "rules": ["6/step-1/if-the-first-character"],
+  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or"],
+  "rewritten": true,
   "from": [
     "core.block-scalar.folded-marker-unsupported.non-strict",
     "core.yaml-header.folded-marker.strict"
@@ -10,6 +11,6 @@
   "input": "desc: >\n  Hello\n  World\n",
   "expect": {
     "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {"result": {"desc": ">"}}
+    "nonStrict": {"result": {"desc": "Hello World\n"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}
   }
 }

@@ -1,0 +1,5 @@
+{
+  "id": "example-loose-space-and-compact-offset",
+  "examples": ["12.2/example-5"],
+  "rules": ["6/step-5/for-a-value-matching", "6/loose-date-time", "6/loose-zone", "10.1/source-13/date-time-spelling-rejected"]
+}

@@ -17,7 +17,8 @@
         "s": [
           null
         ]
-      }
+      },
+      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 2}]
     }
   }
 }

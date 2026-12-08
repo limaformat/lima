@@ -6,5 +6,5 @@
   "from": ["references-2.error-position.flow-whitespace-before-comment"],
   "rewritten": true,
   "input": "x: [a\\#b ${missing}]\u00a0# c\n",
-  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}}, "nonStrict": {"result": {"x": "[a\\#b ${missing}]\u00a0# c"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}}
+  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}}, "nonStrict": {"result": {"x": "[a\\#b ${missing}]\u00a0# c"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 10, "token": "${missing}"}]}}
 }

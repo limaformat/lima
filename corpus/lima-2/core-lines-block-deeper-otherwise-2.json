@@ -7,6 +7,6 @@
   "input": "p:\n  a: 1\n    hello\n  c: 3\n",
   "expect": {
     "strict": {"error": {"code": "INVALID_INDENTATION", "line": 3}},
-    "nonStrict": {"result": {"p": {"a": 1, "c": 3}}}
+    "nonStrict": {"result": {"p": {"a": 1, "c": 3}}, "warnings": [{"code": "INVALID_INDENTATION", "line": 3}]}
   }
 }

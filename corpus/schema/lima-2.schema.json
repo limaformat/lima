@@ -420,6 +420,8 @@
               "enum": [
                 "INVALID_INDENTATION",
                 "UNRECOGNIZED_LINE",
+                "INVALID_QUOTE",
+                "INVALID_ESCAPE",
                 "UNSUPPORTED_YAML",
                 "INVALID_FLOW_SYNTAX",
                 "INVALID_DATE",
@@ -442,7 +444,8 @@
           "properties": {
             "code": {
               "enum": [
-                "INVALID_REFERENCE_SYNTAX"
+                "INVALID_REFERENCE_SYNTAX",
+                "UNRESOLVED_REFERENCE"
               ]
             },
             "line": {

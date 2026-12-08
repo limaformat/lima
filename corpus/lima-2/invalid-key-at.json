@@ -13,7 +13,8 @@
       }
     },
     "nonStrict": {
-      "result": {}
+      "result": {},
+      "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 1}]
     }
   }
 }

@@ -5,6 +5,6 @@
   "input": "v: [\"\\U0010ffff\", \"\\udfff\"]",
   "expect": {
     "strict": {"error": {"code": "INVALID_ESCAPE", "line": 1}},
-    "nonStrict": {"result": {"v": ["\udbff\udfff", "\\udfff"]}}
+    "nonStrict": {"result": {"v": ["\udbff\udfff", "\\udfff"]}, "warnings": [{"code": "INVALID_ESCAPE", "line": 1}]}
   }
 }

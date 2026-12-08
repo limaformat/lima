@@ -7,6 +7,6 @@
   "input": "s:\n  - x\n  hello\n  - y\n",
   "expect": {
     "strict": {"error": {"code": "INVALID_INDENTATION", "line": 3}},
-    "nonStrict": {"result": {"s": ["x", "y"]}}
+    "nonStrict": {"result": {"s": ["x", "y"]}, "warnings": [{"code": "INVALID_INDENTATION", "line": 3}]}
   }
 }

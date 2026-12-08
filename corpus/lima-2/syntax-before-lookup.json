@@ -7,7 +7,7 @@
     "strict": {"error": {"code": "INVALID_REFERENCE_SYNTAX", "line": 2, "column": 4, "token": "$("}},
     "nonStrict": {
       "result": {"a": "${absent}", "b": "$(missing end"},
-      "warnings": [{"code": "INVALID_REFERENCE_SYNTAX", "line": 2, "column": 4, "token": "$("}]
+      "warnings": [{"code": "INVALID_REFERENCE_SYNTAX", "line": 2, "column": 4, "token": "$("}, {"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 4, "token": "${absent}"}]
     }
   }
 }

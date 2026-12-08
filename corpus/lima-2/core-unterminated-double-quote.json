@@ -10,6 +10,6 @@
   "input": "v: \"hello world",
   "expect": {
     "strict": {"error": {"line": 1, "code": "INVALID_QUOTE"}},
-    "nonStrict": {"result": {"v": "\"hello world"}}
+    "nonStrict": {"result": {"v": "\"hello world"}, "warnings": [{"code": "INVALID_QUOTE", "line": 1}]}
   }
 }

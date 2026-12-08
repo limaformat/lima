@@ -48,8 +48,12 @@ interface BlockReader extends Cursor {
 	ctx: Reader
 }
 
-function isBlockScalarHeader(text: string): text is '|' | '|-' {
+function isLiteralHeader(text: string): text is '|' | '|-' {
 	return text === '|' || text === '|-'
+}
+
+function isFoldedHeader(text: string): text is '>' | '>-' {
+	return text === '>' || text === '>-'
 }
 
 // §5.1 step 1. Consume trivia without changing the owner of the next line.
@@ -63,7 +67,7 @@ function peek(state: BlockReader): Line | undefined {
 		} else {
 			if (line.text[line.indent] !== '\t') return line
 			recover(ctx, 'INVALID_INDENTATION', line.number, `U+0009 in indentation: ${quotePreview(line.text.trim())}`,
-				{ warn: true, hint: 'Indent with spaces' })
+				{ hint: 'Indent with spaces' })
 		}
 		state.lineIndex++
 	}
@@ -79,12 +83,16 @@ function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column
 	const scan = scanInline(line, start, ctx)
 	const spelling = text.slice(start, scan.end)
 	let value: Value | undefined
-	if (isBlockScalarHeader(spelling)) {
+	if (isLiteralHeader(spelling)) {
 		if (scan.hasComment) {
 			recover(ctx, 'UNSUPPORTED_YAML', line.number, 'comment after block scalar header',
-				{ warn: true, hint: blockScalarHint })
+				{ hint: blockScalarHint })
 			value = plain(ctx, line, start, scan.end, spelling)
 		} else value = blockScalar(state, column, line, ctx, spelling)
+	} else if (isFoldedHeader(spelling) && !scan.hasComment) {
+		// §4.1 step 1. Strict mode refuses the header. On recovery its body is read as YAML folds it.
+		recover(ctx, 'UNSUPPORTED_YAML', line.number, `folded block scalar: ${quotePreview(spelling)}`, { hint: blockScalarHint })
+		value = blockScalar(state, column, line, ctx, spelling)
 	} else if (scan.start < scan.end) value = readInline(ctx, line, scan)
 	else {
 		const next = peek(state)
@@ -99,13 +107,11 @@ function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column
 
 function skipped(state: BlockReader, line: Line, unrecognised = false, key?: Key) {
 	const { ctx } = state
-	if (ctx.strict) {
-		const spelling = quotePreview(line.text.trim())
-		if (unrecognised) recover(ctx, 'UNRECOGNIZED_LINE', line.number, `unrecognised line: ${spelling}`,
-			{ hint: keyHint(key?.spelling ?? line.text.slice(line.indent), key !== undefined) })
-		else recover(ctx, 'INVALID_INDENTATION', line.number, `unexpected indentation: ${spelling}`,
-			{ hint: keyHint(line.text.slice(line.indent), false) ?? 'Use a mapping key with | or |- for multiline text' })
-	}
+	const spelling = quotePreview(line.text.trim())
+	if (unrecognised) recover(ctx, 'UNRECOGNIZED_LINE', line.number, `unrecognised line: ${spelling}`,
+		{ hint: keyHint(key?.spelling ?? line.text.slice(line.indent), key !== undefined) })
+	else recover(ctx, 'INVALID_INDENTATION', line.number, `unexpected indentation: ${spelling}`,
+		{ hint: keyHint(line.text.slice(line.indent), false) ?? 'Use a mapping key with | or |- for multiline text' })
 	if (ctx.editor) scanInline(line, line.contentStart, ctx)
 }
 
@@ -170,15 +176,15 @@ function item(state: BlockReader, line: Line): Value | undefined {
 		if (!explicitKey(text, start, text.length, ctx, line.number)) {
 			if (checkKey(text, key, ctx, line.number)) return objectItem(state, line, key)
 			recover(ctx, 'UNRECOGNIZED_LINE', line.number, `invalid key in sequence item: ${quotePreview(text.trim())}`,
-				{ warn: true, hint: keyHint(key.spelling) })
+				{ hint: keyHint(key.spelling) })
 		}
 		const scan = scanInline(line, start, ctx, keyStart)
 		return plain(ctx, line, scan.start, scan.end)
 	}
 	const scan = scanInline(line, start, ctx)
-	if (isBlockScalarHeader(text.slice(start, scan.end)))
+	if (isLiteralHeader(text.slice(start, scan.end)))
 		recover(ctx, 'UNSUPPORTED_YAML', line.number, `bare block scalar in sequence item: ${quotePreview(text.slice(line.indent, scan.end))}`,
-			{ warn: true, hint: 'Put multiline text under a mapping key with | or |-, or quote a one-line string' })
+			{ hint: 'Put multiline text under a mapping key with | or |-, or quote a one-line string' })
 	return readInline(ctx, line, scan)
 }
 

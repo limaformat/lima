@@ -7,6 +7,6 @@
   "input": "tags: [a, b]\n  c\n",
   "expect": {
     "strict": {"error": {"line": 2, "code": "INVALID_INDENTATION"}},
-    "nonStrict": {"result": {"tags": ["a", "b"]}}
+    "nonStrict": {"result": {"tags": ["a", "b"]}, "warnings": [{"code": "INVALID_INDENTATION", "line": 2}]}
   }
 }

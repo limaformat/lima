@@ -22,28 +22,7 @@
         ],
         "a": "ok"
       },
-      "warnings": [
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": 1
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": 2
-        },
-        {
-          "code": "INVALID_FLOW_SYNTAX",
-          "line": 2
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": 4
-        },
-        {
-          "code": "UNRECOGNIZED_LINE",
-          "line": 4
-        }
-      ]
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNRECOGNIZED_LINE", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 2}, {"code": "INVALID_FLOW_SYNTAX", "line": 2}, {"code": "UNSUPPORTED_YAML", "line": 4}, {"code": "UNRECOGNIZED_LINE", "line": 4}]
     }
   }
 }

@@ -7,6 +7,6 @@
   "input": "k:\n-\n  a: 1\nb: 2\n",
   "expect": {
     "strict": {"error": {"code": "INVALID_INDENTATION", "line": 3}},
-    "nonStrict": {"result": {"k": [null], "b": 2}}
+    "nonStrict": {"result": {"k": [null], "b": 2}, "warnings": [{"code": "INVALID_INDENTATION", "line": 3}]}
   }
 }

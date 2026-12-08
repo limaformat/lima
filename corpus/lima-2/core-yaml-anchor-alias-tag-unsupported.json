@@ -7,6 +7,6 @@
   "input": "a: &anchor Alice\nb: *anchor\nc: !!str 42\nd: !!int \"42\"\n",
   "expect": {
     "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {"result": {"a": "&anchor Alice", "b": "*anchor", "c": "!!str 42", "d": "!!int \"42\""}}
+    "nonStrict": {"result": {"a": "&anchor Alice", "b": "*anchor", "c": "!!str 42", "d": "!!int \"42\""}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 2}, {"code": "UNSUPPORTED_YAML", "line": 3}, {"code": "UNSUPPORTED_YAML", "line": 4}]}
   }
 }

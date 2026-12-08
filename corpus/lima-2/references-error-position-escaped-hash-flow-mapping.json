@@ -7,6 +7,6 @@
   "input": "x: {a: q\\#r ${missing}}\n",
   "expect": {
     "strict": {"error": {"line": 1, "token": "${missing}", "code": "UNRESOLVED_REFERENCE", "column": 13}},
-    "nonStrict": {"result": {"x": {"a": "q\\#r ${missing}"}}}
+    "nonStrict": {"result": {"x": {"a": "q\\#r ${missing}"}}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 13, "token": "${missing}"}]}
   }
 }

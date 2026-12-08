@@ -26,7 +26,8 @@
         "k5": 1,
         "k6": 1,
         "k7": 1
-      }
+      },
+      "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 3, "column": 5, "token": "${k1}"}]
     }
   }
 }

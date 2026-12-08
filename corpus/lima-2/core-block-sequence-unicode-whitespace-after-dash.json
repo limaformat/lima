@@ -7,5 +7,5 @@
   "api": "parseCore",
   "input": "l:\n  -\u00a0a\n",
   "rewritten": true,
-  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}}, "nonStrict": {"result": {"l": null}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}]}}
+  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}}, "nonStrict": {"result": {"l": null}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}, {"code": "INVALID_INDENTATION", "line": 2}]}}
 }

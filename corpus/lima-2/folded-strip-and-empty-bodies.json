@@ -1,0 +1,11 @@
+{
+  "id": "folded-strip-and-empty-bodies",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or"],
+  "api": "parseCore",
+  "input": "a: >-\n  one\n  two\n\n\nb: >\nc: >-\n\n\nd: 1\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"a": "one two", "b": "", "c": "", "d": 1}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 6}, {"code": "UNSUPPORTED_YAML", "line": 7}]}
+  }
+}

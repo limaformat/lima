@@ -7,6 +7,6 @@
   "input": "value: \"hello\\qworld\"\n",
   "expect": {
     "strict": {"error": {"line": 1, "code": "INVALID_ESCAPE"}},
-    "nonStrict": {"result": {"value": "hello\\qworld"}}
+    "nonStrict": {"result": {"value": "hello\\qworld"}, "warnings": [{"code": "INVALID_ESCAPE", "line": 1}]}
   }
 }

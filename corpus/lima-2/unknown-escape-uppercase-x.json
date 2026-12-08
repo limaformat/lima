@@ -15,7 +15,8 @@
     "nonStrict": {
       "result": {
         "a": "\\X41"
-      }
+      },
+      "warnings": [{"code": "INVALID_ESCAPE", "line": 1}]
     }
   }
 }

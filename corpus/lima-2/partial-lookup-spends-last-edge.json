@@ -30,7 +30,8 @@
         "k6": "ok",
         "k7": "ok",
         "k8": "ok"
-      }
+      },
+      "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 5, "token": "${k1}"}]
     }
   }
 }

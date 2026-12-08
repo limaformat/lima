@@ -7,6 +7,6 @@
   "input": "́mark: no\n*star: no\n·middle: no\nvalid: yes\n",
   "expect": {
     "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}},
-    "nonStrict": {"result": {"valid": "yes"}}
+    "nonStrict": {"result": {"valid": "yes"}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 1}, {"code": "UNRECOGNIZED_LINE", "line": 2}, {"code": "UNRECOGNIZED_LINE", "line": 3}]}
   }
 }

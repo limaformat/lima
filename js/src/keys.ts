@@ -68,7 +68,7 @@ export function separator(text: string, i: number): boolean {
 // A leading question mark is the YAML explicit-key indicator only at a boundary.
 export function explicitKey(text: string, start: number, end: number, ctx: Context, line: number): boolean {
 	if (text[start] !== '?' || start + 1 !== end && !padding(text, start + 1)) return false
-	recover(ctx, 'UNSUPPORTED_YAML', line, 'explicit YAML key', { warn: true, hint: 'Use an ordinary mapping entry, or quote the text' })
+	recover(ctx, 'UNSUPPORTED_YAML', line, 'explicit YAML key', { hint: 'Use an ordinary mapping entry, or quote the text' })
 	return true
 }
 
@@ -80,6 +80,8 @@ export interface Key {
 	typed: boolean
 	valid: boolean
 	spelling: string
+	/** In a recognised block key, the offsets of wide whitespace before a hash that the separator search passed over. */
+	wideBeforeHash?: number[]
 }
 
 export function keyAt(text: string, start: number, colon: number, rawStart = start): Key {
@@ -98,9 +100,12 @@ export function keyAt(text: string, start: number, colon: number, rawStart = sta
 }
 
 // §3 step 1. The separator search stops at the comment boundary of the line's slice (§4.1 step 3), which starts at
-// rawStart, before any whitespace the key candidate sets aside.
+// rawStart, before any whitespace the key candidate sets aside. Counting top-level entries precedes every local
+// diagnostic (§2 step 4), so the search records the wide whitespace it meets before a hash in a recognised key, and
+// checkKey reports it. A skipped line needs no such check, and an item kept as text is scanned as a value.
 export function blockKey(text: string, start: number, rawStart = start): Key | undefined {
-	const scan: CommentScan = { start: rawStart }
+	let wideBeforeHash: number[] | undefined
+	const scan: CommentScan = { start: rawStart, onWide: i => { (wideBeforeHash ??= []).push(i) } }
 	let from = start
 	if (quote(lookAhead(text, rawStart))) {
 		const close = quoteEnd(text, start, text.length)
@@ -109,12 +114,18 @@ export function blockKey(text: string, start: number, rawStart = start): Key | u
 	}
 	const end = commentStart(text, scan, from)
 	for (let i = text.indexOf(':', from); i >= 0 && i < end; i = text.indexOf(':', i + 1)) {
-		if (i + 1 === text.length || separator(text, i)) return keyAt(text, start, i, rawStart)
+		if (i + 1 === text.length || separator(text, i)) {
+			const key = keyAt(text, start, i, rawStart)
+			// A hash after the separator belongs to the value, whose own scan reports it.
+			if (key.valid) key.wideBeforeHash = wideBeforeHash?.filter(offset => offset < i)
+			return key
+		}
 	}
 }
 
-// §3 step 2. Diagnose the key edge before applying invalid-key recovery.
+// §3 step 2. Diagnose the key's comment scan and its edge before applying invalid-key recovery.
 export function checkKey(text: string, key: Key, ctx: Context, line: number): boolean {
+	for (const offset of key.wideBeforeHash ?? []) checkPadding(text[offset], ctx, line)
 	checkPadding(text.slice(key.paddingStart, key.colon), ctx, line)
 	return key.valid
 }
@@ -122,12 +133,12 @@ export function checkKey(text: string, key: Key, ctx: Context, line: number): bo
 // §3 step 3. Called only after ownership, kind and lexical validity are established.
 export function memberName(text: string, key: Key, parent: Mapping, ctx: Context, line: number): string {
 	if (key.typed) recover(ctx, 'UNSUPPORTED_YAML', line, `typed YAML key: ${quotePreview(key.spelling)}`,
-		{ warn: true, hint: 'Quote the key to keep its spelling' })
+		{ hint: 'Quote the key to keep its spelling' })
 	const name = quote(text[key.start]) ? decode(text, key.start, key.end - 1, ctx, line)
 		: key.spelling
 	if (tooLong(name, KEY_LENGTH)) limit('key length', KEY_LENGTH, line, key.spelling)
 	if (parent.entries[name] !== undefined)
-		recover(ctx, 'DUPLICATE_KEY', line, `duplicate key: ${quoteText(name)}`, { warn: true, key: name })
+		recover(ctx, 'DUPLICATE_KEY', line, `duplicate key: ${quoteText(name)}`, { key: name })
 	return name
 }
 

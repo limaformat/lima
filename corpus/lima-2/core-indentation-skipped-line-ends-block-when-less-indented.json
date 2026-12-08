@@ -7,6 +7,6 @@
   "input": "a:\nfreetext\n  b: 1\n",
   "expect": {
     "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 2}},
-    "nonStrict": {"result": {"a": null}}
+    "nonStrict": {"result": {"a": null}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 2}, {"code": "INVALID_INDENTATION", "line": 3}]}
   }
 }

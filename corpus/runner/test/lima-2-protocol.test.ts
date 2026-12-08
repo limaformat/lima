@@ -341,7 +341,8 @@ test('the reference keeps a supplied integer kind inside a mapping whose members
 
 test('a failure after the public call fails the probe instead of passing as its outcome', () => {
 	const cases = [
-		fixture({ strict: { error: { code: 'INVALID_FLOW_SYNTAX', line: 1 } }, nonStrict: { result: { x: '[' } } },
+		fixture({ strict: { error: { code: 'INVALID_FLOW_SYNTAX', line: 1 } },
+			nonStrict: { result: { x: '[' }, warnings: [{ code: 'INVALID_FLOW_SYNTAX', line: 1 }] } },
 			{ id: 'unclosed', input: 'x: [', api: 'parseCore' }),
 		fixture({ both: { result: { x: 1 } } }, { id: 'one', input: 'x: 1', api: 'parseCore' }),
 	]

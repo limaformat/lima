@@ -10,6 +10,6 @@
   "input": "tags:\n- a\ntext\n",
   "expect": {
     "strict": {"error": {"line": 3, "code": "UNRECOGNIZED_LINE"}},
-    "nonStrict": {"result": {"tags": ["a"]}}
+    "nonStrict": {"result": {"tags": ["a"]}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 3}]}
   }
 }

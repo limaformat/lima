@@ -10,6 +10,6 @@
   "input": "value:\n  freetext\n",
   "expect": {
     "strict": {"error": {"line": 2, "code": "INVALID_INDENTATION"}},
-    "nonStrict": {"result": {"value": null}}
+    "nonStrict": {"result": {"value": null}, "warnings": [{"code": "INVALID_INDENTATION", "line": 2}]}
   }
 }

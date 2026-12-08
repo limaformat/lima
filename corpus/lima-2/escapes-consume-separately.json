@@ -9,6 +9,6 @@
   "input": "x: \"\\uD83D\\uDE00\\x4g\\x41\"",
   "expect": {
     "strict": {"error": {"code": "INVALID_ESCAPE", "line": 1}},
-    "nonStrict": {"result": {"x": "\\uD83D\\uDE00\\x4gA"}}
+    "nonStrict": {"result": {"x": "\\uD83D\\uDE00\\x4gA"}, "warnings": [{"code": "INVALID_ESCAPE", "line": 1}, {"code": "INVALID_ESCAPE", "line": 1}, {"code": "INVALID_ESCAPE", "line": 1}]}
   }
 }

@@ -7,6 +7,6 @@
   "input": "a:\n  x: 1\n   y: 2\nb: 3\n",
   "expect": {
     "strict": {"error": {"line": 3, "code": "INVALID_INDENTATION"}},
-    "nonStrict": {"result": {"a": {"x": 1}, "b": 3}}
+    "nonStrict": {"result": {"a": {"x": 1}, "b": 3}, "warnings": [{"code": "INVALID_INDENTATION", "line": 3}]}
   }
 }

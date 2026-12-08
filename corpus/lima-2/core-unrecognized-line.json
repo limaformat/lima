@@ -7,6 +7,6 @@
   "input": "title: Hello\nthis is not a key line at all\ncount: 42",
   "expect": {
     "strict": {"error": {"line": 2, "code": "UNRECOGNIZED_LINE"}},
-    "nonStrict": {"result": {"title": "Hello", "count": 42}}
+    "nonStrict": {"result": {"title": "Hello", "count": 42}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 2}]}
   }
 }

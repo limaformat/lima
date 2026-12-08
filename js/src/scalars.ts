@@ -6,6 +6,9 @@ import { nil, type Nodes, type Scalar } from './value.ts'
 const number = /^-?(?:(?:0|[1-9][0-9]*)(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/
 const date = /^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:Z|[+-][0-9]{2}:[0-9]{2}))?$/
 const timestampShape = /^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}([Tt]|[ \t]+)[0-9]{1,2}:[0-9]{2}(:[0-9]{2}(\.[0-9]*)?)?([ \t]*([Zz]|[+-]([0-9]{1,2}(:[0-9]{2})?|[0-9]{4})))?$/
+// §6 step 5. A date-time with a space for T, a fraction after the seconds, a space before the zone or an offset
+// without its colon. The groups are the day, the clock, the fraction and the zone.
+const looseDateTime = /^([0-9]{4}-[0-9]{2}-[0-9]{2})[T ]([0-9]{2}:[0-9]{2}:[0-9]{2})(\.[0-9]*)? ?(Z|[+-][0-9]{2}:?[0-9]{2})$/
 // YAML 1.2.2 §10.3.2, after Lima's null, boolean and decimal conversions.
 const yamlScalar = /^(?:True|TRUE|False|FALSE|Null|NULL|0o[0-7]+|0x[0-9a-fA-F]+|[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|[+-]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$/
 export const blockScalarHint = 'Use a mapping key with | or |- for multiline text and ^^ to join lines, or quote a one-line string'
@@ -92,17 +95,27 @@ export function convert(text: string, ctx: Context & Nodes, line: number): Scala
 			recover(ctx, 'INVALID_NUMBER', line, `number outside binary64 range: ${quotePreview(text)}`)
 		} else if (Number.isSafeInteger(value)) return { id: ctx.nextId++, kind: 'int', spelling: text, value: value === 0 ? 0 : value }
 		else recover(ctx, 'INVALID_NUMBER', line, `integer outside safe range: ${quotePreview(text)}`,
-			{ warn: true, hint: 'Quote the value to keep its text' })
+			{ hint: 'Quote the value to keep its text' })
 	} else if (form === 'date') {
 		const seconds = epochSeconds(text)
 		if (seconds !== undefined) return { id: ctx.nextId++, kind: 'instant', spelling: text, epochSeconds: seconds }
 		recover(ctx, 'INVALID_DATE', line, `invalid date: ${quotePreview(text)}`)
-	} else if (form === 'timestamp')
-		recover(ctx, 'INVALID_DATE', line, `invalid timestamp: ${quotePreview(text)}`,
-			{ warn: true, hint: 'Use T and a zone such as Z or +01:00. Add seconds (:00) if omitted, or quote the value' })
-	else if (form === 'yaml')
+	} else if (form === 'timestamp') {
+		const loose = looseDateTime.exec(text)
+		let hint = 'Use T and a zone such as Z or +01:00. Add seconds (:00) if omitted, or quote the value'
+		let seconds
+		if (loose) {
+			const [, day, clock, fraction, zone] = loose
+			const spelling = `${day}T${clock}${zone.length === 5 ? `${zone.slice(0, 3)}:${zone.slice(3)}` : zone}`
+			seconds = epochSeconds(spelling)
+			if (seconds !== undefined)
+				hint = `Lima's spelling is ${spelling}${fraction === undefined ? '' : ', in whole seconds: the fraction is dropped'}`
+		}
+		recover(ctx, 'INVALID_DATE', line, `timestamp outside Lima's date grammar: ${quotePreview(text)}`, { hint })
+		if (seconds !== undefined) return { id: ctx.nextId++, kind: 'instant', spelling: text, epochSeconds: seconds }
+	} else if (form === 'yaml')
 		recover(ctx, 'UNSUPPORTED_YAML', line, `unsupported YAML scalar: ${quotePreview(text)}`,
-			{ warn: true, hint: "Quote the value or use Lima's spelling" })
+			{ hint: "Quote the value or use Lima's spelling" })
 }
 
 export function scalarText(s: Scalar): string {

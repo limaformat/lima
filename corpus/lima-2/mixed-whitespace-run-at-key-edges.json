@@ -1,0 +1,12 @@
+{
+  "id": "mixed-whitespace-run-at-key-edges",
+  "specVersion": "2.0",
+  "rules": ["3/step-2/take-the-source-before", "10/core-39/whitespace-other-than-padding"],
+  "notes": "Recognition sets aside the whole run of whitespace at each end of a key. The spelling keeps it between its space-and-tab boundaries.",
+  "api": "parseCore",
+  "input": "\u00a0 \t\u3000a: 1\nm:\n  \u2003 b \u00a0\t: 2\nf: {\u00a0 c: 3}\ns:\n  - \u00a0 d: 4\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"\u00a0 \t\u3000a": 1, "m": {"\u2003 b \u00a0": 2}, "f": {"\u00a0 c": 3}, "s": [{"\u00a0 d": 4}]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 3}, {"code": "UNSUPPORTED_YAML", "line": 3}, {"code": "UNSUPPORTED_YAML", "line": 4}, {"code": "UNSUPPORTED_YAML", "line": 6}]}
+  }
+}

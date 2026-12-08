@@ -1,0 +1,5 @@
+{
+  "id": "example-key-hash-after-wide-whitespace",
+  "examples": ["12.2/example-9"],
+  "rules": ["3/step-2/take-the-source-before", "10/core-39/whitespace-other-than-padding"]
+}

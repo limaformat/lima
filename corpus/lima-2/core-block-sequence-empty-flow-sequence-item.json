@@ -7,6 +7,6 @@
   "input": "l:\n  - [a, b]\n  - []\n  - c\n",
   "expect": {
     "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 2}},
-    "nonStrict": {"result": {"l": [null, null, "c"]}}
+    "nonStrict": {"result": {"l": [null, null, "c"]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 2}, {"code": "INVALID_FLOW_SYNTAX", "line": 3}]}
   }
 }

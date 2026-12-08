@@ -10,6 +10,6 @@
   "input": "list:\n  - a: 1\n   c: 2\n    d: 3\n",
   "expect": {
     "strict": {"error": {"line": 3, "code": "INVALID_INDENTATION"}},
-    "nonStrict": {"result": {"list": [{"a": 1}]}}
+    "nonStrict": {"result": {"list": [{"a": 1}]}, "warnings": [{"code": "INVALID_INDENTATION", "line": 3}, {"code": "INVALID_INDENTATION", "line": 4}]}
   }
 }

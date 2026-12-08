@@ -6,6 +6,6 @@
   "input": "a: ${a}",
   "expect": {
     "strict": {"error": {"line": 1, "token": "${a}", "code": "UNRESOLVED_REFERENCE", "column": 4}},
-    "nonStrict": {"result": {"a": "${a}"}}
+    "nonStrict": {"result": {"a": "${a}"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 4, "token": "${a}"}]}
   }
 }

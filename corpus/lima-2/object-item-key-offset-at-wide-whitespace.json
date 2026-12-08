@@ -1,0 +1,12 @@
+{
+  "id": "object-item-key-offset-at-wide-whitespace",
+  "specVersion": "2.0",
+  "rules": ["5.2/step-3/otherwise-look-for-a", "5.4/item", "5.1/step-3/in-an-object-item"],
+  "notes": "After the dash only padding is passed over. The wide whitespace is the first character of the key, and its offset owns the siblings.",
+  "api": "parseCore",
+  "input": "s:\n- \u00a0k: x\n  b: y",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}},
+    "nonStrict": {"result": {"s": [{"\u00a0k": "x", "b": "y"}]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}]}
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "loose-date-time-invalid-components",
+  "specVersion": "2.0",
+  "rules": ["6/step-5/for-a-value-matching", "6/loose-date-time", "6/loose-zone", "10/core-31/other-timestamp-shape-6", "6/step-4/for-date-validate-the"],
+  "notes": "The date spelling of each value fails \u00a76 step 4, so each stays text. The YAML 1.1 timestamp type accepts offsets up to 23:59 and years outside 0001 to 9999.",
+  "api": "parseCore",
+  "input": "x: [2024-02-30 09:00:00Z, 2024-03-01 24:00:00Z, 2024-03-01 09:00:00 +1500, 2024-03-01 09:00:00 +14:01, 0001-01-01 00:00:00 +00:01, 9999-12-31 23:59:59.5 -00:01, 0000-01-01 00:00:00Z]",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_DATE", "line": 1}},
+    "nonStrict": {"result": {"x": ["2024-02-30 09:00:00Z", "2024-03-01 24:00:00Z", "2024-03-01 09:00:00 +1500", "2024-03-01 09:00:00 +14:01", "0001-01-01 00:00:00 +00:01", "9999-12-31 23:59:59.5 -00:01", "0000-01-01 00:00:00Z"]}, "warnings": [{"code": "INVALID_DATE", "line": 1}, {"code": "INVALID_DATE", "line": 1}, {"code": "INVALID_DATE", "line": 1}, {"code": "INVALID_DATE", "line": 1}, {"code": "INVALID_DATE", "line": 1}, {"code": "INVALID_DATE", "line": 1}, {"code": "INVALID_DATE", "line": 1}]}
+  }
+}

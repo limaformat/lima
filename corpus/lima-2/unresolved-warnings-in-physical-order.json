@@ -1,0 +1,10 @@
+{
+  "id": "unresolved-warnings-in-physical-order",
+  "specVersion": "2.0",
+  "rules": ["9.4/step-6/with-no-candidate-return", "10/references-4/missing-path-or-component", "9.2/step-3/for-interpolation-check-the"],
+  "input": "b: ${y} and ${x}\na: ${b}\nc:\n  - ${a.k}\n  - $(p)\nok: 1\nd: ${ok} ${zz}",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 4, "token": "${y}"}},
+    "nonStrict": {"result": {"b": "${y} and ${x}", "a": "${b}", "c": ["${a.k}", "$(p)"], "ok": 1, "d": "1 ${zz}"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 4, "token": "${y}"}, {"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 13, "token": "${x}"}, {"code": "UNRESOLVED_REFERENCE", "line": 2, "column": 4, "token": "${b}"}, {"code": "UNRESOLVED_REFERENCE", "line": 4, "column": 5, "token": "${a.k}"}, {"code": "UNRESOLVED_REFERENCE", "line": 5, "column": 5, "token": "$(p)"}, {"code": "UNRESOLVED_REFERENCE", "line": 7, "column": 10, "token": "${zz}"}]}
+  }
+}

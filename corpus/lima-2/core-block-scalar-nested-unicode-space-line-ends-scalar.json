@@ -6,6 +6,6 @@
   "from": ["core.block-scalar.nested-unicode-space-line-ends-scalar"],
   "api": "parseCore",
   "input": "outer:\n  m: |\n    a\n\u00a0\n  n: v\n",
-  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 4}}, "nonStrict": {"result": {"outer": {"m": "a\n"}}}},
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 4}}, "nonStrict": {"result": {"outer": {"m": "a\n"}}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 4}, {"code": "INVALID_INDENTATION", "line": 5}]}},
   "rewritten": true
 }

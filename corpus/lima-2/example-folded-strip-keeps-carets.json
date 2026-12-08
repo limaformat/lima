@@ -1,0 +1,5 @@
+{
+  "id": "example-folded-strip-keeps-carets",
+  "examples": ["12.2/example-4"],
+  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or"]
+}

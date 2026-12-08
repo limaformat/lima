@@ -5,6 +5,6 @@
   "input": "s: |\r\n   intro\r   ^^😀\t${absent}",
   "expect": {
     "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 3, "column": 8, "token": "${absent}"}},
-    "nonStrict": {"result": {"s": "intro 😀\t${absent}\n"}}
+    "nonStrict": {"result": {"s": "intro 😀\t${absent}\n"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 3, "column": 8, "token": "${absent}"}]}
   }
 }

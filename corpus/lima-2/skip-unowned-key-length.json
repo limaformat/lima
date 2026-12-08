@@ -5,6 +5,6 @@
   "input": "a: 1\n  kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk: value\nb: 2",
   "expect": {
     "strict": {"error": {"code": "INVALID_INDENTATION", "line": 2}},
-    "nonStrict": {"result": {"a": 1, "b": 2}}
+    "nonStrict": {"result": {"a": 1, "b": 2}, "warnings": [{"code": "INVALID_INDENTATION", "line": 2}]}
   }
 }

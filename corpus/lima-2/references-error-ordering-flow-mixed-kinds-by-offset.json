@@ -6,6 +6,6 @@
   "input": "obj:\n  a: 1\ng: [${missing} x, ${obj}]\n",
   "expect": {
     "strict": {"error": {"line": 3, "token": "${missing}", "code": "UNRESOLVED_REFERENCE", "column": 5}},
-    "nonStrict": {"result": {"obj": {"a": 1}, "g": ["${missing} x", {"a": 1}]}}
+    "nonStrict": {"result": {"obj": {"a": 1}, "g": ["${missing} x", {"a": 1}]}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 3, "column": 5, "token": "${missing}"}]}
   }
 }

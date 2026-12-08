@@ -1,0 +1,5 @@
+{
+  "id": "example-loose-invalid-component",
+  "examples": ["12.2/example-7"],
+  "rules": ["6/step-5/for-a-value-matching", "6/step-4/for-date-validate-the"]
+}

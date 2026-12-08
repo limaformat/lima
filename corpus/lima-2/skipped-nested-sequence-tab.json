@@ -5,6 +5,6 @@
   "input": "s:\n- - first\n\tignored\n- tail",
   "expect": {
     "strict": {"error": {"code": "INVALID_INDENTATION", "line": 2}},
-    "nonStrict": {"result": {"s": [null, "tail"]}, "warnings": [{"code": "INVALID_INDENTATION", "line": 3}]}
+    "nonStrict": {"result": {"s": [null, "tail"]}, "warnings": [{"code": "INVALID_INDENTATION", "line": 2}, {"code": "INVALID_INDENTATION", "line": 3}]}
   }
 }

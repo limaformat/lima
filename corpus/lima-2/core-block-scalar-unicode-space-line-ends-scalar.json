@@ -6,6 +6,6 @@
   "from": ["core.block-scalar.unicode-space-line-ends-scalar"],
   "api": "parseCore",
   "input": "x: |\n  a\n\u00a0\n  b\ny: z\n",
-  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 3}}, "nonStrict": {"result": {"x": "a\n", "y": "z"}}},
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 3}}, "nonStrict": {"result": {"x": "a\n", "y": "z"}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 3}, {"code": "INVALID_INDENTATION", "line": 4}]}},
   "rewritten": true
 }

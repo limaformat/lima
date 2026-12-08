@@ -5,5 +5,5 @@
   "from": ["core.keys.quoted.raw-newline-single-quoted-not-a-key"],
   "api": "parseCore",
   "input": "'a\nb': value\n",
-  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}}, "nonStrict": {"result": {}}}
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}}, "nonStrict": {"result": {}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 1}, {"code": "UNRECOGNIZED_LINE", "line": 2}]}}
 }

@@ -10,7 +10,7 @@
   "input": "a: |-\n  Hello\nb: |+\n  World\n",
   "expect": {
     "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 3}},
-    "nonStrict": {"result": {"a": "Hello", "b": "|+"}}
+    "nonStrict": {"result": {"a": "Hello", "b": "|+"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 3}, {"code": "INVALID_INDENTATION", "line": 4}]}
   },
   "rewritten": true
 }

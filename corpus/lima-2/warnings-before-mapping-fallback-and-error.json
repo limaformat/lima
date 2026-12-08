@@ -12,7 +12,7 @@
     "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
     "nonStrict": {
       "error": {"code": "INVALID_FLOW_SYNTAX", "line": 2},
-      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "DUPLICATE_KEY", "line": 1, "key": "k"}]
+      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "DUPLICATE_KEY", "line": 1, "key": "k"}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}]
     }
   }
 }

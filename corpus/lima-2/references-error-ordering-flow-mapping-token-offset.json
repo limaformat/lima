@@ -6,6 +6,6 @@
   "input": "m: {k: text ${missA}, j: ${missB}}\n",
   "expect": {
     "strict": {"error": {"line": 1, "token": "${missA}", "code": "UNRESOLVED_REFERENCE", "column": 13}},
-    "nonStrict": {"result": {"m": {"k": "text ${missA}", "j": "${missB}"}}}
+    "nonStrict": {"result": {"m": {"k": "text ${missA}", "j": "${missB}"}}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 13, "token": "${missA}"}, {"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 26, "token": "${missB}"}]}
   }
 }

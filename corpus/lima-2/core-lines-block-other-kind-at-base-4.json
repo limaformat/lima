@@ -5,5 +5,5 @@
   "from": ["core.lines.block-other-kind-at-base-4-strict", "core.lines.block-other-kind-at-base-4"],
   "api": "parseCore",
   "input": "- x\na: 1\n",
-  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}}, "nonStrict": {"result": {"a": 1}}}
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}}, "nonStrict": {"result": {"a": 1}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 1}]}}
 }

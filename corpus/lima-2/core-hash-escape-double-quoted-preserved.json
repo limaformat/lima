@@ -10,6 +10,6 @@
   "input": "x: \"a\\#b\"\n",
   "expect": {
     "strict": {"error": {"line": 1, "code": "INVALID_ESCAPE"}},
-    "nonStrict": {"result": {"x": "a\\#b"}}
+    "nonStrict": {"result": {"x": "a\\#b"}, "warnings": [{"code": "INVALID_ESCAPE", "line": 1}]}
   }
 }

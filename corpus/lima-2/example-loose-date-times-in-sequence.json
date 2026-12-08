@@ -1,0 +1,5 @@
+{
+  "id": "example-loose-date-times-in-sequence",
+  "examples": ["6/example-11"],
+  "rules": ["6/step-5/for-a-value-matching", "6/loose-date-time", "6/loose-zone", "10/core-31/other-timestamp-shape-6"]
+}

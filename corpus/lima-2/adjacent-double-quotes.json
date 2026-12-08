@@ -15,7 +15,8 @@
     "nonStrict": {
       "result": {
         "a": "\"x\"\"y\""
-      }
+      },
+      "warnings": [{"code": "INVALID_QUOTE", "line": 1}]
     }
   }
 }

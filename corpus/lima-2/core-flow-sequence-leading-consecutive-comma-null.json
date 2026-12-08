@@ -7,6 +7,6 @@
   "input": "a: [, x,, y]",
   "expect": {
     "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
-    "nonStrict": {"result": {"a": [null, "x", null, "y"]}}
+    "nonStrict": {"result": {"a": [null, "x", null, "y"]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}]}
   }
 }

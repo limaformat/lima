@@ -6,6 +6,6 @@
   "input": "k: [x #\u00a0#",
   "expect": {
     "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
-    "nonStrict": {"result": {"k": "[x"}}
+    "nonStrict": {"result": {"k": "[x"}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}]}
   }
 }

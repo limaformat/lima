@@ -7,6 +7,6 @@
   "input": "m:\n  k: !!str 1\n",
   "expect": {
     "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}},
-    "nonStrict": {"result": {"m": {"k": "!!str 1"}}}
+    "nonStrict": {"result": {"m": {"k": "!!str 1"}}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}]}
   }
 }

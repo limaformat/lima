@@ -10,6 +10,6 @@
   "input": "v: \"abc\\\"\n",
   "expect": {
     "strict": {"error": {"line": 1, "code": "INVALID_QUOTE"}},
-    "nonStrict": {"result": {"v": "\"abc\\\""}}
+    "nonStrict": {"result": {"v": "\"abc\\\""}, "warnings": [{"code": "INVALID_QUOTE", "line": 1}]}
   }
 }

@@ -15,7 +15,8 @@
     "nonStrict": {
       "result": {
         "x": "-2e-324"
-      }
+      },
+      "warnings": [{"code": "INVALID_NUMBER", "line": 1}]
     }
   },
   "messageIncludes": [

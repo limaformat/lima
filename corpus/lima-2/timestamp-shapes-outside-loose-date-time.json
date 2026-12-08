@@ -1,0 +1,12 @@
+{
+  "id": "timestamp-shapes-outside-loose-date-time",
+  "specVersion": "2.0",
+  "rules": ["6/step-5/for-a-value-matching", "6/timestamp-shape", "6/loose-date-time", "10/core-31/other-timestamp-shape-6"],
+  "notes": "Two spaces, a tab, lowercase letters, one-digit fields, an offset without minutes, a missing zone and missing seconds stay text.",
+  "api": "parseCore",
+  "input": "x: [2024-03-01  09:00:00Z, 2024-03-01\t09:00:00Z, 2024-03-01t09:00:00Z, 2024-03-01 09:00:00z, 2024-3-01 09:00:00Z, 2024-03-01 9:00:00Z, 2024-03-01 09:00:00  Z, 2024-03-01 09:00:00 +01, 2024-03-01 09:00:00 +1:00, 2024-03-01 09:00:00, 2024-03-01 09:00Z]",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_DATE", "line": 1}},
+    "nonStrict": {"result": {"x": ["2024-03-01  09:00:00Z", "2024-03-01\t09:00:00Z", "2024-03-01t09:00:00Z", "2024-03-01 09:00:00z", "2024-3-01 09:00:00Z", "2024-03-01 9:00:00Z", "2024-03-01 09:00:00  Z", "2024-03-01 09:00:00 +01", "2024-03-01 09:00:00 +1:00", "2024-03-01 09:00:00", "2024-03-01 09:00Z"]}, "warnings": [{"code": "INVALID_DATE", "line": 1}, {"code": "INVALID_DATE", "line": 1}, {"code": "INVALID_DATE", "line": 1}, {"code": "INVALID_DATE", "line": 1}, {"code": "INVALID_DATE", "line": 1}, {"code": "INVALID_DATE", "line": 1}, {"code": "INVALID_DATE", "line": 1}, {"code": "INVALID_DATE", "line": 1}, {"code": "INVALID_DATE", "line": 1}, {"code": "INVALID_DATE", "line": 1}, {"code": "INVALID_DATE", "line": 1}]}
+  }
+}

@@ -7,6 +7,6 @@
   "input": "  bogus: value\nreal: Hello",
   "expect": {
     "strict": {"error": {"code": "INVALID_INDENTATION", "line": 1}},
-    "nonStrict": {"result": {"real": "Hello"}}
+    "nonStrict": {"result": {"real": "Hello"}, "warnings": [{"code": "INVALID_INDENTATION", "line": 1}]}
   }
 }

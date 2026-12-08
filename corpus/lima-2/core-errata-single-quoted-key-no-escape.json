@@ -5,5 +5,5 @@
   "from": ["core.errata.single-quoted-key-no-escape.strict", "core.errata.single-quoted-key-no-escape"],
   "api": "parseCore",
   "input": "'a\\'b': x\n",
-  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}}, "nonStrict": {"result": {}}}
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}}, "nonStrict": {"result": {}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 1}]}}
 }

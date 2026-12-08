@@ -1,0 +1,11 @@
+{
+  "id": "folded-in-object-item",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or", "5.1/step-3/in-an-object-item"],
+  "api": "parseCore",
+  "input": "s:\n  - k: >\n      one\n      two\n    m: >-\n     x\n\n     y\n  - after\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}},
+    "nonStrict": {"result": {"s": [{"k": "one two\n", "m": "x\ny"}, "after"]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}, {"code": "UNSUPPORTED_YAML", "line": 5}]}
+  }
+}

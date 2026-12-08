@@ -20,7 +20,8 @@
         "a\u093e": 4,
         "a\u20dd": 5,
         "\u0669": 6
-      }
+      },
+      "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 7}]
     }
   }
 }

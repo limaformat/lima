@@ -7,6 +7,6 @@
   "input": "\"bad\\q\": value\n",
   "expect": {
     "strict": {"error": {"line": 1, "code": "INVALID_ESCAPE"}},
-    "nonStrict": {"result": {"bad\\q": "value"}}
+    "nonStrict": {"result": {"bad\\q": "value"}, "warnings": [{"code": "INVALID_ESCAPE", "line": 1}]}
   }
 }

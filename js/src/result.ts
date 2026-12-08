@@ -1,4 +1,4 @@
-import { LimaError, lineMessage, quoteText, type LimaDiagnosticCode } from './errors.ts'
+import { LimaError, lineMessage, quoteText, type Diagnostic, type LimaDiagnosticCode } from './errors.ts'
 import { DEPTH, codePointCount, RESULT_NODES, STRING_LENGTH } from './limits.ts'
 import type { Token } from './tokens.ts'
 import type { Value } from './value.ts'
@@ -14,7 +14,7 @@ const conditions = {
 } satisfies Record<string, { code: LimaDiagnosticCode; message: string }>
 export type Failure = { kind: keyof typeof conditions; site: Token }
 
-function compareSites(a: Token, b: Token): number {
+export function compareSites(a: Token, b: Token): number {
 	if (a.line.number !== b.line.number) return a.line.number - b.line.number
 	return a.physical - b.physical
 }
@@ -91,11 +91,12 @@ export function checkResult(root: Value, insertions: Map<number, Insertion>, ini
 	let failure = state.failure
 	if (total.depth > DEPTH + 1) failure = earlier(failure, { kind: 'depth', site: total.deepest! })
 	if (total.nodes > RESULT_NODES) failure = earlier(failure, { kind: 'nodes', site: total.any! })
-	if (failure) {
-		const { code, message } = conditions[failure.kind]
-		const { line, physical, token } = failure.site
-		const column = 1 + codePointCount(line.text.slice(0, physical))
-		throw new LimaError({ code, line: line.number, column, token,
-			message: lineMessage(line.number, `${message}: ${quoteText(token)}`) })
-	}
+	if (failure) throw new LimaError(diagnosticOf(failure))
+}
+
+export function diagnosticOf(failure: Failure): Diagnostic {
+	const { code, message } = conditions[failure.kind]
+	const { line, physical, token } = failure.site
+	const column = 1 + codePointCount(line.text.slice(0, physical))
+	return { code, line: line.number, column, token, message: lineMessage(line.number, `${message}: ${quoteText(token)}`) }
 }

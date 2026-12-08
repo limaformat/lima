@@ -5,6 +5,6 @@
   "input": "x: {a:",
   "expect": {
     "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
-    "nonStrict": {"result": {"x": "{a:"}}
+    "nonStrict": {"result": {"x": "{a:"}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}]}
   }
 }

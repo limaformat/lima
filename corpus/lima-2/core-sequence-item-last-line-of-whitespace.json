@@ -7,5 +7,5 @@
   "api": "parseCore",
   "input": "r:\n- m: a\n\u00a0",
   "rewritten": true,
-  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 3}}, "nonStrict": {"result": {"r": [{"m": "a"}]}}}
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 3}}, "nonStrict": {"result": {"r": [{"m": "a"}]}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 3}]}}
 }

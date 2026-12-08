@@ -11,7 +11,7 @@ const steps = { kind: 'numbered list', use: 'rules' } as const
 const grammar = { kind: 'ebnf fence', use: 'rules' } as const
 const ruleTable = { kind: 'table', use: 'rules' } as const
 const examples = { kind: 'table', use: 'excluded', examples: true, reason: 'Shows example calls and outcomes.' } as const
-const migration = { kind: 'table', use: 'excluded', examples: true, reason: 'Compares earlier readings with Lima 2.0 examples.' } as const
+const migration = { kind: 'table', use: 'excluded', examples: true, reason: 'Compares earlier readings with Lima 2.1 examples.' } as const
 
 // Each section lists its forms in source order. Example tables supply cases,
 // so they are excluded from rule extraction even though the reader uses them.
@@ -42,4 +42,5 @@ export const specForms: SpecForms = {
 	],
 	'12': [migration],
 	'12.1': [migration],
+	'12.2': [migration],
 }

@@ -5,5 +5,5 @@
   "from": ["core.separator.nbsp-is-no-separator.strict", "core.separator.nbsp-is-no-separator"],
   "api": "parseCore",
   "input": "k: x\n",
-  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}}, "nonStrict": {"result": {}}}
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}}, "nonStrict": {"result": {}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 1}]}}
 }

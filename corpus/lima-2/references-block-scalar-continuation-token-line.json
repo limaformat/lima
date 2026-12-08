@@ -6,7 +6,7 @@
   "input": "description: |\n  Written by\n  ^^${missing} today.\n",
   "expect": {
     "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 3, "token": "${missing}", "column": 5}},
-    "nonStrict": {"result": {"description": "Written by ${missing} today.\n"}}
+    "nonStrict": {"result": {"description": "Written by ${missing} today.\n"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 3, "column": 5, "token": "${missing}"}]}
   },
   "rewritten": true
 }

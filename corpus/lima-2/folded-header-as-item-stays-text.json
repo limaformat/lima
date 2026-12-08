@@ -1,0 +1,12 @@
+{
+  "id": "folded-header-as-item-stays-text",
+  "specVersion": "2.0",
+  "rules": ["6/step-1/if-the-first-character", "10/core-28/unsupported-yaml-header-anchor", "5.1/step-4/in-any-other-block"],
+  "notes": "Only a block mapping entry takes a folded body. YAML reads a folded scalar here.",
+  "api": "parseCore",
+  "input": "s:\n  - >\n    body\n  - >-\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}},
+    "nonStrict": {"result": {"s": [">", ">-"]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}, {"code": "INVALID_INDENTATION", "line": 3}, {"code": "UNSUPPORTED_YAML", "line": 4}]}
+  }
+}

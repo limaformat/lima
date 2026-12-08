@@ -7,6 +7,6 @@
   "input": "v: 1e400\n",
   "expect": {
     "strict": {"error": {"line": 1, "code": "INVALID_NUMBER"}},
-    "nonStrict": {"result": {"v": "1e400"}}
+    "nonStrict": {"result": {"v": "1e400"}, "warnings": [{"code": "INVALID_NUMBER", "line": 1}]}
   }
 }

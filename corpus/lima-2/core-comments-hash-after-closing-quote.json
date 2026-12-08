@@ -7,6 +7,6 @@
   "input": "k: \"x\"#y\n",
   "expect": {
     "strict": {"error": {"code": "INVALID_QUOTE", "line": 1}},
-    "nonStrict": {"result": {"k": "\"x\"#y"}}
+    "nonStrict": {"result": {"k": "\"x\"#y"}, "warnings": [{"code": "INVALID_QUOTE", "line": 1}]}
   }
 }

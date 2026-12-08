@@ -9,6 +9,6 @@
   "input": "b: Hello ${missing}!\n",
   "expect": {
     "strict": {"error": {"line": 1, "token": "${missing}", "code": "UNRESOLVED_REFERENCE", "column": 10}},
-    "nonStrict": {"result": {"b": "Hello ${missing}!"}}
+    "nonStrict": {"result": {"b": "Hello ${missing}!"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 10, "token": "${missing}"}]}
   }
 }
