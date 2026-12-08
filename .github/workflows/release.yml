@@ -1,11 +1,13 @@
 # A release of one npm package, started by pushing its tag: v<version> for @limaformat/lima in js/, or lsp/v<version>
 # for @limaformat/lima-language-server in editors/lsp/, with the version of that package.json; any other tag stops it.
 # The gate runs on three systems (ci.yml); then one Linux job builds the package without any write permission (npm run
-# build, then npm pack). The language server bundles the Lima source of the same checkout, the tagged commit. Two jobs
-# publish the package, each in the environment release, which waits for the maintainer's approval: the GitHub release
-# of the tag, with the package archive, its SHA256SUMS and a build provenance attestation of the archive; and the
-# package staged on npm by trusted publishing (OIDC, no token), which needs npm 11.15 and Node.js 22.14.0 or later. npm
-# adds its own provenance and publishes the package when a maintainer approves it with 2FA.
+# build, then npm pack) and checks that the archive holds the tag's package and version. The language server bundles
+# the Lima source of the same checkout, the tagged commit. A job outside the environment release attests the build
+# provenance of the archive. Two jobs then publish the package, each in the environment release, which waits for the
+# maintainer's approval: the GitHub release of the tag, with the package archive and its SHA256SUMS; and the package
+# staged on npm by trusted publishing (OIDC, no token), which needs npm 11.15 and Node.js 22.14.0 or later. Only the
+# npm job can ask for an OIDC token of that environment, the one the npm trusted publishers accept. npm adds its own
+# provenance and publishes the package when a maintainer approves it with 2FA.
 # A version with a `-` is a prerelease on GitHub and goes to npm under the dist-tag next, which staging fixes. Every
 # action is pinned to a commit.
 name: release
@@ -25,6 +27,7 @@ jobs:
       contents: read
     outputs:
       directory: ${{ steps.version.outputs.directory }}
+      name: ${{ steps.version.outputs.name }}
       title: ${{ steps.version.outputs.title }}
       latest: ${{ steps.version.outputs.latest }}
       version: ${{ steps.version.outputs.version }}
@@ -36,22 +39,41 @@ jobs:
       - id: version
         run: |
           case "$GITHUB_REF_NAME" in
-            v*) prefix=v directory=js title='Lima' latest=true ;;
-            lsp/v*) prefix=lsp/v directory=editors/lsp title='Lima language server' latest=false ;;
+            v*)
+              prefix=v directory=js name='@limaformat/lima'
+              title='Lima' latest=true
+              ;;
+            lsp/v*)
+              prefix=lsp/v directory=editors/lsp name='@limaformat/lima-language-server'
+              title='Lima language server' latest=false
+              ;;
             *)
               printf 'the tag %s is neither v<version> nor lsp/v<version>\n' "$GITHUB_REF_NAME" >&2
               exit 1
               ;;
           esac
           version=$(jq -r .version "$directory/package.json")
+          # A canonical version of semver.org without build metadata, which npm drops: three numbers, then an optional
+          # -<prerelease> of identifiers between dots. A number has no leading zero and at most 15 digits, which npm
+          # reads exactly.
+          number='(0|[1-9][0-9]{0,14})'
+          identifier="($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+          canonical="^$number\.$number\.$number(-$identifier(\.$identifier)*)?\$"
+          if [[ ! "$version" =~ $canonical ]]; then
+            printf 'the version %s of %s/package.json is not <major>.<minor>.<patch> with an optional -<prerelease>\n' \
+              "$version" "$directory" >&2
+            exit 1
+          fi
+          # The fourth group is the prerelease with its hyphen.
+          if [[ -n "${BASH_REMATCH[4]}" ]]; then prerelease=true; else prerelease=false; fi
           if [[ "$GITHUB_REF_NAME" != "$prefix$version" ]]; then
             printf 'the tag %s is not %s%s, the version of %s/package.json\n' \
               "$GITHUB_REF_NAME" "$prefix" "$version" "$directory" >&2
             exit 1
           fi
-          if [[ "$version" == *-* ]]; then prerelease=true; else prerelease=false; fi
           {
             echo "directory=$directory"
+            echo "name=$name"
             echo "title=$title"
             echo "latest=$latest"
             echo "version=$version"
@@ -91,6 +113,21 @@ jobs:
           (cd "$GITHUB_WORKSPACE/package" && sha256sum -- *.tgz > SHA256SUMS)
         working-directory: ${{ needs.version.outputs.directory }}
         timeout-minutes: 5
+      # npm publishes the manifest inside the archive, so that is the one to compare.
+      - name: Check that the archive holds the tag's package and version
+        run: |
+          archive=(package/*.tgz)
+          manifest=$(tar -xzOf "${archive[0]}" package/package.json)
+          # As JSON, so that the comparison is exact.
+          packed=$(jq --compact-output '[.name, .version]' <<< "$manifest")
+          expected=$(jq --compact-output --null-input --arg name "$NAME" --arg version "$VERSION" '[$name, $version]')
+          if [[ "$packed" != "$expected" ]]; then
+            printf 'the archive holds %s, but the tag %s releases %s\n' "$packed" "$GITHUB_REF_NAME" "$expected" >&2
+            exit 1
+          fi
+        env:
+          NAME: ${{ needs.version.outputs.name }}
+          VERSION: ${{ needs.version.outputs.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         timeout-minutes: 5
         with:
@@ -98,13 +135,13 @@ jobs:
           path: package
           if-no-files-found: error
 
-  github:
-    needs: [version, build]
+  # Outside the environment release: an OIDC token of this job does not name that environment, so the npm trusted
+  # publishers refuse it.
+  attest:
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    environment: release
     permissions:
-      contents: write
       id-token: write
       attestations: write
     steps:
@@ -118,6 +155,21 @@ jobs:
         timeout-minutes: 5
         with:
           subject-path: package/*.tgz
+
+  github:
+    needs: [version, attest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 5
+        with:
+          name: package
+          path: package
+      - run: (cd package && sha256sum --check --strict SHA256SUMS)
       - run: |
           flags=()
           if [[ "$PRERELEASE" == true ]]; then flags+=(--prerelease); fi
@@ -137,7 +189,7 @@ jobs:
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
 
   npm:
-    needs: [version, build]
+    needs: [version, attest]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: release

@@ -74,13 +74,14 @@ both packages from one source, put both tags on the same commit.
 
 The workflow:
 
-1. Stops unless the tag names the version in the package's `package.json`.
+1. Stops unless the tag names the version in the package's `package.json`, written without build metadata.
 2. Runs the gate on Linux, macOS and Windows.
-3. Builds and packs the package without write permission.
-4. Waits for the maintainer to approve the environment `release`.
-5. Creates the GitHub release of the tag with the package archive, its `SHA256SUMS` and a build provenance attestation
-   of the archive.
-6. Stages the package on npm by trusted publishing, which needs no token. npm adds its own provenance.
+3. Builds and packs the package without write permission. It stops unless the archive holds the tag's package and
+   version.
+4. Attests the build provenance of the archive.
+5. Waits for the maintainer to approve the environment `release`.
+6. Creates the GitHub release of the tag with the package archive and its `SHA256SUMS`.
+7. Stages the package on npm by trusted publishing, which needs no token. npm adds its own provenance.
 
 The maintainer then publishes the staged package with 2FA: `npm stage list <package>` names its stage,
 `npm stage approve <stage-id>` publishes it, and `npm view <package> dist-tags` verifies the published version. A
