@@ -1,7 +1,7 @@
 # Contributing
 
-The TypeScript and Python packages implement Lima 2.1. Rust and Go implement the earlier Core and References
-specifications. [Project instructions](AGENTS.md) · [Reporting a vulnerability](SECURITY.md)
+The TypeScript and Python packages and the Go module implement Lima 2.1. Rust implements the earlier Core and
+References specifications. [Project instructions](AGENTS.md) · [Reporting a vulnerability](SECURITY.md)
 
 ## Before you start
 
@@ -28,8 +28,8 @@ checks that need it and says so; CI requires every toolchain. The same gate chec
 ## The gate
 
 `./check.sh` passes before every commit. It checks the test-file convention, the four implementations with their
-tests, the conformance corpus (for Python through its probe, with a differential run against TypeScript,
-`scripts/check-python.sh`), that `docs/facts.lima` and the documents state what is measured, and strict Core readings against the
+tests, the conformance corpus (for Python and Go through their probes, each with a differential run against
+TypeScript; Python's part is `scripts/check-python.sh`), Go's formatting, that `docs/facts.lima` and the documents state what is measured, and strict Core readings against the
 reference YAML. It also scans history and staged changes for secrets. Run it on its own and read its exit status.
 
 Run `./check.sh --release` for the TypeScript mutation campaign before a release.
@@ -41,14 +41,15 @@ The ordinary gate checks the mutant inventory. [Campaign report](docs/typescript
 - A commit says what it changes in its first line, and why in its body where that is not plain.
 - Tests in `js/`, `corpus/runner/` and `compat/` use `node:test` and `node:assert/strict` in
   `<package>/test/**/*.test.ts`; in each of those directories `bun run test` runs them under Bun, `bun run test:node`
-  under Node.js. Python tests use pytest in `python/tests/test_*.py`; run `python -m pytest` in `python/`.
+  under Node.js. Python tests use pytest in `python/tests/test_*.py`; run `python -m pytest` in `python/`. Go tests use
+  the `testing` package in `go/**/*_test.go`; run `go test ./...` in `go/`.
 - A change of behaviour is named under `## [Unreleased]` in the `CHANGELOG.md` of each implementation it touches.
 
 ## Releasing
 
-The major version of the TypeScript package, the language server and the VS Code extension follows the language. Rust
-and Go keep their own package versions until their ports follow. The maintainer versions, tags and pushes each package
-when its release is ready.
+The major version of the TypeScript package, the Go module, the language server and the VS Code extension follows the
+language. Rust keeps its own package version until its port follows. The maintainer versions, tags and pushes each
+package when its release is ready.
 
 ### npm packages
 

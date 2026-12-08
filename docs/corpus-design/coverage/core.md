@@ -1,6 +1,6 @@
 # Coverage Matrix: Lima Core 1.0 and 1.1
 This matrix derives the corpus work directly from the normative Core rules. The IDs are coverage IDs, not necessarily later case IDs.
-Rust and Go read the earlier Core suites directly until they implement Lima 2.0.
+Rust reads the earlier Core suites directly until it implements Lima 2.0.
 ## Legend
 - **positive**: valid success case
 - **fallback**: tolerant non-strict behavior

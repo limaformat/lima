@@ -1,6 +1,6 @@
 # Coverage Matrix: Lima References 1.0
-This matrix complements the full Core matrix. Rust and Go read this frozen
-suite directly as a regression test for their internal References 1.0 readers.
+This matrix complements the full Core matrix. Rust reads this frozen
+suite directly as a regression test for its internal References 1.0 reader.
 ## Legend
 - **positive**: valid success case
 - **fallback**: tolerant non-strict behavior

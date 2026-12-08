@@ -49,7 +49,8 @@ const page = parse('country: NO\npublished: 2026-12-07\ntitle: Notes from ${coun
 
 The TypeScript package implements Lima <!-- facts:language.version -->2.1.0<!-- /facts -->. [Package](js/) · [Specification](docs/lima-spec.md)
 The Python package `limaformat` implements it too. [Package](python/)
-[Rust](rust/) and [Go](go/) implement Core <!-- facts:language.core_version -->1.3<!-- /facts --> and References <!-- facts:language.references_version -->2.1<!-- /facts -->. Their Lima 2.0 ports follow.
+So does the Go module `github.com/limaformat/lima/go/v2`. [Module](go/)
+[Rust](rust/) implements Core <!-- facts:language.core_version -->1.3<!-- /facts --> and References <!-- facts:language.references_version -->2.1<!-- /facts -->. Its Lima 2.0 port follows.
 Editor support ships as a [VS Code extension](editors/vscode/) and a [Language Server Protocol server](editors/lsp/).
 
 The name stands for *LIMA Is Metadata Annotation*.

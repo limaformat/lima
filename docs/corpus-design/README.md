@@ -434,10 +434,11 @@ Run the TypeScript Lima 2.0 suite from `corpus/runner/`.
 bun run run
 ```
 
-Until they implement Lima 2.0, the Rust and Go corpus tests read the earlier
-suites directly. Their conformance target includes <!-- facts:corpus.default.core_cases -->650<!-- /facts --> Core <!-- facts:language.core_version -->1.3<!-- /facts -->
+Go runs the Lima 2.1 suite through its probe (`corpus/lima-2/protocol.md`).
+Until it implements Lima 2.0, the Rust corpus test reads the earlier
+suites directly. Its conformance target includes <!-- facts:corpus.default.core_cases -->650<!-- /facts --> Core <!-- facts:language.core_version -->1.3<!-- /facts -->
 cases after applying the manifest supersessions and <!-- facts:corpus.default.references_cases -->156<!-- /facts --> References <!-- facts:language.references_version -->2.1<!-- /facts -->
-cases, <!-- facts:corpus.default.cases -->806<!-- /facts --> in all. Both test the frozen References 1.0 suite separately.
+cases, <!-- facts:corpus.default.cases -->806<!-- /facts --> in all. It tests the frozen References 1.0 suite separately.
 
 `docs/corpus-design/` (originally `testkorpus-design/`, filed under `docs/`
 since it is non-normative but, unlike an archive, still actively
@@ -451,9 +452,9 @@ half nested the way front matter is and then disturbed (stray and invalid
 lines, shifted indentation, tabs, U+00A0 and other whitespace after the
 indentation, CR and CRLF line ends), half random lines in
 random order, and rarely one at a resource limit of §9, just below, at or
-above it — and parses each with TypeScript in-process and with the Rust
-and Go probes (`rust/examples/differential.rs`, `go/internal/differential`),
-in both modes. It compares the value, the lines of the warnings, and the
+above it — and parses each with TypeScript in-process and with a Rust
+and a Go probe (`rust/examples/differential.rs`; the Go probe of this
+comparison left with the module's Core 1.3 reader), in both modes. It compares the value, the lines of the warnings, and the
 error code and line. Values keep every type apart (a mapping, a date, an
 integer and a float are each tagged); TypeScript has one number type, so it is
 compared by value, while Rust and Go must also agree on integer or float. A
@@ -464,11 +465,12 @@ one for the fault found — and which implementation is the odd one out.
 
 ```text
 cargo build --release --example differential        # in rust/
-go build -o /tmp/lima-differential-go ./internal/differential   # in go/
 bun src/differential.ts --rust ../../rust/target/release/examples/differential \
-  --go /tmp/lima-differential-go [--seeds 1,2,3,4|random] [--docs 25000]
+  --go <probe> [--seeds 1,2,3,4|random] [--docs 25000]
 ```
 
-The last shared CI run used seeds 1–4 and 25,000 documents each. The gate
-will resume the cross-language comparison when Rust and Go implement Lima
-2.0. Resolved disagreements become corpus cases.
+The last shared CI run used seeds 1–4 and 25,000 documents each. Go now
+implements Lima 2.1 and is compared with TypeScript by the differential run
+of the probe protocol (`corpus/lima-2/protocol.md`), which the gate runs.
+The gate will resume this comparison for Rust when it implements Lima 2.0.
+Resolved disagreements become corpus cases.

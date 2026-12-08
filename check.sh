@@ -1,6 +1,7 @@
 #!/bin/sh
-# Tools: Git, gitleaks, Bun, Node (see js/package.json) with npm, Go, Cargo with rustfmt and Clippy, Python (see
-# python/pyproject.toml) with pytest, and standard shell utilities including tar and mktemp. CI requires every toolchain.
+# Tools: Git, gitleaks, Bun, Node (see js/package.json) with npm, Go with gofmt, Cargo with rustfmt and Clippy, Python
+# (see python/pyproject.toml) with pytest, and standard shell utilities including tar and mktemp. CI requires every
+# toolchain.
 # PYTHON names the Python interpreter; by default the first of python3 and python that runs.
 # On Windows, run `./check.sh` in Git Bash.
 set -eu
@@ -35,7 +36,8 @@ if "$release" && ! "$js"; then fatal=true; fi
 editors=true
 available "editor typechecks, tests, generated grammar and builds" "$(missing_tools bun go)" || editors=false
 go=true
-available "go vet, go test" "$(missing_tools go)" || go=false
+available "Go formatting, go vet, go test, and the corpus and differential run through its probe" \
+    "$(missing_tools go gofmt bun)" || go=false
 
 python_minimum=$(sed -En 's/^requires-python = ">=([0-9]+\.[0-9]+)"$/\1/p' python/pyproject.toml)
 if [ -z "$python_minimum" ]; then
@@ -195,9 +197,20 @@ fi
 if "$go"; then
     (
         cd go
+        # gofmt lists the files it would rewrite and exits 0 all the same.
+        unformatted=$(gofmt -l .)
+        if [ -n "$unformatted" ]; then
+            printf 'gofmt would rewrite:\n%s\n' "$unformatted" >&2
+            exit 1
+        fi
         go vet -mod=readonly ./...
-        # Go's test cache does not track the shared fixtures outside this module.
+        # The gate runs the tests, whatever Go's test cache holds.
         go test -mod=readonly -count=1 ./...
+    )
+    (
+        cd corpus/runner
+        bun src/lima-2.ts --probe go run -C ../../go -mod=readonly ./internal/probe
+        bun src/lima-2/differential.ts --probe go run -C ../../go -mod=readonly ./internal/probe
     )
 fi
 if "$rust"; then
@@ -208,7 +221,7 @@ if "$rust"; then
     )
 fi
 
-# Restore the cross-language differential run when Rust and Go implement Lima 2.0.
+# Restore the cross-language differential run for Rust when it implements Lima 2.1.
 if "$release"; then
     bun js/scripts/mutation.ts
 fi
