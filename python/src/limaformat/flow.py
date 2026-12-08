@@ -77,11 +77,10 @@ def scan_inline(line: Line, start: int, ctx: Reader, checked: int | None = None)
         end = flow.end
     else:
         from_ = start
+        # An unclosed quote runs to the line end, so no hash follows it.
         if quote(opener):
-            close = quote_end(text, start, len(text))
-            if close < len(text):
-                scan.close = close
-            from_ = close + 1
+            scan.close = quote_end(text, start, len(text))
+            from_ = scan.close + 1
         end = comment_start(text, scan, from_)
     return Scan(start=start, end=_value_end(text, start, end, ctx, line.number), flow=flow,
                 has_comment=end < len(text))

@@ -42,10 +42,10 @@ export function scanInline(line: Line, start: number, ctx: Reader, checked = sta
 		end = flow.end
 	} else {
 		let from = start
+		// An unclosed quote runs to the line end, so no hash follows it.
 		if (quote(opener)) {
-			const close = quoteEnd(text, start, text.length)
-			if (close < text.length) scan.close = close
-			from = close + 1
+			scan.close = quoteEnd(text, start, text.length)
+			from = scan.close + 1
 		}
 		end = commentStart(text, scan, from)
 	}
