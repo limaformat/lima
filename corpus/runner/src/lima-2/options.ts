@@ -60,6 +60,9 @@ const expressions: Record<string, (onGetterRead?: () => void) => unknown> = {
 
 }
 
+/** The named host fixtures and printed expressions a binding may be asked to express. */
+export const hostExpressions: readonly string[] = Object.keys(expressions)
+
 export function exampleOptions(expression: string, onGetterRead?: () => void): unknown {
 	if (!Object.hasOwn(expressions, expression)) throw new Error(`unknown options expression ${expression}`)
 	return expressions[expression](onGetterRead)

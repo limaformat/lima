@@ -13,7 +13,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { generatedDocuments } from '../../../../compat/test/frontmatter-generator.ts'
 import type { CorpusValue } from '../corpus-values.ts'
 import { seededRng, type Rng } from '../differential.ts'
-import { canonical, runProbe, type Request, type Response, type WireDiagnostic } from './protocol.ts'
+import { canonicalMapping, requirements, runProbe, type Request, type Response, type WireDiagnostic } from './protocol.ts'
 
 export const TYPESCRIPT_PROBE = [process.execPath, join(import.meta.dirname, 'typescript-probe.ts')] as const
 
@@ -78,28 +78,31 @@ export function* differentialDocuments(seed: number, count: number): Generator<G
 	}
 }
 
-export function requests(generated: Generated, index: number): Request[] {
+// Every generated call is one any binding can express: well-formed text and typed Lima values.
+export function requests(generated: Generated, name: string): Request[] {
 	const { document: text, partials } = generated
-	return [true, false].flatMap(strict => [
-		{ id: `${index} parse`, entry: 'parse' as const, text, options: { partials }, strict },
-		{ id: `${index} parseCore`, entry: 'parseCore' as const, text, strict },
+	const calls = [true, false].flatMap(strict => [
+		{ id: `${name} parse ${strict ? 'strict' : 'non-strict'}`, entry: 'parse' as const, text, options: { partials }, strict },
+		{ id: `${name} parseCore ${strict ? 'strict' : 'non-strict'}`, entry: 'parseCore' as const, text, strict },
 	])
+	for (const call of calls) if (requirements(call).length) throw new Error(`${call.id} needs ${requirements(call).join(', ')}`)
+	return calls
 }
 
 // The observable outcome without binding prose: a result in canonical form, the error's fields or a call error, and
-// the warnings.
+// the warnings. An exception has no comparable outcome.
 export function comparable(response: Response): unknown {
 	const fields = ({ message: _, ...rest }: WireDiagnostic) => rest
+	if ('exception' in response) return undefined
 	if ('result' in response) {
 		try {
-			return { result: canonical(response.result, true, true), warnings: response.warnings.map(fields) }
+			return { result: canonicalMapping(response.result), warnings: response.warnings.map(fields) }
 		} catch (error) {
 			return { malformed: (error as Error).message }
 		}
 	}
 	if ('error' in response) return { error: fields(response.error), warnings: response.warnings.map(fields) }
-	if ('callError' in response) return { callError: true, warnings: response.warnings.map(fields) }
-	return response
+	return { callError: true, warnings: response.warnings.map(fields) }
 }
 
 const outcomeName = (response: Response): string =>
@@ -112,14 +115,15 @@ export function compareProbes(probe: readonly string[], seeds: number[], documen
 	for (const seed of seeds) {
 		const all = [...differentialDocuments(seed, documents)]
 		for (let start = 0; start < all.length; start += chunk) {
-			const batch = all.slice(start, start + chunk).flatMap((generated, i) => requests(generated, start + i))
+			const batch = all.slice(start, start + chunk).flatMap((generated, i) => requests(generated, `${seed}/${start + i}`))
 			const expected = runProbe(TYPESCRIPT_PROBE, batch)
 			const actual = runProbe(probe, batch)
 			batch.forEach((request, i) => {
 				const reference = comparable(expected[i]), other = comparable(actual[i])
 				const outcome = `${request.entry} ${outcomeName(expected[i])}`
 				tally.outcomes.set(outcome, (tally.outcomes.get(outcome) ?? 0) + 1)
-				if (!isDeepStrictEqual(reference, other)) tally.differences.push(
+				// An exception on either side fails the run even when both sides raised one.
+				if (reference === undefined || other === undefined || !isDeepStrictEqual(reference, other)) tally.differences.push(
 					`seed ${seed}, ${request.id}, strict ${request.strict}, document ${JSON.stringify(request.text)}\n` +
 					`  TypeScript ${JSON.stringify(expected[i])}\n  probe      ${JSON.stringify(actual[i])}`)
 			})

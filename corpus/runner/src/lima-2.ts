@@ -11,9 +11,13 @@ if (import.meta.main) {
 	console.log(`Lima 2.0: ${cases.length} cases, ${spec.rules.size} rules, ${spec.examples.size} examples`)
 	if (probe) {
 		const { runCorpus } = await import('./lima-2/protocol.ts')
-		const { calls, failures, hostOnly } = runCorpus(cases, probe)
-		for (const call of hostOnly) console.log(`host-only ${call}`)
-		console.log(`${probe.join(' ')}: ${calls} calls, ${failures.length} failed, ${hostOnly.length} host-only`)
+		const { calls, failures, inexpressible } = runCorpus(cases, probe)
+		for (const { feature, reason, ids } of inexpressible) {
+			const shown = ids.length > 6 ? [...ids.slice(0, 6), '…'] : ids
+			console.log(`not expressible, ${feature} (${reason}): ${ids.length} calls, ${shown.join('; ')}`)
+		}
+		const declined = inexpressible.reduce((sum, { ids }) => sum + ids.length, 0)
+		console.log(`${probe.join(' ')}: ${calls} calls, ${failures.length} failed, ${declined} not expressible`)
 		for (const failure of failures) console.error(failure)
 		if (failures.length) process.exitCode = 1
 	} else if (args.length) {

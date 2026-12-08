@@ -20,9 +20,13 @@ function integerPartialProbe(input: string, partials: CorpusValue | undefined, o
 			hasInteger = true
 			return String(value.value)
 		}
+		// A wrapped mapping keeps its wrapper and any literal $type member.
+		if (value.$type === 'mapping') return { $type: 'mapping', value: members(value.value as Record<string, CorpusValue>) }
 		if (typeof value.$type === 'string') return value
-		return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, asText(v)]))
+		return members(value as Record<string, CorpusValue>)
 	}
+	const members = (mapping: Record<string, CorpusValue>) =>
+		Object.fromEntries(Object.entries(mapping).map(([k, v]) => [k, asText(v)]))
 	if (!partials) return
 	const replaced = asText(partials)
 	if (hasInteger) return parseValue(input, {

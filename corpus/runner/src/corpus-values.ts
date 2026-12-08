@@ -37,7 +37,8 @@ interface HostNumberMarker {
 	value: HostNumberLiteral
 }
 
-type HostDateSentinel = 'invalid' | 'year-underflow' | 'year-overflow'
+export const HOST_DATE_SENTINELS = ['invalid', 'year-underflow', 'year-overflow'] as const
+type HostDateSentinel = typeof HOST_DATE_SENTINELS[number]
 
 interface HostDateMarker {
 	$type: 'host-date'
@@ -61,7 +62,7 @@ function isMarker(value: unknown): value is { $type: string; value: unknown } {
 	return isPlainObject(value) && typeof value.$type === 'string'
 }
 
-const HOST_NUMBERS: Record<HostNumberLiteral, number> = {
+export const HOST_NUMBERS: Record<HostNumberLiteral, number> = {
 	nan: NaN,
 	infinity: Infinity,
 	'-infinity': -Infinity,

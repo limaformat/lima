@@ -18,13 +18,7 @@ API = SOURCE / 'limaformat' / 'api.py'
 UTC = timezone.utc
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
-
-class HostOnly(Exception):
-    """The call uses a representation Python cannot express."""
-
-
 NO_ACCESSORS = 'Python keyword arguments are values, without accessors or property attributes'
-NO_INHERITANCE = 'Python keyword arguments have no inherited members'
 DENSE_LISTS = 'a Python list has no holes, accessors or extra properties'
 
 
@@ -83,6 +77,32 @@ HOST_DATES = {
 }
 HOST_NUMBERS = {'nan': math.nan, 'infinity': math.inf, '-infinity': -math.inf, '-0': -0.0}
 
+# What this binding can express, by the protocol's feature names: true, or the reason it cannot.
+CAPABILITIES = {
+    'bytes': True,
+    'lone-surrogate': True,
+    'null-text': True,
+    'unknown-option': True,
+    'invalid-mode': True,
+    'parseReferences': 'limaformat has no deprecated parseReferences alias, which §2 keeps for earlier bindings',
+    'inherited-option': 'Python keyword arguments have no inherited members',
+    'null:strict': True,
+    'null:mode': True,
+    'null:partials': 'None is the omitted partial set of parse in Python',
+    'null:onWarning': 'None is the omitted on_warning in Python',
+    **{f'mistyped:{name}': True for name in ('strict', 'mode', 'partials', 'onWarning')},
+    **{f'host:{expression}': True if callable(call) else call for expression, call in HOST_OPTIONS.items()},
+    **{f'host-number:{value}': True for value in HOST_NUMBERS},
+    **{f'host-date:{value}': True for value in HOST_DATES},
+}
+
+
+def host_string(value):
+    """A request string: plain, or UTF-16 code units for text that is not well-formed."""
+    if isinstance(value, dict) and value.get('$type') == 'code-units':
+        return bytes.fromhex(value['value']).decode('utf-16-be', 'surrogatepass')
+    return value
+
 
 def host_value(value):
     """A partial in the corpus's typed JSON as a Python value. An unmarked JSON number supplies a float."""
@@ -92,6 +112,10 @@ def host_value(value):
         kind = value.get('$type')
         if kind is None:
             return {k: host_value(v) for k, v in value.items()}
+        if kind == 'code-units':
+            return host_string(value)
+        if kind == 'entries':
+            return {host_string(k): host_value(v) for k, v in value['value']}
         if kind == 'int':
             return int(value['value'])
         if kind == 'float':
@@ -111,28 +135,16 @@ def host_value(value):
 
 
 def call_arguments(request):
-    if 'inheritedMode' in request:
-        raise HostOnly(NO_INHERITANCE)
     if 'hostOptions' in request:
-        fixture = HOST_OPTIONS[request['hostOptions']]
-        if isinstance(fixture, str):
-            raise HostOnly(fixture)
-        return fixture()
-    keywords = {}
-    for name, value in request.get('options', {}).items():
-        if name == 'partials':
-            # parse_core takes no partials keyword at all, so None stays a call error there.
-            if value is None and request['entry'] == 'parse':
-                raise HostOnly('None is the omitted partial set of parse in Python')
-            value = host_value(value)
-        keywords[OPTION_NAMES.get(name, name)] = value
-    return (), keywords
+        return HOST_OPTIONS[request['hostOptions']]()
+    return (), {OPTION_NAMES.get(name, name): host_value(value) if name == 'partials' else value
+                for name, value in request.get('options', {}).items()}
 
 
 def document(request):
     if 'bytes' in request:
         return bytes.fromhex(request['bytes'])
-    return request['text']
+    return host_string(request['text'])
 
 
 def diagnostic(d):
@@ -168,10 +180,11 @@ def call_error(error):
 
 
 def respond(request):
-    entry = request['entry']
-    if entry == 'parseReferences':
-        raise HostOnly('limaformat has no deprecated parseReferences alias, which §2 keeps for earlier bindings')
-    function = parse_core if entry == 'parseCore' else parse
+    if request.get('capabilities') is True:
+        return {'capabilities': CAPABILITIES}
+    if request['entry'] == 'parseReferences' or 'inheritedMode' in request:
+        raise ValueError('the call needs a feature this probe declares it cannot express')
+    function = parse_core if request['entry'] == 'parseCore' else parse
     text = document(request)
     positional, keywords = call_arguments(request)
     warnings = []
@@ -195,8 +208,6 @@ def main():
         request = json.loads(line)
         try:
             response = respond(request)
-        except HostOnly as reason:
-            response = {'hostOnly': str(reason)}
         except Exception:
             response = {'exception': traceback.format_exc()}
         response = {'id': request['id'], **response}
