@@ -42,7 +42,7 @@ Perform these phases in order. An error in a phase ends the call before the next
 5. Read Core structure (§5), processing member keys before their values and siblings in source order. Determine ownership and member kind before interpreting a member. For a line or flow item that is skipped, perform only the lexical checks needed to skip it. Neither decode its key or value nor measure their lengths. Within an accepted entry's key, check spelling and quote boundaries, then apply §3 step 3. For a value use §§4–6, then check the length of any string produced. Complete a block scalar at its header before resuming the surrounding structure. Emit each prescribed warning as its recovery is applied. Stop at the first **local error**, a failure while reading an individual line, key or value in this phase. The input, byte and entry-count checks have already succeeded. Check the depth of the completed Core tree last, including when it contains no references.
 6. For a Core call return that mapping. For a References call check reference syntax in the surviving document members (§9.1), then resolve them. Select **one** error from token and final-result failures together by §9.4. Otherwise return the resolved mapping.
 
-Examples give the complete document as a JSON string and the returned mapping in JSON notation. In a result, a float always has a decimal point or exponent (for example `1.0` or `1e21`), and an integer has neither. An instant is written as `{"$instant":"2024-03-01T00:00:00Z"}`. To print a nested mapping whose members resemble an example marker, wrap its members in `{"$mapping":{…}}`. The root always lists mapping members directly. A bare JSON string always denotes text. In table strings `\u007c` represents a vertical bar. They use `parse` unless an Entry point column names another. Options, in their own column when shown, are JavaScript expressions. A document or result string too long to show is given as the JavaScript expression that builds it. Examples exercise both strict settings unless they specify strictness or test its default. A row with an empty Strictness cell gives one outcome for both settings. Otherwise a Strict row is followed by a Non-strict row, which leaves the call cells empty. Diagnostics show their structured fields, omitting the binding's message. Warnings, in their own column, are shown in delivery order.
+Examples give the complete document as a JSON string and the returned mapping in JSON notation. In a result, a float always has a decimal point or exponent (for example `1.0` or `1e21`), and an integer has neither. An instant is written as `{"$instant":"2024-03-01T00:00:00Z"}`. To print a nested mapping whose members resemble an example marker, wrap its members in `{"$mapping":{…}}`. The root always lists mapping members directly. A bare JSON string always denotes text. In table strings `\u007c` represents a vertical bar. They use `parse` unless an Entry point column names another. Options, in their own column when shown, are JavaScript expressions. A document or result string too long to show is given as the JavaScript expression that builds it. A row with an empty Strictness cell gives one outcome for both settings. An As called row gives the outcome of the call exactly as shown, for options that set strictness or test its default. Otherwise a Strict row is followed by a Non-strict row, which leaves the call cells empty. Diagnostics show their structured fields, omitting the binding's message. Warnings, in their own column, are shown in delivery order.
 
 | Document (JSON string) | Options | Strictness | Result |
 | --- | --- | --- | --- |
@@ -51,8 +51,8 @@ Examples give the complete document as a JSON string and the returned mapping in
 | `"a: ${missing}\njunk"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":2}` |
 | | | Non-strict | `{"a":"${missing}"}` |
 | `"\ud800"` | `{partials: {"bad.name": 1}}` | | Error `{"code":"INVALID_PARTIAL","partial":"bad.name"}` |
-| `"junk"` | `null` | | Error `{"code":"UNRECOGNIZED_LINE","line":1}` |
-| `"junk"` | `undefined` | | Error `{"code":"UNRECOGNIZED_LINE","line":1}` |
+| `"junk"` | `null` | As called | Error `{"code":"UNRECOGNIZED_LINE","line":1}` |
+| `"junk"` | `undefined` | As called | Error `{"code":"UNRECOGNIZED_LINE","line":1}` |
 | `"a: 1"` | `{mode: "core", partials: undefined}` | | `{"a":1}` |
 | `"a: 1"` | `{mode: "references", partials: undefined}` | | `{"a":1}` |
 
@@ -632,7 +632,7 @@ Correcting an implementation that deviated from the earlier specifications does 
 | | | | Non-strict | `{"s":["Step 1: Preheat"]}` | `{"s":["Step 1: Preheat"]}` | `{"code":"UNRECOGNIZED_LINE","line":2}` |
 | Bare scalar header in a sequence item (§5.2) | `"s:\n  - \u007c"` | | Strict | `{"s":["\u007c"]}` | Error `{"code":"UNSUPPORTED_YAML","line":2}` | |
 | | | | Non-strict | `{"s":["\u007c"]}` | `{"s":["\u007c"]}` | `{"code":"UNSUPPORTED_YAML","line":2}` |
-| Omitted strictness selects strict mode (§2) | `"stray"` | `{}` | | `{}` | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |
+| Omitted strictness selects strict mode (§2) | `"stray"` | `{}` | As called | `{}` | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |
 | Doubled apostrophes in values (§3.1) | `"x: 'it''s'"` | | Strict | Error `{"code":"INVALID_QUOTE","line":1}` | `{"x":"it's"}` | |
 | | | | Non-strict | `{"x":"'it''s'"}` | `{"x":"it's"}` | |
 | Doubled apostrophes in keys (§3.1) | `"'isn''t': true"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | `{"isn't":true}` | |
@@ -762,13 +762,13 @@ The comparison uses JavaScript where a distinction concerns host values. In the 
 
 | Changed reading and rule | Document (JSON string) | Entry point | Options | Strictness | Earlier reading | Lima 2.0 | Lima 2.0 warnings |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| An options argument must be a plain object unless omitted, null or undefined (§2) | `"a: 1"` | `parseCore` | `[]` | | `{"a":1}` | Call error | |
+| An options argument must be a plain object unless omitted, null or undefined (§2) | `"a: 1"` | `parseCore` | `[]` | As called | `{"a":1}` | Call error | |
 | A null partial set is a supplied value (§2) | `""` | | `{partials: null}` | | `{}` | Call error | |
-| Class instance as options (§2) | `"a: 1"` | | `new (class Options {})()` | | `{"a":1}` | Call error | |
-| Only own options count (§2) | `"x: ${missing}"` | | `{strict: true}`; inherited in this JavaScript realm: `Object.prototype.mode = "core"` | | `{"x":"${missing}"}` | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${missing}"}` | |
+| Class instance as options (§2) | `"a: 1"` | | `new (class Options {})()` | As called | `{"a":1}` | Call error | |
+| Only own options count (§2) | `"x: ${missing}"` | | `{strict: true}`; inherited in this JavaScript realm: `Object.prototype.mode = "core"` | As called | `{"x":"${missing}"}` | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${missing}"}` | |
 | An undefined property counts as omitted (§2) | `"a: 1"` | | `{mode: "core", partials: undefined}` | | Call error | `{"a":1}` | |
 | A defined partial set must be a plain mapping (§2) | `""` | | `{partials: []}` | | `{}` | Call error | |
-| Option type is checked before reading the document (§2) | `"a: 1"` | `parseCore` | `{strict: "yes"}` | | `{"a":1}` | Call error | |
+| Option type is checked before reading the document (§2) | `"a: 1"` | `parseCore` | `{strict: "yes"}` | As called | `{"a":1}` | Call error | |
 | Ill-formed text in a partial string (§8.1) | `"x: $(p)"` | | `{partials: {p: "\ud800"}}` | | `{"x":"\ud800"}` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p"}` | |
 | Ill-formed partial key (§8.1) | `""` | | `{partials: {p: {"\ud800": 0}}}` | | `{}` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p"}` | |
 | Symbol name in the partial set (§8.1) | `""` | | `{partials: {[Symbol()]: 0}}` | | `{}` | Error `{"code":"INVALID_PARTIAL"}` | |
@@ -783,7 +783,7 @@ The comparison uses JavaScript where a distinction concerns host values. In the 
 | | | | | Non-strict | `{"a":2}` with warning `{"line":2}` | `{"a":2}` | `{"code":"DUPLICATE_KEY","line":2,"key":"a"}` |
 | Malformed quoted key at an undecided block's base (§5.1, §10) | `"p:\n  \"bad: text"` | | | Strict | Error `{"code":"INVALID_INDENTATION","line":2}` | Error `{"code":"UNRECOGNIZED_LINE","line":2}` | |
 | | | | | Non-strict | `{"p":null}` | `{"p":null}` | |
-| An accessor for a declared option is a call error before document processing (§2 step 1) | `"junk"` | | `{get strict() { return false }}` | | `{}`, after invoking the getter | Call error | |
+| An accessor for a declared option is a call error before document processing (§2 step 1) | `"junk"` | | `{get strict() { return false }}` | As called | `{}`, after invoking the getter | Call error | |
 | Mapping keys within a partial are visited in code-point order (§8.1 step 2) | `""` | | `{partials: {p: {b: [[0]], a: [[0]]}}}` | | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p.b[0]"}` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p.a[0]"}` | |
 | The first successful substitution identifies an overflowing string (§9.4 step 2) | `"x: ${missing} $(p) $(p)"` | | `{partials: {p: "x".repeat(9000)}}` | Strict | Error `{"code":"RESOURCE_LIMIT","line":1,"column":4,"token":"${missing}"}` | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${missing}"}` | |
 | | | | | Non-strict | Error `{"code":"RESOURCE_LIMIT","line":1,"column":4,"token":"${missing}"}` | Error `{"code":"RESOURCE_LIMIT","line":1,"column":15,"token":"$(p)"}` | |
@@ -797,7 +797,7 @@ The comparison uses JavaScript where a distinction concerns host values. In the 
 | | | | | Non-strict | `{"a":null}` | `{"a":null}` | |
 | Cyclic spelling contributes to length only on recovery (§9.4) | `"v: $(p)${v}"` | | `{partials: {p: "x".repeat(16384)}}` | Strict | Error `{"code":"RESOURCE_LIMIT","line":1,"column":4,"token":"$(p)"}` | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":8,"token":"${v}"}` | |
 | | | | | Non-strict | Error `{"code":"RESOURCE_LIMIT","line":1,"column":4,"token":"$(p)"}` | Error `{"code":"RESOURCE_LIMIT","line":1,"column":4,"token":"$(p)"}` | |
-| A non-enumerable option is omitted (§2) | `"junk"` | | `Object.defineProperty({}, "strict", {value: false})` | | `{}` | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |
+| A non-enumerable option is omitted (§2) | `"junk"` | | `Object.defineProperty({}, "strict", {value: false})` | As called | `{}` | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |
 
 ### 12.2 Changes in 2.0.1
 

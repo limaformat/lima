@@ -50,8 +50,8 @@ test('a supplement supplies metadata and the row supplies the call and outcome',
 	const c = loadFixture('.', metadata, readFixtureSpec(markdown).examples)
 	assert.deepEqual(c, { ...fixture, ...metadata, options: undefined })
 
-	const table = withExamples(['Document (JSON string)', 'Entry point', 'Options', 'Result'],
-		['`"k: z"`', '`parseCore`', '`{strict: false}`', '`{"k":"z"}`'])
+	const table = withExamples(['Document (JSON string)', 'Entry point', 'Options', 'Strictness', 'Result'],
+		['`"k: z"`', '`parseCore`', '`{strict: false}`', 'As called', '`{"k":"z"}`'])
 	assert.deepEqual(loadFixture('.', metadata, readFixtureSpec(table).examples), {
 		...metadata, specVersion: '2.0', input: 'k: z', api: 'parseCore', options: { strict: false },
 		expect: { asCalled: { result: { k: 'z' } } },
@@ -72,8 +72,13 @@ test('an example takes a row, or a strict and a non-strict row, with its warning
 	// The same outcome in both settings is one outcome, as a single row gives it.
 	assert.deepEqual(read(['`"k: x"`', '', 'Strict', '`{"k":"x"}`', ''], ['', '', 'Non-strict', '`{"k":"x"}`', '']),
 		read(['`"k: x"`', '', '', '`{"k":"x"}`', '']))
-	assert.deepEqual(read(['`"k: x"`', '`{strict: true}`; inherited in this JavaScript realm: `Object.prototype.mode = "core"`', '', 'Call error', '']),
+	// As called is read from its label alone, whatever the options; an empty cell always gives both settings.
+	const inherited = '`{strict: true}`; inherited in this JavaScript realm: `Object.prototype.mode = "core"`'
+	assert.deepEqual(read(['`"k: x"`', inherited, 'As called', 'Call error', '']),
 		{ input: 'k: x', options: { strict: true }, inheritedMode: 'core', expect: { asCalled: { callError: true } } })
+	assert.deepEqual(read(['`"k: x"`', '`{strict: true}`', '', 'Call error', '']),
+		{ input: 'k: x', options: { strict: true }, expect: { both: { callError: true } } })
+	assert.deepEqual(read(['`"k: x"`', '', 'As called', '`{}`', '']), { input: 'k: x', expect: { asCalled: { result: {} } } })
 	const strict = ['`"k: x"`', '', 'Strict', 'Call error', '']
 	const nonStrict = ['', '', 'Non-strict', '`{}`', '']
 	const failures: [string[][], RegExp][] = [
@@ -83,7 +88,10 @@ test('an example takes a row, or a strict and a non-strict row, with its warning
 		[[strict, ['', '`{}`', 'Non-strict', '`{}`', '']], /repeats no call cell/],
 		[[[...strict.slice(0, 4), warning], nonStrict], /strict mode reports no warnings/],
 		[[['`"k: x"`', '', '', '`{}`', warning]], /warnings belong to a non-strict outcome/],
-		[[['`"k: x"`', '', 'Strict', '`{}`', '']], /names no strictness/],
+		[[['`"k: x"`', '', 'Strict', '`{}`', '']], /As called or names no strictness, not Strict/],
+		[[['`"k: x"`', '', 'as called', '`{}`', '']], /As called or names no strictness, not as called/],
+		[[['`"k: x"`', '', 'As called', '`{}`', warning]], /warnings belong to a non-strict outcome/],
+		[[['`"k: x"`', '', 'As called', '`{}`', ''], nonStrict], /a strict and then a non-strict row/],
 		[[strict, ['', '', 'Non-strict', '`{}`', 'W']], /expected warnings as code spans/],
 	]
 	for (const [rows, problem] of failures) assert.throws(() => read(...rows), problem)
@@ -295,7 +303,8 @@ test('as-called passes the exact argument, including instance, null and undefine
 
 test('accessor examples preserve the supplied option and detect a read even before a call error', () => {
 	const jsOptions = '{get strict() { return false }}'
-	const table = withExamples(['Document (JSON string)', 'Options', 'Result'], ['`"junk"`', '`' + jsOptions + '`', 'Call error'])
+	const table = withExamples(['Document (JSON string)', 'Options', 'Strictness', 'Result'],
+		['`"junk"`', '`' + jsOptions + '`', 'As called', 'Call error'])
 	const c = loadFixture('.', supplement, readFixtureSpec(table).examples)
 	checkCoverage([c], readFixtureSpec(table))
 	const binding: Binding = {

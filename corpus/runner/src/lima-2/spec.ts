@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { readResult } from './result-cell.ts'
-import { exampleOptions, readOptions, type Options } from './options.ts'
+import { readOptions, type Options } from './options.ts'
 import { specForms, type FormKind, type SpecForms } from './spec-forms.ts'
 
 export interface Diagnostic {
@@ -88,27 +88,27 @@ function readCall(row: string[], columns: Columns): Omit<Example, 'expect'> {
 	return call
 }
 
-// One example: a row, or a strict row and a non-strict row that leaves the call cells empty. The same outcome in both
-// settings is one outcome, as a single row gives it.
+// One example: a row, or a strict row and a non-strict row that leaves the call cells empty. An empty strictness gives
+// one outcome for both settings, as does the same outcome in both rows. As called gives the outcome of the call as
+// shown, for options that set strictness or test its default.
 function readExample(rows: string[][], columns: Columns): Example {
 	const [first, second, ...more] = rows
 	if (more.length) throw new Error('an example has at most a strict and a non-strict row')
 	const call = readCall(first, columns)
 	const strictness = (row: string[]) => row[columns.strictness] ?? ''
 	const read = (row: string[]) => outcome(row[columns.result], row[columns.warnings] ?? '')
-	let single = read(first)
+	const single = read(first)
 	if (second) {
 		if (strictness(first) !== 'Strict' || strictness(second) !== 'Non-strict') throw new Error('expected a strict and then a non-strict row')
 		if ([columns.entry, columns.options].some(column => (second[column] ?? '') !== '')) throw new Error('a non-strict row repeats no call cell')
-		const strict = single, nonStrict = read(second)
-		if (strict.warnings) throw new Error('strict mode reports no warnings')
-		if (!isDeepStrictEqual(strict, nonStrict)) return { ...call, expect: { strict, nonStrict } }
-	} else if (strictness(first) !== '') throw new Error(`a single outcome names no strictness`)
+		const nonStrict = read(second)
+		if (single.warnings) throw new Error('strict mode reports no warnings')
+		if (!isDeepStrictEqual(single, nonStrict)) return { ...call, expect: { strict: single, nonStrict } }
+	} else if (strictness(first) !== '' && strictness(first) !== 'As called') {
+		throw new Error(`a single row is As called or names no strictness, not ${strictness(first)}`)
+	}
 	if (single.warnings) throw new Error('warnings belong to a non-strict outcome')
-	const argument = call.jsOptions === undefined ? call.options : exampleOptions(call.jsOptions)
-	const exactCall = (call.options !== undefined || call.jsOptions !== undefined)
-		&& (argument == null || !Object.keys(argument).length || Object.hasOwn(argument, 'strict'))
-	return { ...call, expect: exactCall ? { asCalled: single } : { both: single } }
+	return { ...call, expect: strictness(first) === 'As called' ? { asCalled: single } : { both: single } }
 }
 
 function tableCells(line: string | undefined) {
