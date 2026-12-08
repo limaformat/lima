@@ -32,8 +32,9 @@ reference. Nothing of the Core 1.3 and References 2.1 readers remains.
   `float64`, `bool`, `nil` and `time.Time` in UTC. The interface `Value` and
   its types `Map`, `Entry`, `Array`, `String`, `Int64`, `Float64`, `Bool`,
   `Null` and `Instant` are gone, and with `Map` the order of a mapping's
-  entries, which Lima gives no meaning. `Instant.EpochSeconds` is
-  `time.Time.Unix()`.
+  entries, which Lima gives no meaning. An instant is a `time.Time` in UTC
+  with zero nanoseconds, which §2 of the specification now names for Go
+  where it named `Instant.EpochSeconds`. That count is `time.Time.Unix()`.
 - `ParseCore(input, CoreOptions{…})` replaces `ParseCore(input, strict)` and
   `ParseCoreWithOptions`.
 - `Partials` is a `map[string]any` of host values, read by their kind: `nil`,
