@@ -30,6 +30,11 @@ fn lenient(document: &str) -> (Value, Vec<Diagnostic>) {
     (value, warnings)
 }
 
+/// The options of a call in the references mode with these partials.
+fn with(partials: Option<&Mapping>) -> ParseOptions<'_> {
+    ParseOptions { mode: ParseMode::References { partials }, ..Default::default() }
+}
+
 /// Run a call on a thread with a stack of this many bytes.
 fn on_a_stack_of<T: Send + 'static>(bytes: usize, call: impl FnOnce() -> T + Send + 'static) -> T {
     thread::Builder::new().stack_size(bytes).spawn(call).unwrap().join().unwrap()
@@ -38,14 +43,13 @@ fn on_a_stack_of<T: Send + 'static>(bytes: usize, call: impl FnOnce() -> T + Sen
 #[test]
 fn default_options_are_the_defaults_of_the_specification() {
     let options = ParseOptions::default();
-    assert_eq!(options.mode, ParseMode::References);
-    assert!(options.partials.is_none());
+    assert_eq!(options.mode, ParseMode::References { partials: None });
     assert!(options.strict);
     assert!(options.on_warning.is_none());
     let options = CoreOptions::default();
     assert!(options.strict);
     assert!(options.on_warning.is_none());
-    assert_eq!(ParseMode::default(), ParseMode::References);
+    assert_eq!(ParseMode::default(), ParseMode::References { partials: None });
 }
 
 #[test]
@@ -99,20 +103,18 @@ fn core_keeps_a_reference_as_text() {
     assert_eq!(read(document), mapping([("a", Value::Integer(1)), ("b", Value::Integer(1)), ("c", text("$"))]));
 }
 
+// §2 step 1 leaves a call nothing to fail. The partials are part of the references mode, so Core mode has none: the
+// example at `ParseMode` checks that a call with both does not compile. No partials and an empty set read alike.
 #[test]
-#[should_panic(expected = "Lima call error: Core mode has no partials")]
-fn core_mode_with_partials_is_a_call_error() {
-    let partials = Mapping::new();
-    let _ = parse("a: 1", ParseOptions { mode: ParseMode::Core, partials: Some(&partials), ..Default::default() });
-}
-
-#[test]
-fn a_call_error_precedes_the_partials_and_the_document() {
-    let partials = Mapping::from([("bad.name".to_owned(), Value::Null)]);
-    for strict in [true, false] {
-        let options = ParseOptions { mode: ParseMode::Core, partials: Some(&partials), strict, on_warning: None };
-        let panic = catch_unwind(AssertUnwindSafe(|| parse(b"\xff", options))).unwrap_err();
-        assert!(panic.downcast_ref::<String>().is_some_and(|message| message.starts_with("Lima call error")));
+fn the_references_mode_holds_the_partials() {
+    let partials = Mapping::from([("p".to_owned(), Value::Integer(7))]);
+    assert_eq!(parse("a: $(p)", with(Some(&partials))).unwrap(), mapping([("a", Value::Integer(7))]));
+    let core = ParseOptions { mode: ParseMode::Core, ..Default::default() };
+    assert_eq!(parse("a: $(p)", core).unwrap(), mapping([("a", text("$(p)"))]));
+    let empty = Mapping::new();
+    for document in ["a: 1\nb: ${a}", "a: $(p)", "junk"] {
+        assert_eq!(parse(document, with(Some(&empty))), parse(document, with(None)), "{document}");
+        assert_eq!(parse(document, with(None)), parse(document, ParseOptions::default()), "{document}");
     }
 }
 
@@ -121,8 +123,7 @@ fn a_call_error_precedes_the_partials_and_the_document() {
 fn parse_references_is_parse() {
     let partials = Mapping::from([("p".to_owned(), Value::Integer(7))]);
     for document in ["a: $(p)\nb: [${a}, x]", "a: ${missing}", "junk"] {
-        let options = || ParseOptions { partials: Some(&partials), ..Default::default() };
-        assert_eq!(lima::parse_references(document, options()), parse(document, options()));
+        assert_eq!(lima::parse_references(document, with(Some(&partials))), parse(document, with(Some(&partials))));
     }
 }
 
@@ -255,7 +256,7 @@ fn the_document_is_validated_to_its_end_before_the_byte_limit() {
 #[test]
 fn partials_are_validated_before_the_document() {
     let partials = Mapping::from([("bad.name".to_owned(), Value::Null)]);
-    let error = parse(b"\xff", ParseOptions { partials: Some(&partials), ..Default::default() }).unwrap_err();
+    let error = parse(b"\xff", with(Some(&partials))).unwrap_err();
     assert_eq!(error.code, LimaDiagnosticCode::InvalidPartial);
 }
 

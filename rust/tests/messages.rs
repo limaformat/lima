@@ -1,7 +1,7 @@
 //! §10: a message names its subject, and §10.1: it carries the hint of its form. The conformance runner compares
 //! the structured fields of a diagnostic and never its text, so the crate checks its own messages here.
 
-use lima::{parse, Diagnostic, LimaDiagnosticCode, LimaError, Mapping, ParseOptions, Value};
+use lima::{parse, Diagnostic, LimaDiagnosticCode, LimaError, Mapping, ParseMode, ParseOptions, Value};
 
 fn strict_error(document: impl AsRef<[u8]>) -> LimaError {
     parse(document, ParseOptions::default()).unwrap_err()
@@ -152,8 +152,10 @@ fn a_node_limit_names_the_quantity_and_the_token() {
 
 #[test]
 fn a_partial_message_names_the_partial_the_path_or_the_quantity() {
-    let fails =
-        |partials: Mapping| parse("", ParseOptions { partials: Some(&partials), ..Default::default() }).unwrap_err();
+    let fails = |partials: Mapping| {
+        let mode = ParseMode::References { partials: Some(&partials) };
+        parse("", ParseOptions { mode, ..Default::default() }).unwrap_err()
+    };
     let one = |name: &str, value: Value| Mapping::from([(name.to_owned(), value)]);
 
     let error = fails(one("p", Value::Sequence(vec![Value::Float(0.0); 4096])));

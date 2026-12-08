@@ -23,11 +23,12 @@ Install with `cargo add lima`. Pass the text **between** the front matter delimi
 the fences and body.
 
 ```rust
-use lima::{parse, parse_core, CoreOptions, Instant, Mapping, ParseOptions, Value};
+use lima::{parse, parse_core, CoreOptions, Instant, Mapping, ParseMode, ParseOptions, Value};
 
 let text = "title: Field notes\npublished: 2026-12-07\nbyline: ${title} by $(author)";
 let partials = Mapping::from([("author".to_owned(), Value::String("Ada".to_owned()))]);
-let page = parse(text, ParseOptions { partials: Some(&partials), ..Default::default() })?;
+let mode = ParseMode::References { partials: Some(&partials) };
+let page = parse(text, ParseOptions { mode, ..Default::default() })?;
 assert_eq!(page.get("byline").and_then(Value::as_str), Some("Field notes by Ada"));
 assert_eq!(page.get("published"), Some(&Value::Instant(Instant { epoch_seconds: 1_796_601_600 })));
 
@@ -38,12 +39,12 @@ assert_eq!(core.get("byline").and_then(Value::as_str), Some("${title} by $(autho
 
 | Entry point | Options | Reading |
 | --- | --- | --- |
-| `parse(input, ParseOptions)` | `mode`, `partials`, `strict`, `on_warning` | A lone token copies its value. A token embedded in text interpolates it. `ParseMode::Core` reads Core. |
+| `parse(input, ParseOptions)` | `mode`, `strict`, `on_warning` | A lone token copies its value. A token embedded in text interpolates it. `ParseMode::References { partials }` holds the partials. `ParseMode::Core` reads Core and has none. |
 | `parse_core(input, CoreOptions)` | `strict`, `on_warning` | Reads Core directly. Token spellings and `$$` stay literal. |
 
 `input` is anything that is `AsRef<[u8]>`: a `&str` or `String`, or bytes that are read as strict UTF-8. A byte order
 mark stays U+FEFF, as the specification requires. `Default::default()` gives every default of the specification:
-References mode, no partials, strict, no callback. `strict: false` applies the specified recoveries and reports each
+the references mode without partials, strict, no callback. `strict: false` applies the specified recoveries and reports each
 to `on_warning`: every recovery warns.
 
 ## Values
@@ -106,7 +107,7 @@ The specification leaves these to the binding (§2).
 | --- | --- |
 | Names | `parse_core` and `on_warning` in snake case. |
 | Options | One struct per entry point, passed by value. Its `Default` gives every default; `strict` is a `bool` that defaults to `true`. A struct has no unknown, inherited or mistyped members, so those call errors of §2 cannot be written. |
-| Call error | One remains: `ParseMode::Core` together with supplied partials. It is a mistake of the program and not of a document, so it is a panic whose message starts `Lima call error`, and no `LimaError`. |
+| Call error | None can be written. The partials are a field of `ParseMode::References`, so Core mode together with partials, the remaining call error of §2, does not compile. The corpus runner lists that call among those Rust cannot express. |
 | Error mechanism | `Result<Value, LimaError>`. An error and a warning are the same `Diagnostic`. |
 | Text | `&str` is UTF-8 by construction, so only bytes can be ill-formed: `INVALID_DOCUMENT` at their physical line. Lengths and columns count code points, as §1 does. |
 | Mappings | A `BTreeMap`, so members are in the order of their keys by code point and not in the order of the document. A mapping's order has no meaning in Lima (§1). |

@@ -1,7 +1,7 @@
 //! §8.1 with Rust host values: numeric kinds, instants, order, budgets and paths. The corpus supplies its partials
 //! over the runner protocol; these cases supply them as the caller of the crate does.
 
-use lima::{parse, Instant, LimaDiagnosticCode, LimaError, Mapping, ParseOptions, Value};
+use lima::{parse, Instant, LimaDiagnosticCode, LimaError, Mapping, ParseMode, ParseOptions, Value};
 
 fn mapping<const N: usize>(members: [(&str, Value); N]) -> Mapping {
     members.into_iter().map(|(name, value)| (name.to_owned(), value)).collect()
@@ -12,7 +12,7 @@ fn text(text: &str) -> Value {
 }
 
 fn read(document: &str, partials: &Mapping) -> Result<Value, LimaError> {
-    parse(document, ParseOptions { partials: Some(partials), ..Default::default() })
+    parse(document, ParseOptions { mode: ParseMode::References { partials: Some(partials) }, ..Default::default() })
 }
 
 fn member(document: &str, partials: &Mapping, key: &str) -> Value {

@@ -103,6 +103,8 @@ export function requirements(request: Request): string[] {
 	if (wire.entry === 'parseReferences') needs.add('parseReferences')
 	if (wire.hostOptions !== undefined) needs.add(`host:${wire.hostOptions}`)
 	if (wire.inheritedMode !== undefined) needs.add('inherited-option')
+	// The declared options that have a value of their type.
+	const typed = new Map<string, Tagged>()
 	if (wire.options?.type === 'mapping') for (const [key, value] of wire.options.value) {
 		const name = stringOf(key)
 		const text = value.type === 'string' || value.type === 'code-units'
@@ -112,7 +114,10 @@ export function requirements(request: Request): string[] {
 			|| name === 'partials' && value.type !== 'mapping') needs.add(`mistyped:${name}`)
 		else if (name === 'mode' && !(value.type === 'string' && (value.value === 'core' || value.value === 'references')))
 			needs.add('invalid-mode')
+		else typed.set(name, value)
 	}
+	const mode = typed.get('mode')
+	if (mode?.type === 'string' && mode.value === 'core' && typed.has('partials')) needs.add('core-partials')
 	function visit(value: Tagged) {
 		if (value.type === 'code-units') needs.add('lone-surrogate')
 		else if (value.type === 'host-number' || value.type === 'host-date') needs.add(`${value.type}:${value.value}`)

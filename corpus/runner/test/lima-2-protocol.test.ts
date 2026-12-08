@@ -53,7 +53,13 @@ test('each mode is a call, with the UTF-8 bytes of a well-formed document or a m
 test('a call needs the features its host has to express, in the document, the options and the partials', () => {
 	const needs = (request: Partial<Request>) => requirements({ id: 'x', entry: 'parse', text: 'a: 1', ...request }).sort()
 	assert.deepEqual(needs({}), [])
-	assert.deepEqual(needs({ options: { strict: false, mode: 'core', partials: { p: [1, { $type: 'int', value: 2 }] } } }), [])
+	assert.deepEqual(needs({ options: { strict: false, mode: 'references', partials: { p: [1, { $type: 'int', value: 2 }] } } }), [])
+	// Core mode together with partials is a call error that a binding's types may rule out.
+	assert.deepEqual(needs({ options: { mode: 'core', partials: {} } }), ['core-partials'])
+	assert.deepEqual(needs({ options: { partials: { p: 1 }, mode: 'core' }, strict: false }), ['core-partials'])
+	assert.deepEqual(needs({ options: { mode: 'core' } }), [])
+	assert.deepEqual(needs({ options: { mode: 'core', partials: null } }), ['null:partials'])
+	assert.deepEqual(needs({ options: { mode: 'core', partials: [] } }), ['mistyped:partials'])
 	assert.deepEqual(needs({ text: '\ud800' }), ['lone-surrogate'])
 	assert.deepEqual(needs({ options: { partials: { '\ud800': 1 } } }), ['lone-surrogate'])
 	assert.deepEqual(needs({ options: { partials: { p: { $type: 'mapping', value: { k: ['\udc00'] } } } } }), ['lone-surrogate'])

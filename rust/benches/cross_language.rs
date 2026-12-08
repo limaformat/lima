@@ -5,7 +5,7 @@ use std::env;
 use std::hint::black_box;
 use std::time::Instant;
 
-use lima::{parse, parse_core, CoreOptions, Mapping, ParseOptions, Value};
+use lima::{parse, parse_core, CoreOptions, Mapping, ParseMode, ParseOptions, Value};
 
 const SAMPLES: usize = 7;
 
@@ -124,7 +124,8 @@ fn main() {
         let result = bench(&name, iterations, || {
             let value = match &partials {
                 Some(partials) => {
-                    let options = ParseOptions { partials: Some(partials), strict: false, ..Default::default() };
+                    let mode = ParseMode::References { partials: Some(partials) };
+                    let options = ParseOptions { mode, strict: false, ..Default::default() };
                     parse(black_box(&document), options)
                 }
                 None => parse_core(black_box(&document), CoreOptions { strict: false, on_warning: None }),

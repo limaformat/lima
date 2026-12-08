@@ -30,6 +30,7 @@ their reasons. A call needing a feature the probe does not declare stops the run
 | `null:<option>` | A declared option is `null`. |
 | `mistyped:<option>` | A declared option has another type: `onWarning` always, as JSON holds no function. |
 | `invalid-mode` | The mode is a string other than `references` and `core`. |
+| `core-partials` | The mode is `core` and `partials` is a mapping, a call error. |
 | `host-number:<value>`, `host-date:<value>` | A partial holds that host value. |
 
 The features describe the call the binding makes. With `strict` in the request, the binding supplies that

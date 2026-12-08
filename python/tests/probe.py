@@ -98,6 +98,7 @@ CAPABILITIES = {
     **{f'unknown-option:{native}': f'{native} is the Python spelling of {name}, so it cannot be passed as unknown'
        for name, native in OPTION_NAMES.items()},
     'invalid-mode': True,
+    'core-partials': True,
     'parseReferences': 'limaformat has no deprecated parseReferences alias, which §2 keeps for earlier bindings',
     'inherited-option': 'Python keyword arguments have no inherited members',
     'null:strict': True,

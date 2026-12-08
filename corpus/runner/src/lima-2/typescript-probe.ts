@@ -18,7 +18,7 @@ export const entries: Entries = { parse, parseCore, parseReferences }
 
 // JavaScript expresses every call of the corpus except a document given as bytes.
 const capabilities: Capabilities = Object.fromEntries([
-	'lone-surrogate', 'null-text', 'parseReferences', 'inherited-option', 'unknown-option', 'invalid-mode',
+	'lone-surrogate', 'null-text', 'parseReferences', 'inherited-option', 'unknown-option', 'invalid-mode', 'core-partials',
 	...['strict', 'onWarning', 'mode', 'partials'].flatMap(name => [`null:${name}`, `mistyped:${name}`]),
 	...hostExpressions.map(expression => `host:${expression}`),
 	...Object.keys(HOST_NUMBERS).map(value => `host-number:${value}`),

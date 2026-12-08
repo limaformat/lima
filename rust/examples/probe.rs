@@ -18,7 +18,8 @@ const TYPED: &str = "the Rust compiler rejects a value of another type";
 /// The options of a call as the request gives them. A field the request leaves out keeps its default.
 #[derive(Default)]
 struct Supplied {
-    mode: Option<ParseMode>,
+    /// Whether the mode the request names is Core.
+    core: Option<bool>,
     partials: Option<Mapping>,
     strict: Option<bool>,
 }
@@ -38,10 +39,8 @@ fn mapping(members: impl IntoIterator<Item = (&'static str, Value)>) -> Value {
 fn host_options(expression: &str) -> Option<Result<Supplied, &'static str>> {
     Some(match expression {
         "null" | "undefined" => Ok(Supplied::default()),
-        "{mode: \"core\", partials: undefined}" => Ok(Supplied { mode: Some(ParseMode::Core), ..Supplied::default() }),
-        "{mode: \"references\", partials: undefined}" => {
-            Ok(Supplied { mode: Some(ParseMode::References), ..Supplied::default() })
-        }
+        "{mode: \"core\", partials: undefined}" => Ok(Supplied { core: Some(true), ..Supplied::default() }),
+        "{mode: \"references\", partials: undefined}" => Ok(Supplied { core: Some(false), ..Supplied::default() }),
         "shared-partial" => {
             let shared = mapping([("text", Value::String("${x}".to_owned()))]);
             Ok(partials([("p", Value::Sequence(vec![shared.clone(), shared]))]))
@@ -133,6 +132,7 @@ fn capabilities() -> Json {
     declare("unknown-option".to_owned(), Some("a Rust options struct has only its declared fields"));
     declare("inherited-option".to_owned(), Some("a Rust struct has no inherited members"));
     declare("invalid-mode".to_owned(), Some("ParseMode has only the two modes"));
+    declare("core-partials".to_owned(), Some("ParseMode::Core holds no partials, only ParseMode::References does"));
     declare("null:strict".to_owned(), Some("a bool has no null"));
     declare("null:mode".to_owned(), Some("ParseMode has no null"));
     declare("null:partials".to_owned(), Some("None is the omitted partials in Rust"));
@@ -306,10 +306,8 @@ fn supplied_options(request: &Map<String, Json>) -> Result<Supplied, String> {
         let name = host_string(key, "an option name")?;
         match (name.as_str(), tagged(value, "an option")?) {
             ("strict", ("bool", value)) => supplied.strict = value.as_bool(),
-            ("mode", ("string", Json::String(mode))) if mode == "core" => supplied.mode = Some(ParseMode::Core),
-            ("mode", ("string", Json::String(mode))) if mode == "references" => {
-                supplied.mode = Some(ParseMode::References);
-            }
+            ("mode", ("string", Json::String(mode))) if mode == "core" => supplied.core = Some(true),
+            ("mode", ("string", Json::String(mode))) if mode == "references" => supplied.core = Some(false),
             ("partials", ("mapping", pairs)) => supplied.partials = Some(host_mapping(pairs)?),
             _ => return Err(format!("option {name} of this type is not declared")),
         }
@@ -383,7 +381,7 @@ fn typed(value: &Value) -> Result<Json, String> {
     })
 }
 
-/// Where the last panic happened, for the report of one the probe does not expect.
+/// Where the last panic happened, for its report.
 static PANIC_LOCATION: Mutex<Option<String>> = Mutex::new(None);
 
 /// The public call. With `strict` it supplies that strictness and a callback that collects the warnings.
@@ -398,7 +396,7 @@ fn call(
     let collect: Option<lima::WarningCallback<'_>> =
         strict.map(|_| Box::new(|warning| warnings.push(warning)) as lima::WarningCallback<'_>);
     if entry == "parseCore" {
-        if supplied.mode.is_some() || supplied.partials.is_some() {
+        if supplied.core.is_some() || supplied.partials.is_some() {
             return Err("parseCore declares only strict and onWarning".to_owned());
         }
         let mut options = CoreOptions::default();
@@ -411,11 +409,12 @@ fn call(
             Document::Bytes(bytes) => parse_core(bytes, options),
         });
     }
-    let mut options = ParseOptions::default();
-    if let Some(mode) = supplied.mode {
-        options.mode = mode;
-    }
-    options.partials = supplied.partials.as_ref();
+    let mode = match (supplied.core, &supplied.partials) {
+        (Some(true), None) => ParseMode::Core,
+        (Some(true), Some(_)) => return Err("Core mode with partials is not declared".to_owned()),
+        (_, partials) => ParseMode::References { partials: partials.as_ref() },
+    };
+    let mut options = ParseOptions { mode, ..ParseOptions::default() };
     if let Some(strict) = strict.or(supplied.strict) {
         options.strict = strict;
     }
@@ -429,8 +428,9 @@ fn call(
     })
 }
 
-/// The response to a call. Only the public call's own outcome is a result, a Lima error or a call error. A
-/// failure of the probe itself is an `Err`, which becomes an exception.
+/// The response to a call. Only the public call's own outcome is a result or a Lima error: the types of the API
+/// hold the call contract, so a Rust call makes no call error. A failure of the probe itself and a panic are an
+/// `Err`, which becomes an exception.
 fn respond(request: &Map<String, Json>) -> Result<Map<String, Json>, String> {
     let entry = text_of(request.get("entry").ok_or("a request names its entry")?, "entry")?;
     if request.contains_key("inheritedMode") {
@@ -457,12 +457,8 @@ fn respond(request: &Map<String, Json>) -> Result<Map<String, Json>, String> {
                 (_, Some(message)) => (*message).to_owned(),
                 _ => "a panic without a message".to_owned(),
             };
-            // §2. A call error is the panic the API documents, which its first words identify.
-            if !message.starts_with("Lima call error") {
-                let location = PANIC_LOCATION.lock().ok().and_then(|mut location| location.take());
-                return Err(format!("panic at {}: {message}", location.as_deref().unwrap_or("an unknown place")));
-            }
-            response.insert("callError".to_owned(), tagged_string(&message))
+            let location = PANIC_LOCATION.lock().ok().and_then(|mut location| location.take());
+            return Err(format!("panic at {}: {message}", location.as_deref().unwrap_or("an unknown place")));
         }
     };
     response.insert("warnings".to_owned(), warnings.iter().map(diagnostic).collect());

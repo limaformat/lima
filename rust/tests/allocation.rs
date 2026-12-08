@@ -9,7 +9,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use lima::{parse, LimaDiagnosticCode, LimaError, Mapping, ParseOptions, Value};
+use lima::{parse, LimaDiagnosticCode, LimaError, Mapping, ParseMode, ParseOptions, Value};
 
 /// The system's allocator, recording the largest number of bytes one request asks for.
 struct Recorder;
@@ -43,7 +43,8 @@ fn largest_request<T>(call: impl FnOnce() -> T) -> (T, usize) {
 }
 
 fn read(document: &str, partials: &Mapping, strict: bool) -> Result<Value, LimaError> {
-    parse(document, ParseOptions { partials: Some(partials), strict, ..Default::default() })
+    let mode = ParseMode::References { partials: Some(partials) };
+    parse(document, ParseOptions { mode, strict, ..Default::default() })
 }
 
 fn one(name: &str, value: Value) -> Mapping {

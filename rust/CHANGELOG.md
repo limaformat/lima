@@ -49,8 +49,13 @@ changed from 0.9.0 as follows.
 - `strict` defaults to `true` in `CoreOptions::default()` and
   `ParseOptions::default()`, as the specification's default is. It was
   `false`.
-- `ParseOptions::partials` borrows a `&Mapping`. It owned a
-  `Vec<(String, LimaValue)>`.
+- The partials are part of the mode: `ParseMode::References { partials }`
+  borrows an `Option<&Mapping>`, and `ParseMode::Core` has none.
+  `ParseOptions::partials` owned an `Option<Vec<(String, LimaValue)>>` and is
+  removed. `ParseMode` has a lifetime and is no longer `Eq`; its default is
+  the references mode without partials.
+- `ParseMode::Core` together with partials, a call error of the
+  specification, no longer compiles. It returned an `INVALID_PARTIAL` error.
 - `CoreOptions` and `ParseOptions` have a lifetime, so that `on_warning` may
   borrow from its caller.
 - A warning is a `Diagnostic` with every field of an error: `code`,
@@ -64,9 +69,6 @@ changed from 0.9.0 as follows.
   `Option<Box<str>>`). `LimaError::diagnostic` is now the method that
   returns the diagnostic.
 - `LimaDiagnosticCode` and `Diagnostic` are `#[non_exhaustive]`.
-- `ParseMode::Core` together with supplied partials is a call error of the
-  specification, without a code: `parse` panics with a message that starts
-  `Lima call error`. It returned an `INVALID_PARTIAL` error.
 - A message no longer starts with `Lima: `. It names its subject and, where
   the specification has one, a hint.
 - `serde_json`, a dev-dependency, is built with its `float_roundtrip`

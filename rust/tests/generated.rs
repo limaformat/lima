@@ -40,12 +40,12 @@ struct Outcome {
     warnings: Vec<Diagnostic>,
 }
 
-fn call(document: &[u8], mode: ParseMode, partials: &Mapping, strict: bool) -> Outcome {
+fn call(document: &[u8], mode: ParseMode, strict: bool) -> Outcome {
     let mut warnings = Vec::new();
     let on_warning: Option<lima::WarningCallback<'_>> = Some(Box::new(|warning| warnings.push(warning)));
     let result = match mode {
         ParseMode::Core => parse_core(document, CoreOptions { strict, on_warning }),
-        ParseMode::References => parse(document, ParseOptions { mode, partials: Some(partials), strict, on_warning }),
+        ParseMode::References { .. } => parse(document, ParseOptions { mode, strict, on_warning }),
     };
     Outcome { result, warnings }
 }
@@ -74,9 +74,9 @@ fn every_generated_document_is_read_or_refused_without_a_panic() {
     let (mut accepted, mut refused, mut recovered) = (0, 0, 0);
     for _ in 0..20_000 {
         let document = sequence.document();
-        for mode in [ParseMode::Core, ParseMode::References] {
-            let strict = call(document.as_bytes(), mode, &partials, true);
-            let lenient = call(document.as_bytes(), mode, &partials, false);
+        for mode in [ParseMode::Core, ParseMode::References { partials: Some(&partials) }] {
+            let strict = call(document.as_bytes(), mode, true);
+            let lenient = call(document.as_bytes(), mode, false);
             // A strict call warns of nothing, and a diagnostic is well formed.
             assert_eq!(strict.warnings, [], "{document:?}");
             for diagnostic in lenient.warnings.iter().chain(strict.result.as_ref().err().map(LimaError::diagnostic)) {
