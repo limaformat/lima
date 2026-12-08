@@ -28,15 +28,18 @@ function testPathProblems(root: string, prefix = ''): string[] {
 }
 
 // Bun stops a test after five seconds by default. A test whose time grows with the corpus or a generator can pass
-// that on a slow or busy machine, so each package's Bun test script names its own limit.
+// that on a slow or busy machine, so each package's Bun test script names its own limit, of a minute or more.
+const MINIMUM_TIMEOUT_MS = 60_000
+
 function testScriptProblems(root: string): string[] {
 	const problems: string[] = []
 	for (const directory of ['js', 'corpus/runner', 'compat']) {
 		const path = join(root, directory, 'package.json')
 		if (!existsSync(path)) continue
 		const script: unknown = JSON.parse(readFileSync(path, 'utf8')).scripts?.test
-		if (typeof script !== 'string' || !/^bun test --timeout [1-9][0-9]{5,} /.test(script))
-			problems.push(`${directory}/package.json: the test script must start with "bun test --timeout <milliseconds>", of a minute or more`)
+		const timeout = typeof script === 'string' ? /^bun test --timeout ([0-9]+) /.exec(script) : null
+		if (!timeout || Number(timeout[1]) < MINIMUM_TIMEOUT_MS)
+			problems.push(`${directory}/package.json: the test script must start with "bun test --timeout <milliseconds>", of ${MINIMUM_TIMEOUT_MS} or more`)
 	}
 	return problems
 }

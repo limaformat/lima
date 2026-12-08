@@ -66,10 +66,13 @@ test('reports symlinked directories in package test paths', () => {
 
 test('a package test script names its own time limit for Bun', () => {
 	const script = (test: string) => (cwd: string) => writeFileSync(join(cwd, 'js/package.json'), JSON.stringify({ scripts: { test } }))
-	assert.strictEqual(checkTestFiles(['js/test/good.test.ts'], script('bun test --timeout 300000 ./test')).status, 0)
-	for (const test of ['bun test ./test', 'bun test --timeout 5000 ./test', 'bun test --timeout']) {
+	// The limit is compared as a number with the minimum the message states, which itself passes.
+	for (const test of ['bun test --timeout 300000 ./test', 'bun test --timeout 60000 ./test'])
+		assert.strictEqual(checkTestFiles(['js/test/good.test.ts'], script(test)).status, 0, test)
+	for (const test of ['bun test ./test', 'bun test --timeout 5000 ./test', 'bun test --timeout 59999 ./test', 'bun test --timeout',
+		'bun test --timeout 6e4 ./test', 'bun test --timeout 60000']) {
 		const result = checkTestFiles(['js/test/good.test.ts'], script(test))
 		assert.strictEqual(result.status, 1, result.stderr)
-		assert.match(result.stderr, /js\/package\.json: the test script must start with "bun test --timeout <milliseconds>"/)
+		assert.match(result.stderr, /js\/package\.json: the test script must start with "bun test --timeout <milliseconds>", of 60000 or more/)
 	}
 })
