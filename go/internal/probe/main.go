@@ -105,6 +105,7 @@ func capabilities() map[string]any {
 		"lone-surrogate":   true,
 		"parseReferences":  true,
 		"invalid-mode":     true,
+		"core-partials":    true,
 		"null-text":        "a Go string and a Go byte slice have no null: a nil []byte is the empty document",
 		"inherited-option": "a Go struct has no inherited members",
 		"unknown-option":   "the options are a struct in Go, so an option that is not declared cannot be passed",

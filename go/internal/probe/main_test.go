@@ -32,7 +32,7 @@ func TestEveryFeatureIsExpressibleOrHasAReason(t *testing.T) {
 		}
 	}
 	for _, feature := range []string{"bytes", "lone-surrogate", "null-text", "parseReferences", "inherited-option",
-		"unknown-option", "invalid-mode", "null:strict", "null:mode", "null:partials", "null:onWarning",
+		"unknown-option", "invalid-mode", "core-partials", "null:strict", "null:mode", "null:partials", "null:onWarning",
 		"mistyped:strict", "mistyped:mode", "mistyped:partials", "mistyped:onWarning", "host:null", "host-number:nan",
 		"host-date:invalid"} {
 		if _, declared := features[feature]; !declared {
