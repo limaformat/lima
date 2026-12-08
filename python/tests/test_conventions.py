@@ -88,7 +88,9 @@ def test_the_package_carries_the_major_version_of_the_language():
     language = re.search(r'\*\*Version:\*\* ([0-9.]+)', (REPOSITORY / 'docs' / 'lima-spec.md').read_text('utf-8'))
     assert version.split('.')[0] == language.group(1).split('.')[0]
     changelog = (PYTHON / 'CHANGELOG.md').read_text(encoding='utf-8')
-    assert f'## [{version}]' in changelog
+    sections = re.findall(r'^## \[([^\]]+)\]', changelog, re.MULTILINE)
+    # A released package names its version. Before its first release it holds unreleased changes only.
+    assert version in sections or sections == ['Unreleased']
 
 
 def test_the_package_license_is_the_repository_license():

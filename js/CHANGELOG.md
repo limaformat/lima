@@ -16,15 +16,22 @@ mode accepts the same documents with the same values. [Changes in 2.1](https://g
   anchor, alias or tag, a float outside the binary64 range and an invalid date component now reach `onWarning`.
   So does each unresolved reference the result keeps, as `UNRESOLVED_REFERENCE` with its line, column and token,
   when the call returns. A call that reports no warning returns what strict mode returns.
-- Non-strict mode reads a folded block scalar under a key (`>` or `>-`) with YAML's folding and warns once at the
-  header. Strict mode refuses the header as before.
+- Non-strict mode reads a folded block scalar under a key (`>` or `>-`) as YAML 1.2.2 reads it and warns once at the
+  header: YAML's folding, a final line break under `>` only where the input has one, and a line with a tab as text.
+  Strict mode refuses the header as before.
 - Non-strict mode reads a date-time with a space for `T`, fractional seconds, a space before the zone or an offset
   without its colon, such as Jekyll's `2024-01-01 10:00:00 +0100`, as an instant and warns once. The fraction is
   dropped, and the message gives Lima's spelling (`2024-01-01T10:00:00+01:00`). Strict mode reports `INVALID_DATE`
-  with that hint.
+  with that hint. Where a component of such a date-time is out of range, the value stays text and the message says so.
 - Non-strict mode reads a `key: value` pair in a flow sequence, as in `[a: b]`, as the mapping YAML reads and warns.
-  An item with an invalid key or a collection as its value stays text. Strict mode reports `INVALID_FLOW_SYNTAX` as
-  before.
+  The pair needs a space or tab after its colon, and its key and value are still read by Lima's rules, so
+  `[a: True]` holds the text `True` and warns again. An item with an invalid key, a collection as its value or no
+  padding after the colon stays text. Strict mode reports `INVALID_FLOW_SYNTAX` as before.
+- A block scalar reports a tab on an empty line, or a leading empty line that is too long, before the length of the
+  string: such a body over the string bound gives `INVALID_INDENTATION` in strict mode, and that warning before the
+  `RESOURCE_LIMIT` error in non-strict mode.
+- `onWarning` is called as a plain function with the diagnostic alone. A callback written as a method no longer
+  receives the reader's state as `this`.
 - A flow mapping item without a separator reports whitespace other than padding at its trailing edge before the
   whole mapping becomes text: `x: {a\u00a0}` gives `UNSUPPORTED_YAML` in strict mode, and that warning first in
   non-strict mode.
