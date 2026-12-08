@@ -48,7 +48,7 @@ nothing needs escaping.
 | String | `{"type": "string", "value": "…"}`, for well-formed text |
 | Text that is not well-formed | `{"type": "code-units", "value": "<hex>"}`, four lowercase hexadecimal digits per UTF-16 code unit |
 | Integer | `{"type": "int", "value": "n"}`, the decimal spelling of an integer within ±(2⁵³ − 1): no sign for zero or a positive integer, no leading zero. It is text so that no decoder rounds it. |
-| Float | `{"type": "float", "value": n}`, a finite number |
+| Float | `{"type": "float", "value": n}`, a finite number. A decoder rounds it correctly to binary64; Rust's `serde_json` does so only with its `float_roundtrip` feature. |
 | Instant | `{"type": "instant", "value": "YYYY-MM-DDTHH:MM:SSZ"}`, whole seconds in UTC, years 0001 to 9999 |
 | Boolean | `{"type": "bool", "value": true}` |
 | Null | `{"type": "null"}` |
