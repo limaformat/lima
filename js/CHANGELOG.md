@@ -5,6 +5,12 @@ All notable changes to `@limaformat/lima` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
+## [Unreleased]
+
+- A comment that starts inside an unclosed flow collection ends the value, even when the comment holds another
+  hash after whitespace. Strict mode reports the unclosed collection rather than whitespace inside the comment,
+  and non-strict mode keeps the text before the comment.
+
 ## [2.0.0] — 2026-12-08
 
 Upgrading from 0.9.0 brings Core and References under one specification. The following

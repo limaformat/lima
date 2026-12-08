@@ -37,6 +37,7 @@ class Frame:
 class Match:
     tail: int
     frames: dict[int, Frame]
+    closed: bool
 
 
 @dataclass
@@ -73,9 +74,11 @@ def scan_inline(line: Line, start: int, ctx: Reader) -> Scan:
         tail = flow.tail
     elif quote(opener):
         tail = quote_end(text, start, len(text))
-    # After a delimiter recover a comment separated from it solely by padding.
+    # After a closing quote or the outer close, recover a comment separated from it solely by whitespace. A
+    # collection scan that stopped at a comment, a mismatched closer or the line end closed nothing.
+    closed = flow.closed if flow is not None else tail > start
     after = skip_space(text, tail + 1, len(text))
-    end = (after if tail > start and after > tail + 1 and look_ahead(text, after) == '#'
+    end = (after if closed and after > tail + 1 and look_ahead(text, after) == '#'
            else comment_start(text, start, tail, on_wide))
     return Scan(start=start, end=_value_end(text, start, end, ctx, line.number), flow=flow,
                 has_comment=end < len(text))
@@ -133,7 +136,7 @@ def _match_collection(text: str, start: int, on_wide) -> Match:
             elif top.closer == ']' and look_ahead(text, i + 1) in (',', '[', ']', '{', '}'):
                 top.colon = i
         i += 1
-    return Match(tail=i, frames=frames)
+    return Match(tail=i, frames=frames, closed=not stack)
 
 
 class _FlowReader:

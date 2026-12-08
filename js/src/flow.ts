@@ -40,9 +40,11 @@ export function scanInline(line: Line, start: number, ctx: Reader) {
 		flow = matchCollection(text, start, onWide)
 		tail = flow.tail
 	} else if (quote(opener)) tail = quoteEnd(text, start, text.length)
-	// After a delimiter recover a comment separated from it solely by padding.
+	// After a closing quote or the outer close, recover a comment separated from it solely by whitespace. A
+	// collection scan that stopped at a comment, a mismatched closer or the line end closed nothing.
+	const closed = flow ? flow.closed : tail > start
 	const after = skipSpace(text, tail + 1, text.length)
-	const end = tail > start && after > tail + 1 && text[after] === '#'
+	const end = closed && after > tail + 1 && text[after] === '#'
 		? after : commentStart(text, start, tail, onWide)
 	const hasComment = end < text.length
 	if (hasComment) ctx.editor?.comment(line, end)
@@ -93,7 +95,7 @@ function matchCollection(text: string, start: number, onWide: (i: number) => voi
 			} else if (top.closer === ']' && /[,[\]{}]/.test(lookAhead(text, i + 1))) top.colon = i
 		}
 	}
-	return { tail: i, frames }
+	return { tail: i, frames, closed: stack.length === 0 }
 }
 
 interface FlowReader {
