@@ -1,0 +1,11 @@
+{
+  "id": "partial-empty-name",
+  "specVersion": "2.1",
+  "rules": ["8.1/step-1/after-2-has-checked", "10/references-2/invalid-partial-name-including"],
+  "input": "",
+  "options": {"partials": {"": 0}},
+  "notes": "The empty string is no partial name. The diagnostic reports it verbatim: its `partial` field is present and empty, and it has no `path`.",
+  "expect": {
+    "both": {"error": {"code": "INVALID_PARTIAL", "partial": ""}}
+  }
+}
