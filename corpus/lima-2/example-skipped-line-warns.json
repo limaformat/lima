@@ -1,5 +1,20 @@
 {
   "id": "example-skipped-line-warns",
-  "examples": ["12.2/example-1"],
-  "rules": ["5.1/step-5/at-b-an-entry", "10/core-13/any-remaining-unrecognised-line"]
+  "specVersion": "2.1",
+  "rules": ["5.1/step-5/at-b-an-entry", "10/core-13/any-remaining-unrecognised-line"],
+  "examples": [
+    {
+      "at": "12.2/example-1",
+      "change": "A skipped line warns (§5.1)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":2}`", "nonStrict": "`{\"a\":1,\"b\":2}`"}
+    }
+  ],
+  "input": "a: 1\nstray\nb: 2",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "2"}},
+    "nonStrict": {
+      "result": {"a": {"$type": "int", "value": "1"}, "b": {"$type": "int", "value": "2"}},
+      "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "2"}]
+    }
+  }
 }

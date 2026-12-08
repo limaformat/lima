@@ -1,5 +1,14 @@
 {
   "id": "example-trailing-quote-stays-active",
-  "examples": ["9.1/example-5"],
-  "rules": ["9.1/step-1/during-syntactic-reading-associate", "4.1/step-5/keep-the-original-positions"]
+  "specVersion": "2.1",
+  "rules": ["9.1/step-1/during-syntactic-reading-associate", "4.1/step-5/keep-the-original-positions"],
+  "examples": [{"at": "9.1/example-5"}],
+  "input": "count: 2\nx: \"${count}\" extra",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_QUOTE", "line": "2"}},
+    "nonStrict": {
+      "result": {"count": {"$type": "int", "value": "2"}, "x": "\"2\" extra"},
+      "warnings": [{"code": "INVALID_QUOTE", "line": "2"}]
+    }
+  }
 }

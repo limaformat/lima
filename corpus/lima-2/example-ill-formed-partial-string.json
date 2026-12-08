@@ -1,5 +1,15 @@
 {
   "id": "example-ill-formed-partial-string",
-  "examples": ["12.1/example-8"],
-  "rules": ["8.1/step-3/accept-null-booleans-finite"]
+  "specVersion": "2.1",
+  "rules": ["8.1/step-3/accept-null-booleans-finite"],
+  "examples": [
+    {
+      "at": "12.1/example-8",
+      "change": "Ill-formed text in a partial string (§8.1)",
+      "earlier": {"both": "`{\"x\":\"\\ud800\"}`"}
+    }
+  ],
+  "input": "x: $(p)",
+  "options": {"partials": {"p": "\ud800"}},
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p"}}}
 }

@@ -5,5 +5,5 @@
   "from": ["core.lines.blank-and-comment-lines-8"],
   "api": "parseCore",
   "input": "k:\n  # c\n  a: 1\n",
-  "expect": {"both": {"result": {"k": {"a": 1}}}}
+  "expect": {"both": {"result": {"k": {"a": {"$type": "int", "value": "1"}}}}}
 }

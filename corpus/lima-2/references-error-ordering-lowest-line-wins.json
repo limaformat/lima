@@ -5,7 +5,7 @@
   "from": ["references-2.error-ordering.lowest-line-wins"],
   "input": "a: ${missing}\nb:\n  x: 1\nc: Value ${b}\n",
   "expect": {
-    "strict": {"error": {"line": 1, "token": "${missing}", "code": "UNRESOLVED_REFERENCE", "column": 4}},
-    "nonStrict": {"error": {"code": "INVALID_INTERPOLATION", "line": 4, "token": "${b}", "column": 10}}
+    "strict": {"error": {"line": "1", "token": "${missing}", "code": "UNRESOLVED_REFERENCE", "column": "4"}},
+    "nonStrict": {"error": {"code": "INVALID_INTERPOLATION", "line": "4", "token": "${b}", "column": "10"}}
   }
 }

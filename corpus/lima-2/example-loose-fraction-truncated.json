@@ -1,5 +1,23 @@
 {
   "id": "example-loose-fraction-truncated",
-  "examples": ["12.2/example-6"],
-  "rules": ["6/step-5/for-a-value-matching", "6/loose-date-time"]
+  "specVersion": "2.1",
+  "rules": ["6/step-5/for-a-value-matching", "6/loose-date-time"],
+  "examples": [
+    {
+      "at": "12.2/example-6",
+      "change": "A fraction is truncated (§6)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"INVALID_DATE\",\"line\":1}`",
+        "nonStrict": "`{\"at\":\"2024-01-01 10:00:00.75Z\"}`"
+      }
+    }
+  ],
+  "input": "at: 2024-01-01 10:00:00.75Z",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_DATE", "line": "1"}},
+    "nonStrict": {
+      "result": {"at": {"$type": "instant", "value": "2024-01-01T10:00:00Z"}},
+      "warnings": [{"code": "INVALID_DATE", "line": "1"}]
+    }
+  }
 }

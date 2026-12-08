@@ -4,6 +4,6 @@
   "rules": ["2/step-1/check-the-call-contract"],
   "notes": "The call error names the unknown option, whose name is empty, so its message quotes it.",
   "input": "a: 1",
-  "options": {"": 0},
+  "options": {"": {"$type": "float", "value": "0.0"}},
   "expect": {"both": {"callError": true}}
 }

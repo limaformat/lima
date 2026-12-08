@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { readSpec } from '../src/lima-2/spec.ts'
+import { renderExamples, renderTable } from '../src/lima-2/examples.ts'
+import { EXAMPLES_BEGIN, EXAMPLES_END, readSpec } from '../src/lima-2/spec.ts'
 import type { SpecForms } from '../src/lima-2/spec-forms.ts'
-import { checkCoverage, loadFixture, loadSuite } from '../src/lima-2/suite.ts'
+import { checkCoverage, loadFixture, loadSuite, type Case, type Shown } from '../src/lima-2/suite.ts'
 import { runModes, type Binding } from '../src/lima-2/execute.ts'
 
 const isCallError = (error: unknown) => error instanceof TypeError
+const corpus = join(import.meta.dirname, '..', '..')
 
 const markdown = [
 	'## 3. Keys',
@@ -16,9 +18,13 @@ const markdown = [
 	'```ebnf',
 	'key = "k" ;',
 	'```',
+	EXAMPLES_BEGIN,
+	'',
 	'| Document (JSON string) | Result |',
 	'| --- | --- |',
 	'| `"k: x"` | `{"k":"x"}` |',
+	'',
+	EXAMPLES_END,
 	'',
 	'## 7. Limits',
 	'| Quantity | Maximum | What is measured |',
@@ -34,133 +40,214 @@ const forms: SpecForms = {
 	'7': [{ kind: 'table', use: 'rules' }],
 }
 const readFixtureSpec = (source: string) => readSpec(source, forms)
-
-// The fixture specification with its example table replaced by the given columns and rows.
-function withExamples(columns: string[], ...rows: string[][]) {
-	const line = (cells: string[]) => '| ' + cells.join(' | ') + ' |'
-	return markdown.replace('| Document (JSON string) | Result |\n| --- | --- |\n| `"k: x"` | `{"k":"x"}` |',
-		() => [line(columns), line(columns.map(() => '---')), ...rows.map(line)].join('\n'))
-}
 const rules = ['3/key', '3/step-1/decode', '7/quantity-1/keys']
 const fixture = { specVersion: '2.1', id: 'key', input: 'k: x', rules, expect: { both: { result: { k: 'x' } } } }
-const supplement = { id: 'key', examples: ['3/example-1'], rules }
+const example = { ...fixture, examples: [{ at: '3/example-1' }] }
+const int = (value: string) => ({ $type: 'int', value })
+const float = (value: string) => ({ $type: 'float', value })
 
-test('a supplement supplies metadata and the row supplies the call and outcome', () => {
-	const metadata = { ...supplement, from: ['earlier-key'], rewritten: true, notes: 'Key decoding.' }
-	const c = loadFixture('.', metadata, readFixtureSpec(markdown).examples)
-	assert.deepEqual(c, { ...fixture, ...metadata, options: undefined })
+// The rows of the table that shows the given cases, each at the position 3/example-N of its place in the list.
+type Shape = Record<string, unknown> & { shown?: Omit<Shown, 'at'> }
+function rows(...cases: Shape[]): string[] {
+	const earlier = cases.some(c => c.shown) ? 'Earlier reading' : undefined
+	return renderTable(cases.map(({ shown, ...c }, i) => {
+		const at = `3/example-${i + 1}`
+		return { c: loadFixture('.', { ...fixture, ...c }), shown: { at, ...shown } }
+	}), earlier)
+}
 
-	const table = withExamples(['Document (JSON string)', 'Entry point', 'Options', 'Strictness', 'Result'],
-		['`"k: z"`', '`parseCore`', '`{strict: false}`', 'As called', '`{"k":"z"}`'])
-	assert.deepEqual(loadFixture('.', metadata, readFixtureSpec(table).examples), {
-		...metadata, specVersion: '2.1', input: 'k: z', api: 'parseCore', options: { strict: false },
-		expect: { asCalled: { result: { k: 'z' } } },
-	})
-	for (const api of ['parse', 'parseReferences']) {
-		const rows = readFixtureSpec(table.replace('`parseCore`', '`' + api + '`')).examples
-		assert.equal(loadFixture('.', metadata, rows).api, api)
-	}
+test('a case is its own source: its call, its outcome, and the positions at which the specification shows it', () => {
+	const metadata = { from: ['earlier-key'], rewritten: true, notes: 'Key decoding.' }
+	const c = loadFixture('.', { ...example, ...metadata })
+	assert.deepEqual(c, { ...example, ...metadata })
+	assert.deepEqual([...checkCoverage([c], readFixtureSpec(markdown)).keys()], ['3/example-1'])
+	assert.equal(renderExamples(markdown, [c], forms), markdown)
+	for (const api of ['parse', 'parseCore', 'parseReferences']) assert.equal(loadFixture('.', { ...fixture, api }).api, api)
 })
 
-test('an example table has only known columns, each part once', () => {
-	const failures: [string[], RegExp][] = [
-		[['Document (JSON string)', 'Value'], /unknown example column "Value"/],
-		[['Document (JSON string)', 'Entry points', 'Result'], /unknown example column "Entry points"/],
-		[['Document (JSON string)', 'Options', 'Options', 'Result'], /a second options column "Options"/],
-		[['Document (JSON string)', 'Result', 'Lima 2.1'], /a second result column "Lima 2.1"/],
-		[['Document (JSON string)', 'Result', 'Lima 2.1 warnings'], /warnings column "Lima 2.1 warnings" beside "Result"/],
-		[['Document (JSON string)', 'Lima 2.1', 'Warnings'], /warnings column "Warnings" beside "Lima 2.1"/],
-		[['Document (JSON string)', 'Earlier reading', 'Lima 2.0', 'Lima 2.1'], /a second earlier column "Lima 2.0"/],
-		[['Document (JSON string)', 'Lima 2.0'], /missing result column/],
-		[['Document (JSON string)', 'Options'], /missing result column/],
-		[['Options', 'Result'], /missing document column/],
-	]
-	for (const [columns, problem] of failures)
-		assert.throws(() => readFixtureSpec(withExamples(columns, columns.map(() => '`""`'))), problem)
-	// The earlier reading, of the earlier specifications or of Lima 2.0, is described and not read.
-	for (const earlier of ['Earlier reading', 'Lima 2.0']) {
-		const comparison = ['Changed reading and rule', 'Document (JSON string)', earlier, 'Lima 2.1', 'Lima 2.1 warnings']
-		assert.deepEqual(readFixtureSpec(withExamples(comparison, ['Change', '`"k: x"`', '`{}`', '`{"k":"x"}`', ''])).examples.get('3/example-1'),
-			{ input: 'k: x', expect: { both: { result: { k: 'x' } } } })
-	}
+test('the check fails when a row is edited by hand, when a case changes without rendering, and when a marker is missing', () => {
+	const c = loadFixture('.', example)
+	const stale = (source: string, cases: Case[] = [c]) => renderExamples(source, cases, forms) !== source
+	assert.equal(stale(markdown), false)
+	// A hand edit of a row, of the header, or a row added or removed.
+	for (const edited of [markdown.replace('{"k":"x"}', '{"k":"y"}'), markdown.replace('| Result |', '| Value |'),
+		markdown.replace('| `"k: x"` | `{"k":"x"}` |', '$&\n$&'), markdown.replace('| `"k: x"` | `{"k":"x"}` |\n', '')])
+		assert.equal(renderExamples(edited, [c], forms), markdown)
+	// A case edited without rendering: its outcome, its document, its position.
+	assert.ok(stale(markdown, [loadFixture('.', { ...example, expect: { both: { result: { k: 'y' } } } })]))
+	assert.ok(stale(markdown, [loadFixture('.', { ...example, input: 'k:  x' })]))
+	assert.ok(stale(markdown, [c, loadFixture('.', { ...example, id: 'second', examples: [{ at: '3/example-2' }] })]))
+	// A missing marker, or a table that is not what stands between them.
+	const lines = markdown.split('\n')
+	const without = (...markers: string[]) => lines.filter(line => !markers.includes(line)).join('\n')
+	assert.throws(() => renderExamples(without(EXAMPLES_BEGIN), [c], forms), /specification line 7: an example table stands alone between/)
+	assert.throws(() => renderExamples(without(EXAMPLES_END), [c], forms), /specification line 13: a heading between the example markers/)
+	assert.throws(() => renderExamples(without(EXAMPLES_BEGIN, EXAMPLES_END), [c], forms), /specification line 7: an example table stands alone between/)
+	assert.throws(() => renderExamples(markdown.replace(EXAMPLES_END, `${EXAMPLES_END}\n${EXAMPLES_END}`), [c], forms), /line 13: a closing example marker without its opening/)
+	assert.throws(() => renderExamples(markdown.replace(EXAMPLES_BEGIN, `${EXAMPLES_BEGIN}\n${EXAMPLES_BEGIN}`), [c], forms), /line 7: example markers do not nest/)
+	assert.throws(() => renderExamples(markdown.replace(/\| Doc[^]*\{"k":"x"\}` \|\n/, ''), [c], forms), /line 9: no example table between the example markers/)
+	assert.throws(() => renderExamples(markdown + `\n${EXAMPLES_BEGIN}`, [c], forms), /line 18: an opening example marker without its closing/)
+	const ruleTable = '| Quantity | Maximum | What is measured |'
+	assert.throws(() => renderExamples(markdown.replace(ruleTable, `${EXAMPLES_BEGIN}\n\n${ruleTable}`), [c], forms), /only an example table stands between/)
+	// Every section that shows examples has its table, and every table its examples.
+	assert.throws(() => renderExamples(markdown, [], forms), /specification line 6: no case is an example of §3/)
+	assert.throws(() => renderExamples(markdown, [c, loadFixture('.', { ...example, id: 'limit', examples: [{ at: '7/example-1' }] })], forms),
+		/§7 shows examples and has no \[\/\/\]: # \(examples\) … \[\/\/\]: # \(\/examples\) for their table/)
 })
 
-test('an example takes a row, or a strict and a non-strict row, with its warnings and options in their own columns', () => {
-	const columns = ['Document (JSON string)', 'Options', 'Strictness', 'Result', 'Warnings']
-	const read = (...rows: string[][]) => readFixtureSpec(withExamples(columns, ...rows)).examples.get('3/example-1')
-	const warning = '`{"code":"W","line":1}`'
-	assert.deepEqual(read(['`"k: x"`', '', 'Strict', 'Error `{"code":"E","line":1}`', ''], ['', '', 'Non-strict', '`{"k":"x"}`', `${warning}, ${warning}`]),
-		{ input: 'k: x', expect: { strict: { error: { code: 'E', line: 1 } }, nonStrict: { result: { k: 'x' }, warnings: [{ code: 'W', line: 1 }, { code: 'W', line: 1 }] } } })
-	// The same outcome in both settings is one outcome, as a single row gives it.
-	assert.deepEqual(read(['`"k: x"`', '', 'Strict', '`{"k":"x"}`', ''], ['', '', 'Non-strict', '`{"k":"x"}`', '']),
-		read(['`"k: x"`', '', '', '`{"k":"x"}`', '']))
-	// As called is read from its label alone, whatever the options; an empty cell always gives both settings.
-	const inherited = '`{strict: true}`; inherited in this JavaScript realm: `Object.prototype.mode = "core"`'
-	assert.deepEqual(read(['`"k: x"`', inherited, 'As called', 'Call error', '']),
-		{ input: 'k: x', options: { strict: true }, inheritedMode: 'core', expect: { asCalled: { callError: true } } })
-	assert.deepEqual(read(['`"k: x"`', '`{strict: true}`', '', 'Call error', '']),
-		{ input: 'k: x', options: { strict: true }, expect: { both: { callError: true } } })
-	assert.deepEqual(read(['`"k: x"`', '', 'As called', '`{}`', '']), { input: 'k: x', expect: { asCalled: { result: {} } } })
-	const strict = ['`"k: x"`', '', 'Strict', 'Call error', '']
-	const nonStrict = ['', '', 'Non-strict', '`{}`', '']
-	const failures: [string[][], RegExp][] = [
-		[[nonStrict], /continuation row follows no example/],
-		[[strict, nonStrict, nonStrict], /at most a strict and a non-strict row/],
-		[[strict, strict.map((cell, i) => i === 0 ? '' : cell)], /a strict and then a non-strict row/],
-		[[strict, ['', '`{}`', 'Non-strict', '`{}`', '']], /repeats no call cell/],
-		[[[...strict.slice(0, 4), warning], nonStrict], /strict mode reports no warnings/],
-		[[['`"k: x"`', '', '', '`{}`', warning]], /warnings belong to a non-strict outcome/],
-		[[['`"k: x"`', '', 'Strict', '`{}`', '']], /As called or names no strictness, not Strict/],
-		[[['`"k: x"`', '', 'as called', '`{}`', '']], /As called or names no strictness, not as called/],
-		[[['`"k: x"`', '', 'As called', '`{}`', warning]], /warnings belong to a non-strict outcome/],
-		[[['`"k: x"`', '', 'As called', '`{}`', ''], nonStrict], /a strict and then a non-strict row/],
-		[[strict, ['', '', 'Non-strict', '`{}`', 'W']], /expected warnings as code spans/],
+test('the example tables of the specification are the rendering of the cases', () => {
+	const path = join(corpus, '..', 'docs', 'lima-spec.md')
+	const written = readFileSync(path, 'utf8')
+	const { cases, examples } = loadSuite(corpus)
+	assert.equal(renderExamples(written, cases), written, 'run bun src/lima-2/examples.ts in corpus/runner')
+	// Every row between the markers comes from a case, and the text of a row holds no number of its own.
+	const tables = [...readSpec(written).exampleTables.values()]
+	assert.equal(tables.length, 17)
+	assert.ok(examples.size >= 221)
+	const edited = written.replace('Error `{"code":"INVALID_ESCAPE","line":1}`', 'Error `{"code":"INVALID_ESCAPE","line":1e0}`')
+	assert.notEqual(edited, written)
+	assert.equal(renderExamples(edited, cases), written)
+	assert.throws(() => renderExamples(written.replace(EXAMPLES_BEGIN + '\n', ''), cases), /an example table stands alone between/)
+})
+
+test('a table has the columns its examples fill, and a row for each strictness', () => {
+	assert.deepEqual(rows({}), ['| Document (JSON string) | Result |', '| --- | --- |', '| `"k: x"` | `{"k":"x"}` |'])
+	const warning = { code: 'UNRECOGNIZED_LINE', line: '1' }
+	const split = { strict: { error: warning }, nonStrict: { result: {}, warnings: [warning, warning] } }
+	assert.deepEqual(rows({ input: 'junk', expect: split }, { api: 'parseCore', options: { strict: false }, expect: { asCalled: { callError: true } } }), [
+		'| Document (JSON string) | Entry point | Options | Strictness | Result | Warnings |',
+		'| --- | --- | --- | --- | --- | --- |',
+		'| `"junk"` | | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |',
+		'| | | | Non-strict | `{}` | `{"code":"UNRECOGNIZED_LINE","line":1}`, `{"code":"UNRECOGNIZED_LINE","line":1}` |',
+		'| `"k: x"` | `parseCore` | `{strict: false}` | As called | Call error | |',
+	])
+	// A diagnostic shows its fields in their order, whatever the order of the case.
+	const token = { token: '${z}', column: '4', line: '1', code: 'UNRESOLVED_REFERENCE' }
+	assert.equal(rows({ input: 'k: ${z}', expect: { both: { error: token } } })[2],
+		'| `"k: ${z}"` | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${z}"}` |')
+	assert.equal(rows({ expect: { both: { error: { partial: 'p', code: 'INVALID_PARTIAL', path: 'p.a[0]' } } } })[2],
+		'| `"k: x"` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p.a[0]"}` |')
+	assert.equal(rows({ jsOptions: '{get strict() { return false }}', expect: { asCalled: { callError: true } } })[2],
+		'| `"k: x"` | `{get strict() { return false }}` | As called | Call error |')
+	assert.equal(rows({ options: { strict: true }, inheritedMode: 'core', expect: { asCalled: { callError: true } } })[2],
+		'| `"k: x"` | `{strict: true}`; inherited in this JavaScript realm: `Object.prototype.mode = "core"` | As called | Call error |')
+	// An example gives the outcome of the call as shown or of both settings, and shows a document.
+	assert.throws(() => rows({ expect: { ...split, asCalled: split.strict } }), /3\/example-1 \(key\): an example gives the outcome/)
+	assert.throws(() => rows({ input: null, expect: { asCalled: { callError: true } } }), /3\/example-1 \(key\): an example shows a document/)
+})
+
+test('a table of changed readings shows what changed and the earlier reading of each row', () => {
+	const error = { code: 'UNRECOGNIZED_LINE', line: '1' }
+	const table = rows(
+		{ shown: { change: 'Keys (§3)', earlier: { both: '`{}`' } } },
+		// One outcome for both settings takes two rows where the earlier readings differ.
+		{ shown: { change: 'Padding (§3)', earlier: { strict: 'Error `{"line":1}`', nonStrict: '`{}`, as before' } } },
+		{ input: 'junk', expect: { strict: { error }, nonStrict: { result: {}, warnings: [error] } },
+			shown: { change: 'A skipped line warns (§5.1)', earlier: { strict: '`{}`', nonStrict: '`{}`' } } },
+		{ options: {}, expect: { asCalled: { result: { k: 'x' } } }, shown: { change: 'Default (§2)', earlier: { asCalled: 'Call error' } } })
+	assert.deepEqual(table, [
+		'| Changed reading and rule | Document (JSON string) | Options | Strictness | Earlier reading | Lima 2.1 | Lima 2.1 warnings |',
+		'| --- | --- | --- | --- | --- | --- | --- |',
+		'| Keys (§3) | `"k: x"` | | | `{}` | `{"k":"x"}` | |',
+		'| Padding (§3) | `"k: x"` | | Strict | Error `{"line":1}` | `{"k":"x"}` | |',
+		'| | | | Non-strict | `{}`, as before | `{"k":"x"}` | |',
+		'| A skipped line warns (§5.1) | `"junk"` | | Strict | `{}` | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |',
+		'| | | | Non-strict | `{}` | `{}` | `{"code":"UNRECOGNIZED_LINE","line":1}` |',
+		'| Default (§2) | `"k: x"` | `{}` | As called | Call error | `{"k":"x"}` | |',
+	])
+	const shown = { change: 'Keys (§3)', earlier: { both: '`{}`' } }
+	const failures: [Shape, RegExp][] = [
+		[{ shown: { change: 'Keys (§3)' } }, /3\/example-1 \(key\): a table of changed readings shows a change and an earlier reading/],
+		[{ shown: { earlier: { both: '`{}`' } } }, /a table of changed readings shows a change and an earlier reading/],
+		[{ shown: { ...shown, earlier: { asCalled: '`{}`' } } }, /the earlier readings \(asCalled\) do not follow the outcomes \(both\)/],
+		[{ shown: { ...shown, earlier: { strict: '`{}`' } } }, /the earlier readings \(strict\) do not follow the outcomes \(both\)/],
+		[{ shown: { ...shown, earlier: { both: '`{}`' } }, expect: { asCalled: { callError: true } } }, /\(both\) do not follow the outcomes \(asCalled\)/],
+		[{ shown: { ...shown, change: 'a | b' } }, /a cell holds no vertical bar and no line break/],
+		[{ shown: { ...shown, earlier: { both: 'one\ntwo' } } }, /a cell holds no vertical bar and no line break/],
 	]
-	for (const [rows, problem] of failures) assert.throws(() => read(...rows), problem)
-	assert.throws(() => readFixtureSpec(withExamples(['Document (JSON string)', 'Entry point', 'Result'], ['`"k: x"`', '`run`', '`{}`'])),
-		/unknown entry point/)
+	for (const [c, problem] of failures) assert.throws(() => rows(c), problem)
+	// Only such a table shows them.
+	assert.throws(() => renderTable([{ c: loadFixture('.', fixture), shown: { at: '3/example-1', ...shown } }]), /only a table of changed readings shows/)
+	// The specification names the column of earlier readings where it classifies the table.
+	const changed: SpecForms = { ...forms, '3': [forms['3'][0], forms['3'][1], { kind: 'table', use: 'excluded', examples: true, earlier: 'Lima 2.0', reason: 'Compares readings.' }] }
+	const c = loadFixture('.', { ...fixture, examples: [{ at: '3/example-1', ...shown }] })
+	assert.match(renderExamples(markdown, [c], changed), /\| Changed reading and rule \| Document \(JSON string\) \| Lima 2\.0 \| Lima 2\.1 \|\n.*\n\| Keys \(§3\) \| `"k: x"` \| `\{\}` \| `\{"k":"x"\}` \|/)
+})
+
+test('a cell writes what would not show or would end it as an escape, and a long input as the expression that builds it', () => {
+	const cell = (c: Shape, column = 0) => rows(c)[2].split(' | ')[column].replace(/^\| /, '').replace(/ \|$/, '')
+	const result = (members: object) => cell({ expect: { both: { result: members } } }, 1)
+	const options = (partials: object, extra: object = {}) => cell({ options: { partials }, ...extra }, 1)
+	assert.equal(cell({ input: 'a: |\n  `x`  　﻿\ud800 ë…😀\t"\\' }),
+		'`"a: \\u007c\\n  \\u0060x\\u0060\\u00a0\\u2009\\u3000\\ufeff\\ud800 ë…😀\\t\\"\\\\"`')
+	assert.equal(cell({ input: '\u{e0001} ' }), '`"\\udb40\\udc01\\u2028"`')
+	// A document too long to show is the expression that builds it, when it is exactly that document.
+	const junk = 'junk\n' + Array.from({ length: 129 }, (_, i) => i + ':').join('\n')
+	const resourceLimit = { expect: { both: { error: { code: 'RESOURCE_LIMIT', line: '1' } } } }
+	assert.equal(cell({ ...resourceLimit, input: junk }), '`"junk\\n" + Array.from({length: 129}, (_, i) => i + ":").join("\\n")`')
+	assert.ok(cell({ ...resourceLimit, input: junk + '\n129:' }).startsWith('`"junk\\n0:\\n1:\\n'))
+	// A result in the notation of §2: an integer and a float by their spellings, an instant, and a mapping whose
+	// members resemble a marker of the notation.
+	assert.equal(result({ x: [int('1'), float('1e0'), float('1.0'), float('-50.0'), float('1e21'), int('-7')], '1.0': '1e0', n: null, t: true }),
+		'`{"x":[1,1e0,1.0,-50.0,1e21,-7],"1.0":"1e0","n":null,"t":true}`')
+	const utc = '2024-01-01T00:00:00Z'
+	assert.equal(result({ date: { $type: 'instant', value: utc }, text: utc, $instant: 'root' }),
+		'`{"date":{"$instant":"2024-01-01T00:00:00Z"},"text":"2024-01-01T00:00:00Z","$instant":"root"}`')
+	assert.equal(result({ x: { $instant: 'text' }, y: { $mapping: int('0') }, z: { $instant: 'a', b: 'c' },
+		m: { $type: 'mapping', value: { $type: 'int', value: int('1') } } }),
+		'`{"x":{"$mapping":{"$instant":"text"}},"y":{"$mapping":{"$mapping":0}},"z":{"$instant":"a","b":"c"},"m":{"$type":"int","value":1}}`')
+	assert.equal(result({ x: '🌱'.repeat(65), y: 'y'.repeat(64), ['k'.repeat(65)]: '' }), '`{"x":"🌱".repeat(65),"y":"' + 'y'.repeat(64) + '","k".repeat(65):""}`')
+	// Options as a JavaScript expression: one kind of number, names unquoted where they are identifiers.
+	assert.equal(options({ _a: 'A', 'people/zoë': [float('0.0'), [float('1.5')]], '\ud800': null, $x: {} }, { repeatPartials: {} }),
+		'`{partials: {_a: "A", "people/zoë": [0, [1.5]], "\\ud800": null, $x: {}}}`')
+	assert.equal(options({ b: { $type: 'host-number', value: 'nan' }, a: [float('0.0')], s: 'x', t: 'y' }, { repeatPartials: { a: '4096', s: '9000', t: '64' } }),
+		'`{partials: {b: NaN, a: Array(4096).fill(0), s: "x".repeat(9000), t: "' + 'y'.repeat(64) + '"}}`')
+	const nested = (levels: number) => Array.from({ length: levels }).reduce<object>(v => ({ k: v }), {})
+	assert.equal(options({ p: nested(16), q: [nested(9)], r: nested(8), ['k'.repeat(129)]: float('0.0') }),
+		'`{partials: {p: Array.from({length: 16}).reduce(v => ({k: v}), {}), q: [Array.from({length: 9}).reduce(v => ({k: v}), {})], '
+		+ 'r: {k: {k: {k: {k: {k: {k: {k: {k: {}}}}}}}}}, ["k".repeat(129)]: 0}}`')
+	assert.equal(options({ p: { $type: 'mapping', value: { $type: 'label', k: {} } } }), '`{partials: {p: {$type: "label", k: {}}}}`')
+	// A supplied value that no printed expression is known for is refused, not guessed.
+	for (const p of [int('1'), { $type: 'instant', value: utc }, { $type: 'host-date', value: 'invalid' }])
+		assert.throws(() => options({ p }), /3\/example-1 \(key\): no JavaScript expression is known for a supplied (int|instant|host-date)/)
+})
+
+test('one case can be shown at two positions', () => {
+	const row = '| `"k: x"` | `{"k":"x"}` |'
+	const table = markdown.replace(row, row + '\n' + row)
+	const c = loadFixture('.', { ...fixture, examples: [{ at: '3/example-1' }, { at: '3/example-2' }] })
+	assert.deepEqual([...checkCoverage([c], readFixtureSpec(table)).keys()], ['3/example-1', '3/example-2'])
+	assert.equal(renderExamples(markdown, [c], forms), table)
 })
 
 test('the specification holds no HTML outside code', () => {
-	assert.equal(readFixtureSpec(markdown.replace('`"k: x"`', '`"<br>"`')).examples.get('3/example-1')?.input, '<br>')
+	assert.doesNotThrow(() => readFixtureSpec(markdown.replace('`"k: x"`', '`"<br>"`')))
 	for (const html of ['<br>', '<br/>', '</td>', '<div class="x">', '<!-- note -->'])
 		assert.throws(() => readFixtureSpec(markdown.replace('1. Decode.', `1. Decode.${html}`)), /specification line 2: HTML </)
 	assert.doesNotThrow(() => readFixtureSpec(markdown.replace('1. Decode.', '1. Decode <https://example.org> and a < b.')))
 	// Table rows too, in example and rule tables alike.
-	assert.throws(() => readFixtureSpec(markdown.replace('`{"k":"x"}` |', '`{"k":"x"}`<br> |')), /specification line 8: HTML <br>/)
-	assert.throws(() => readFixtureSpec(markdown.replace('| Keys | 1 | Keys |', '| Keys | 1 | Keys<br> |')), /specification line 13: HTML <br>/)
+	assert.throws(() => readFixtureSpec(markdown.replace('`{"k":"x"}` |', '`{"k":"x"}`<br> |')), /specification line 10: HTML <br>/)
+	assert.throws(() => readFixtureSpec(markdown.replace('| Keys | 1 | Keys |', '| Keys | 1 | Keys<br> |')), /specification line 17: HTML <br>/)
 })
 
-test('each example belongs to exactly one supplement and case IDs are unique', () => {
+test('case IDs are unique, each position shows one case, and the examples of a section are numbered without a gap', () => {
 	const spec = readFixtureSpec(markdown)
-	const c = loadFixture('.', supplement, spec.examples)
-	const complete = loadFixture('.', fixture)
+	const c = loadFixture('.', example)
 	checkCoverage([c], spec)
-	assert.throws(() => checkCoverage([c, complete], spec), /duplicate case key/)
-	assert.throws(() => checkCoverage([c, { ...c, id: 'another' }], spec), /duplicate supplement for 3\/example-1/)
-	assert.throws(() => checkCoverage([complete], spec), /missing supplement for 3\/example-1/)
-	assert.throws(() => loadFixture('.', { ...supplement, examples: ['3/example-2'] }, spec.examples), /unknown example 3\/example-2/)
-	const repeatedSection = '\n## 3. More keys\n| Document (JSON string) | Result |\n| --- | --- |\n| `""` | `{}` |'
-	assert.throws(() => readFixtureSpec(markdown + repeatedSection), /specification line 14: duplicate section §3/)
+	assert.throws(() => checkCoverage([c, loadFixture('.', fixture)], spec), /duplicate case key/)
+	assert.throws(() => checkCoverage([c, { ...c, id: 'another' }], spec), /3\/example-1 is an example of key and of another/)
+	assert.throws(() => checkCoverage([{ ...c, examples: [{ at: '3/example-2' }] }], spec), /§3 shows 1 examples and none is 3\/example-1/)
+	assert.throws(() => checkCoverage([{ ...c, examples: [{ at: '3/example-1' }, { at: '3/example-3' }] }], spec), /§3 shows 2 examples and none is 3\/example-2/)
+	const repeatedSection = '\n## 3. More keys\n'
+	assert.throws(() => readFixtureSpec(markdown + repeatedSection), /specification line 18: duplicate section §3/)
 	assert.throws(() => checkCoverage([{ ...c, rules: ['3/missing'] }], spec), /unknown rule/)
 	assert.throws(() => checkCoverage([{ ...c, rules: ['3/key'] }], spec), /uncovered rule/)
-})
-
-test('one case can exercise the same published call at two positions', () => {
-	const row = '| `"k: x"` | `{"k":"x"}` |'
-	const table = markdown.replace(row, row + '\n' + row)
-	const spec = readFixtureSpec(table)
-	const repeated = { ...supplement, examples: ['3/example-1', '3/example-2'] }
-	const c = loadFixture('.', repeated, spec.examples)
-	checkCoverage([c], spec)
-	assert.deepEqual(c.examples, repeated.examples)
-	assert.throws(() => loadFixture('.', repeated, readFixtureSpec(table.replace('{"k":"x"}', '{}')).examples), /separate supplements/)
 })
 
 test('reordering numbered decisions with the same set of ordinals invalidates their citations', () => {
 	const original = readFixtureSpec(markdown.replace('1. Decode.', '1. Decode.\n2. Compare.'))
 	const reordered = readFixtureSpec(markdown.replace('1. Decode.', '1. Compare.\n2. Decode.'))
-	const c = loadFixture('.', { ...supplement, rules: [...original.rules] }, original.examples)
+	const c = loadFixture('.', { ...example, rules: [...original.rules] })
 	checkCoverage([c], original)
 	assert.throws(() => checkCoverage([c], reordered), /unknown rule/)
 })
@@ -214,12 +301,13 @@ test('stale classification entries report their expected form and specification 
 		/specification line 3: classification for §9 form 1 expects numbered list, found table/)
 })
 
-test('fences of other languages hide apparent rule forms', () => {
+test('fences of other languages hide apparent rule forms and markers', () => {
 	const source = [
 		'## 9. Values',
 		'````',
 		'## 10. Diagnostics',
 		'1. Convert.',
+		EXAMPLES_BEGIN,
 		'| Kind |',
 		'| --- |',
 		'```ebnf',
@@ -230,6 +318,7 @@ test('fences of other languages hide apparent rule forms', () => {
 	].join('\n')
 	const spec = readSpec(source, { '9': [{ kind: 'numbered list', use: 'rules' }] })
 	assert.deepEqual([...spec.rules], ['9/step-1/return'])
+	assert.equal(spec.exampleTables.size, 0)
 })
 
 test('a numeric first column takes opening words from the first text column', () => {
@@ -247,32 +336,25 @@ test('a numeric first column takes opening words from the first text column', ()
 		/specification line 5: rule table row has no wording/)
 })
 
-test('document cells accept registered builders and identify an unknown spelling at its source line', () => {
-	const builder = '"junk\\n" + Array.from({length: 129}, (_, i) => i + ":").join("\\n")'
-	const table = markdown.replace('"k: x"', builder)
-	const input = readFixtureSpec(table).examples.get('3/example-1')?.input
-	assert.equal(input?.split('\n').length, 130)
-	assert.ok(input?.endsWith('\n128:'))
-	assert.throws(() => readFixtureSpec(table.replace('129', '130')), /specification line 8: .*document builder.*130/)
-})
-
 test('check each diagnostic field combination, the warning list and the input alternative', () => {
 	const invalid = [
-		{ both: { error: { code: 'UNRESOLVED_REFERENCE', line: 1 } } },
-		{ both: { error: { code: 'DUPLICATE_KEY', line: 1 } } },
-		{ both: { error: { code: 'INVALID_PARTIAL', partial: 'p', path: 'p', line: 1 } } },
-		{ both: { result: {}, warnings: [{ code: 'RESOURCE_LIMIT', line: 1 }] } },
+		{ both: { error: { code: 'UNRESOLVED_REFERENCE', line: '1' } } },
+		{ both: { error: { code: 'DUPLICATE_KEY', line: '1' } } },
+		{ both: { error: { code: 'INVALID_PARTIAL', partial: 'p', path: 'p', line: '1' } } },
+		{ both: { result: {}, warnings: [{ code: 'RESOURCE_LIMIT', line: '1' }] } },
 		{ strict: { callError: true } },
-		{ both: { error: { code: 'INVALID_NUMBER', line: 1 }, result: {} } },
+		{ both: { error: { code: 'INVALID_NUMBER', line: '1' }, result: {} } },
 		{ both: { result: { v: { $type: 'instant', value: 'Monday' } } } },
 	]
-	for (const expect of invalid) assert.throws(() => loadFixture('.', { ...fixture, expect }))
+	for (const expect of invalid) assert.throws(() => loadFixture('.', { ...fixture, expect }), /^Error: key: /)
 	assert.throws(() => loadFixture('.', { ...fixture, inputFile: 'other.lima' }))
 	const { input, ...withoutInput } = fixture
 	assert.throws(() => loadFixture('.', { ...withoutInput, generator: {
-		name: 'nested-mappings', parameters: { depth: 1000000 },
-	} }), /above maximum/)
+		name: 'nested-mappings', parameters: { depth: '1000000' },
+	} }), /key: generator parameter "depth": "1000000" is not the decimal spelling of an integer from 0 to 256/)
 	assert.throws(() => loadFixture('.', { ...fixture, jsOptions: 'unknown()' }), /unknown options expression/)
+	const { id, ...anonymous } = fixture
+	assert.throws(() => loadFixture('.', anonymous), /^Error: a case without an id: case: missing id/)
 })
 
 test('read sidecars without stripping BOM or replacing malformed UTF-8', () => {
@@ -281,8 +363,8 @@ test('read sidecars without stripping BOM or replacing malformed UTF-8', () => {
 		const { input, ...metadata } = fixture
 		const c = { ...metadata, inputFile: 'source.lima' }
 		const file = join(directory, c.inputFile)
-		writeFileSync(file, '\uFEFF' + input + '\r\n')
-		assert.equal(loadFixture(directory, c).input, '\uFEFF' + input + '\r\n')
+		writeFileSync(file, '﻿' + input + '\r\n')
+		assert.equal(loadFixture(directory, c).input, '﻿' + input + '\r\n')
 		writeFileSync(file, Uint8Array.of(0xff))
 		assert.throws(() => loadFixture(directory, c))
 		assert.throws(() => loadFixture(directory, { ...c, inputFile: '../source.lima' }))
@@ -295,8 +377,11 @@ test('compare warnings emitted before a throw in delivery order, and require exa
 	const first = { code: 'DUPLICATE_KEY', line: 2, key: 'k' }
 	const second = { code: 'INVALID_FLOW_SYNTAX', line: 3 }
 	const error = { code: 'INVALID_REFERENCE_SHAPE', line: 4, column: 3, token: '${k}' }
+	const written = (d: object) => Object.fromEntries(Object.entries(d).map(([field, value]) => [field, String(value)]))
 	const c = loadFixture('.', { ...fixture, input: 'k: 1\nk: 2\nx: {bad.key: 0}\n- ${k}',
-		expect: { both: { error, warnings: [first, second] } } })
+		expect: { both: { error: written(error), warnings: [written(first), written(second)] } } })
+	// A case holds its positions decoded.
+	assert.deepEqual(c.expect, { both: { error, warnings: [first, second] } })
 	const binding = (warnings: object[], extra = {}) => ({
 		parse(_: string, options: { onWarning: (d: object) => void }) {
 			for (const warning of warnings) options?.onWarning?.({ ...warning, message: `key k at line ${Reflect.get(warning, 'line')}` })
@@ -326,12 +411,8 @@ test('as-called passes the exact argument, including instance, null and undefine
 	}
 })
 
-test('accessor examples preserve the supplied option and detect a read even before a call error', () => {
-	const jsOptions = '{get strict() { return false }}'
-	const table = withExamples(['Document (JSON string)', 'Options', 'Strictness', 'Result'],
-		['`"junk"`', '`' + jsOptions + '`', 'As called', 'Call error'])
-	const c = loadFixture('.', supplement, readFixtureSpec(table).examples)
-	checkCoverage([c], readFixtureSpec(table))
+test('accessor options preserve the supplied option and detect a read even before a call error', () => {
+	const c = loadFixture('.', { ...fixture, input: 'junk', jsOptions: '{get strict() { return false }}', expect: { asCalled: { callError: true } } })
 	const binding: Binding = {
 		parse(_, options) {
 			// Returning a mapping if the descriptor was lost makes the case fail.
@@ -363,56 +444,27 @@ test('adding explicit modes and a warning callback preserves other option descri
 	assert.deepEqual(modes, [true, false, undefined])
 })
 
-function published(document: string, result: object, options?: string) {
-	const call = ['`' + JSON.stringify(document) + '`', ...options === undefined ? [] : ['`' + options + '`']]
-	const columns = ['Document (JSON string)', ...options === undefined ? [] : ['Options'], 'Result']
-	const table = withExamples(columns, [...call, '`' + JSON.stringify(result) + '`'])
-	return loadFixture('.', supplement, readFixtureSpec(table).examples)
-}
-
-test('published values preserve literal marker-shaped mappings and distinguish instants from UTC text', () => {
+test('expected values keep literal marker-shaped mappings and distinguish instants from UTC text', () => {
 	const utc = '2024-01-01T00:00:00Z'
-	const marker = { $type: 'int', value: 1 }
-	const result = { $type: 'instant', value: 'text', copy: marker, date: utc, text: utc }
+	const marker = { $type: 'int', value: int('1') }
+	const result = { $type: 'instant', value: 'text', copy: { $type: 'mapping', value: marker }, date: { $type: 'instant', value: utc }, text: utc }
 	const input = ['"$type": instant', 'value: text', 'copy: {"$type": int, value: 1}', 'date: 2024-01-01', 'text: "' + utc + '"'].join('\n')
-	const c = published(input, { ...result, date: { $instant: utc } })
-	assert.deepEqual(c.expect, { both: { result: { ...result, copy: { $type: 'mapping', value: marker }, date: { $type: 'instant', value: utc } } } })
+	const c = loadFixture('.', { ...fixture, input, expect: { both: { result } } })
 	const mapping = (v: object) => Object.assign(Object.create(null), v)
-	const parse = () => mapping({ ...result, copy: mapping(marker) })
+	const returned = { $type: 'instant', value: 'text', copy: mapping({ $type: 'int', value: 1 }), date: utc, text: utc }
+	const parse = () => mapping(returned)
 	assert.equal(runModes(c, { parse, isCallError, parseCore: assert.fail, parseReferences: assert.fail }).length, 3)
-	assert.deepEqual(runModes(c, { parse: () => mapping({ ...parse(), date: new Date(utc) }), isCallError, parseCore: assert.fail, parseReferences: assert.fail }), [])
+	assert.deepEqual(runModes(c, { parse: () => mapping({ ...returned, date: new Date(utc) }), isCallError, parseCore: assert.fail, parseReferences: assert.fail }), [])
 })
 
-test('printed number kinds are independent of document and partial values', () => {
-	const cell = '{"x":[1,1e0,1.0,0.25],"p":{"n":1.0},"1.0":"1e0"}'
-	const c = readFixtureSpec(markdown.replace('{"k":"x"}', cell)).examples.get('3/example-1')!
-	const float = (value: number) => ({ $type: 'float', value })
-	assert.deepEqual(c.expect, { both: { result: { x: [1, float(1), float(1), float(0.25)], p: { n: float(1) }, '1.0': '1e0' } } })
-})
-
-test('a coordinate in a specification cell is an integer token', () => {
-	const columns = ['Document (JSON string)', 'Strictness', 'Result', 'Warnings']
-	const rows = (line: string, warningLine: string) => readFixtureSpec(withExamples(columns,
-		['`"junk"`', 'Strict', `Error \`{"code":"UNRECOGNIZED_LINE","line":${line}}\``, ''],
-		['', 'Non-strict', '`{}`', `\`{"code":"UNRECOGNIZED_LINE","line":${warningLine}}\``])).examples
-	assert.equal(loadFixture('.', supplement, rows('1', '1')).input, 'junk')
-	assert.throws(() => loadFixture('.', supplement, rows('1.0', '1')), /case\.expect\.strict: line is spelled 1\.0, not as an integer/)
-	assert.throws(() => loadFixture('.', supplement, rows('1', '1.0000000000000001')), /case\.expect\.nonStrict: line is spelled 1\.0000000000000001/)
-})
-
-test('report malformed result cells and diagnostic positions at the example', () => {
-	assert.throws(() => readFixtureSpec(markdown.replace('{"k":"x"}', '[]')), /specification line 8: expected a result mapping/)
-	const invalid = readFixtureSpec(markdown.replace('`{"k":"x"}`', 'Error `{"code":"INVALID_NUMBER","line":2}`'))
-	assert.throws(() => loadFixture('.', supplement, invalid.examples), /diagnostic line 2 outside document/)
-})
-
-test('diagnostic columns count code points on physical lines', () => {
-	const error = { code: 'UNRESOLVED_REFERENCE', line: 2, column: 7, token: '${z}' }
+test('a diagnostic lies on a line of the document, and its token at its column in code points', () => {
+	assert.throws(() => loadFixture('.', { ...fixture, expect: { both: { error: { code: 'INVALID_NUMBER', line: '2' } } } }),
+		/key: diagnostic line 2 outside document/)
+	const error = { code: 'UNRESOLVED_REFERENCE', line: '2', column: '7', token: '${z}' }
 	const c = { ...fixture, input: 'k: 1\rx: 😀\t ${z}', expect: { both: { error } } }
 	loadFixture('.', c)
 	assert.throws(() => loadFixture('.', { ...c, input: c.input.replace('😀', 'ab') }), /token absent/)
 })
-
 
 test('a different host exception cannot satisfy a call-error case', () => {
 	const c = loadFixture('.', { ...fixture, input: null, expect: { asCalled: { callError: true } } })
@@ -433,7 +485,7 @@ test('a call error is compared by its kind, and a diagnostic by its fields, what
 	})
 	for (const message of ['unknown option "Strict"', 'entirely unrelated', '']) assert.deepEqual(runModes(call, refused(message)), [])
 	const error = { code: 'INVALID_NUMBER', line: 1 }
-	const c = loadFixture('.', { ...fixture, input: 'n: -9007199254740992', expect: { both: { error } } })
+	const c = loadFixture('.', { ...fixture, input: 'n: -9007199254740992', expect: { both: { error: { code: 'INVALID_NUMBER', line: '1' } } } })
 	const binding = (message: string, fields: object = error): Binding => ({
 		// Bun gives an Error its own throw-site column, which a reader's diagnostic masks.
 		parse() { throw Object.assign(new Error(message), { column: undefined }, fields) },
@@ -447,25 +499,10 @@ test('a call error is compared by its kind, and a diagnostic by its fields, what
 	assert.match(failures[0], /threw \{"code":"INVALID_NUMBER","line":2\} \(integer outside safe range at line 2\); expected \{"code":"INVALID_NUMBER","line":1\}/)
 })
 
-test('repeated result text and number spellings are scanned outside quoted strings', () => {
-	const row = (cell: string) => readFixtureSpec(markdown.replace('{"k":"x"}', () => cell)).examples.get('3/example-1')!
-	assert.deepEqual(row('{"x":"🌱".repeat(3),"y":"1e5","z":[1e0,1]}').expect, {
-		both: { result: { x: '🌱🌱🌱', y: '1e5', z: [{ $type: 'float', value: 1 }, 1] } },
-	})
-	for (const cell of ['{"x":01}', '{"x":1e}', '{"x":"a".repeat(16385)}'])
-		assert.throws(() => row(cell), /specification line 8/)
-})
-
-test('example notation can quote a mapping that looks like an instant or an escape', () => {
-	const cell = '{"x":{"$mapping":{"$instant":"text"}},"y":{"$mapping":{"$mapping":0}}}'
-	const row = readFixtureSpec(markdown.replace('{"k":"x"}', () => cell)).examples.get('3/example-1')!
-	assert.deepEqual(row.expect, { both: { result: { x: { $instant: 'text' }, y: { $mapping: 0 } } } })
-})
-
 test('the reference binding distinguishes numeric kinds through pure copies', async () => {
 	const binding = await import('../src/lima-2/typescript.ts')
-	const options = { partials: { p: { $type: 'int', value: 1 }, q: { $type: 'float', value: 1 } } }
-	for (const [source, expected] of [['1.0', 1], ['1', { $type: 'float', value: 1 }], ['$(p)', { $type: 'float', value: 1 }], ['$(q)', { $type: 'int', value: 1 }]]) {
+	const options = { partials: { p: int('1'), q: float('1.0') } }
+	for (const [source, expected] of [['1.0', int('1')], ['1', float('1.0')], ['$(p)', float('1.0')], ['$(q)', int('1')]] as const) {
 		const c = loadFixture('.', { ...fixture, input: 'k: ' + source, options, expect: { both: { result: { k: expected } } } })
 		assert.throws(() => runModes(c, binding), /read .*"(int|float)".*expected .*"(int|float)"/)
 	}
@@ -473,7 +510,7 @@ test('the reference binding distinguishes numeric kinds through pure copies', as
 
 test('typed partial markers survive copying a nested array and mapping', async () => {
 	const binding = await import('../src/lima-2/typescript.ts')
-	const p = [{ i: { $type: 'int', value: 7 }, f: { $type: 'float', value: 7 } }]
+	const p = [{ i: int('7'), f: float('7.0') }]
 	const c = loadFixture('.', { ...fixture, input: 'k: $(p)', options: { partials: { p } },
 		expect: { both: { result: { k: p } } } })
 	assert.deepEqual(runModes(c, binding), [])
@@ -481,10 +518,10 @@ test('typed partial markers survive copying a nested array and mapping', async (
 
 test('a diagnostic may identify a decoded key with a Unicode escape', async () => {
 	const binding = await import('../src/lima-2/typescript.ts')
-	const key = 'a\u202eb'
-	const d = { code: 'DUPLICATE_KEY', line: 2, key }
+	const key = 'a‮b'
+	const d = { code: 'DUPLICATE_KEY', line: '2', key }
 	const c = loadFixture('.', { ...fixture, input: '"' + key + '": 1\n"' + key + '": 2',
-		expect: { strict: { error: d }, nonStrict: { result: { [key]: 2 }, warnings: [d] } } })
+		expect: { strict: { error: d }, nonStrict: { result: { [key]: int('2') }, warnings: [d] } } })
 	assert.deepEqual(runModes(c, binding), [])
 })
 
@@ -492,7 +529,7 @@ test('a diagnostic may identify a decoded key with a Unicode escape', async () =
 // case that cites the row shows it: strict mode refuses the document with the row's code, and non-strict mode goes on
 // and reports that code at the same line.
 test('every recovery in the diagnostics tables warns, and a case shows each', () => {
-	const { cases, spec } = loadSuite(join(import.meta.dirname, '..', '..'))
+	const { cases, spec } = loadSuite(corpus)
 	const rows = [...spec.ruleRows].filter(([id]) => /^10\/(?:core|references)-/.test(id))
 	let recoveries = 0
 	for (const [id, [, codeCell, , recovery]] of rows) {

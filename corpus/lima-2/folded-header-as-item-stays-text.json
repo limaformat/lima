@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "s:\n  - >\n    body\n  - >-\n",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}},
-    "nonStrict": {"result": {"s": [">", ">-"]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}, {"code": "INVALID_INDENTATION", "line": 3}, {"code": "UNSUPPORTED_YAML", "line": 4}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},
+    "nonStrict": {"result": {"s": [">", ">-"]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}, {"code": "INVALID_INDENTATION", "line": "3"}, {"code": "UNSUPPORTED_YAML", "line": "4"}]}
   }
 }

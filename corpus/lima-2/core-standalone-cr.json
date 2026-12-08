@@ -5,5 +5,5 @@
   "from": ["core.normalization.line-endings.standalone-cr"],
   "api": "parseCore",
   "input": "title: Hello\rcount: 42\n",
-  "expect": {"both": {"result": {"title": "Hello", "count": 42}}}
+  "expect": {"both": {"result": {"title": "Hello", "count": {"$type": "int", "value": "42"}}}}
 }

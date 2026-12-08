@@ -8,5 +8,5 @@
   ],
   "api": "parseCore",
   "input": "m:\n  'a\\': # c\n    y: 1\ns:\n  - 'a\\': x # c\n    'b\\': # c\n      y: 1\n",
-  "expect": {"both": {"result": {"m": {"a\\": {"y": 1}}, "s": [{"a\\": "x", "b\\": {"y": 1}}]}}}
+  "expect": {"both": {"result": {"m": {"a\\": {"y": {"$type": "int", "value": "1"}}}, "s": [{"a\\": "x", "b\\": {"y": {"$type": "int", "value": "1"}}}]}}}
 }

@@ -1,9 +1,17 @@
 {
   "id": "typed-key-with-punctuation",
-  "rules": [
-    "3/step-3/decode-a-quoted-key"
-  ],
+  "specVersion": "2.1",
+  "rules": ["3/step-3/decode-a-quoted-key"],
   "examples": [
-    "12/example-69"
-  ]
+    {
+      "at": "12/example-69",
+      "change": "A float key containing a decimal point (§3)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{}`"}
+    }
+  ],
+  "input": "3.75: v",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"3.75": "v"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+  }
 }

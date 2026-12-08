@@ -1,5 +1,20 @@
 {
   "id": "example-loose-invalid-component",
-  "examples": ["12.2/example-7"],
-  "rules": ["6/step-5/for-a-value-matching", "6/step-4/for-date-validate-the"]
+  "specVersion": "2.1",
+  "rules": ["6/step-5/for-a-value-matching", "6/step-4/for-date-validate-the"],
+  "examples": [
+    {
+      "at": "12.2/example-7",
+      "change": "An invalid component leaves a loose date-time as text (§6)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"INVALID_DATE\",\"line\":1}`",
+        "nonStrict": "`{\"at\":\"2024-02-30 10:00:00 +01:00\"}`"
+      }
+    }
+  ],
+  "input": "at: 2024-02-30 10:00:00 +01:00",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_DATE", "line": "1"}},
+    "nonStrict": {"result": {"at": "2024-02-30 10:00:00 +01:00"}, "warnings": [{"code": "INVALID_DATE", "line": "1"}]}
+  }
 }

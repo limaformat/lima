@@ -5,7 +5,7 @@
   "from": ["references-2.error-ordering.shape-loses-to-earlier-unresolved"],
   "input": "t:\n  - 1\n  - 2\narr: [${gone}, ${t}]\n",
   "expect": {
-    "strict": {"error": {"line": 4, "token": "${gone}", "code": "UNRESOLVED_REFERENCE", "column": 7}},
-    "nonStrict": {"error": {"code": "INVALID_REFERENCE_SHAPE", "line": 4, "token": "${t}", "column": 16}}
+    "strict": {"error": {"line": "4", "token": "${gone}", "code": "UNRESOLVED_REFERENCE", "column": "7"}},
+    "nonStrict": {"error": {"code": "INVALID_REFERENCE_SHAPE", "line": "4", "token": "${t}", "column": "16"}}
   }
 }

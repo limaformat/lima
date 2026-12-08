@@ -9,7 +9,7 @@
     "both": {
       "result": {
         "published": {"$type": "instant", "value": "2024-03-01T00:00:00Z"},
-        "score": {"$type": "float", "value": 3.5},
+        "score": {"$type": "float", "value": "3.5"},
         "note": "literal $(not-a-partial)"
       }
     }

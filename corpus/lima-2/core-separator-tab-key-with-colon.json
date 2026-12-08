@@ -5,5 +5,5 @@
   "from": ["core.separator.tab-key-with-colon.strict", "core.separator.tab-key-with-colon"],
   "api": "parseCore",
   "input": "a:b:\t1\n",
-  "expect": {"both": {"result": {"a:b": 1}}}
+  "expect": {"both": {"result": {"a:b": {"$type": "int", "value": "1"}}}}
 }

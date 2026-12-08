@@ -4,6 +4,6 @@
   "rules": ["2/step-1/check-the-call-contract"],
   "notes": "The call error names the unknown option, whose name is not well-formed text.",
   "input": "a: 1",
-  "options": {"\ud800": 1},
+  "options": {"\ud800": {"$type": "float", "value": "1.0"}},
   "expect": {"both": {"callError": true}}
 }

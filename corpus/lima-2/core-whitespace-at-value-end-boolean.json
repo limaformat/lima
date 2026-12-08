@@ -7,10 +7,10 @@
   "input": "draft: false \n",
   "rewritten": true,
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
     "nonStrict": {
       "result": {"draft": "false\u2028"},
-      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]
     }
   }
 }

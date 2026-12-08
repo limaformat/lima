@@ -18,5 +18,5 @@
       ]
     }
   },
-  "expect": {"both": {"error": {"code": "INVALID_REFERENCE_SHAPE", "line": 2, "column": 3, "token": "$(p)"}}}
+  "expect": {"both": {"error": {"code": "INVALID_REFERENCE_SHAPE", "line": "2", "column": "3", "token": "$(p)"}}}
 }

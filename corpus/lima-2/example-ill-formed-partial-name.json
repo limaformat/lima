@@ -1,5 +1,9 @@
 {
   "id": "example-ill-formed-partial-name",
-  "examples": ["8.1/example-2"],
-  "rules": ["8.1/step-1/after-2-has-checked", "10/references-2/invalid-partial-name-including"]
+  "specVersion": "2.1",
+  "rules": ["8.1/step-1/after-2-has-checked", "10/references-2/invalid-partial-name-including"],
+  "examples": [{"at": "8.1/example-2"}],
+  "input": "",
+  "options": {"partials": {"\ud800": {"$type": "float", "value": "0.0"}}},
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "\ud800"}}}
 }

@@ -5,5 +5,5 @@
   "from": ["core.document.blank-and-comment-lines.strict"],
   "api": "parseCore",
   "input": "title: A\n\n  # an indented comment\n# a comment\n\nb: 1\n",
-  "expect": {"both": {"result": {"title": "A", "b": 1}}}
+  "expect": {"both": {"result": {"title": "A", "b": {"$type": "int", "value": "1"}}}}
 }

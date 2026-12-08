@@ -1,11 +1,24 @@
 {
   "id": "reserved-reference-opener",
+  "specVersion": "2.1",
   "rules": [
     "9.1/step-2/in-each-eligible-span",
     "10/references-9/invalid-reference-opener-in",
     "10.1/source-16/malformed-reference-opener"
   ],
   "examples": [
-    "12/example-46"
-  ]
+    {
+      "at": "12/example-46",
+      "change": "Incomplete reference (§9.1)",
+      "earlier": {"strict": "`{\"s\":\"${a\"}`", "nonStrict": "`{\"s\":\"${a\"}`"}
+    }
+  ],
+  "input": "s: ${a",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_REFERENCE_SYNTAX", "line": "1", "column": "4", "token": "${"}},
+    "nonStrict": {
+      "result": {"s": "${a"},
+      "warnings": [{"code": "INVALID_REFERENCE_SYNTAX", "line": "1", "column": "4", "token": "${"}]
+    }
+  }
 }

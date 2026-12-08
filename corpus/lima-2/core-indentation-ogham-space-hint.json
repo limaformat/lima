@@ -6,5 +6,5 @@
   "from": ["core.keys.indentation-ogham-space-hint"],
   "api": "parseCore",
   "input": "\u1680key: value\n",
-  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}}, "nonStrict": {"result": {"\u1680key": "value"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}}
+  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}}, "nonStrict": {"result": {"\u1680key": "value"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}}
 }

@@ -1,5 +1,19 @@
 {
   "id": "example-first-excess-partial-container",
-  "examples": ["8.1/example-3"],
-  "rules": ["8.1/step-4/for-a-container-reject", "10/references-3/invalid-host-value-property"]
+  "specVersion": "2.1",
+  "rules": ["8.1/step-4/for-a-container-reject", "10/references-3/invalid-host-value-property"],
+  "examples": [{"at": "8.1/example-3"}],
+  "input": "",
+  "options": {
+    "partials": {
+      "p": {
+        "k": {
+          "k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {}}}}}}}}}}}}}}}
+        }
+      }
+    }
+  },
+  "expect": {
+    "both": {"error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p.k.k.k.k.k.k.k.k.k.k.k.k.k.k.k.k"}}
+  }
 }

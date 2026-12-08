@@ -5,5 +5,5 @@
   "from": ["core.lines.compact-deeper-1"],
   "api": "parseCore",
   "input": "k:\n- name: A\n  role: x\n- name: B\nb: 2\n",
-  "expect": {"both": {"result": {"k": [{"name": "A", "role": "x"}, {"name": "B"}], "b": 2}}}
+  "expect": {"both": {"result": {"k": [{"name": "A", "role": "x"}, {"name": "B"}], "b": {"$type": "int", "value": "2"}}}}
 }

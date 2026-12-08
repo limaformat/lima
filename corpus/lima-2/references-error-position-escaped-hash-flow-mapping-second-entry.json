@@ -6,7 +6,7 @@
   "rewritten": true,
   "input": "x: {a: q\\#r, b: ${missing}}\n",
   "expect": {
-    "strict": {"error": {"line": 1, "token": "${missing}", "code": "UNRESOLVED_REFERENCE", "column": 17}},
-    "nonStrict": {"result": {"x": {"a": "q\\#r", "b": "${missing}"}}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 17, "token": "${missing}"}]}
+    "strict": {"error": {"line": "1", "token": "${missing}", "code": "UNRESOLVED_REFERENCE", "column": "17"}},
+    "nonStrict": {"result": {"x": {"a": "q\\#r", "b": "${missing}"}}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "17", "token": "${missing}"}]}
   }
 }

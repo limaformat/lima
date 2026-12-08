@@ -1,9 +1,17 @@
 {
   "id": "explicit-sequence-key",
-  "rules": [
-    "10/core-36/explicit-yaml-key-indicator"
-  ],
+  "specVersion": "2.1",
+  "rules": ["10/core-36/explicit-yaml-key-indicator"],
   "examples": [
-    "12/example-58"
-  ]
+    {
+      "at": "12/example-58",
+      "change": "Explicit key in a sequence (§3)",
+      "earlier": {"strict": "`{\"items\":[\"? site\"]}`", "nonStrict": "`{\"items\":[\"? site\"]}`"}
+    }
+  ],
+  "input": "items:\n  - ? site",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},
+    "nonStrict": {"result": {"items": ["? site"]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}]}
+  }
 }

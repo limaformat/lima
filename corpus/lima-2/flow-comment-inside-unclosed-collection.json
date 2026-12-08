@@ -5,7 +5,7 @@
   "notes": "The first hash ends the slice. A second hash in the comment follows no closing delimiter.",
   "input": "k: [x # # note",
   "expect": {
-    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
-    "nonStrict": {"result": {"k": "[x"}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}]}
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {"result": {"k": "[x"}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
   }
 }

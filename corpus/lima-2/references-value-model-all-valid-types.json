@@ -8,11 +8,11 @@
     "partials": {
       "n": null,
       "b": true,
-      "num": 42,
+      "num": {"$type": "float", "value": "42.0"},
       "s": "hello",
       "i": {"$type": "instant", "value": "2024-03-01T09:00:00Z"},
-      "a": [1, 2, 3],
-      "m": {"x": 1}
+      "a": [{"$type": "float", "value": "1.0"}, {"$type": "float", "value": "2.0"}, {"$type": "float", "value": "3.0"}],
+      "m": {"x": {"$type": "float", "value": "1.0"}}
     }
   },
   "expect": {
@@ -20,15 +20,15 @@
       "result": {
         "n": null,
         "b": true,
-        "num": {"$type": "float", "value": 42},
+        "num": {"$type": "float", "value": "42.0"},
         "s": "hello",
         "i": {"$type": "instant", "value": "2024-03-01T09:00:00Z"},
         "a": [
-          {"$type": "float", "value": 1},
-          {"$type": "float", "value": 2},
-          {"$type": "float", "value": 3}
+          {"$type": "float", "value": "1.0"},
+          {"$type": "float", "value": "2.0"},
+          {"$type": "float", "value": "3.0"}
         ],
-        "m": {"x": {"$type": "float", "value": 1}}
+        "m": {"x": {"$type": "float", "value": "1.0"}}
       }
     }
   }

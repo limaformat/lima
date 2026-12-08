@@ -1,5 +1,25 @@
 {
   "id": "example-unclosed-quote-hides-closer",
-  "examples": ["4.2/example-8", "12/example-35"],
-  "rules": ["4.2/step-3/a-closer-must-match", "10/core-21/mismatched-or-missing-flow", "10.1/source-7/unclosed-inline-collection"]
+  "specVersion": "2.1",
+  "rules": [
+    "4.2/step-3/a-closer-must-match",
+    "10/core-21/mismatched-or-missing-flow",
+    "10.1/source-7/unclosed-inline-collection"
+  ],
+  "examples": [
+    {"at": "4.2/example-8"},
+    {
+      "at": "12/example-35",
+      "change": "An open quoted region hides a closer (§4.2)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"INVALID_QUOTE\",\"line\":1}`",
+        "nonStrict": "`{\"x\":[\"a\",\"\\\"b\"]}`"
+      }
+    }
+  ],
+  "input": "x: [a, \"b]",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {"result": {"x": "[a, \"b]"}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
+  }
 }

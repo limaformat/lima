@@ -1,5 +1,11 @@
 {
   "id": "example-folded-header-with-comment",
-  "examples": ["6/example-1"],
-  "rules": ["6/step-1/if-the-first-character", "10/core-28/unsupported-yaml-header-anchor"]
+  "specVersion": "2.1",
+  "rules": ["6/step-1/if-the-first-character", "10/core-28/unsupported-yaml-header-anchor"],
+  "examples": [{"at": "6/example-1"}],
+  "input": "key: > # note",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"key": ">"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+  }
 }

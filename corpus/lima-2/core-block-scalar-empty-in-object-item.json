@@ -5,5 +5,5 @@
   "from": ["core.block-scalar.empty-in-object-item.strict", "core.block-scalar.empty-in-object-item"],
   "api": "parseCore",
   "input": "l:\n  - a: 1\n    b: |\nc: 1\n",
-  "expect": {"both": {"result": {"l": [{"a": 1, "b": ""}], "c": 1}}}
+  "expect": {"both": {"result": {"l": [{"a": {"$type": "int", "value": "1"}, "b": ""}], "c": {"$type": "int", "value": "1"}}}}
 }

@@ -5,5 +5,5 @@
   "from": ["core.flow-nesting.depth-exceeds-one.non-strict", "core.flow-nesting.depth-exceeds-one.strict"],
   "api": "parseCore",
   "input": "matrix: [[1, 2], [3, 4]]",
-  "expect": {"both": {"error": {"line": 1, "code": "INVALID_FLOW_SYNTAX"}}}
+  "expect": {"both": {"error": {"line": "1", "code": "INVALID_FLOW_SYNTAX"}}}
 }

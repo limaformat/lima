@@ -5,5 +5,5 @@
   "from": ["core.keys.quoted.raw-newline-does-not-swallow-next-key"],
   "api": "parseCore",
   "input": "\"a\nc\": 1\nd: 2\n",
-  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}}, "nonStrict": {"result": {"d": 2}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 1}, {"code": "UNRECOGNIZED_LINE", "line": 2}]}}
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}}, "nonStrict": {"result": {"d": {"$type": "int", "value": "2"}}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "1"}, {"code": "UNRECOGNIZED_LINE", "line": "2"}]}}
 }

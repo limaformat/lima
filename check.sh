@@ -172,6 +172,7 @@ if "$js"; then
         npm --ignore-scripts test
         npm --ignore-scripts run test:node
     )
+    bun corpus/runner/src/lima-2/examples.ts --check
     bun scripts/facts.ts --check
     bun js/scripts/mutation.ts --list > "$tmp/mutants"
 fi

@@ -1,11 +1,21 @@
 {
   "id": "implicit-mapping-in-sequence",
+  "specVersion": "2.1",
   "rules": [
     "4.2/step-5/for-each-nonempty-sequence",
     "10/core-35/implicit-mapping-in-flow",
     "10.1/source-14/implicit-mapping-in-flow"
   ],
   "examples": [
-    "12/example-57"
-  ]
+    {
+      "at": "12/example-57",
+      "change": "Implicit mapping in a flow sequence (§4.2)",
+      "earlier": {"strict": "`{\"tags\":[\"lake\",\"depth:\"]}`", "nonStrict": "`{\"tags\":[\"lake\",\"depth:\"]}`"}
+    }
+  ],
+  "input": "tags: [lake, depth:]",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {"result": {"tags": ["lake", "depth:"]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
+  }
 }

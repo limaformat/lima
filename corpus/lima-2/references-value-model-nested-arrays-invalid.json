@@ -4,6 +4,6 @@
   "rules": ["8.1/step-4/for-a-container-reject"],
   "from": ["references-2.value-model.nested-arrays-invalid"],
   "input": "a: $(arr)",
-  "options": {"partials": {"arr": [[1, 2], [3, 4]]}},
+  "options": {"partials": {"arr": [[{"$type": "float", "value": "1.0"}, {"$type": "float", "value": "2.0"}], [{"$type": "float", "value": "3.0"}, {"$type": "float", "value": "4.0"}]]}},
   "expect": {"both": {"error": {"partial": "arr", "code": "INVALID_PARTIAL", "path": "arr[0]"}}}
 }

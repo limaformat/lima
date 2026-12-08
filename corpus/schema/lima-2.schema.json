@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://lima.dev/schema/lima-2.schema.json",
-  "title": "Lima 2.1 conformance case or example supplement",
+  "title": "Lima 2.1 conformance case",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -20,11 +20,9 @@
     "examples": {
       "type": "array",
       "items": {
-        "type": "string",
-        "pattern": "^[0-9]+(\\.[0-9]+)*/example-[1-9][0-9]*$"
+        "$ref": "#/$defs/example"
       },
-      "minItems": 1,
-      "uniqueItems": true
+      "minItems": 1
     },
     "from": {
       "type": "array",
@@ -62,10 +60,8 @@
       "$ref": "#/$defs/generator"
     },
     "options": {
-      "type": "object",
-      "additionalProperties": {
-        "$ref": "#/$defs/callValue"
-      }
+      "description": "Each option of the call by its name. The decoder reads the values.",
+      "type": "object"
     },
     "jsOptions": {
       "type": "string"
@@ -90,58 +86,31 @@
     "repeatPartials": {
       "type": "object",
       "additionalProperties": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 65536
+        "$ref": "#/$defs/integer"
       }
     }
   },
   "required": [
     "id",
-    "rules"
+    "specVersion",
+    "rules",
+    "expect"
   ],
   "oneOf": [
     {
       "required": [
-        "specVersion",
-        "expect"
-      ],
-      "not": {
-        "required": [
-          "examples"
-        ]
-      },
-      "oneOf": [
-        {
-          "required": [
-            "input"
-          ]
-        },
-        {
-          "required": [
-            "inputFile"
-          ]
-        },
-        {
-          "required": [
-            "generator"
-          ]
-        }
+        "input"
       ]
     },
     {
       "required": [
-        "examples"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "id": {},
-        "rules": {},
-        "examples": {},
-        "from": {},
-        "rewritten": {},
-        "notes": {}
-      }
+        "inputFile"
+      ]
+    },
+    {
+      "required": [
+        "generator"
+      ]
     }
   ],
   "not": {
@@ -203,10 +172,8 @@
       "additionalProperties": false,
       "properties": {
         "result": {
-          "type": "object",
-          "additionalProperties": {
-            "$ref": "#/$defs/value"
-          }
+          "description": "The members of the returned mapping. The decoder reads the values.",
+          "type": "object"
         },
         "callError": {
           "const": true
@@ -260,8 +227,7 @@
               ]
             },
             "line": {
-              "type": "integer",
-              "minimum": 1
+              "$ref": "#/$defs/integer"
             }
           },
           "required": [
@@ -279,8 +245,7 @@
               ]
             },
             "line": {
-              "type": "integer",
-              "minimum": 1
+              "$ref": "#/$defs/integer"
             },
             "key": {
               "type": "string"
@@ -306,12 +271,10 @@
               ]
             },
             "line": {
-              "type": "integer",
-              "minimum": 1
+              "$ref": "#/$defs/integer"
             },
             "column": {
-              "type": "integer",
-              "minimum": 1
+              "$ref": "#/$defs/integer"
             },
             "token": {
               "type": "string"
@@ -392,8 +355,7 @@
               ]
             },
             "line": {
-              "type": "integer",
-              "minimum": 1
+              "$ref": "#/$defs/integer"
             },
             "key": {
               "type": "string"
@@ -422,8 +384,7 @@
               ]
             },
             "line": {
-              "type": "integer",
-              "minimum": 1
+              "$ref": "#/$defs/integer"
             }
           },
           "required": [
@@ -442,12 +403,10 @@
               ]
             },
             "line": {
-              "type": "integer",
-              "minimum": 1
+              "$ref": "#/$defs/integer"
             },
             "column": {
-              "type": "integer",
-              "minimum": 1
+              "$ref": "#/$defs/integer"
             },
             "token": {
               "type": "string"
@@ -462,281 +421,54 @@
         }
       ]
     },
-    "value": {
-      "oneOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        },
-        {
-          "type": "integer",
-          "minimum": -9007199254740991,
-          "maximum": 9007199254740991
-        },
-        {
-          "type": "boolean"
-        },
-        {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/value"
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "$type": {
-              "const": "instant"
-            },
-            "value": {
-              "type": "string",
-              "pattern": "^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
-            }
-          },
-          "required": [
-            "$type",
-            "value"
-          ]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "$type": {
-              "const": "float"
-            },
-            "value": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "$type",
-            "value"
-          ]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "$type": {
-              "const": "int"
-            },
-            "value": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
-            }
-          },
-          "required": [
-            "$type",
-            "value"
-          ]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "$type": {
-              "const": "mapping"
-            },
-            "value": {
-              "type": "object",
-              "additionalProperties": {
-                "$ref": "#/$defs/value"
-              }
-            }
-          },
-          "required": [
-            "$type",
-            "value"
-          ]
-        },
-        {
-          "type": "object",
-          "propertyNames": {
-            "not": {
-              "const": "$type"
-            }
-          },
-          "additionalProperties": {
-            "$ref": "#/$defs/value"
-          }
-        }
-      ]
-    },
-    "callValue": {
-      "oneOf": [
-        {
-          "type": "null"
-        },
-        {
-          "type": "boolean"
-        },
-        {
-          "type": "number"
-        },
-        {
-          "type": "string"
-        },
-        {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/callValue"
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "$type": {
-              "const": "instant"
-            },
-            "value": {
-              "type": "string",
-              "pattern": "^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
-            }
-          },
-          "required": [
-            "$type",
-            "value"
-          ]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "$type": {
-              "const": "int"
-            },
-            "value": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
-            }
-          },
-          "required": [
-            "$type",
-            "value"
-          ]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "$type": {
-              "const": "float"
-            },
-            "value": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "$type",
-            "value"
-          ]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "$type": {
-              "const": "host-number"
-            },
-            "value": {
-              "enum": [
-                "nan",
-                "infinity",
-                "-infinity",
-                "-0"
-              ]
-            }
-          },
-          "required": [
-            "$type",
-            "value"
-          ]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "$type": {
-              "const": "host-date"
-            },
-            "value": {
-              "enum": [
-                "invalid",
-                "year-underflow",
-                "year-overflow"
-              ]
-            }
-          },
-          "required": [
-            "$type",
-            "value"
-          ]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "$type": {
-              "const": "mapping"
-            },
-            "value": {
-              "type": "object",
-              "additionalProperties": {
-                "$ref": "#/$defs/callValue"
-              }
-            }
-          },
-          "required": [
-            "$type",
-            "value"
-          ]
-        },
-        {
-          "type": "object",
-          "propertyNames": {
-            "not": {
-              "const": "$type"
-            }
-          },
-          "additionalProperties": {
-            "$ref": "#/$defs/callValue"
-          }
-        }
-      ]
-    },
     "generator": {
       "$ref": "conformance-case.schema.json#/$defs/generator",
       "properties": {
         "parameters": {
           "type": "object",
           "additionalProperties": {
-            "oneOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 131072
-              },
-              {
-                "type": "string",
-                "maxLength": 256
-              }
-            ]
-          },
-          "properties": {
-            "depth": {
-              "type": "integer",
-              "maximum": 256
-            }
+            "$ref": "#/$defs/parameter"
           }
         }
       }
+    },
+    "parameter": {
+      "description": "Text of at most 256 code points. An integer parameter is an integer as below, which the generator hands to the decoder.",
+      "maxLength": 256
+    },
+    "integer": {
+      "description": "An integer: a JSON string holding its decimal spelling, such as \"1\". A case holds no JSON number. The runner's decoder checks every integer and every value of a call or a result: the whole spelling and the range of its field. This schema describes the records around them and states neither."
+    },
+    "example": {
+      "description": "A position at which the specification shows the case: its section and one-based number there. A table of changed readings also shows what changed and the earlier reading of each row, as Markdown.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)*/example-[1-9][0-9]*$"
+        },
+        "change": {
+          "type": "string"
+        },
+        "earlier": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "both",
+              "strict",
+              "nonStrict",
+              "asCalled"
+            ]
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "at"
+      ]
     }
   }
 }

@@ -6,6 +6,6 @@
   "api": "parseCore",
   "input": "l:\n  - -7\n  - -0.5\n  - -1e3\n",
   "expect": {
-    "both": {"result": {"l": [-7, {"$type": "float", "value": -0.5}, {"$type": "float", "value": -1000}]}}
+    "both": {"result": {"l": [{"$type": "int", "value": "-7"}, {"$type": "float", "value": "-0.5"}, {"$type": "float", "value": "-1000.0"}]}}
   }
 }

@@ -9,10 +9,10 @@
   ],
   "input": "x: {bad.key: 0, k: 1, k: 2, missing}\ny: {k: []}",
   "expect": {
-    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
     "nonStrict": {
-      "error": {"code": "INVALID_FLOW_SYNTAX", "line": 2},
-      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "DUPLICATE_KEY", "line": 1, "key": "k"}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}]
+      "error": {"code": "INVALID_FLOW_SYNTAX", "line": "2"},
+      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "DUPLICATE_KEY", "line": "1", "key": "k"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}]
     }
   }
 }

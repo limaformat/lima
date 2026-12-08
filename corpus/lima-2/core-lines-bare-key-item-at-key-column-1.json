@@ -5,5 +5,5 @@
   "from": ["core.lines.bare-key-item-at-key-column-1", "core.lines.compact-other-at-key-column-or-less-2"],
   "api": "parseCore",
   "input": "k:\n- x\n- y\nb: 2\n",
-  "expect": {"both": {"result": {"k": ["x", "y"], "b": 2}}}
+  "expect": {"both": {"result": {"k": ["x", "y"], "b": {"$type": "int", "value": "2"}}}}
 }

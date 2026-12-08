@@ -8,5 +8,5 @@
   ],
   "api": "parseCore",
   "input": "k:\n  - 'a\\': # c\n      x: 1\n",
-  "expect": {"both": {"result": {"k": [{"a\\": {"x": 1}}]}}}
+  "expect": {"both": {"result": {"k": [{"a\\": {"x": {"$type": "int", "value": "1"}}}]}}}
 }

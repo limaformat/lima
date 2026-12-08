@@ -9,7 +9,7 @@
   "api": "parseCore",
   "input": "a:\n  a.b: 1\n  - item\n",
   "expect": {
-    "strict": {"error": {"line": 2, "code": "UNRECOGNIZED_LINE"}},
-    "nonStrict": {"result": {"a": ["item"]}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 2}]}
+    "strict": {"error": {"line": "2", "code": "UNRECOGNIZED_LINE"}},
+    "nonStrict": {"result": {"a": ["item"]}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "2"}]}
   }
 }

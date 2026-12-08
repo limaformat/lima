@@ -1,5 +1,20 @@
 {
   "id": "example-missing-seconds",
-  "examples": ["12/example-56"],
-  "rules": ["6/step-5/for-a-value-matching", "6/timestamp-shape", "10.1/source-13/date-time-spelling-rejected"]
+  "specVersion": "2.1",
+  "rules": ["6/step-5/for-a-value-matching", "6/timestamp-shape", "10.1/source-13/date-time-spelling-rejected"],
+  "examples": [
+    {
+      "at": "12/example-56",
+      "change": "A zoned date-time without seconds (§6)",
+      "earlier": {
+        "strict": "`{\"d\":{\"$instant\":\"2024-03-01T09:00:00Z\"}}`",
+        "nonStrict": "`{\"d\":{\"$instant\":\"2024-03-01T09:00:00Z\"}}`"
+      }
+    }
+  ],
+  "input": "d: 2024-03-01T09:00Z",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_DATE", "line": "1"}},
+    "nonStrict": {"result": {"d": "2024-03-01T09:00Z"}, "warnings": [{"code": "INVALID_DATE", "line": "1"}]}
+  }
 }

@@ -1,9 +1,15 @@
 {
   "id": "non-enumerable-option",
-  "rules": [
-    "2/step-1/check-the-call-contract"
-  ],
+  "specVersion": "2.1",
+  "rules": ["2/step-1/check-the-call-contract"],
   "examples": [
-    "12.1/example-30"
-  ]
+    {
+      "at": "12.1/example-30",
+      "change": "A non-enumerable option is omitted (§2)",
+      "earlier": {"asCalled": "`{}`"}
+    }
+  ],
+  "input": "junk",
+  "jsOptions": "Object.defineProperty({}, \"strict\", {value: false})",
+  "expect": {"asCalled": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}}}
 }

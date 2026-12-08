@@ -1,9 +1,17 @@
 {
   "id": "literal-header-in-flow",
-  "rules": [
-    "10/core-37/literal-header-in-flow"
-  ],
+  "specVersion": "2.1",
+  "rules": ["10/core-37/literal-header-in-flow"],
   "examples": [
-    "12/example-59"
-  ]
+    {
+      "at": "12/example-59",
+      "change": "Literal header in a flow value (§6)",
+      "earlier": {"strict": "`{\"meta\":{\"body\":\"\\u007c\"}}`", "nonStrict": "`{\"meta\":{\"body\":\"\\u007c\"}}`"}
+    }
+  ],
+  "input": "meta: {body: |}",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"meta": {"body": "|"}}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+  }
 }

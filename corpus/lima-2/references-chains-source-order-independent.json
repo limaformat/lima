@@ -4,5 +4,5 @@
   "rules": ["9.2/step-4/a-successful-pure-reference"],
   "from": ["references-2.chains.source-order.independent"],
   "input": "c: ${d}\na: ${b}\nd: 42\nb: ${c}\n",
-  "expect": {"both": {"result": {"c": 42, "a": 42, "d": 42, "b": 42}}}
+  "expect": {"both": {"result": {"c": {"$type": "int", "value": "42"}, "a": {"$type": "int", "value": "42"}, "d": {"$type": "int", "value": "42"}, "b": {"$type": "int", "value": "42"}}}}
 }

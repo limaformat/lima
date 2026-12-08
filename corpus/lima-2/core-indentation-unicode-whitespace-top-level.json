@@ -6,5 +6,5 @@
   "from": ["core.indentation.unicode-whitespace.top-level.strict", "core.indentation.unicode-whitespace.top-level"],
   "api": "parseCore",
   "input": "\u00a0a: 1\nb: 2\n",
-  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}}, "nonStrict": {"result": {"\u00a0a": 1, "b": 2}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}}
+  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}}, "nonStrict": {"result": {"\u00a0a": {"$type": "int", "value": "1"}, "b": {"$type": "int", "value": "2"}}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}}
 }

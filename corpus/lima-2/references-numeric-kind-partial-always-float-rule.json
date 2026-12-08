@@ -4,6 +4,6 @@
   "rules": ["9.3/step-3/after-the-shape-passes"],
   "from": ["references-2.numeric-kind.partial-always-float-rule"],
   "input": "label: $(n1)|$(n2)",
-  "options": {"partials": {"n1": 1000, "n2": 1e+21}},
+  "options": {"partials": {"n1": {"$type": "float", "value": "1000.0"}, "n2": {"$type": "float", "value": "1e+21"}}},
   "expect": {"both": {"result": {"label": "1000|1e21"}}}
 }

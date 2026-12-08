@@ -9,7 +9,7 @@
   "api": "parseCore",
   "input": "k: [a, #x]\n",
   "expect": {
-    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
-    "nonStrict": {"result": {"k": "[a,"}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}]}
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {"result": {"k": "[a,"}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
   }
 }

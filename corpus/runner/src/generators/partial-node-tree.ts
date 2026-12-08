@@ -1,4 +1,4 @@
-import { requirePositiveInt, requireString } from './params.ts'
+import { ONE, requirePositiveInt, requireString } from './params.ts'
 import type { GeneratorResult } from './index.ts'
 
 /**
@@ -16,6 +16,6 @@ export function partialNodeTree(parameters: Record<string, unknown>): GeneratorR
 	const totalNodes = requirePositiveInt(parameters, 'totalNodes')
 	const partialName = requireString(parameters, 'partialName', 'big')
 
-	const elements = Array.from({ length: totalNodes - 1 }, () => 1)
+	const elements = Array.from({ length: totalNodes - 1 }, () => ONE)
 	return { input: '', partials: { [partialName]: elements } }
 }

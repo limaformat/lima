@@ -1,9 +1,17 @@
 {
   "id": "comment-colon-in-indented-text",
-  "rules": [
-    "3/step-1/at-the-key-s"
-  ],
+  "specVersion": "2.1",
+  "rules": ["3/step-1/at-the-key-s"],
   "examples": [
-    "12.1/example-28"
-  ]
+    {
+      "at": "12.1/example-28",
+      "change": "A colon inside a comment cannot introduce an entry (§3)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":2}`", "nonStrict": "`{\"a\":null}`"}
+    }
+  ],
+  "input": "a:\n  foo # note: text",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": "2"}},
+    "nonStrict": {"result": {"a": null}, "warnings": [{"code": "INVALID_INDENTATION", "line": "2"}]}
+  }
 }

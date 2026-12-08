@@ -5,5 +5,5 @@
   "from": ["references-2.api.parse.mode-core-equivalent"],
   "input": "copy: ${source}\nsource: 42\n",
   "options": {"mode": "core"},
-  "expect": {"both": {"result": {"copy": "${source}", "source": 42}}}
+  "expect": {"both": {"result": {"copy": "${source}", "source": {"$type": "int", "value": "42"}}}}
 }

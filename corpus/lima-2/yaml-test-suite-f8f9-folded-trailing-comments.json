@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": " # Strip\n  # Comments:\nstrip: >-\n  # text\n  \n # Clip\n  # comments:\n\nclip: >\n  # text\n \n # Trail\n  # comments.\n",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 3}},
-    "nonStrict": {"result": {"strip": "# text", "clip": "# text\n"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 3}, {"code": "UNSUPPORTED_YAML", "line": 9}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "3"}},
+    "nonStrict": {"result": {"strip": "# text", "clip": "# text\n"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "3"}, {"code": "UNSUPPORTED_YAML", "line": "9"}]}
   }
 }

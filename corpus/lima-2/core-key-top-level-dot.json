@@ -5,5 +5,5 @@
   "from": ["core.keys.top-level.dot.strict"],
   "api": "parseCore",
   "input": "a.b: value\n",
-  "expect": {"strict": {"error": {"line": 1, "code": "UNRECOGNIZED_LINE"}}, "nonStrict": {"result": {}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 1}]}}
+  "expect": {"strict": {"error": {"line": "1", "code": "UNRECOGNIZED_LINE"}}, "nonStrict": {"result": {}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "1"}]}}
 }

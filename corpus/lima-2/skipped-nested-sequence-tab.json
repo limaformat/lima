@@ -4,7 +4,7 @@
   "rules": ["5.2/step-2/if-the-first-character", "5.1/step-1/an-open-block-scalar"],
   "input": "s:\n- - first\n\tignored\n- tail",
   "expect": {
-    "strict": {"error": {"code": "INVALID_INDENTATION", "line": 2}},
-    "nonStrict": {"result": {"s": [null, "tail"]}, "warnings": [{"code": "INVALID_INDENTATION", "line": 2}, {"code": "INVALID_INDENTATION", "line": 3}]}
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": "2"}},
+    "nonStrict": {"result": {"s": [null, "tail"]}, "warnings": [{"code": "INVALID_INDENTATION", "line": "2"}, {"code": "INVALID_INDENTATION", "line": "3"}]}
   }
 }

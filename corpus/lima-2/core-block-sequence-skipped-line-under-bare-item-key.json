@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "list:\n  - a:\n    freetext\n      c: 1\n",
   "expect": {
-    "strict": {"error": {"code": "INVALID_INDENTATION", "line": 3}},
-    "nonStrict": {"result": {"list": [{"a": null}]}, "warnings": [{"code": "INVALID_INDENTATION", "line": 3}, {"code": "INVALID_INDENTATION", "line": 4}]}
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": "3"}},
+    "nonStrict": {"result": {"list": [{"a": null}]}, "warnings": [{"code": "INVALID_INDENTATION", "line": "3"}, {"code": "INVALID_INDENTATION", "line": "4"}]}
   }
 }

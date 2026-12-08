@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "\"empty block scalar\": >\n \n  \n   \n # comment\n",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {"result": {"empty block scalar": ">"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"empty block scalar": ">"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
   }
 }

@@ -10,7 +10,7 @@
     "strict": {
       "error": {
         "code": "INVALID_INDENTATION",
-        "line": 4
+        "line": "4"
       }
     },
     "nonStrict": {
@@ -21,7 +21,7 @@
       "warnings": [
         {
           "code": "INVALID_INDENTATION",
-          "line": 4
+          "line": "4"
         }
       ]
     }

@@ -11,7 +11,7 @@
   "api": "parseCore",
   "input": "k: >2-\n",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {"result": {"k": ">2-"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"k": ">2-"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
   }
 }

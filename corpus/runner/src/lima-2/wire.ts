@@ -2,7 +2,7 @@
  * Values on the probe wire. Every value names its type at every level, as toml-test's tagged JSON does, so no
  * member of a mapping can be mistaken for a type and nothing needs escaping. [Protocol](../../../lima-2/protocol.md)
  */
-import { HOST_DATE_SENTINELS, HOST_NUMBERS, hostDate, type CorpusValue, type HostDateSentinel, type HostNumberLiteral } from '../corpus-values.ts'
+import { HOST_DATE_SENTINELS, HOST_NUMBERS, hostDate, type HostDateSentinel, type HostNumberLiteral } from '../corpus-values.ts'
 
 export type WireString = { type: 'string' | 'code-units'; value: string }
 
@@ -33,102 +33,26 @@ export const wireString = (text: string): WireString =>
 
 export const stringOf = (value: WireString): string => value.type === 'string' ? value.value : fromCodeUnits(value.value)
 
-// The spelling of each number a case file gives, by the object or array that holds it. JSON.parse rounds a number
-// before any check sees it, and only the role of a value says how it may be spelled: an integer where a result or an
-// int marker holds it, any number in a call or a float marker, and text of its own in a literal mapping.
-const spellings = new WeakMap<object, Map<string, string>>()
-
-// Keep the source spelling of a number for the check that knows its role.
-function recordSpelling(holder: object, key: string, spelling: string) {
-	let known = spellings.get(holder)
-	if (!known) spellings.set(holder, known = new Map())
-	known.set(key, spelling)
-}
-
-const spellingIn = (holder: object, key: string | number): string | undefined => spellings.get(holder)?.get(String(key))
-
-/** JSON text as its value, with the spelling of each number kept for the check that knows its role. */
-export function readJson(text: string): unknown {
-	return JSON.parse(text, function (this: object, key: string, value: unknown, context?: { source?: string }) {
-		if (typeof value === 'number') {
-			if (context?.source === undefined) throw new Error('reading a fixture needs the source text of its numbers')
-			recordSpelling(this, key, context.source)
-		}
-		return value
-	})
-}
-
-// A coordinate or a count in its one spelling: no fraction, no exponent, no negative zero.
-const CANONICAL_INTEGER = /^(?:0|-?[1-9][0-9]*)$/
-// An integer value as a document spells one (§6): no fraction and no exponent. A sign before zero is the integer zero.
-const LIMA_INTEGER = /^-?(?:0|[1-9][0-9]*)$/
-
-/** A coordinate or a count of a fixture is an integer, spelled as one where a file or a specification cell gave it. */
-export function integerToken(holder: object, key: string, where: string) {
-	const spelling = spellingIn(holder, key)
-	if (spelling !== undefined && !CANONICAL_INTEGER.test(spelling)) throw new Error(`${where} is spelled ${spelling}, not as an integer`)
-}
-
-/** Members as a tagged mapping, as a root result or the options give them: a $type member is an ordinary member. */
-export const tagMapping = (members: Record<string, CorpusValue>, numbers: 'int' | 'float'): Tagged => ({ type: 'mapping',
-	value: Object.entries(members).map(([key, member]) => [wireString(key), tag(member, numbers, spellingIn(members, key))]) })
-
 // An integer travels as its decimal spelling, so no JSON decoder rounds it before it is checked.
 export const intTag = (value: number): Tagged => ({ type: 'int', value: String(value) })
 
-// An integer of a case is a safe integer, spelled as one where a case file gave it.
-function integer(value: unknown, spelling: string | undefined, where: string): Tagged {
-	if (spelling !== undefined && !LIMA_INTEGER.test(spelling)) throw new Error(`${where} holds ${spelling}, which is not spelled as an integer`)
-	if (!Number.isSafeInteger(value)) throw new Error(`${where} holds ${JSON.stringify(value)}, which is no safe integer`)
-	return intTag(value as number)
-}
-
-/**
- * A value in the corpus's typed JSON as a tagged value: the one check of such a value, whether a case file or a direct
- * request gives it. An unmarked number is a float in a call, an integer in a result. The spelling is that of a number
- * read from a case file.
- */
-export function tag(value: CorpusValue, numbers: 'int' | 'float', spelling?: string): Tagged {
-	if (value === null) return { type: 'null' }
-	if (typeof value === 'boolean') return { type: 'bool', value }
-	if (typeof value === 'number') return numbers === 'int' ? integer(value, spelling, 'a result') : { type: 'float', value }
-	if (typeof value === 'string') return wireString(value)
-	if (Array.isArray(value)) return { type: 'sequence', value: value.map((item, i) => tag(item, numbers, spellingIn(value, i))) }
-	if (!Object.hasOwn(value, '$type')) return tagMapping(value as Record<string, CorpusValue>, numbers)
-	// A marker has exactly its type and a value of that type's kind. The wire reader checks the rest of each value.
-	const { $type, value: content, ...extra } = value as { $type: unknown; value: unknown }
-	const malformed = () => new Error(`malformed ${typeof $type === 'string' ? $type : JSON.stringify($type)} marker: ${JSON.stringify(value)}`)
-	if (typeof $type !== 'string' || Object.keys(extra).length || !Object.hasOwn(value, 'value')) throw malformed()
-	switch ($type) {
-		case 'mapping':
-			if (content === null || typeof content !== 'object' || Array.isArray(content)) throw malformed()
-			return tagMapping(content as Record<string, CorpusValue>, numbers)
-		case 'int':
-			if (typeof content !== 'number') throw malformed()
-			return integer(content, spellingIn(value, 'value'), 'an int marker')
-		case 'float':
-			if (typeof content !== 'number') throw malformed()
-			return { type: 'float', value: content }
-		case 'instant': case 'host-number': case 'host-date':
-			if (typeof content !== 'string') throw malformed()
-			return { type: $type, value: content } as Tagged
-		default:
-			throw new Error(`unknown marker ${JSON.stringify($type)}`)
-	}
-}
-
 const INSTANT = /^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/
 
-// An instant is its whole-second UTC spelling in years 0001 to 9999, which the date it names must reproduce.
-function isInstant(spelling: unknown): boolean {
+/** An instant is its whole-second UTC spelling in years 0001 to 9999, which the date it names must reproduce. */
+export function isInstant(spelling: unknown): spelling is string {
 	if (typeof spelling !== 'string' || !INSTANT.test(spelling)) return false
 	const time = Date.parse(spelling)
 	return !Number.isNaN(time) && new Date(time).toISOString() === spelling.replace('Z', '.000Z')
 }
 
-// The canonical decimal spelling of an integer within ±(2^53 − 1), checked before it becomes a number.
-const isSafeDecimal = (spelling: unknown): boolean => typeof spelling === 'string' && /^(?:0|-?[1-9][0-9]{0,15})$/.test(spelling)
-	&& BigInt(spelling) <= BigInt(Number.MAX_SAFE_INTEGER) && BigInt(spelling) >= -BigInt(Number.MAX_SAFE_INTEGER)
+/**
+ * Whether text is the one spelling of an integer within the bounds, which lie within ±(2^53 − 1): at most sixteen
+ * decimal digits with no fraction, exponent, leading zero or plus sign, and no sign before zero. A fixture and the
+ * wire spell an integer alike. The whole spelling is compared, so no rounding brings an integer beyond 2^53 back
+ * into range.
+ */
+export const isInteger = (spelling: unknown, minimum: number, maximum: number): spelling is string =>
+	typeof spelling === 'string' && /^(?:0|-?[1-9][0-9]{0,15})$/.test(spelling) && BigInt(spelling) >= BigInt(minimum) && BigInt(spelling) <= BigInt(maximum)
 
 /**
  * The deepest nesting of JSON arrays and objects in a request or response. Common decoders bound recursion, serde_json
@@ -194,11 +118,11 @@ export function readTagged(value: unknown, where: string, hostMarkers = false): 
 			return typeof v === 'string' && /^(?:[0-9a-f]{4})+$/.test(v) && !fromCodeUnits(v).isWellFormed()
 				? { type: 'code-units', value: v } : fail('expected the code units of ill-formed text')
 		case 'int':
-			return isSafeDecimal(v) ? { type: 'int', value: v as string } : fail('expected the decimal spelling of a safe integer')
+			return isInteger(v, Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER) ? { type: 'int', value: v } : fail('expected the decimal spelling of a safe integer')
 		case 'float':
 			return typeof v === 'number' && Number.isFinite(v) ? { type: 'float', value: v } : fail('expected a finite number')
 		case 'instant':
-			return isInstant(v) ? { type: 'instant', value: v as string } : fail('expected a whole-second UTC instant in years 0001 to 9999')
+			return isInstant(v) ? { type: 'instant', value: v } : fail('expected a whole-second UTC instant in years 0001 to 9999')
 		case 'bool':
 			return typeof v === 'boolean' ? { type: 'bool', value: v } : fail('expected true or false')
 		case 'host-number':

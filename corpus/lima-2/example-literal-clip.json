@@ -1,5 +1,14 @@
 {
   "id": "example-literal-clip",
-  "examples": ["12/example-54"],
-  "rules": ["5.4/rhs", "5.3/step-4/remove-trailing-zero-length"]
+  "specVersion": "2.1",
+  "rules": ["5.4/rhs", "5.3/step-4/remove-trailing-zero-length"],
+  "examples": [
+    {
+      "at": "12/example-54",
+      "change": "Preserve trailing spaces and clip the literal body (§2, §5.3)",
+      "earlier": {"both": "`{\"k\":\"text\"}`"}
+    }
+  ],
+  "input": "k: |\n  text  \n",
+  "expect": {"both": {"result": {"k": "text  \n"}}}
 }

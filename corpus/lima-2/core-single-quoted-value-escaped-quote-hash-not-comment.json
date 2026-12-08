@@ -7,7 +7,7 @@
   "api": "parseCore",
   "input": "x: 'a\\'s # keep me'\n",
   "expect": {
-    "strict": {"error": {"code": "INVALID_QUOTE", "line": 1}},
-    "nonStrict": {"result": {"x": "'a\\'s"}, "warnings": [{"code": "INVALID_QUOTE", "line": 1}]}
+    "strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}},
+    "nonStrict": {"result": {"x": "'a\\'s"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}]}
   }
 }

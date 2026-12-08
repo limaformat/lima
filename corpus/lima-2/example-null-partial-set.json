@@ -1,5 +1,15 @@
 {
   "id": "example-null-partial-set",
-  "examples": ["12.1/example-2"],
-  "rules": ["2/step-1/check-the-call-contract"]
+  "specVersion": "2.1",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "examples": [
+    {
+      "at": "12.1/example-2",
+      "change": "A null partial set is a supplied value (§2)",
+      "earlier": {"both": "`{}`"}
+    }
+  ],
+  "input": "",
+  "options": {"partials": null},
+  "expect": {"both": {"callError": true}}
 }

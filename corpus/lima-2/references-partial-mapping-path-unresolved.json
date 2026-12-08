@@ -9,7 +9,7 @@
   "input": "name: $(author.name)\n",
   "options": {"partials": {"author": "Ada"}},
   "expect": {
-    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 1, "token": "$(author.name)", "column": 7}},
-    "nonStrict": {"result": {"name": "$(author.name)"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 7, "token": "$(author.name)"}]}
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": "1", "token": "$(author.name)", "column": "7"}},
+    "nonStrict": {"result": {"name": "$(author.name)"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "7", "token": "$(author.name)"}]}
   }
 }

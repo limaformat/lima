@@ -1,5 +1,25 @@
 {
   "id": "example-zone-without-minutes",
-  "examples": ["12/example-27"],
-  "rules": ["6/step-5/for-a-value-matching", "6/timestamp-shape", "6/day-time-sep", "6/hour-minute", "6/short-field", "10.1/source-13/date-time-spelling-rejected", "6/zone-shape"]
+  "specVersion": "2.1",
+  "rules": [
+    "6/step-5/for-a-value-matching",
+    "6/timestamp-shape",
+    "6/day-time-sep",
+    "6/hour-minute",
+    "6/short-field",
+    "10.1/source-13/date-time-spelling-rejected",
+    "6/zone-shape"
+  ],
+  "examples": [
+    {
+      "at": "12/example-27",
+      "change": "Zone without minutes (§6)",
+      "earlier": {"strict": "`{\"d\":\"2024-03-01T09:00:00+01\"}`", "nonStrict": "`{\"d\":\"2024-03-01T09:00:00+01\"}`"}
+    }
+  ],
+  "input": "d: 2024-03-01T09:00:00+01",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_DATE", "line": "1"}},
+    "nonStrict": {"result": {"d": "2024-03-01T09:00:00+01"}, "warnings": [{"code": "INVALID_DATE", "line": "1"}]}
+  }
 }

@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "größe: one\ngröße: two\n",
   "expect": {
-    "strict": {"error": {"code": "DUPLICATE_KEY", "line": 2, "key": "größe"}},
-    "nonStrict": {"result": {"größe": "two"}, "warnings": [{"code": "DUPLICATE_KEY", "line": 2, "key": "größe"}]}
+    "strict": {"error": {"code": "DUPLICATE_KEY", "line": "2", "key": "größe"}},
+    "nonStrict": {"result": {"größe": "two"}, "warnings": [{"code": "DUPLICATE_KEY", "line": "2", "key": "größe"}]}
   }
 }

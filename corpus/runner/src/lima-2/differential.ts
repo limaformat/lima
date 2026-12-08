@@ -14,8 +14,8 @@ import { isDeepStrictEqual } from 'node:util'
 import { combinedDocuments } from '../../../../compat/test/combining-generator.ts'
 import { generatedDocuments } from '../../../../compat/test/frontmatter-generator.ts'
 import { sharedDocuments } from '../../../../compat/test/shared-generator.ts'
-import type { CorpusValue } from '../corpus-values.ts'
 import { seededRng, type Rng } from '../differential.ts'
+import type { FixtureValue } from './fixture.ts'
 import { requirements, responseProblem, runProbe, type Request, type Response, type WireDiagnostic } from './protocol.ts'
 import { canonical } from './wire.ts'
 
@@ -29,17 +29,18 @@ const DOCUMENT_TOKENS = ['${topic0}', '${topic1}', '${topic2}', '${topic0.topic1
 const PARTIAL_TOKENS = ['$(p)', '$(p.k)', '$(p.list)', '$(p.k.k)', '$(n)', '$(f)', '$(d)', '$(people/a)', '$(gone)']
 const OTHER = ['$$', '$${topic0}', '${', '$(', '${topic0', '$']
 
-const float = (value: number): CorpusValue => ({ $type: 'float', value })
-const int = (value: number): CorpusValue => ({ $type: 'int', value })
+// The partials are values as a fixture writes them (fixture.ts): an integer and a float by their spelling.
+const float = (value: string): FixtureValue => ({ $type: 'float', value })
+const int = (value: number): FixtureValue => ({ $type: 'int', value: String(value) })
 // Supplied floats interpolate in ECMAScript notation (§9.3), including at both notation thresholds.
-const FLOATS: CorpusValue[] = [2.5, 3, 1e21, 1e20, 1e-7, 0.000001, 123456789.125, 5e-324, -0.5, 1.7976931348623157e308]
+const FLOATS: FixtureValue[] = ['2.5', '3.0', '1e21', '1e20', '1e-7', '0.000001', '123456789.125', '5e-324', '-0.5', '1.7976931348623157e308']
 	.map(float)
-const SCALARS: CorpusValue[] = [
+const SCALARS: FixtureValue[] = [
 	'text', 'line ${topic0}', '', int(7), int(-9007199254740991), ...FLOATS, true, null,
 	{ $type: 'instant', value: '2032-08-03T08:45:14Z' }, { $type: 'instant', value: '0050-03-01T00:00:00Z' },
 ]
 
-function partialValue(rng: Rng, depth: number): CorpusValue {
+function partialValue(rng: Rng, depth: number): FixtureValue {
 	if (depth === 0 || rng() < 0.5) return pick(rng, SCALARS)
 	if (rng() < 0.5) return Array.from({ length: Math.floor(rng() * 4) }, () => pick(rng, SCALARS))
 	return { k: partialValue(rng, depth - 1), list: [pick(rng, SCALARS), pick(rng, SCALARS)], s: pick(rng, SCALARS) }
@@ -63,7 +64,7 @@ function referenceEntry(rng: Rng, name: string): string[] {
 	}
 }
 
-export interface Generated { document: string; partials: Record<string, CorpusValue> }
+export interface Generated { document: string; partials: Record<string, FixtureValue> }
 
 // count documents from the YAML claim test's generator with reference entries, then count that combine wide
 // whitespace with comments, quotes, closers, keys, items and block scalars, then count from the grammar non-strict
@@ -71,7 +72,7 @@ export interface Generated { document: string; partials: Record<string, CorpusVa
 // partials.
 export function* differentialDocuments(seed: number, count: number): Generator<Generated> {
 	const rng = seededRng(seed ^ 0x5eed)
-	const partials = (): Record<string, CorpusValue> => ({
+	const partials = (): Record<string, FixtureValue> => ({
 		p: partialValue(rng, 3), n: int(Math.floor(rng() * 2000) - 1000), f: pick(rng, FLOATS),
 		d: { $type: 'instant', value: '2024-02-29T23:59:59Z' }, 'people/a': partialValue(rng, 1),
 	})

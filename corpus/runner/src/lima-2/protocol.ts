@@ -4,11 +4,10 @@
  */
 import { spawnSync } from 'node:child_process'
 import { isDeepStrictEqual } from 'node:util'
-import type { CorpusValue } from '../corpus-values.ts'
 import { declaredOptions, modeName, modes } from './execute.ts'
-import type { Diagnostic, Outcome } from './spec.ts'
-import type { Case } from './suite.ts'
-import { canonical, intTag, readTagged, stringOf, tagMapping, WIRE_DEPTH, wireDepth, wellFormed, wireString, type Tagged } from './wire.ts'
+import { decodeMapping } from './fixture.ts'
+import type { Case, Diagnostic, Options, Outcome } from './suite.ts'
+import { canonical, intTag, readTagged, stringOf, WIRE_DEPTH, wireDepth, wellFormed, wireString, type Tagged } from './wire.ts'
 
 export type Entry = 'parse' | 'parseCore' | 'parseReferences'
 
@@ -21,8 +20,8 @@ export interface Request {
 	text?: string | null
 	/** Instead of text: the document as hexadecimal bytes, possibly ill-formed UTF-8. */
 	bytes?: string
-	/** The options in the corpus's typed JSON. Absent: call without an options argument. */
-	options?: Record<string, CorpusValue>
+	/** The options as a fixture writes them. Absent: call without an options argument. */
+	options?: Options
 	/** Instead of options: a named host fixture or printed JavaScript expression from the corpus README. */
 	hostOptions?: string
 	/** A property the options object inherits during the call. */
@@ -72,21 +71,21 @@ export function caseCalls(c: Case): Call[] {
 }
 
 // The options of the effective call: an explicit strictness and its warning callback replace the supplied ones.
-function effectiveOptions(request: Request): Record<string, CorpusValue> | undefined {
+function effectiveOptions(request: Request): Options | undefined {
 	if (request.options === undefined || request.strict === undefined) return request.options
 	const { strict: _, onWarning: __, ...kept } = request.options
 	return kept
 }
 
-// The request as written. Its values must read back under the wire grammar, so the case data and the encoder agree,
-// and it stays within the wire's nesting bound.
+// The request as written: its options decoded by fixture.ts, whether a case or a direct request holds them, and
+// within the wire's nesting bound. A failure names the request, which carries its case's id, and the field.
 export function wireRequest(request: Request): WireRequest {
 	const { text, options: _, inheritedMode, ...rest } = request
 	const options = effectiveOptions(request)
 	const wire: WireRequest = {
 		...rest,
 		...(text === undefined ? {} : { text: text === null ? { type: 'null' } : wireString(text) }),
-		...(options === undefined ? {} : { options: readTagged(tagMapping(options, 'float'), `${request.id}: options`, true) }),
+		...(options === undefined ? {} : { options: decodeMapping(options, `${request.id}: options`, true) }),
 		...(inheritedMode === undefined ? {} : { inheritedMode: wireString(inheritedMode) }),
 	}
 	if (wireDepth(wire) > WIRE_DEPTH) throw new Error(`${request.id}: the request nests deeper than ${WIRE_DEPTH} arrays and `
@@ -231,7 +230,7 @@ export function checkResponse(c: Case, call: Call, response: Response): string |
 	}
 	if (!expected.result) return `returned a value; expected ${JSON.stringify(expected.error ?? 'call error')}`
 	const actual = canonical(response.result)
-	const wanted = canonical(tagMapping(expected.result as Record<string, CorpusValue>, 'int'))
+	const wanted = canonical(decodeMapping(expected.result, `${c.id}: result`))
 	if (!isDeepStrictEqual(actual, wanted)) return `returned ${JSON.stringify(actual)}, expected ${JSON.stringify(wanted)}`
 }
 
@@ -298,11 +297,12 @@ export function runProbe(command: readonly string[], requests: Request[]): Respo
 export interface Inexpressible { feature: string; reason: string; ids: string[] }
 
 export function runCorpus(cases: Case[], command: readonly string[]) {
+	// Every request is produced, and so decoded, before the probe is started.
+	const needed = cases.flatMap(c => caseCalls(c).map(call => ({ c, call, needs: requirements(call.request) })))
 	const capabilities = probeCapabilities(command)
 	const calls: { c: Case; call: Call }[] = []
 	const inexpressible = new Map<string, Inexpressible>()
-	for (const c of cases) for (const call of caseCalls(c)) {
-		const needs = requirements(call.request)
+	for (const { c, call, needs } of needed) {
 		// unknown-option:<name> only refines unknown-option: a probe declares it to decline that one name.
 		const declared = (feature: string) => Object.hasOwn(capabilities, feature)
 		const undeclared = needs.filter(feature => !declared(feature) && !feature.startsWith('unknown-option:'))

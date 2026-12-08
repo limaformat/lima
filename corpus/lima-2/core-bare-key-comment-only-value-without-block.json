@@ -8,5 +8,5 @@
   ],
   "api": "parseCore",
   "input": "k: # c\nj: 1\n",
-  "expect": {"both": {"result": {"k": null, "j": 1}}}
+  "expect": {"both": {"result": {"k": null, "j": {"$type": "int", "value": "1"}}}}
 }

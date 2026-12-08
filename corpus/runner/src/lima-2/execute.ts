@@ -1,13 +1,13 @@
-import { materializeMapping, type CorpusValue } from '../corpus-values.ts'
 import { isDeepStrictEqual } from 'node:util'
 import { hasOnlySafeOwnDataProperties } from '../normalize.ts'
-import type { Diagnostic, Outcome } from './spec.ts'
-import type { Case } from './suite.ts'
+import { decodeMapping, type FixtureValue } from './fixture.ts'
 import { exampleOptions } from './options.ts'
+import type { Case, Diagnostic, Outcome } from './suite.ts'
+import { hostValue } from './wire.ts'
 
 type Entry = (input: string, options?: any) => unknown
 export type Binding = Record<'parse' | 'parseCore' | 'parseReferences', Entry> & { isCallError(error: unknown): boolean
-	checkKinds?(c: Case, options: unknown, expected: Record<string, CorpusValue>, result: unknown): void
+	checkKinds?(c: Case, options: unknown, expected: Record<string, FixtureValue>, result: unknown): void
 }
 
 /** The options each entry point declares (§2). */
@@ -32,7 +32,7 @@ function runCall(c: Case, binding: Binding, strict: boolean | undefined, expecte
 	let getterRead = false
 	const options = c.jsOptions !== undefined
 		? exampleOptions(c.jsOptions, () => { getterRead = true })
-		: materializeMapping(c.options ?? {})
+		: hostValue(decodeMapping(c.options ?? {}, `${c.id}: options`, true))
 	const warnings: Partial<Diagnostic>[] = []
 	const onWarning = (w: Diagnostic) => { warnings.push(diagnostic(w)) }
 	// Each call owns fresh options. Adding these fields in place preserves accessors.
@@ -73,8 +73,8 @@ function runCall(c: Case, binding: Binding, strict: boolean | undefined, expecte
 	}
 	if (!expected.result) return `returned a value; expected ${JSON.stringify(expected.error ?? 'call error')}`
 	if (!hasOnlySafeOwnDataProperties(result)) return 'result has unsafe mapping properties'
-	if (!isDeepStrictEqual(result, materializeMapping(expected.result as Record<string, CorpusValue>), { skipPrototype: true })) return 'returned a different value'
-	binding.checkKinds?.(c, args, expected.result as Record<string, CorpusValue>, result)
+	if (!isDeepStrictEqual(result, hostValue(decodeMapping(expected.result, `${c.id}: result`)), { skipPrototype: true })) return 'returned a different value'
+	binding.checkKinds?.(c, args, expected.result, result)
 }
 
 // Each case runs with explicit strictness and as called. Undefined strictness passes the options as supplied.

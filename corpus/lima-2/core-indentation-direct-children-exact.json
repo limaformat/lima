@@ -5,5 +5,5 @@
   "from": ["core.indentation.direct-children-exact"],
   "api": "parseCore",
   "input": "a:\n   x: 1\n   y: 2\n",
-  "expect": {"both": {"result": {"a": {"x": 1, "y": 2}}}}
+  "expect": {"both": {"result": {"a": {"x": {"$type": "int", "value": "1"}, "y": {"$type": "int", "value": "2"}}}}}
 }

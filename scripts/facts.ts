@@ -288,7 +288,7 @@ const measure = async (): Promise<Measurements> => {
 	const languageVersion = /\*\*Version:\*\* (\d+\.\d+\.\d+)/.exec(spec)?.[1]
 	if (!languageVersion) throw new Error('could not read the Lima specification version')
 	return {
-		suite: { cases: suite.cases.length, rules: suite.spec.rules.size, examples: suite.spec.examples.size },
+		suite: { cases: suite.cases.length, rules: suite.spec.rules.size, examples: suite.examples.size },
 		packages: packageFacts(languageVersion),
 		languageVersion,
 		specWords: countWords(spec),

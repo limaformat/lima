@@ -8,8 +8,8 @@
       "result": {
         "$type": "instant",
         "value": "text",
-        "m": {"$type": "mapping", "value": {"$type": "float", "value": 2}},
-        "copy": {"$type": "mapping", "value": {"$type": "float", "value": 2}}
+        "m": {"$type": "mapping", "value": {"$type": "float", "value": {"$type": "int", "value": "2"}}},
+        "copy": {"$type": "mapping", "value": {"$type": "float", "value": {"$type": "int", "value": "2"}}}
       }
     }
   }

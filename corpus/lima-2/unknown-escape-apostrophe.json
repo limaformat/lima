@@ -9,14 +9,14 @@
     "strict": {
       "error": {
         "code": "INVALID_ESCAPE",
-        "line": 1
+        "line": "1"
       }
     },
     "nonStrict": {
       "result": {
         "a": "\\'"
       },
-      "warnings": [{"code": "INVALID_ESCAPE", "line": 1}]
+      "warnings": [{"code": "INVALID_ESCAPE", "line": "1"}]
     }
   }
 }

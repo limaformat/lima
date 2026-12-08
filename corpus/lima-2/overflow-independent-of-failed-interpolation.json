@@ -10,8 +10,8 @@
     "both": {
       "error": {
         "code": "RESOURCE_LIMIT",
-        "line": 2,
-        "column": 4,
+        "line": "2",
+        "column": "4",
         "token": "$(p)"
       }
     }
@@ -22,6 +22,6 @@
     }
   },
   "repeatPartials": {
-    "p": 16384
+    "p": "16384"
   }
 }

@@ -1,5 +1,9 @@
 {
   "id": "example-undefined-reference-partials",
-  "examples": ["2/example-7"],
-  "rules": ["2/step-1/check-the-call-contract"]
+  "specVersion": "2.1",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "examples": [{"at": "2/example-7"}],
+  "input": "a: 1",
+  "jsOptions": "{mode: \"references\", partials: undefined}",
+  "expect": {"both": {"result": {"a": {"$type": "int", "value": "1"}}}}
 }

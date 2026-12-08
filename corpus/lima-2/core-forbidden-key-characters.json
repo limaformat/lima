@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "a‍b: no\nc​d: no\ne‮f: no\ng h: no\ni😀j: no\nvalid: yes\n",
   "expect": {
-    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}},
-    "nonStrict": {"result": {"valid": "yes"}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 1}, {"code": "UNRECOGNIZED_LINE", "line": 2}, {"code": "UNRECOGNIZED_LINE", "line": 3}, {"code": "UNRECOGNIZED_LINE", "line": 4}, {"code": "UNRECOGNIZED_LINE", "line": 5}]}
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
+    "nonStrict": {"result": {"valid": "yes"}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "1"}, {"code": "UNRECOGNIZED_LINE", "line": "2"}, {"code": "UNRECOGNIZED_LINE", "line": "3"}, {"code": "UNRECOGNIZED_LINE", "line": "4"}, {"code": "UNRECOGNIZED_LINE", "line": "5"}]}
   }
 }

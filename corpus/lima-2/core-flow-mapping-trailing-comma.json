@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "a: {x: 1, y: 2,}",
   "expect": {
-    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
-    "nonStrict": {"result": {"a": {"x": 1, "y": 2}}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}]}
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {"result": {"a": {"x": {"$type": "int", "value": "1"}, "y": {"$type": "int", "value": "2"}}}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
   }
 }

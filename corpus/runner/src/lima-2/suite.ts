@@ -1,128 +1,170 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { isUtf8 } from 'node:buffer'
 import { join } from 'node:path'
-import { isDeepStrictEqual } from 'node:util'
 import { runGenerator } from '../generators/index.ts'
+import { decodeMapping, integer, position, type FixtureValue } from './fixture.ts'
 import { exampleOptions } from './options.ts'
-import { integerToken, readJson, readTagged, tagMapping } from './wire.ts'
 import { validate } from './schema.ts'
-import { readSpec, type Example } from './spec.ts'
-import type { CorpusValue } from '../corpus-values.ts'
+import { readSpec } from './spec.ts'
 
-interface Metadata {
+/** An expected diagnostic: exactly its structured §10 fields. */
+export interface Diagnostic {
+	code: string
+	line?: number
+	column?: number
+	token?: string
+	key?: string
+	partial?: string
+	path?: string
+}
+
+/** An expected outcome. The result holds its members as the fixture writes them; fixture.ts decodes them. */
+export interface Outcome {
+	result?: Record<string, FixtureValue>
+	error?: Diagnostic
+	callError?: true
+	warnings?: Diagnostic[]
+}
+
+export type Expectations = { both: Outcome } | { strict: Outcome; nonStrict: Outcome; asCalled?: Outcome } | { asCalled: Outcome }
+
+/** The options of a call by name, as the fixture writes them. */
+export type Options = Record<string, FixtureValue>
+
+/**
+ * A position at which the specification shows a case. A table of changed readings also shows what changed and the
+ * earlier reading of each row, as Markdown.
+ */
+export interface Shown {
+	at: string
+	change?: string
+	earlier?: Partial<Record<'both' | 'strict' | 'nonStrict' | 'asCalled', string>>
+}
+
+export interface Case {
 	id: string
+	specVersion: '2.1'
 	rules: string[]
 	from?: string[]
 	rewritten?: true
 	notes?: string
-}
-
-export interface Case extends Metadata, Omit<Example, 'input'> {
-	specVersion: '2.1'
-	examples?: string[]
+	examples?: Shown[]
+	api?: 'parse' | 'parseCore' | 'parseReferences'
 	input: string | null
 	rawBytes?: string
-	repeatPartials?: Record<string, number>
+	options?: Options
+	jsOptions?: string
+	inheritedMode?: 'core'
+	expect: Expectations
 }
 
-type CaseFile = Omit<Case, 'input' | 'examples'> & {
+// A case as its file holds it: one of three inputs, and every integer still its spelling.
+type CaseFile = Omit<Case, 'input' | 'expect'> & {
 	input?: string | null
 	inputFile?: string
 	generator?: { name: string; parameters: Record<string, unknown> }
+	repeatPartials?: Record<string, unknown>
+	expect: Record<string, Omit<Outcome, 'error' | 'warnings'> & { error?: Record<string, unknown>; warnings?: Record<string, unknown>[] }>
 }
 
-type Supplement = Metadata & { examples: string[] }
-
-export function loadFixture(directory: string, value: unknown, rows?: ReadonlyMap<string, Example>): Case {
-	validate(value)
-	const record = value as CaseFile | Supplement
-	if ('examples' in record) {
-		const { examples, ...metadata } = record
-		const published = examples.map(id => {
-			const row = rows?.get(id)
-			if (!row) throw new Error(`unknown example ${id}`)
-			return row
-		})
-		const [first] = published
-		for (let i = 1; i < published.length; i++) {
-			if (!isDeepStrictEqual(first, published[i])) throw new Error(`${examples[0]} and ${examples[i]} need separate supplements`)
-		}
-		const joined: CaseFile = { ...metadata, ...first, specVersion: '2.1' }
-		validate(joined)
-		return { ...materializeFixture(directory, joined), examples }
-	}
-	return materializeFixture(directory, record)
+// An expected diagnostic with its line and column decoded.
+function diagnostic(d: Record<string, unknown>, where: string): Diagnostic {
+	const decoded = { ...d } as Record<string, unknown>
+	for (const coordinate of ['line', 'column']) if (Object.hasOwn(d, coordinate)) decoded[coordinate] = position(d[coordinate], `${where}.${coordinate}`)
+	return decoded as unknown as Diagnostic
 }
 
-function materializeFixture(directory: string, c: CaseFile): Case {
-	let input = c.input
-	let options = c.options
-	if (c.inputFile) {
-		// Keep U+FEFF and reject damaged sidecar bytes, including on Windows.
-		input = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(join(directory, c.inputFile)))
-	} else if (c.generator) {
-		const generated = runGenerator(c.generator.name, c.generator.parameters)
-		input = generated.input
-		if (generated.partials) {
-			if (options?.partials !== undefined || c.jsOptions !== undefined) throw new Error('conflicting partials sources')
-			options = { ...options, partials: generated.partials as Record<string, CorpusValue> }
+/**
+ * A case from the value of its file, or from the same value given directly: checked against the schema, its input
+ * read or generated, and every integer and value decoded once by fixture.ts. A failure names the case and the field.
+ */
+export function loadFixture(directory: string, value: unknown): Case {
+	const id: unknown = value !== null && typeof value === 'object' ? Reflect.get(value, 'id') : undefined
+	try {
+		validate(value)
+		const { inputFile, generator, repeatPartials, expect: expected, ...c } = value as CaseFile
+		let input = c.input
+		let options = c.options
+		if (inputFile) {
+			// Keep U+FEFF and reject damaged sidecar bytes, including on Windows.
+			input = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(join(directory, inputFile)))
+		} else if (generator) {
+			const generated = runGenerator(generator.name, generator.parameters)
+			input = generated.input
+			if (generated.partials) {
+				if (options?.partials !== undefined || c.jsOptions !== undefined) throw new Error('conflicting partials sources')
+				options = { ...options, partials: generated.partials }
+			}
 		}
-	}
-	if (c.repeatPartials) {
-		const seeds = options?.partials
-		if (!seeds || typeof seeds !== 'object' || Array.isArray(seeds)) throw new Error('repeatPartials needs options.partials')
-		const partials: Record<string, CorpusValue> = { ...seeds }
-		let total = 0
-		for (const [name, count] of Object.entries(c.repeatPartials)) {
-			total += count
-			if (total > 131072) throw new Error('repeatPartials exceeds the fixture size bound')
-			const seed = partials[name]
-			if (typeof seed === 'string' && [...seed].length === 1) partials[name] = seed.repeat(count)
-			else if (Array.isArray(seed) && seed.length === 1 && typeof seed[0] === 'number') partials[name] = Array(count).fill(seed[0])
-			else throw new Error('repeatPartials needs a single character or a singleton numeric array')
+		if (repeatPartials) {
+			const seeds = options?.partials
+			if (!seeds || typeof seeds !== 'object' || Array.isArray(seeds)) throw new Error('repeatPartials needs options.partials')
+			const partials: Record<string, FixtureValue> = { ...seeds }
+			let total = 0
+			for (const name of Object.keys(repeatPartials)) {
+				const count = integer(repeatPartials[name], `repeatPartials.${name}`, 0, 65536)
+				total += count
+				if (total > 131072) throw new Error('repeatPartials exceeds the fixture size bound')
+				const seed = partials[name]
+				if (typeof seed === 'string' && [...seed].length === 1) partials[name] = seed.repeat(count)
+				else if (Array.isArray(seed) && seed.length === 1 && isNumber(seed[0])) partials[name] = Array<FixtureValue>(count).fill(seed[0])
+				else throw new Error('repeatPartials needs a single character or a singleton numeric array')
+			}
+			options = { ...options, partials }
 		}
-		options = { ...options, partials }
+		if (c.rawBytes !== undefined) {
+			const lines = Buffer.from(c.rawBytes, 'hex').toString('latin1').split(/\r\n|\r|\n/)
+			const invalid = lines.findIndex(line => !isUtf8(Buffer.from(line, 'latin1')))
+			if (invalid < 0 || typeof input !== 'string' || input.split(/\r\n|\r|\n/).findIndex(line => !line.isWellFormed()) !== invalid)
+				throw new Error('rawBytes and input must contain ill-formed text on the same first failing line')
+		}
+		if (input === undefined) throw new Error('missing input')
+		if (c.jsOptions !== undefined) exampleOptions(c.jsOptions)
+		if (options !== undefined) decodeMapping(options, 'options', true)
+		const expect: Record<string, Outcome> = {}
+		for (const [mode, outcome] of Object.entries(expected)) {
+			const where = `expect.${mode}`
+			if (outcome.result) decodeMapping(outcome.result, `${where}.result`)
+			expect[mode] = {
+				...outcome as Outcome,
+				...(outcome.error ? { error: diagnostic(outcome.error, `${where}.error`) } : {}),
+				...(outcome.warnings ? { warnings: outcome.warnings.map((d, i) => diagnostic(d, `${where}.warnings[${i}]`)) } : {}),
+			}
+		}
+		if (typeof input === 'string') checkPositions(input, expect)
+		return { ...c, input, ...(options ? { options } : {}), expect: expect as Expectations }
+	} catch (cause) {
+		throw new Error(`${typeof id === 'string' ? id : 'a case without an id'}: ${(cause as Error).message}`)
 	}
-	if (c.rawBytes !== undefined) {
-		const lines = Buffer.from(c.rawBytes, 'hex').toString('latin1').split(/\r\n|\r|\n/)
-		const invalid = lines.findIndex(line => !isUtf8(Buffer.from(line, 'latin1')))
-		if (invalid < 0 || typeof input !== 'string' || input.split(/\r\n|\r|\n/).findIndex(line => !line.isWellFormed()) !== invalid)
-			throw new Error('rawBytes and input must contain ill-formed text on the same first failing line')
-	}
-	if (input === undefined) throw new Error('missing input')
-	if (typeof input === 'string') {
-		const lines = input.split(/\r\n|\r|\n/)
-		for (const outcome of Object.values(c.expect)) {
-			for (const d of [outcome.error, ...(outcome.warnings ?? [])]) {
-				if (!d?.line) continue
-				const line = lines[d.line - 1]
-				if (line === undefined) throw new Error(`diagnostic line ${d.line} outside document`)
-				if (d.token && ![...line].slice(d.column! - 1).join('').startsWith(d.token)) {
-					throw new Error(`diagnostic token absent at line ${d.line}, column ${d.column}`)
-				}
+}
+
+const isNumber = (value: FixtureValue): boolean =>
+	value !== null && typeof value === 'object' && !Array.isArray(value) && (value.$type === 'int' || value.$type === 'float')
+
+// Each expected diagnostic lies on a line of the document, and its token at its column.
+function checkPositions(input: string, expect: Record<string, Outcome>) {
+	const lines = input.split(/\r\n|\r|\n/)
+	for (const outcome of Object.values(expect)) {
+		for (const d of [outcome.error, ...(outcome.warnings ?? [])]) {
+			if (!d?.line) continue
+			const line = lines[d.line - 1]
+			if (line === undefined) throw new Error(`diagnostic line ${d.line} outside document`)
+			if (d.token && ![...line].slice(d.column! - 1).join('').startsWith(d.token)) {
+				throw new Error(`diagnostic token absent at line ${d.line}, column ${d.column}`)
 			}
 		}
 	}
-	// A coordinate or a count is an integer token: JSON.parse rounds 1.0000000000000001 to 1 before the schema sees it.
-	for (const [mode, outcome] of Object.entries(c.expect)) {
-		for (const d of [outcome.error, ...(outcome.warnings ?? [])])
-			if (d) for (const coordinate of ['line', 'column']) integerToken(d, coordinate, `case.expect.${mode}: ${coordinate}`)
-	}
-	for (const name of Object.keys(c.repeatPartials ?? {})) integerToken(c.repeatPartials!, name, `case.repeatPartials.${name}`)
-	for (const name of Object.keys(c.generator?.parameters ?? {})) integerToken(c.generator!.parameters, name, `case.generator.parameters.${name}`)
-	if (c.jsOptions !== undefined) exampleOptions(c.jsOptions)
-	// The options and each result read back under the probe wire's grammar, so the case data and the encoder agree
-	// however the case came in.
-	if (options !== undefined) readTagged(tagMapping(options, 'float'), 'case.options', true)
-	for (const [mode, outcome] of Object.entries(c.expect))
-		if (outcome.result) readTagged(tagMapping(outcome.result as Record<string, CorpusValue>, 'int'), `case.expect.${mode}.result`)
-	return { ...c, input, options }
 }
 
-export function checkCoverage(cases: Case[], spec: ReturnType<typeof readSpec>) {
+/**
+ * Check the suite as a whole: case IDs are unique, every rule of the specification is cited and every cited rule
+ * exists, and the examples of each section are numbered from one without a gap. Returns the case of each example.
+ */
+export function checkCoverage(cases: Case[], spec: Pick<ReturnType<typeof readSpec>, 'rules'>): Map<string, Case> {
 	const ids = new Set<string>()
 	const covered = new Set<string>()
-	const examples = new Set<string>()
+	const examples = new Map<string, Case>()
+	const shown = new Map<string, number>()
 	for (const c of cases) {
 		if (ids.has(c.id)) throw new Error(`duplicate case ${c.id}`)
 		ids.add(c.id)
@@ -130,31 +172,32 @@ export function checkCoverage(cases: Case[], spec: ReturnType<typeof readSpec>) 
 			if (!spec.rules.has(id)) throw new Error(`${c.id}: unknown rule ${id}`)
 			covered.add(id)
 		}
-		for (const id of c.examples ?? []) {
-			if (examples.has(id)) throw new Error(`duplicate supplement for ${id}`)
-			examples.add(id)
+		for (const { at } of c.examples ?? []) {
+			if (examples.has(at)) throw new Error(`${at} is an example of ${examples.get(at)!.id} and of ${c.id}`)
+			examples.set(at, c)
+			const section = at.slice(0, at.indexOf('/'))
+			shown.set(section, (shown.get(section) ?? 0) + 1)
 		}
 	}
 	for (const id of spec.rules) if (!covered.has(id)) throw new Error(`uncovered rule ${id}`)
-	for (const id of spec.examples.keys()) if (!examples.has(id)) throw new Error(`missing supplement for ${id}`)
+	for (const [section, count] of shown) {
+		for (let number = 1; number <= count; number++)
+			if (!examples.has(`${section}/example-${number}`)) throw new Error(`§${section} shows ${count} examples and none is ${section}/example-${number}`)
+	}
+	return examples
 }
-
-// A case file as JSON. JSON.parse rounds a number before any check sees it, so each number keeps its spelling for the
-// check that knows its role (wire.ts).
-export const readCaseFile = readJson
 
 export function loadSuite(corpusRoot: string) {
 	const spec = readSpec(readFileSync(join(corpusRoot, '..', 'docs', 'lima-spec.md'), 'utf8'))
 	const directory = join(corpusRoot, 'lima-2')
 	const cases = readdirSync(directory).filter(name => name.endsWith('.json')).sort().map(file => {
 		try {
-			const c = loadFixture(directory, readCaseFile(readFileSync(join(directory, file), 'utf8')), spec.examples)
+			const c = loadFixture(directory, JSON.parse(readFileSync(join(directory, file), 'utf8')))
 			if (file !== c.id + '.json') throw new Error('filename must match id')
 			return c
 		} catch (cause) {
 			throw new Error(`${file}: ${(cause as Error).message}`)
 		}
 	})
-	checkCoverage(cases, spec)
-	return { cases, spec }
+	return { cases, spec, examples: checkCoverage(cases, spec) }
 }

@@ -1,5 +1,17 @@
 {
   "id": "example-malformed-key-at-undecided-base",
-  "examples": ["12.1/example-18"],
-  "rules": ["5.1/step-2/after-an-entry-whose", "10/core-12/at-root-offset-zero"]
+  "specVersion": "2.1",
+  "rules": ["5.1/step-2/after-an-entry-whose", "10/core-12/at-root-offset-zero"],
+  "examples": [
+    {
+      "at": "12.1/example-18",
+      "change": "Malformed quoted key at an undecided block's base (§5.1, §10)",
+      "earlier": {"strict": "Error `{\"code\":\"INVALID_INDENTATION\",\"line\":2}`", "nonStrict": "`{\"p\":null}`"}
+    }
+  ],
+  "input": "p:\n  \"bad: text",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "2"}},
+    "nonStrict": {"result": {"p": null}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "2"}]}
+  }
 }

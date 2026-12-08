@@ -1,5 +1,8 @@
 {
   "id": "example-drop-first-bare-join",
-  "examples": ["5.3/example-1"],
-  "rules": ["5.3/step-3/start-an-empty-list"]
+  "specVersion": "2.1",
+  "rules": ["5.3/step-3/start-an-empty-list"],
+  "examples": [{"at": "5.3/example-1"}],
+  "input": "d: |\n  ^^\n  next",
+  "expect": {"both": {"result": {"d": "next\n"}}}
 }

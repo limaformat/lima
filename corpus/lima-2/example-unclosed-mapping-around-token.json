@@ -1,5 +1,21 @@
 {
   "id": "example-unclosed-mapping-around-token",
-  "examples": ["4.2/example-9"],
-  "rules": ["4.2/step-3/a-closer-must-match", "10/core-21/mismatched-or-missing-flow", "10.1/source-7/unclosed-inline-collection"]
+  "specVersion": "2.1",
+  "rules": [
+    "4.2/step-3/a-closer-must-match",
+    "10/core-21/mismatched-or-missing-flow",
+    "10.1/source-7/unclosed-inline-collection"
+  ],
+  "examples": [{"at": "4.2/example-9"}],
+  "input": "x: {k: ${v}",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {
+      "result": {"x": "{k: ${v}"},
+      "warnings": [
+        {"code": "INVALID_FLOW_SYNTAX", "line": "1"},
+        {"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "8", "token": "${v}"}
+      ]
+    }
+  }
 }

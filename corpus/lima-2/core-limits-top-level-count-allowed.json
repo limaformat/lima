@@ -4,7 +4,7 @@
   "rules": ["2/step-4/count-all-lexically-recognised", "7/quantity-2/top-level-entries"],
   "from": ["core.limits.top-level-count.allowed"],
   "api": "parseCore",
-  "generator": {"name": "repeated-key", "parameters": {"count": 128}},
+  "generator": {"name": "repeated-key", "parameters": {"count": "128"}},
   "expect": {
     "both": {
       "result": {

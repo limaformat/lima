@@ -9,7 +9,7 @@
   "api": "parseCore",
   "input": "k: {a: &x}\n",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {"result": {"k": {"a": "&x"}}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"k": {"a": "&x"}}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
   }
 }

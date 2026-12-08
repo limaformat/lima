@@ -1,9 +1,27 @@
 {
   "id": "four-edge-dependency",
-  "rules": [
-    "7/quantity-9/chain-of-references"
-  ],
+  "specVersion": "2.1",
+  "rules": ["7/quantity-9/chain-of-references"],
   "examples": [
-    "12/example-52"
-  ]
+    {
+      "at": "12/example-52",
+      "change": "Four-edge dependency (§7)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"UNRESOLVED_REFERENCE\",\"line\":1,\"column\":4,\"token\":\"${b}\"}`",
+        "nonStrict": "`{\"a\":\"${b}\",\"b\":7,\"c\":7,\"d\":7,\"e\":7}`"
+      }
+    }
+  ],
+  "input": "a: ${b}\nb: ${c}\nc: ${d}\nd: ${e}\ne: 7",
+  "expect": {
+    "both": {
+      "result": {
+        "a": {"$type": "int", "value": "7"},
+        "b": {"$type": "int", "value": "7"},
+        "c": {"$type": "int", "value": "7"},
+        "d": {"$type": "int", "value": "7"},
+        "e": {"$type": "int", "value": "7"}
+      }
+    }
+  }
 }

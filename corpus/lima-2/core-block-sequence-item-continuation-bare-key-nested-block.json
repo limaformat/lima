@@ -5,5 +5,5 @@
   "from": ["core.block-sequence.item-continuation-bare-key-nested-block"],
   "api": "parseCore",
   "input": "items:\n  - a: 1\n    key:\n      nested: value\n",
-  "expect": {"both": {"result": {"items": [{"a": 1, "key": {"nested": "value"}}]}}}
+  "expect": {"both": {"result": {"items": [{"a": {"$type": "int", "value": "1"}, "key": {"nested": "value"}}]}}}
 }

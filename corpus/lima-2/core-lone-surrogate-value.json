@@ -5,5 +5,5 @@
   "from": ["core.keys.lone-surrogate-value"],
   "api": "parseCore",
   "input": "first: valid\nkey: \ud800value\n",
-  "expect": {"both": {"error": {"code": "INVALID_DOCUMENT", "line": 2}}}
+  "expect": {"both": {"error": {"code": "INVALID_DOCUMENT", "line": "2"}}}
 }

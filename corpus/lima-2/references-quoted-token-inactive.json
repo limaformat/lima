@@ -4,5 +4,5 @@
   "rules": ["9.1/step-1/during-syntactic-reading-associate"],
   "from": ["references-2.activity.quoted-token.inactive"],
   "input": "source: 42\nvalue: \"${source}\"\n",
-  "expect": {"both": {"result": {"source": 42, "value": "${source}"}}}
+  "expect": {"both": {"result": {"source": {"$type": "int", "value": "42"}, "value": "${source}"}}}
 }

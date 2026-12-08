@@ -12,8 +12,8 @@
     "strict": {
       "error": {
         "code": "INVALID_REFERENCE_SYNTAX",
-        "line": 7,
-        "column": 14,
+        "line": "7",
+        "column": "14",
         "token": "${"
       }
     },
@@ -21,7 +21,7 @@
       "result": {
         "\u984c\u540d": "\u6587\u66f8",
         "autor\u00b7in": "Alex",
-        "gr\u00f6\u00dfe": 42,
+        "gr\u00f6\u00dfe": {"$type": "int", "value": "42"},
         "japanese": "\u6587\u66f8",
         "author": "Alex",
         "size": "Gr\u00f6\u00dfe: 42 cm",
@@ -33,14 +33,14 @@
       "warnings": [
         {
           "code": "INVALID_REFERENCE_SYNTAX",
-          "line": 7,
-          "column": 14,
+          "line": "7",
+          "column": "14",
           "token": "${"
         },
         {
           "code": "INVALID_REFERENCE_SYNTAX",
-          "line": 8,
-          "column": 16,
+          "line": "8",
+          "column": "16",
           "token": "${"
         }
       ]

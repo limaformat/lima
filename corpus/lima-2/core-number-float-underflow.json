@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "v: 1e-400\n",
   "expect": {
-    "strict": {"error": {"line": 1, "code": "INVALID_NUMBER"}},
-    "nonStrict": {"result": {"v": "1e-400"}, "warnings": [{"code": "INVALID_NUMBER", "line": 1}]}
+    "strict": {"error": {"line": "1", "code": "INVALID_NUMBER"}},
+    "nonStrict": {"result": {"v": "1e-400"}, "warnings": [{"code": "INVALID_NUMBER", "line": "1"}]}
   }
 }

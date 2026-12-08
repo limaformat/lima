@@ -5,5 +5,5 @@
   "from": ["core.references-syntax.literal-document-reference"],
   "api": "parseCore",
   "input": "a: 1\nx: ${a}\n",
-  "expect": {"both": {"result": {"a": 1, "x": "${a}"}}}
+  "expect": {"both": {"result": {"a": {"$type": "int", "value": "1"}, "x": "${a}"}}}
 }

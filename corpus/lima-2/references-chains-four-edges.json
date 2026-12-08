@@ -13,11 +13,11 @@
   "expect": {
     "both": {
       "result": {
-        "a": 42,
-        "b": 42,
-        "c": 42,
-        "d": 42,
-        "e": 42
+        "a": {"$type": "int", "value": "42"},
+        "b": {"$type": "int", "value": "42"},
+        "c": {"$type": "int", "value": "42"},
+        "d": {"$type": "int", "value": "42"},
+        "e": {"$type": "int", "value": "42"}
       }
     }
   },

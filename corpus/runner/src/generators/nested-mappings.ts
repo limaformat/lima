@@ -7,11 +7,11 @@ import { requireNonNegativeInt, requireString } from './params.ts'
  * `depth: 0` produces a flat `key: value` document; `depth: 16` produces the
  * maximum permitted nesting; `depth: 17` produces one level too many.
  *
- * Parameters: `depth` (non-negative integer), optional `key` (default
+ * Parameters: `depth` (non-negative integer, at most 256), optional `key` (default
  * `"k"`, reused at every level), optional `leafValue` (default `"v"`).
  */
 export function nestedMappings(parameters: Record<string, unknown>): string {
-	const depth = requireNonNegativeInt(parameters, 'depth')
+	const depth = requireNonNegativeInt(parameters, 'depth', 256)
 	const key = requireString(parameters, 'key', 'k')
 	const leafValue = requireString(parameters, 'leafValue', 'v')
 

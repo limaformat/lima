@@ -1,5 +1,5 @@
-// Validate against the checked-in schemas. Only the keywords used in these
-// two schemas are supported; a new keyword needs an explicit implementation.
+// Validate against the checked-in case schema. Only the keywords it uses, in itself and in what it refers to, are
+// supported; a new keyword needs an explicit implementation. The schema types no number: fixture.ts reads each.
 import schema from '../../../schema/lima-2.schema.json' with { type: 'json' }
 import shared from '../../../schema/case.schema.json' with { type: 'json' }
 
@@ -10,8 +10,6 @@ interface Schema {
 	required?: string[]
 	enum?: unknown[]
 	pattern?: string
-	minimum?: number
-	maximum?: number
 	maxLength?: number
 	minItems?: number
 	uniqueItems?: boolean
@@ -23,7 +21,7 @@ interface Schema {
 	additionalProperties?: boolean | Schema
 }
 
-const keywords = new Set(('$schema $id title description default $defs $ref type required enum const pattern minimum maximum maxLength ' +
+const keywords = new Set(('$schema $id title description default $defs $ref type required enum const pattern maxLength ' +
 	'minItems uniqueItems oneOf not items properties propertyNames additionalProperties').split(' '))
 
 // Resolve only local schema resources. In particular, never fetch a $ref.
@@ -50,14 +48,11 @@ function mismatch(s: Schema, value: unknown, path: string, root: Schema, sharedR
 		if (error) return error
 	}
 	const type = value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value
-	if (s.type && (s.type === 'integer' ? !Number.isInteger(value) : s.type !== type)) return `${path}: expected ${s.type}`
+	if (s.type && s.type !== type) return `${path}: expected ${s.type}`
 	if (s.enum && !s.enum.includes(value)) return `${path}: expected one of ${s.enum.join(', ')}`
 	if ('const' in s && value !== s.const) return `${path}: expected ${s.const}`
 	if (s.pattern && typeof value === 'string' && !new RegExp(s.pattern).test(value)) return `${path}: invalid spelling`
-	if (s.minimum !== undefined && typeof value === 'number' && value < s.minimum) return `${path}: below minimum`
-	if (s.maximum !== undefined && typeof value === 'number' && value > s.maximum) return `${path}: above maximum`
 	if (s.maxLength !== undefined && typeof value === 'string' && [...value].length > s.maxLength) return `${path}: string too long`
-	if (s.type === 'number' && !Number.isFinite(value)) return `${path}: expected a finite number`
 	if (s.not && !mismatch(s.not, value, path, root, sharedRoot)) return `${path}: forbidden value or combination`
 	if (s.oneOf) {
 		const reasons = s.oneOf.map(branch => mismatch(branch, value, path, root, sharedRoot))

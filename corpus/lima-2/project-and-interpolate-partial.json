@@ -1,9 +1,13 @@
 {
   "id": "project-and-interpolate-partial",
-  "rules": [
-    "7/quantity-9/chain-of-references"
-  ],
-  "examples": [
-    "9.2/example-11"
-  ]
+  "specVersion": "2.1",
+  "rules": ["7/quantity-9/chain-of-references"],
+  "examples": [{"at": "9.2/example-11"}],
+  "input": "author: $(people/main)\nname: ${author.name}\nbyline: By ${name}\nsummary: ${byline}.",
+  "options": {"partials": {"people/main": {"name": "Editor"}}},
+  "expect": {
+    "both": {
+      "result": {"author": {"name": "Editor"}, "name": "Editor", "byline": "By Editor", "summary": "By Editor."}
+    }
+  }
 }

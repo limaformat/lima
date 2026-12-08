@@ -3,6 +3,6 @@
   "specVersion": "2.1",
   "rules": ["8.1/step-1/after-2-has-checked"],
   "input": "",
-  "options": {"partials": {"a": {"$type": "host-number", "value": "nan"}, "bad.name": 0}},
+  "options": {"partials": {"a": {"$type": "host-number", "value": "nan"}, "bad.name": {"$type": "float", "value": "0.0"}}},
   "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "bad.name"}}}
 }

@@ -1,5 +1,22 @@
 {
   "id": "example-float-format-thresholds",
-  "examples": ["9.3/example-3"],
-  "rules": ["9.3/step-3/after-the-shape-passes"]
+  "specVersion": "2.1",
+  "rules": ["9.3/step-3/after-the-shape-passes"],
+  "examples": [{"at": "9.3/example-3"}],
+  "input": "n: [0.0, 1e-6, 1e-7, 1e20, 1e21, 0.30000000000000004]\nx: values ${n}",
+  "expect": {
+    "both": {
+      "result": {
+        "n": [
+          {"$type": "float", "value": "0.0"},
+          {"$type": "float", "value": "0.000001"},
+          {"$type": "float", "value": "1e-7"},
+          {"$type": "float", "value": "1e20"},
+          {"$type": "float", "value": "1e21"},
+          {"$type": "float", "value": "0.30000000000000004"}
+        ],
+        "x": "values 0.0, 1e-6, 1e-7, 1e20, 1e21, 0.30000000000000004"
+      }
+    }
+  }
 }

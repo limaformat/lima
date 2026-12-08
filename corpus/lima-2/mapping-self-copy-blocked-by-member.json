@@ -3,5 +3,5 @@
   "specVersion": "2.1",
   "rules": ["9.2/step-5/an-invalid-interpolation-or", "9.4/step-5/put-these-errors-and"],
   "input": "obj:\n  self: ${obj}\n  fail: bad ${map}\nmap: {}",
-  "expect": {"both": {"error": {"code": "INVALID_INTERPOLATION", "line": 3, "column": 13, "token": "${map}"}}}
+  "expect": {"both": {"error": {"code": "INVALID_INTERPOLATION", "line": "3", "column": "13", "token": "${map}"}}}
 }

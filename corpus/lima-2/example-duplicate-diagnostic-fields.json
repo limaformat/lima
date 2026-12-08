@@ -1,5 +1,23 @@
 {
   "id": "example-duplicate-diagnostic-fields",
-  "examples": ["12.1/example-17"],
-  "rules": ["3/step-3/decode-a-quoted-key"]
+  "specVersion": "2.1",
+  "rules": ["3/step-3/decode-a-quoted-key"],
+  "examples": [
+    {
+      "at": "12.1/example-17",
+      "change": "Code and context fields required on public diagnostics (§10)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"DUPLICATE_KEY\",\"line\":2}`",
+        "nonStrict": "`{\"a\":2}` with warning `{\"line\":2}`"
+      }
+    }
+  ],
+  "input": "a: 1\na: 2",
+  "expect": {
+    "strict": {"error": {"code": "DUPLICATE_KEY", "line": "2", "key": "a"}},
+    "nonStrict": {
+      "result": {"a": {"$type": "int", "value": "2"}},
+      "warnings": [{"code": "DUPLICATE_KEY", "line": "2", "key": "a"}]
+    }
+  }
 }

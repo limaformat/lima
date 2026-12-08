@@ -8,11 +8,11 @@
   "expect": {
     "both": {
       "result": {
-        "exponent": {"$type": "float", "value": 1000},
-        "upper_exponent": {"$type": "float", "value": 1000},
-        "decimal_integer": {"$type": "float", "value": 3},
-        "leading_decimal": {"$type": "float", "value": 0.5},
-        "decimal_exponent": {"$type": "float", "value": 0.015}
+        "exponent": {"$type": "float", "value": "1000.0"},
+        "upper_exponent": {"$type": "float", "value": "1000.0"},
+        "decimal_integer": {"$type": "float", "value": "3.0"},
+        "leading_decimal": {"$type": "float", "value": "0.5"},
+        "decimal_exponent": {"$type": "float", "value": "0.015"}
       }
     }
   }

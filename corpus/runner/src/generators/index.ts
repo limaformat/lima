@@ -5,16 +5,18 @@ import { repeatedKey } from './repeated-key.ts'
 import { partialCount } from './partial-count.ts'
 import { partialNodeTree } from './partial-node-tree.ts'
 import { resultNodeExpansion } from './result-node-expansion.ts'
+import type { FixtureValue } from '../lima-2/fixture.ts'
 
 /**
  * A generator's full output: the `.lima` input text plus, for generators
  * that exercise partial-related limits (References §6.2), the `partials`
- * map to parse it against. Most generators only need `input` — a plain
- * `string` return is normalized to `{ input }` with no partials.
+ * map to parse it against, as a fixture writes values (lima-2/fixture.ts).
+ * Most generators only need `input` — a plain `string` return is
+ * normalized to `{ input }` with no partials.
  */
 export interface GeneratorResult {
 	input: string
-	partials?: Record<string, unknown>
+	partials?: Record<string, FixtureValue>
 }
 
 export type GeneratorFn = (parameters: Record<string, unknown>) => string | GeneratorResult

@@ -4,5 +4,5 @@
   "rules": ["10/core-39/whitespace-other-than-padding"],
   "notes": "A dash before U+00A0 begins no item (§1). The whitespace is reported and the text is the item's value.",
   "input": "list:\n  - -\u00a0word\n  - end",
-  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}}, "nonStrict": {"result": {"list": ["-\u00a0word", "end"]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}]}}
+  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}}, "nonStrict": {"result": {"list": ["-\u00a0word", "end"]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}]}}
 }

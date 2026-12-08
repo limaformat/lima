@@ -5,5 +5,5 @@
   "from": ["core.lines.block-deeper-after-bare-key-1"],
   "api": "parseCore",
   "input": "p:\n  q:\n    - x\n  r: 1\n",
-  "expect": {"both": {"result": {"p": {"q": ["x"], "r": 1}}}}
+  "expect": {"both": {"result": {"p": {"q": ["x"], "r": {"$type": "int", "value": "1"}}}}}
 }

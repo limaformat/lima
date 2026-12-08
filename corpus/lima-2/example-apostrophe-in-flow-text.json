@@ -1,5 +1,14 @@
 {
   "id": "example-apostrophe-in-flow-text",
-  "examples": ["12/example-2"],
-  "rules": ["4.2/step-1/when-a-value-begins"]
+  "specVersion": "2.1",
+  "rules": ["4.2/step-1/when-a-value-begins"],
+  "examples": [
+    {
+      "at": "12/example-2",
+      "change": "A quote in a plain flow item is literal (§4.2)",
+      "earlier": {"both": "`{\"tags\":[\"don't, panic\"]}`"}
+    }
+  ],
+  "input": "tags: [don't, panic]",
+  "expect": {"both": {"result": {"tags": ["don't", "panic"]}}}
 }

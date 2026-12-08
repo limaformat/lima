@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "d: 0000-01-01\n",
   "expect": {
-    "strict": {"error": {"line": 1, "code": "INVALID_DATE"}},
-    "nonStrict": {"result": {"d": "0000-01-01"}, "warnings": [{"code": "INVALID_DATE", "line": 1}]}
+    "strict": {"error": {"line": "1", "code": "INVALID_DATE"}},
+    "nonStrict": {"result": {"d": "0000-01-01"}, "warnings": [{"code": "INVALID_DATE", "line": "1"}]}
   }
 }

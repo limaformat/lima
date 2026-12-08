@@ -14,21 +14,21 @@
     "strict": {
       "error": {
         "code": "UNRESOLVED_REFERENCE",
-        "line": 1,
-        "column": 8,
+        "line": "1",
+        "column": "8",
         "token": "${k0.k}"
       }
     },
     "nonStrict": {
       "error": {
         "code": "RESOURCE_LIMIT",
-        "line": 1,
-        "column": 4,
+        "line": "1",
+        "column": "4",
         "token": "$(p)"
       }
     }
   },
   "repeatPartials": {
-    "p": 16384
+    "p": "16384"
   }
 }

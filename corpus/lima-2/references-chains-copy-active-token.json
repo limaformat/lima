@@ -4,5 +4,5 @@
   "rules": ["9.2/step-4/a-successful-pure-reference"],
   "from": ["references-2.chains.structural-copy.active-token"],
   "input": "value: 42\nbase:\n  nested: ${value}\ncopy: ${base}\n",
-  "expect": {"both": {"result": {"value": 42, "base": {"nested": 42}, "copy": {"nested": 42}}}}
+  "expect": {"both": {"result": {"value": {"$type": "int", "value": "42"}, "base": {"nested": {"$type": "int", "value": "42"}}, "copy": {"nested": {"$type": "int", "value": "42"}}}}}
 }

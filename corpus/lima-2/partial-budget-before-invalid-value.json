@@ -8,7 +8,7 @@
   "options": {
     "partials": {
       "a": [
-        0
+        {"$type": "float", "value": "0.0"}
       ],
       "b": {
         "$type": "host-number",
@@ -24,6 +24,6 @@
     }
   },
   "repeatPartials": {
-    "a": 4095
+    "a": "4095"
   }
 }

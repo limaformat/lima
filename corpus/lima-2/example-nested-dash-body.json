@@ -1,5 +1,14 @@
 {
   "id": "example-nested-dash-body",
-  "examples": ["5.2/example-1"],
-  "rules": ["5.2/step-2/if-the-first-character", "10/core-16/nested-block-sequence-introduced"]
+  "specVersion": "2.1",
+  "rules": ["5.2/step-2/if-the-first-character", "10/core-16/nested-block-sequence-introduced"],
+  "examples": [{"at": "5.2/example-1"}],
+  "input": "s:\n  - - one\n    - x\n  - -2",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": "2"}},
+    "nonStrict": {
+      "result": {"s": [null, {"$type": "int", "value": "-2"}]},
+      "warnings": [{"code": "INVALID_INDENTATION", "line": "2"}]
+    }
+  }
 }

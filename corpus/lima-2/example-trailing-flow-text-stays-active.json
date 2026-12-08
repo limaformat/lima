@@ -1,5 +1,14 @@
 {
   "id": "example-trailing-flow-text-stays-active",
-  "examples": ["9.1/example-2"],
-  "rules": ["9.1/step-1/during-syntactic-reading-associate"]
+  "specVersion": "2.1",
+  "rules": ["9.1/step-1/during-syntactic-reading-associate"],
+  "examples": [{"at": "9.1/example-2"}],
+  "input": "tag: x\nv: {title: [${tag}] my post}\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "2"}},
+    "nonStrict": {
+      "result": {"tag": "x", "v": {"title": "[x] my post"}},
+      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "2"}]
+    }
+  }
 }

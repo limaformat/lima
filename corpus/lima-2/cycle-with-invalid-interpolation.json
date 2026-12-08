@@ -1,5 +1,8 @@
 {
   "id": "cycle-with-invalid-interpolation",
+  "specVersion": "2.1",
   "rules": ["9.2/step-3/for-interpolation-check-the", "9.2/step-5/an-invalid-interpolation-or"],
-  "examples": ["9.2/example-9"]
+  "examples": [{"at": "9.2/example-9"}],
+  "input": "c: ${d} ${m}\nd: ${c}\nm: {}",
+  "expect": {"both": {"error": {"code": "INVALID_INTERPOLATION", "line": "1", "column": "9", "token": "${m}"}}}
 }

@@ -8,8 +8,8 @@
   "expect": {
     "both": {
       "result": {
-        "i": {"$type": "int", "value": 42},
-        "f": {"$type": "float", "value": 1.5},
+        "i": {"$type": "int", "value": "42"},
+        "f": {"$type": "float", "value": "1.5"},
         "b": true,
         "n": null,
         "d": {"$type": "instant", "value": "2026-10-28T00:00:00Z"}

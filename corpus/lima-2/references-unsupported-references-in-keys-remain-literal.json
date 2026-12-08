@@ -6,10 +6,10 @@
   "rewritten": true,
   "input": "a: hello\n\"${a}\": value\nm: {${a}: value2}\n",
   "expect": {
-    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 3}},
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "3"}},
     "nonStrict": {
       "result": {"a": "hello", "${a}": "value", "m": {}},
-      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 3}]
+      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "3"}]
     }
   }
 }

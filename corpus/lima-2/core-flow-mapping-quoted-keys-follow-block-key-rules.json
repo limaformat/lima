@@ -5,5 +5,5 @@
   "from": ["core.flow-mapping.quoted-keys-follow-block-key-rules"],
   "api": "parseCore",
   "input": "a: {\"my key\": 1}",
-  "expect": {"both": {"result": {"a": {"my key": 1}}}}
+  "expect": {"both": {"result": {"a": {"my key": {"$type": "int", "value": "1"}}}}}
 }

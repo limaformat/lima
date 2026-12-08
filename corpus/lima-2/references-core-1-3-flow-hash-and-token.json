@@ -4,5 +4,5 @@
   "rules": ["9.1/step-1/during-syntactic-reading-associate"],
   "from": ["references-2.core-1-3.flow-hash-and-token.strict", "references-2.core-1-3.flow-hash-and-token"],
   "input": "a: 42\nb: [a#b,${a}]\n",
-  "expect": {"both": {"result": {"a": 42, "b": ["a#b", 42]}}}
+  "expect": {"both": {"result": {"a": {"$type": "int", "value": "42"}, "b": ["a#b", {"$type": "int", "value": "42"}]}}}
 }

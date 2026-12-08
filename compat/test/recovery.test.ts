@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { materializeMapping, type CorpusValue } from '../../corpus/runner/src/corpus-values.ts'
 import { differentialDocuments } from '../../corpus/runner/src/lima-2/differential.ts'
+import { decodeMapping } from '../../corpus/runner/src/lima-2/fixture.ts'
+import { hostValue } from '../../corpus/runner/src/lima-2/wire.ts'
 import { LimaError, parse, parseCore } from '../../js/src/index.ts'
 
 // Lima §10. Every recovery warns. Over the documents of the cross-reader differential, with references and partials:
@@ -11,8 +12,9 @@ function everyRecoveryWarns(seed: number, count: number) {
 	test(`a non-strict reading differs from strict mode only with a warning, seed ${seed}`, () => {
 		const tally = { calls: 0, sameWithoutWarning: 0, recoveredWithWarning: 0, refusedInBoth: 0 }
 		for (const { document, partials } of differentialDocuments(seed, count)) {
+			const supplied = hostValue(decodeMapping(partials, 'partials', true)) as Record<string, unknown>
 			for (const read of [
-				(options: object) => parse(document, { ...options, partials: materializeMapping(partials as Record<string, CorpusValue>) }),
+				(options: object) => parse(document, { ...options, partials: supplied }),
 				(options: object) => parseCore(document, options),
 			]) {
 				tally.calls++

@@ -1,5 +1,32 @@
 {
   "id": "example-whitespace-before-zone",
-  "examples": ["12/example-30"],
-  "rules": ["6/step-5/for-a-value-matching", "6/timestamp-shape", "6/day-time-sep", "6/hour-minute", "6/short-field", "10.1/source-13/date-time-spelling-rejected", "6/horizontal", "6/zone-shape"]
+  "specVersion": "2.1",
+  "rules": [
+    "6/step-5/for-a-value-matching",
+    "6/timestamp-shape",
+    "6/day-time-sep",
+    "6/hour-minute",
+    "6/short-field",
+    "10.1/source-13/date-time-spelling-rejected",
+    "6/horizontal",
+    "6/zone-shape"
+  ],
+  "examples": [
+    {
+      "at": "12/example-30",
+      "change": "Whitespace before the zone (§6)",
+      "earlier": {
+        "strict": "`{\"d\":\"2024-03-01T09:00:00 +01:00\"}`",
+        "nonStrict": "`{\"d\":\"2024-03-01T09:00:00 +01:00\"}`"
+      }
+    }
+  ],
+  "input": "d: 2024-03-01T09:00:00 +01:00",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_DATE", "line": "1"}},
+    "nonStrict": {
+      "result": {"d": {"$type": "instant", "value": "2024-03-01T08:00:00Z"}},
+      "warnings": [{"code": "INVALID_DATE", "line": "1"}]
+    }
+  }
 }

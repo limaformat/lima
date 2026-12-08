@@ -10,7 +10,7 @@
       "result": {
         "a": null,
         "b": true,
-        "c": 42,
+        "c": {"$type": "int", "value": "42"},
         "d": {"$type": "instant", "value": "2024-03-01T00:00:00Z"},
         "e": "hello"
       }

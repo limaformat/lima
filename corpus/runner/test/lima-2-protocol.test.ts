@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { comparable, compareProbes, differentialDocuments, requests, TYPESCRIPT_PROBE } from '../src/lima-2/differential.ts'
@@ -6,11 +7,13 @@ import {
 	caseCalls, checkResponse, fields, probeCapabilities, readOutputLine, requirements, responseProblem, runCorpus, runProbe,
 	tagDiagnostic, validResponse, wireRequest, type Request, type Response,
 } from '../src/lima-2/protocol.ts'
-import type { CorpusValue } from '../src/corpus-values.ts'
-import { loadFixture, loadSuite, readCaseFile } from '../src/lima-2/suite.ts'
+import { runModes } from '../src/lima-2/execute.ts'
+import { decodeMapping, integer, position, type FixtureValue } from '../src/lima-2/fixture.ts'
+import { loadFixture, loadSuite, type Case } from '../src/lima-2/suite.ts'
 import caseSchema from '../../schema/lima-2.schema.json' with { type: 'json' }
+import * as typescript from '../src/lima-2/typescript.ts'
 import { encode, typedResult } from '../src/lima-2/typescript.ts'
-import { hostValue, intTag, readTagged, tagMapping, WIRE_DEPTH, type Tagged } from '../src/lima-2/wire.ts'
+import { hostValue, intTag, readTagged, WIRE_DEPTH, type Tagged } from '../src/lima-2/wire.ts'
 
 const corpus = join(import.meta.dirname, '..', '..')
 const faulty = (mode = '') => [process.execPath, join(import.meta.dirname, 'protocol-probe.ts'), mode]
@@ -26,7 +29,10 @@ const mapping = (...entries: [string | Tagged, Tagged][]): Tagged =>
 	({ type: 'mapping', value: entries.map(([key, value]) => [typeof key === 'string' ? s(key) : key, value]) } as Tagged)
 const empty = mapping()
 const int = intTag
-const nested = (levels: number): CorpusValue => Array.from({ length: levels }).reduce<CorpusValue>(v => ({ k: v }), 0)
+// An integer and a float as a fixture writes them.
+const anInt = (value: string): FixtureValue => ({ $type: 'int', value })
+const aFloat = (value: string): FixtureValue => ({ $type: 'float', value })
+const nested = (levels: number): FixtureValue => Array.from({ length: levels }).reduce<FixtureValue>(v => ({ k: v }), aFloat('0.0'))
 
 test('the TypeScript reference passes the whole corpus through the protocol and cannot express only bytes', () => {
 	const { cases } = loadSuite(corpus)
@@ -37,7 +43,7 @@ test('the TypeScript reference passes the whole corpus through the protocol and 
 })
 
 test('each mode is a call, with the UTF-8 bytes of a well-formed document or a malformed byte fixture', () => {
-	const c = fixture({ both: { result: { a: 1 } } }, { options: { strict: true } })
+	const c = fixture({ both: { result: { a: anInt('1') } } }, { options: { strict: true } })
 	assert.deepEqual(caseCalls(c).map(({ request }) => request.id), ['probe-case (strict)', 'probe-case (strict, bytes)',
 		'probe-case (non-strict)', 'probe-case (non-strict, bytes)', 'probe-case (as called)', 'probe-case (as called, bytes)'])
 	assert.deepEqual(caseCalls(c)[5].request, { id: 'probe-case (as called, bytes)', entry: 'parse', bytes: '613a2031',
@@ -53,15 +59,15 @@ test('each mode is a call, with the UTF-8 bytes of a well-formed document or a m
 test('a call needs the features its host has to express, in the document, the options and the partials', () => {
 	const needs = (request: Partial<Request>) => requirements({ id: 'x', entry: 'parse', text: 'a: 1', ...request }).sort()
 	assert.deepEqual(needs({}), [])
-	assert.deepEqual(needs({ options: { strict: false, mode: 'core', partials: { p: [1, { $type: 'int', value: 2 }] } } }), [])
+	assert.deepEqual(needs({ options: { strict: false, mode: 'core', partials: { p: [aFloat('1.0'), anInt('2')] } } }), [])
 	assert.deepEqual(needs({ text: '\ud800' }), ['lone-surrogate'])
-	assert.deepEqual(needs({ options: { partials: { '\ud800': 1 } } }), ['lone-surrogate'])
+	assert.deepEqual(needs({ options: { partials: { '\ud800': aFloat('1.0') } } }), ['lone-surrogate'])
 	assert.deepEqual(needs({ options: { partials: { p: { $type: 'mapping', value: { k: ['\udc00'] } } } } }), ['lone-surrogate'])
 	// Members of a literal mapping are members, whatever their names.
 	assert.deepEqual(needs({ options: { partials: { p: { $type: 'mapping', value: { $type: 'label', x: '\ud800' } } } } }),
 		['lone-surrogate'])
 	assert.deepEqual(needs({ options: { partials: { p: { $type: 'host-number', value: 'nan' } } } }), ['host-number:nan'])
-	assert.deepEqual(needs({ options: { '\ud800': 1 } }), ['lone-surrogate', 'unknown-option', 'unknown-option:\ud800'])
+	assert.deepEqual(needs({ options: { '\ud800': aFloat('1.0') } }), ['lone-surrogate', 'unknown-option', 'unknown-option:\ud800'])
 	assert.deepEqual(needs({ options: { mode: '\ud800' } }), ['invalid-mode', 'lone-surrogate'])
 	assert.deepEqual(needs({ options: { partials: null, strict: 'yes', onWarning: true, Strict: false } }),
 		['mistyped:onWarning', 'mistyped:strict', 'null:partials', 'unknown-option', 'unknown-option:Strict'])
@@ -81,8 +87,8 @@ test('a call needs the features its host has to express, in the document, the op
 
 test('every value on the wire is tagged, and ill-formed text travels as code units that any JSON decoder reads intact', () => {
 	const request: Request = { id: 'x', entry: 'parse', text: 'a\ud800', strict: false, options: {
-		strict: true, '\udc01': 0, partials: {
-			'\udc00': 'b\ud83d', ok: { $type: 'mapping', value: { $type: 'k', 'k\ud800': [1] } }, n: { $type: 'int', value: 1 },
+		strict: true, '\udc01': aFloat('0.0'), partials: {
+			'\udc00': 'b\ud83d', ok: { $type: 'mapping', value: { $type: 'k', 'k\ud800': [aFloat('1.0')] } }, n: anInt('1'),
 			d: { $type: 'instant', value: '2024-02-29T00:00:00Z' }, h: { $type: 'host-date', value: 'invalid' },
 		},
 	} }
@@ -143,118 +149,217 @@ test('requests and responses stay within the wire nesting bound, and a case that
 		/nests deeper than 64/)
 })
 
-test('every request producer refuses a marker that is not of its kind before converting it', () => {
-	const send = (p: unknown) => wireRequest({ id: 'x', entry: 'parse', text: '', options: { partials: { p: p as CorpusValue } } })
-	for (const p of [{ $type: 'mapping', value: 42 }, { $type: 'mapping', value: [] }, { $type: 'int', value: '1' },
-		{ $type: 'int', value: 1.5 }, { $type: 'float', value: '1' }, { $type: 'instant', value: 5 }, { $type: 'int', value: 1, x: 0 },
-		{ $type: 'int' }])
-		assert.throws(() => send(p), /malformed (mapping|int|float|instant) marker|an int marker holds 1\.5, which is no safe integer/, JSON.stringify(p))
-	assert.deepEqual((send({ $type: 'int', value: 1 }) as { options: unknown }).options, mapping(['partials', mapping(['p', int(1)])]))
-	// A $type member makes a marker. A mapping that has such a member of its own is written inside a mapping marker.
-	assert.throws(() => send({ $type: 0 }), /malformed 0 marker/)
-	assert.throws(() => send({ $type: null, value: 1 }), /malformed null marker/)
-	assert.deepEqual((send({ $type: 'mapping', value: { $type: 0 } }) as { options: unknown }).options,
-		mapping(['partials', mapping(['p', mapping(['$type', { type: 'float', value: 0 }])])]))
-})
+// A fixture holds no JSON number: JSON.parse rounds one before any check sees it, so 1.0000000000000001 and 1e0 would
+// both arrive as the integer 1. An integer is the string of its decimal spelling, and the decoder of fixture.ts reads
+// it whole and within the range of its field, wherever it stands and however it comes in.
+const file = (members: string) => loadFixture('.', JSON.parse(
+	`{"specVersion": "2.1", "id": "probe-case", "rules": ["2/step-1/check-the-call-contract"], ${members}}`))
+const junk = (strict: string, nonStrict: string) => '"input": "junk", "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", '
+	+ `"line": ${strict}}}, "nonStrict": {"result": {}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": ${nonStrict}}]}}`
+const partial = (p: string) => `"input": "", "options": {"partials": {"p": ${p}}}, "expect": {"both": {"result": {}}}`
+const result = (x: string) => `"input": "x: 1", "expect": {"both": {"result": {"x": ${x}}}}`
+const marker = (type: string, value: string) => `{"$type": "${type}", "value": ${value}}`
 
-// JSON.parse rounds a number before any check sees it. A number keeps its spelling until the role of its value is
-// known, and one check reads the value whether a case file or a direct request gives it.
-test('a number of a case is checked by its role, however the case comes in', () => {
-	const file = (members: string) => loadFixture('.', readCaseFile(
-		`{"specVersion": "2.1", "id": "probe-case", "input": "x: 1", "rules": ["2/step-1/check-the-call-contract"], ${members}}`))
-	const partial = (p: string) => file(`"options": {"partials": {"p": ${p}}}, "expect": {"both": {"result": {"x": 1}}}`)
-	const result = (x: string) => file(`"expect": {"both": {"result": {"x": ${x}}}}`)
-	// An int marker and an unmarked number of a result are integers, spelled as integers.
-	for (const token of ['1.0000000000000001', '1.0', '1e3']) {
-		assert.throws(() => partial(`{"$type": "int", "value": ${token}}`), new RegExp(`an int marker holds ${token.replace('.', '\\.')}, which is not spelled`))
-		assert.throws(() => result(token), new RegExp(`a result holds ${token.replace('.', '\\.')}, which is not spelled as an integer`))
-		assert.throws(() => result(`[{"k": ${token}}]`), /a result holds .* not spelled as an integer/)
-		assert.equal(partial(token).options!.partials instanceof Object, true)
-		assert.deepEqual(result(`{"$type": "float", "value": ${token}}`).expect, { both: { result: { x: { $type: 'float', value: Number(token) } } } })
+// Each integer field of a case, by the name a failure gives it: the members of a case file with the given JSON text there.
+const integerFields: Record<string, (integer: string) => string> = {
+	'expect.strict.error.line': n => junk(n, '"1"'),
+	'expect.nonStrict.warnings[0].line': n => junk('"1"', n),
+	'expect.both.error.column': n => '"input": "${z}", "expect": {"both": {"error": '
+		+ `{"code": "UNRESOLVED_REFERENCE", "line": "1", "column": ${n}, "token": "\${z}"}}}`,
+	'repeatPartials.p': n => `"input": "", "options": {"partials": {"p": "x"}}, "repeatPartials": {"p": ${n}}, "expect": {"both": {"result": {}}}`,
+	'generator parameter "depth"': n => `"generator": {"name": "nested-mappings", "parameters": {"depth": ${n}}}, "expect": {"both": {"result": {}}}`,
+	'options.partials.p': n => partial(marker('int', n)),
+	'options.partials.p[1].k.i': n => partial(`[null, {"k": ${marker('mapping', `{"$type": "label", "i": ${marker('int', n)}}`)}}]`),
+	'expect.both.result.x': n => result(marker('int', n)),
+	'expect.both.result.x[0].k': n => result(`[{"k": ${marker('int', n)}}]`),
+}
+
+// The spellings no integer field reads, as JSON text. The first is the JSON number that "1" replaces; JSON.parse has
+// rounded the next two to it before anything can look.
+const notIntegers = ['1', '1e0', '1.0000000000000001', '"1e0"', '"1.0000000000000001"', '"1.0"', '"2.5"', '"01"', '"+1"', '" 1"',
+	'"1 "', '"1\\n"', '"-0"', '""', '"0x1"', '"\\u0661"', 'null', 'true', '["1"]', marker('int', '"1"')]
+
+// The decoder's refusal of an integer, naming the fixture and the field.
+const refusal = (id: string, field: string) => (error: Error) => {
+	const at = `${id}: ${field}: `
+	assert.ok(error.message.startsWith(at), error.message)
+	assert.match(error.message.slice(at.length),
+		/^(?:an integer is the string of its decimal spelling, such as "1", not |".*" is not the decimal spelling of an integer from -?[0-9]+ to [0-9]+$)/)
+	return true
+}
+
+test('an integer of a case is the string of its one decimal spelling, in every field that holds one', () => {
+	for (const [field, members] of Object.entries(integerFields)) {
+		assert.equal(file(members('"1"')).id, 'probe-case', field)
+		for (const spelling of notIntegers)
+			assert.throws(() => file(members(spelling)), refusal('probe-case', field), `${field}: ${spelling}`)
 	}
-	assert.deepEqual(partial('{"$type": "int", "value": -12}').options, { partials: { p: { $type: 'int', value: -12 } } })
-	// A value is spelled as a document spells an integer, so a sign before zero is the integer zero. Only a coordinate
-	// or a count has one spelling.
-	assert.deepEqual(wireRequest({ id: 'x', entry: 'parse', text: '', options: partial('{"$type": "int", "value": -0}').options }).options,
-		mapping(['partials', mapping(['p', int(0)])]))
-	assert.deepEqual(result('-0').expect, { both: { result: { x: -0 } } })
-	assert.throws(() => result('9007199254740993'), /case\.expect\.both\.result\.x: above maximum/)
-	assert.throws(() => tagMapping({ x: 2 ** 53 }, 'int'), /a result holds 9007199254740992, which is no safe integer/)
-	// The members of a literal mapping are values of their own: $type is text and value any number of the role.
-	const literal = '{"$type": "mapping", "value": {"$type": "int", "value": 2.5}}'
-	const inMemory = fixture({ both: { result: { x: 1 } } }, { input: 'x: 1', options: { partials: { p: JSON.parse(literal) } } })
-	assert.deepEqual(partial(literal).options, inMemory.options)
-	assert.deepEqual(wireRequest({ id: 'x', entry: 'parse', text: '', options: partial(literal).options }).options,
-		mapping(['partials', mapping(['p', mapping(['$type', s('int')], ['value', { type: 'float', value: 2.5 }])])]))
-	assert.throws(() => result(literal), /case\.expect\.both\.result\.x\.value\.value: expected integer/)
-	assert.throws(() => result(literal.replace('2.5', '2.0')), /a result holds 2\.0, which is not spelled as an integer/)
-	// A direct request is held to the case schema: a $type member that is no marker name is refused.
-	assert.throws(() => fixture({ both: { result: { x: { $type: 0 } } } }), /case\.expect/)
+	// The messages, in full.
+	assert.throws(() => file(junk('1', '"1"')), { message:
+		'probe-case: expect.strict.error.line: an integer is the string of its decimal spelling, such as "1", not the JSON number 1' })
+	assert.throws(() => file(result(marker('int', '"2.5"'))), { message:
+		'probe-case: expect.both.result.x: "2.5" is not the decimal spelling of an integer from -9007199254740991 to 9007199254740991' })
+	// A case holds its positions decoded, and its values as written: every use decodes them again.
+	assert.deepEqual(file(junk('"1"', '"1"')).expect, { strict: { error: { code: 'UNRECOGNIZED_LINE', line: 1 } },
+		nonStrict: { result: {}, warnings: [{ code: 'UNRECOGNIZED_LINE', line: 1 }] } })
+	assert.deepEqual(file(result(marker('int', '"1"'))).expect, { both: { result: { x: anInt('1') } } })
 })
 
-// A coordinate or a count is an integer token. JSON.parse rounds 1.0000000000000001 to 1 before the schema's integer
-// check sees it, so the loader reads the token itself.
-test('a fixture spells its coordinates and counts as canonical integer tokens', () => {
-	const file = (members: string) => loadFixture('.', readCaseFile(
-		`{"specVersion": "2.1", "id": "probe-case", "rules": ["2/step-1/check-the-call-contract"], ${members}}`))
-	const junk = (strictLine: string, warningLine: string) => file(`"input": "junk", "expect": {"strict": {"error": `
-		+ `{"code": "UNRECOGNIZED_LINE", "line": ${strictLine}}}, "nonStrict": {"result": {}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": ${warningLine}}]}}`)
-	const token = (column: string) => file('"input": "a: ${x}", "expect": {"both": {"error": '
-		+ `{"code": "INVALID_INTERPOLATION", "line": 1, "column": ${column}, "token": "\${x}"}}}`)
-	const repeated = (count: string) => file(`"input": "", "options": {"partials": {"p": "x"}}, "repeatPartials": {"p": ${count}}, "expect": {"both": {"result": {}}}`)
-	const generated = (depth: string) => file(`"generator": {"name": "nested-mappings", "parameters": {"depth": ${depth}, "key": "x"}}, "expect": {"both": {"result": {}}}`)
-	assert.equal(junk('1', '1').id, 'probe-case')
-	assert.equal(token('4').id, 'probe-case')
-	assert.equal(repeated('2').options!.partials && Reflect.get(repeated('2').options!.partials as object, 'p'), 'xx')
-	assert.match(generated('3').input!, /^x:/)
-	for (const spelling of ['1.0000000000000001', '1.0', '1e0', '10e-1']) {
-		const shown = spelling.replace('.', '\\.')
-		assert.throws(() => junk(spelling, '1'), new RegExp(`case\\.expect\\.strict: line is spelled ${shown}, not as an integer`))
-		assert.throws(() => junk('1', spelling), new RegExp(`case\\.expect\\.nonStrict: line is spelled ${shown}, not as an integer`))
+test('each integer field has its range', () => {
+	const refused = (members: string, field: string, range: string) =>
+		assert.throws(() => file(members), new RegExp(`^Error: probe-case: ${field}: "-?[0-9]+" is not the decimal spelling of an integer from ${range}$`), members)
+	const safe = '9007199254740991'
+	// A line and a column count from one.
+	for (const coordinate of ['0', '-1', '9007199254740992']) {
+		refused(junk(`"${coordinate}"`, '"1"'), 'expect\\.strict\\.error\\.line', `1 to ${safe}`)
+		refused(integerFields['expect.both.error.column'](`"${coordinate}"`), 'expect\\.both\\.error\\.column', `1 to ${safe}`)
 	}
-	assert.throws(() => token('4.0'), /case\.expect\.both: column is spelled 4\.0, not as an integer/)
-	assert.throws(() => repeated('2.0'), /case\.repeatPartials\.p is spelled 2\.0, not as an integer/)
-	assert.throws(() => generated('3.0'), /case\.generator\.parameters\.depth is spelled 3\.0, not as an integer/)
-	// The same case built in memory has no tokens, and its numbers are what they are.
-	assert.equal(fixture({ strict: { error: { code: 'UNRECOGNIZED_LINE', line: 1.0 } }, nonStrict: { result: {},
-		warnings: [{ code: 'UNRECOGNIZED_LINE', line: 1 }] } }, { input: 'junk' }).id, 'probe-case')
+	assert.equal(position('1', 'line'), 1)
+	assert.equal(position(safe, 'line'), Number.MAX_SAFE_INTEGER)
+	// A count and a parameter bound the work a fixture asks for.
+	const repeated = integerFields['repeatPartials.p']
+	assert.deepEqual(file(repeated('"0"')).options, { partials: { p: '' } })
+	assert.equal(Reflect.get(file(repeated('"65536"')).options!.partials as object, 'p').length, 65536)
+	for (const count of ['65537', '-1']) refused(repeated(`"${count}"`), 'repeatPartials\\.p', '0 to 65536')
+	const generated = integerFields['generator parameter "depth"']
+	assert.equal(file(generated('"0"')).input, 'k: v')
+	assert.equal(file(generated('"256"')).input!.split('\n').length, 257)
+	for (const depth of ['257', '-1']) refused(generated(`"${depth}"`), 'generator parameter "depth"', '0 to 256')
+	// An integer of Lima is a safe integer (§6).
+	for (const [field, members] of [['options.partials.p', (n: string) => partial(marker('int', n))], ['expect.both.result.x', (n: string) => result(marker('int', n))]] as const) {
+		for (const value of ['0', '-12', safe, `-${safe}`]) assert.equal(file(members(`"${value}"`)).id, 'probe-case', value)
+		for (const value of ['9007199254740992', '-9007199254740992', '1'.repeat(400)])
+			refused(members(`"${value}"`), field.replaceAll('.', '\\.'), `-${safe} to ${safe}`)
+	}
+	assert.equal(integer('-7', 'n', -7, 7), -7)
+	assert.throws(() => integer('-8', 'n', -7, 7), /^Error: n: "-8" is not the decimal spelling of an integer from -7 to 7$/)
 })
 
-// The loader checks the token of every integer field of the schema. A new one needs its check there, or in the tagging
-// of result and call values (wire.ts).
-test('the integer fields of the case schema are those whose tokens are checked', () => {
+test('a number of a case is an int or a float marker, and a float is the spelling of its value', () => {
+	// No value is a JSON number, in a call or in a result.
+	for (const [field, members] of [['options.partials.p', partial], ['expect.both.result.x', result]] as const) {
+		for (const number of ['1', '1.5', '1e0', '-0', '[["1", 1]]'])
+			assert.throws(() => file(members(number)), new RegExp(`^Error: probe-case: ${field.replaceAll('.', '\\.')}(?:\\[0\\]\\[1\\])?: a number is an int or a `
+				+ 'float marker with its spelling in a string, not the JSON number'), number)
+		// A float has a fraction or an exponent, so that no spelling is both an integer and a float. It is finite, and
+		// no negative zero: Lima reads none (§6), and a call supplies one as a host number.
+		for (const spelling of ['1.0', '1e0', '1.0000000000000001', '-50.0', '1E+21', '5e-324', '0.0', '-0.5', '1.7976931348623157e308'])
+			assert.equal(file(members(marker('float', `"${spelling}"`))).id, 'probe-case', spelling)
+		for (const spelling of ['1.5', '"1"', '"-0.0"', '"-0e0"', '"1e400"', '".5"', '"1."', '"01.5"', '"+1.0"', '"NaN"', '"Infinity"', '" 1.0"', '""', 'null'])
+			assert.throws(() => file(members(marker('float', spelling))), new RegExp(`^Error: probe-case: ${field.replaceAll('.', '\\.')}: `
+				+ '(?:a float is the string of its spelling, such as "1\\.0", not |".*" is not the spelling of a float, which has a fraction or an exponent$'
+				+ '|.* is no finite float other than negative zero$)'), spelling)
+	}
+	// A case keeps the spelling, which the specification shows; a call and a comparison take the value.
+	const c = file(partial(`[${marker('float', '"1e0"')}, ${marker('float', '"1.0000000000000001"')}, ${marker('int', '"-12"')}]`))
+	assert.deepEqual(c.options, { partials: { p: [aFloat('1e0'), aFloat('1.0000000000000001'), anInt('-12')] } })
+	assert.deepEqual(decodeMapping(c.options, 'options', true), mapping(['partials', mapping(['p',
+		{ type: 'sequence', value: [{ type: 'float', value: 1 }, { type: 'float', value: 1 }, int(-12)] }])]))
+	// A marker has exactly a $type and a value of its kind. A mapping with a $type member of its own is written inside
+	// a mapping marker, and its members are values of their own: $type is text there.
+	const literal = marker('mapping', `{"$type": "int", "value": ${marker('float', '"2.5"')}, "text": "2.5"}`)
+	assert.deepEqual(decodeMapping(file(partial(literal)).options, 'options', true), mapping(['partials', mapping(['p',
+		mapping(['$type', s('int')], ['value', { type: 'float', value: 2.5 }], ['text', s('2.5')])])]))
+	for (const [malformed, problem] of [
+		[marker('mapping', '"42"'), /p: expected a mapping, not "42"/], [marker('mapping', '[]'), /p: expected a mapping, not \[\]/],
+		['{"$type": "int", "value": "1", "x": "0"}', /p: a marker has exactly a \$type and a value/], ['{"$type": "int"}', /p: a marker has exactly/],
+		['{"$type": null, "value": "1"}', /p: a marker has exactly/], ['{"$type": "0"}', /p: a marker has exactly/],
+		[marker('label', '"1"'), /p: unknown marker "label"/], [marker('instant', '"2024-02-30T00:00:00Z"'), /p: expected a whole-second/],
+		[marker('instant', '"5"'), /p: expected a whole-second/], [marker('host-number', '"zero"'), /p: unexpected host number "zero"/],
+	] as const) assert.throws(() => file(partial(malformed)), problem, malformed)
+	// A host value occurs only in a call.
+	assert.equal(file(partial(marker('host-number', '"-0"'))).id, 'probe-case')
+	assert.throws(() => file(result(marker('host-number', '"-0"'))), /probe-case: expect\.both\.result\.x: unexpected host number "-0"/)
+	assert.throws(() => file(result(marker('host-date', '"invalid"'))), /probe-case: expect\.both\.result\.x: unexpected host date "invalid"/)
+})
+
+// A request built in memory holds what a case file would, and the same decoder reads it: no path converts a number of
+// its own. The probe of these calls exits with 3 if it is started at all.
+test('a direct request is refused by the decoder of a case, before any probe runs', () => {
+	const neverStarted = [process.execPath, '-e', 'process.exit(3)']
+	const loaded = fixture({ both: { result: { x: anInt('1') } } }, { input: 'x: 1' })
+	const binding = { parse: assert.fail, parseCore: assert.fail, parseReferences: assert.fail, isCallError: () => false }
+	const values = [...notIntegers.map(text => ({ $type: 'int', value: JSON.parse(text) as unknown })), 1, 1.0000000000000001, -0]
+	for (const value of values) {
+		const p = value as FixtureValue
+		const name = JSON.stringify(value)
+		const request: Request = { id: 'direct (strict)', entry: 'parse', text: '', strict: true, options: { partials: { p } } }
+		const refused = typeof value === 'number' ? /^Error: direct \(strict\): options\.partials\.p: a number is an int or a float marker/
+			: refusal('direct (strict)', 'options.partials.p')
+		assert.throws(() => wireRequest(request), refused, name)
+		assert.throws(() => requirements(request), refused, name)
+		assert.throws(() => runProbe(neverStarted, [{ id: 'first', entry: 'parse', text: '' }, request]), refused, name)
+		// A case that did not come through the loader, run through a probe and run directly.
+		const c: Case = { ...loaded, id: 'direct', options: { partials: { p } } }
+		assert.throws(() => runCorpus([loaded, c], neverStarted), refused, name)
+		const direct = typeof value === 'number' ? /^Error: direct: options\.partials\.p: a number is an int or a float marker/ : refusal('direct', 'options.partials.p')
+		assert.throws(() => runModes(c, binding), direct, name)
+		// An expected value is decoded where it is compared, and refused there in the same words.
+		const expecting: Case = { ...loaded, id: 'direct', expect: { both: { result: { x: p } } } }
+		const [call] = caseCalls(expecting)
+		const compared = typeof value === 'number' ? /^Error: direct: result\.x: a number is an int or a float marker/ : refusal('direct', 'result.x')
+		assert.throws(() => checkResponse(expecting, call, { id: call.request.id, result: mapping(['x', int(1)]), warnings: [] }), compared, name)
+		assert.throws(() => runModes(expecting, typescript), compared, name)
+	}
+	// The same requests with the integer spelled as one reach the probe.
+	const request: Request = { id: 'direct (strict)', entry: 'parse', text: 'x: $(p)', strict: true, options: { partials: { p: anInt('1') } } }
+	assert.throws(() => runProbe(neverStarted, [request]), /probe exited with 3/)
+	assert.deepEqual(runProbe(TYPESCRIPT_PROBE, [request]), [{ id: 'direct (strict)', result: mapping(['x', int(1)]), warnings: [] }])
+})
+
+// The integer zero has one spelling, "0", as on the wire. A document's -0 is the integer 0 (§6) and is expected as "0";
+// "-0" names no other integer, so a case that expects it is refused, wherever it is checked.
+test('an expected integer zero has one spelling and one verdict, run directly and through a probe', () => {
+	for (const input of ['x: 0', 'x: -0']) {
+		const c = fixture({ both: { result: { x: anInt('0') } } }, { input })
+		assert.deepEqual(runModes(c, typescript), [], input)
+		assert.deepEqual(runCorpus([c], TYPESCRIPT_PROBE).failures, [], input)
+		// A float zero is another value on both paths.
+		const float = fixture({ both: { result: { x: aFloat('0.0') } } }, { input })
+		assert.throws(() => runModes(float, typescript), /read .*"int".*expected .*"float"/)
+		assert.equal(runCorpus([float], TYPESCRIPT_PROBE).failures.length, 3)
+	}
+	const refused = refusal('probe-case', 'expect.both.result.x')
+	for (const zero of ['-0', '+0', '00', -0, 0])
+		assert.throws(() => fixture({ both: { result: { x: { $type: 'int', value: zero } } } }, { input: 'x: 0' }), refused, String(zero))
+	for (const zero of [-0, 0])
+		assert.throws(() => fixture({ both: { result: { x: zero } } }, { input: 'x: 0' }), /probe-case: expect\.both\.result\.x: a number is an int or a float marker/)
+})
+
+// The schema gives a case its shape and types no number: an integer field refers to the integer of the decoder, which
+// names the fixture and the field when it refuses one. A new integer field needs its decoding in the loader.
+test('the case schema types no number, and the decoder reads each integer field it names', () => {
 	const integers: string[] = []
 	const visit = (node: unknown, path: string) => {
 		if (node === null || typeof node !== 'object') return
-		if (Reflect.get(node, 'type') === 'integer') integers.push(path)
+		assert.ok(!['integer', 'number'].includes(Reflect.get(node, 'type')), `${path} types a JSON number`)
+		if (Reflect.get(node, '$ref') === '#/$defs/integer') integers.push(path)
 		for (const [key, member] of Object.entries(node)) visit(member, `${path}/${key}`)
 	}
 	visit(caseSchema, '')
-	assert.deepEqual(integers.map(path => path.replace(/\/oneOf\/[0-9]+/g, '')).filter((path, i, all) => all.indexOf(path) === i).sort(), [
-		'/$defs/callValue/properties/value',
+	// The alternatives of a diagnostic name the same fields.
+	assert.deepEqual([...new Set(integers.map(path => path.replace(/\/oneOf\/[0-9]+/g, '')))].sort(), [
 		'/$defs/diagnostic/properties/column',
 		'/$defs/diagnostic/properties/line',
-		'/$defs/generator/properties/parameters/additionalProperties',
-		'/$defs/generator/properties/parameters/properties/depth',
-		'/$defs/value',
-		'/$defs/value/properties/value',
 		'/$defs/warning/properties/column',
 		'/$defs/warning/properties/line',
 		'/properties/repeatPartials/additionalProperties',
 	])
 })
 
-test('case options read back under the wire grammar when the case loads', () => {
-	const load = (p: CorpusValue) => fixture({ both: { result: {} } }, { input: '', options: { partials: { p } } })
-	assert.throws(() => load({ $type: 'int', value: 1e30 }), /case\.options/)
-	assert.throws(() => load({ $type: 'instant', value: '2024-02-30T00:00:00Z' }), /options\.partials\.p: expected a whole-second/)
-	assert.deepEqual(load({ $type: 'mapping', value: { $type: 'label', i: { $type: 'int', value: 1 } } }).options,
-		{ partials: { p: { $type: 'mapping', value: { $type: 'label', i: { $type: 'int', value: 1 } } } } })
+test('no case file holds a JSON number', () => {
+	const directory = join(corpus, 'lima-2')
+	const files = readdirSync(directory).filter(name => name.endsWith('.json'))
+	assert.ok(files.length >= 1023)
+	for (const name of files) JSON.parse(readFileSync(join(directory, name), 'utf8'), (_, value: unknown) => {
+		assert.notEqual(typeof value, 'number', name)
+		return value
+	})
 })
 
 test('results compare by value: kinds of collections and numbers apart, mappings without order', () => {
-	const c = fixture({ both: { result: { a: 1, f: { $type: 'float', value: 1 }, t: { $type: 'instant', value: '0050-03-01T09:00:00Z' },
-		m: { $type: 'mapping', value: { $type: 'x', z: [1] } }, e: {}, s: [] } } })
+	const c = fixture({ both: { result: { a: anInt('1'), f: aFloat('1.0'), t: { $type: 'instant', value: '0050-03-01T09:00:00Z' },
+		m: { $type: 'mapping', value: { $type: 'x', z: [anInt('1')] } }, e: {}, s: [] } } })
 	const [call] = caseCalls(c)
 	const entries: Record<string, Tagged> = { s: { type: 'sequence', value: [] }, e: empty,
 		m: mapping(['z', { type: 'sequence', value: [int(1)] }], ['$type', s('x')]),
@@ -273,8 +378,9 @@ test('results compare by value: kinds of collections and numbers apart, mappings
 
 test('diagnostics compare their fields and warnings their order, whatever their messages say', () => {
 	const warning = { code: 'DUPLICATE_KEY', line: 2, key: 'a' }
-	const c = fixture({ strict: { error: { code: 'UNRECOGNIZED_LINE', line: 1 } },
-		nonStrict: { result: {}, warnings: [warning, warning] } }, { input: 'a: 1\na: 2' })
+	const written = { ...warning, line: '2' }
+	const c = fixture({ strict: { error: { code: 'UNRECOGNIZED_LINE', line: '1' } },
+		nonStrict: { result: {}, warnings: [written, written] } }, { input: 'a: 1\na: 2' })
 	const [strict, , nonStrict, , asCalled] = caseCalls(c)
 	const check = (call: typeof strict, response: object) => checkResponse(c, call, { id: call.request.id, ...response } as Response)
 	const message = { message: 'duplicate key "a" at line 2' }
@@ -303,10 +409,10 @@ test('every response passes the common checks before it is compared', () => {
 	// Text that is not well-formed comes back in a result or a field only from a call that supplied some.
 	assert.match(responseProblem(error('unclosed flow at line 1', { token: '\ud800' }), request)!, /not well-formed/)
 	assert.match(responseProblem({ id: 'x', result: mapping(['a', units('d800')]), warnings: [] }, request)!, /not well-formed/)
-	const named: Request = { id: 'x', entry: 'parse', text: '', options: { partials: { '\ud800': 0 } } }
+	const named: Request = { id: 'x', entry: 'parse', text: '', options: { partials: { '\ud800': aFloat('0.0') } } }
 	const partial = { id: 'x', error: { code: 'INVALID_PARTIAL', partial: '\ud800', message: 'invalid partial "\\ud800"' }, warnings: [] }
 	assert.equal(responseProblem(partial, named), undefined)
-	assert.match(responseProblem(partial, { ...named, options: { partials: { ok: 0 } } })!, /not well-formed/)
+	assert.match(responseProblem(partial, { ...named, options: { partials: { ok: aFloat('0.0') } } })!, /not well-formed/)
 })
 
 test('a call error is compared by its kind alone', () => {
@@ -356,7 +462,7 @@ test('a response must carry its request id and exactly one well-formed variant, 
 
 test('a probe can decline one unknown option by name, and unknown-option decides the others', () => {
 	const unknown = (options: object, id: string) => fixture({ both: { callError: true } }, { id, input: '', options })
-	const run = runCorpus([unknown({ on_warning: null }, 'snake'), unknown({ Strict: 0 }, 'capital')], faulty('declines-snake-case'))
+	const run = runCorpus([unknown({ on_warning: null }, 'snake'), unknown({ Strict: aFloat('0.0') }, 'capital')], faulty('declines-snake-case'))
 	assert.equal(run.calls, 3)
 	assert.deepEqual(run.inexpressible.map(({ feature, ids }) => [feature, ids.length]),
 		[['unknown-option:on_warning', 3], ['bytes', 6]])
@@ -398,12 +504,12 @@ test('probe output names each member of an object once', () => {
 
 test('the reference keeps a supplied integer kind inside a mapping whose members resemble markers', () => {
 	const request: Request = { id: 'x', entry: 'parse', text: 'x: $(p.i)\ny: $(p)', strict: true, options: {
-		partials: { p: { $type: 'mapping', value: { $type: 'label', i: { $type: 'int', value: 1 } } } },
+		partials: { p: { $type: 'mapping', value: { $type: 'label', i: anInt('1') } } },
 	} }
 	assert.deepEqual(runProbe(TYPESCRIPT_PROBE, [request]), [{ id: 'x', warnings: [], result: mapping(['x', int(1)],
 		['y', mapping(['$type', s('label')], ['i', int(1)])]) }])
 	// Members that resemble a marker are members, also when they hold text that is not well-formed.
-	const call = (p: CorpusValue) => runProbe(TYPESCRIPT_PROBE, [{ id: 'x', entry: 'parse', text: 'x: $(p)', strict: true, options: { partials: { p } } }])
+	const call = (p: FixtureValue) => runProbe(TYPESCRIPT_PROBE, [{ id: 'x', entry: 'parse', text: 'x: $(p)', strict: true, options: { partials: { p } } }])
 	assert.deepEqual(call({ $type: 'mapping', value: { $type: 'code-units', value: '0041' } }), [{ id: 'x', warnings: [],
 		result: mapping(['x', mapping(['$type', s('code-units')], ['value', s('0041')])]) }])
 	const [response] = call({ $type: 'mapping', value: { $type: 'label', x: '\ud800' } })
@@ -412,10 +518,10 @@ test('the reference keeps a supplied integer kind inside a mapping whose members
 
 test('a failure after the public call fails the probe instead of passing as its outcome', () => {
 	const cases = [
-		fixture({ strict: { error: { code: 'INVALID_FLOW_SYNTAX', line: 1 } },
-			nonStrict: { result: { x: '[' }, warnings: [{ code: 'INVALID_FLOW_SYNTAX', line: 1 }] } },
+		fixture({ strict: { error: { code: 'INVALID_FLOW_SYNTAX', line: '1' } },
+			nonStrict: { result: { x: '[' }, warnings: [{ code: 'INVALID_FLOW_SYNTAX', line: '1' }] } },
 			{ id: 'unclosed', input: 'x: [', api: 'parseCore' }),
-		fixture({ both: { result: { x: 1 } } }, { id: 'one', input: 'x: 1', api: 'parseCore' }),
+		fixture({ both: { result: { x: anInt('1') } } }, { id: 'one', input: 'x: 1', api: 'parseCore' }),
 	]
 	assert.deepEqual(runCorpus(cases, TYPESCRIPT_PROBE).failures, [])
 	// The sabotaged parseCore returns an empty mapping. Reading the call again then throws the Lima error for "x: [",
@@ -428,7 +534,7 @@ test('a failure after the public call fails the probe instead of passing as its 
 })
 
 test('a call error with a Lima field fails the probe', () => {
-	const cases = [fixture({ both: { callError: true } }, { id: 'extra', input: '', options: { extra: 1 } })]
+	const cases = [fixture({ both: { callError: true } }, { id: 'extra', input: '', options: { extra: aFloat('1.0') } })]
 	assert.deepEqual(runCorpus(cases, TYPESCRIPT_PROBE).failures, [])
 	const { failures } = runCorpus(cases, altered('coded-call-error'))
 	assert.equal(failures.length, 3)

@@ -14,7 +14,7 @@
     "both": {
       "error": {
         "code": "INVALID_DOCUMENT",
-        "line": 1
+        "line": "1"
       }
     }
   },

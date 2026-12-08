@@ -4,7 +4,7 @@
   "rules": ["2/step-3/validate-the-original-text", "7/quantity-1/original-document"],
   "from": ["core.limits.document-bytes.allowed"],
   "api": "parseCore",
-  "generator": {"name": "document-bytes", "parameters": {"length": 65536}},
+  "generator": {"name": "document-bytes", "parameters": {"length": "65536"}},
   "expect": {
     "both": {
       "result": {

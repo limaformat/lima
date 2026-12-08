@@ -1,5 +1,17 @@
 {
   "id": "example-wrong-inner-closer",
-  "examples": ["12/example-37"],
-  "rules": ["4.2/step-3/a-closer-must-match"]
+  "specVersion": "2.1",
+  "rules": ["4.2/step-3/a-closer-must-match"],
+  "examples": [
+    {
+      "at": "12/example-37",
+      "change": "An inner closer must match its opener (§4.2)",
+      "earlier": {"strict": "`{\"x\":{\"k\":\"a]\"}}`", "nonStrict": "`{\"x\":{\"k\":\"a]\"}}`"}
+    }
+  ],
+  "input": "x: {k: a]}",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {"result": {"x": "{k: a]}"}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
+  }
 }

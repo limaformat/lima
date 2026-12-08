@@ -9,8 +9,8 @@
     "strict": {
       "error": {
         "code": "UNRESOLVED_REFERENCE",
-        "line": 1,
-        "column": 4,
+        "line": "1",
+        "column": "4",
         "token": "${k0.n}"
       }
     },
@@ -18,34 +18,34 @@
       "result": {
         "x": "${k0.n}",
         "k0": {
-          "n": 7
+          "n": {"$type": "int", "value": "7"}
         },
         "k1": {
-          "n": 7
+          "n": {"$type": "int", "value": "7"}
         },
         "k2": {
-          "n": 7
+          "n": {"$type": "int", "value": "7"}
         },
         "k3": {
-          "n": 7
+          "n": {"$type": "int", "value": "7"}
         },
         "k4": {
-          "n": 7
+          "n": {"$type": "int", "value": "7"}
         },
         "k5": {
-          "n": 7
+          "n": {"$type": "int", "value": "7"}
         },
         "k6": {
-          "n": 7
+          "n": {"$type": "int", "value": "7"}
         },
         "k7": {
-          "n": 7
+          "n": {"$type": "int", "value": "7"}
         },
         "k8": {
-          "n": 7
+          "n": {"$type": "int", "value": "7"}
         }
       },
-      "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 4, "token": "${k0.n}"}]
+      "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "4", "token": "${k0.n}"}]
     }
   }
 }
