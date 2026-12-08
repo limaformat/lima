@@ -22,10 +22,12 @@ export function unknownOptions(entry: keyof typeof declaredOptions, options: obj
 }
 
 // A call error describes itself. One for an unknown option names it (§2 step 1), which a call with a string or byte
-// input reaches before any other option check.
+// input reaches before any other option check. It quotes the name, so that even the empty name shows: as a JSON
+// string, or between apostrophes as Python's interpreter does.
 export function callErrorProblem(message: unknown, unknown: string[]): string | undefined {
 	if (typeof message !== 'string' || !message.trim()) return 'call error has no descriptive message'
-	if (unknown.length && !unknown.some(name => message.includes(name)))
+	const quotes = (name: string) => message.includes(JSON.stringify(name)) || message.includes(`'${name}'`)
+	if (unknown.length && !unknown.some(quotes))
 		return `call error omits the unknown option ${unknown.map(name => JSON.stringify(name)).join(' or ')}`
 }
 

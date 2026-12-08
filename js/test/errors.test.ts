@@ -163,8 +163,9 @@ it('only a call-contract check produces a binding argument error', () => {
 })
 
 it('reports unknown enumerable options by name and ignores non-enumerable options', () => {
-	for (const key of ['Strict', Symbol('other')]) {
-		assert.throws(() => parse('junk', { [key]: false }), { name: 'TypeError', message: 'Lima: unknown option ' + String(key) })
+	// A name is quoted, so that even the empty name is visible.
+	for (const [key, spelling] of [['Strict', '"Strict"'], ['', '""'], ['a"\ud800', '"a\\"\\ud800"'], [Symbol('other'), 'Symbol(other)']] as const) {
+		assert.throws(() => parse('junk', { [key]: false }), { name: 'TypeError', message: 'Lima: unknown option ' + spelling })
 	}
 	const options = Object.defineProperty({}, 'strict', { get() { assert.fail() } })
 	assert.throws(() => parse('junk', options), { code: 'UNRECOGNIZED_LINE' })

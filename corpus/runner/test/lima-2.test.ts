@@ -416,9 +416,14 @@ test('a call error describes itself and names the unknown option of a call with 
 	const binding = (message: string): Binding => ({
 		parse() { throw new TypeError(message) }, parseCore: assert.fail, parseReferences: assert.fail, isCallError: () => true,
 	})
-	assert.deepEqual(runModes(c, binding('unknown option Strict')), [])
+	assert.deepEqual(runModes(c, binding('unknown option "Strict"')), [])
+	assert.deepEqual(runModes(c, binding('got an unexpected keyword argument \'Strict\'')), [])
 	assert.match(runModes(c, binding('')).join(), /no descriptive message/)
 	assert.match(runModes(c, binding('unknown option')).join(), /omits the unknown option "Strict"/)
+	assert.match(runModes(c, binding('unknown option Strict')).join(), /omits the unknown option "Strict"/)
+	const empty = { ...c, options: { '': false } }
+	assert.deepEqual(runModes(empty, binding('unknown option ""')), [])
+	assert.match(runModes(empty, binding('entirely unrelated')).join(), /omits the unknown option ""/)
 	assert.deepEqual(runModes({ ...c, input: null }, binding('input must be a string')), [])
 })
 

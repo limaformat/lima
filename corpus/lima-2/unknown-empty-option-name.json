@@ -1,0 +1,9 @@
+{
+  "id": "unknown-empty-option-name",
+  "specVersion": "2.0",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "notes": "The call error names the unknown option, whose name is empty, so its message quotes it.",
+  "input": "a: 1",
+  "options": {"": 0},
+  "expect": {"both": {"callError": true}}
+}

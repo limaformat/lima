@@ -233,10 +233,13 @@ test('a call error describes itself and names an unknown option', () => {
 	const [call] = caseCalls(c)
 	const check = (callError: string, request: Partial<Request> = {}) =>
 		checkResponse(c, { ...call, request: { ...call.request, ...request } }, { id: call.request.id, callError, warnings: [] })
-	assert.equal(check('Lima: unknown option mode'), undefined)
+	assert.equal(check('Lima: unknown option "mode"'), undefined)
 	assert.match(check('')!, /no descriptive message/)
 	assert.match(check(' ')!, /no descriptive message/)
 	assert.match(check('Lima: unknown option')!, /omits the unknown option "mode"/)
+	assert.match(check('Lima: unknown option mode')!, /omits the unknown option "mode"/)
+	assert.equal(check('Lima: unknown option ""', { options: { '': 0 } }), undefined)
+	assert.match(check('entirely unrelated', { options: { '': 0 } })!, /omits the unknown option ""/)
 	// The input type is checked first.
 	assert.equal(check('Lima: input must be a string', { text: null }), undefined)
 	assert.equal(check('got an unexpected keyword argument \'\ud800\'', { options: { '\ud800': 0 } }), undefined)

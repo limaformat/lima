@@ -97,10 +97,10 @@ The runner decodes the output as strict UTF-8 and checks each response on its ow
 must name each member of an object once, repeat its request's `id`, have exactly one of the forms above, and be
 tagged and valid at every level. The capabilities response holds exactly its `id` and `capabilities`. A
 malformed response fails the run. Every response then passes the common checks: each message describes its subject
-as the corpus README specifies, a call error has a message that names the option when the call had an unknown one,
-and text that is not well-formed comes back only from a call that supplied some. The runner compares the fields of
-each diagnostic and the warning list exactly, and a result by value: mapping entries in any order, strings by their
-code units, and numbers with their kind.
+as the corpus README specifies, a call error has a message that quotes the option's name when the call had an
+unknown one, and text that is not well-formed comes back only from a call that supplied some. The runner compares
+the fields of each diagnostic and the warning list exactly, and a result by value: mapping entries in any order,
+strings by their code units, and numbers with their kind.
 
 ## Differential run
 

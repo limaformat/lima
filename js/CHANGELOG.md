@@ -21,6 +21,8 @@ The package's major version follows the Lima language's major version.
   same documents, some with another error code.
 - The specification's example tables give the entry point, the options, the strictness and the warnings their own
   columns instead of stacking them in one cell with HTML line breaks, so they read the same in every renderer.
+- The call error for an unknown option quotes the option's name as a JSON string, so an empty name shows:
+  `Lima: unknown option ""`.
 
 ## [2.0.0] — 2026-12-08
 

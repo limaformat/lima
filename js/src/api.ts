@@ -34,7 +34,7 @@ function readOptions(input: string, options: ParseOptions | null | undefined, re
 		const descriptor = Object.getOwnPropertyDescriptor(options, key)
 		if (!descriptor?.enumerable) continue
 		if (!(key === 'strict' || key === 'onWarning' || references && (key === 'mode' || key === 'partials')))
-			throw argumentError(`unknown option ${String(key)}`)
+			throw argumentError(`unknown option ${typeof key === 'string' ? JSON.stringify(key) : String(key)}`)
 		if (!Object.hasOwn(descriptor, 'value')) throw argumentError(`option ${key} must be a data property`)
 		result[key] = descriptor.value
 	}
