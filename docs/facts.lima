@@ -57,7 +57,7 @@ corpus:
     references_cases: 156
 word_counts:
   specifications:
-    lima_2: 20259
+    lima_2: 20273
     lima_core: 12312
     lima_references: 3293
     json_rfc_8259: 3998
@@ -112,7 +112,7 @@ typescript_2:
       code: 11787
       comments: 2144
   package_sizes:
-    lima_npm_tarball_bytes: 50178
+    lima_npm_tarball_bytes: 50179
     lima_npm_tarball_kilobytes_decimal: 50.2
     js_yaml_npm_tarball_bytes: 338050
     js_yaml_npm_tarball_kilobytes_decimal: 338
