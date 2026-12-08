@@ -39,6 +39,9 @@ function resolve(reference: string, root: Schema, sharedRoot: Schema): [Schema, 
 	return [target as Schema, root]
 }
 
+const memberSchema = (s: Schema, key: string) =>
+	s.properties && Object.hasOwn(s.properties, key) ? s.properties[key] : s.additionalProperties
+
 function mismatch(s: Schema, value: unknown, path: string, root: Schema, sharedRoot: Schema): string | undefined {
 	for (const key of Object.keys(s)) if (!keywords.has(key)) throw new Error(`unsupported schema keyword ${key}`)
 	if (s.$ref) {
@@ -70,15 +73,19 @@ function mismatch(s: Schema, value: unknown, path: string, root: Schema, sharedR
 	}
 	if (type === 'object') {
 		for (const key of s.required ?? []) if (!Object.hasOwn(value as object, key)) return `${path}: missing ${key}`
-		for (const [key, child] of Object.entries(value as object)) {
+		// Check every member name before any value. An alternative that a name rules out then costs no descent, so
+		// nested alternatives cannot multiply the work.
+		const keys = Object.keys(value as object)
+		for (const key of keys) {
 			const location = path + '.' + key
 			if (s.propertyNames && mismatch(s.propertyNames, key, location, root, sharedRoot)) return `${location}: invalid key`
-			const field = s.properties && Object.hasOwn(s.properties, key) ? s.properties[key] : s.additionalProperties
-			if (field === false) return `${location}: unknown field`
-			if (typeof field === 'object') {
-				const error = mismatch(field, child, location, root, sharedRoot)
-				if (error) return error
-			}
+			if (memberSchema(s, key) === false) return `${location}: unknown field`
+		}
+		for (const key of keys) {
+			const field = memberSchema(s, key)
+			if (typeof field !== 'object') continue
+			const error = mismatch(field, (value as Record<string, unknown>)[key], path + '.' + key, root, sharedRoot)
+			if (error) return error
 		}
 	}
 	return undefined

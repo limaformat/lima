@@ -494,3 +494,16 @@ test('every reachable Lima 2.0 schema rule has a rejecting case or a checked ove
 		both: [...rejectionRules].filter(rule => overlappingRules.has(rule)),
 	}, { uncovered: [], stale: [], both: [] })
 })
+
+// Each nested level could match the wrapped and the plain mapping alternative. Checking member names first rules the
+// plain one out before it descends, so validation reads the innermost partial once however deep the nesting.
+test('nested alternatives read a value a bounded number of times', () => {
+	for (const depth of [4, 10]) {
+		let reads = 0
+		const leaf = Object.defineProperty({}, 'z', { enumerable: true, get() { reads++; return 0 } })
+		let p: object = leaf
+		for (let i = 0; i < depth; i++) p = { value: { k: p, $type: 'literal' }, $type: 'mapping' }
+		validate({ ...base, options: { partials: { p } } })
+		assert.equal(reads, 1, `depth ${depth}`)
+	}
+})
