@@ -49,7 +49,8 @@ const page = parse('country: NO\npublished: 2026-12-07\ntitle: Notes from ${coun
 
 The TypeScript package implements Lima <!-- facts:language.version -->2.1.0<!-- /facts -->. [Package](js/) · [Specification](docs/lima-spec.md)
 The Python package `limaformat` implements it too. [Package](python/)
-So do the Rust crate `lima` [Crate](rust/) and the Go module `github.com/limaformat/lima/go/v2`. [Module](go/)
+So does the Go module `github.com/limaformat/lima/go/v2`. [Module](go/)
+The Rust crate `lima` implements it from its next release on. [Crate](rust/)
 Editor support ships as a [VS Code extension](editors/vscode/) and a [Language Server Protocol server](editors/lsp/).
 
 The name stands for *LIMA Is Metadata Annotation*.

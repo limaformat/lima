@@ -1,6 +1,6 @@
 # Lima Conformance Corpus – Design Package
 
-TypeScript runs the [Lima 2.0 suite](../../corpus/lima-2/), and Python, Rust
+TypeScript runs the [Lima 2.1 suite](../../corpus/lima-2/), and Python, Rust
 and Go run it through their probes. The earlier Core and References suites
 and the frozen References 1.0 suite stay as a record: no implementation in
 this repository reads them any more.
@@ -34,7 +34,7 @@ case-name.json   # metadata, options, and expectation; refers to the
                   # sidecar via the "inputFile" field instead of "input"
 ```
 
-The earlier suites use inline case data. The Lima 2.0 suite uses both
+The earlier suites use inline case data. The Lima 2.1 suite uses both
 inline inputs and sidecars for byte-exact inputs.
 
 Further exceptions:
@@ -55,7 +55,7 @@ corpus/core-1.3/         # Core 1.3, frozen; its manifest lists earlier cases it
 corpus/references/       # References 1.0, frozen
 corpus/references-2.0/   # References 2.0 Final
 corpus/references-2.1/   # References 2.1
-corpus/lima-2/           # Lima 2.0
+corpus/lima-2/           # Lima 2.1
 corpus/manifests/        # paths, IDs and hashes for the frozen suites
 ```
 
@@ -429,7 +429,7 @@ corpus/
 
 ## 13. Versioned execution
 
-Run the TypeScript Lima 2.0 suite from `corpus/runner/`.
+Run the TypeScript Lima 2.1 suite from `corpus/runner/`.
 
 ```text
 bun run run
