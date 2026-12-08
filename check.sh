@@ -172,14 +172,7 @@ if "$js"; then
     bun js/scripts/mutation.ts --list > "$tmp/mutants"
 fi
 if "$python"; then
-    (
-        # Write no bytecode or pytest cache into the tree.
-        export PYTHONDONTWRITEBYTECODE=1
-        (cd python && "$python_command" -m pytest -p no:cacheprovider -q)
-        cd corpus/runner
-        bun src/lima-2.ts --probe "$python_command" ../../python/tests/probe.py
-        bun src/lima-2/differential.ts --probe "$python_command" ../../python/tests/probe.py
-    )
+    sh scripts/check-python.sh "$python_command"
 fi
 if "$editors"; then
     for editor in vscode lsp; do

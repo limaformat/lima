@@ -53,10 +53,11 @@
 ## Development environment
 
 - `mise.toml` pins Bun, Node.js, Go, Python and gitleaks for local development and CI; Go at the newest patch of the
-  minimum in `go/go.mod`, Python at the minimum in `python/pyproject.toml`. The minimum Node.js version in
-  `js/package.json` matches the pin in `mise.toml`. CI runs `./check.sh` at that version on Linux, macOS and Windows
-  (in Git Bash), with the minimum and the newest Python. The extra Linux job overrides only Node.js to test the newest
-  version.
+  minimum in `go/go.mod`, Python at an exact patch of the minimum in `python/pyproject.toml`. The minimum Node.js
+  version in `js/package.json` matches the pin in `mise.toml`. CI runs `./check.sh` at that version on Linux, macOS and
+  Windows (in Git Bash) with the minimum Python, then the Python checks (`scripts/check-python.sh`) with the newest
+  Python pinned in the workflow, and builds and checks the Python wheel. The extra Linux job overrides only Node.js
+  to test the newest version.
 - Use Bun as the package manager, the runtime for repository scripts, and one of the two test runners.
 - In `js/`, `corpus/runner/` and `compat/`, use `node:test` and `node:assert/strict` in
   `<package>/test/**/*.test.ts`. The gate reports dot-prefixed test files, test files in dot directories, and

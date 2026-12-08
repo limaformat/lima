@@ -62,7 +62,7 @@ def test_every_pattern_is_compiled_once_at_module_level(path):
     assert re.findall(r'\bre\.(?!compile\b|Pattern\b)\w+\(', path.read_text(encoding='utf-8')) == []
 
 
-@pytest.mark.parametrize('path', SOURCES + sorted((PYTHON / 'tests').glob('*.py')), ids=lambda path: path.name)
+@pytest.mark.parametrize('path', SOURCES + sorted(PYTHON.glob('[st]*/*.py')), ids=lambda path: path.name)
 def test_sources_parse_as_python_3_11(path):
     # Newer interpreters still reject 3.12 type syntax here; the 3.11 run checks everything else.
     ast.parse(path.read_text(encoding='utf-8'), feature_version=(3, 11))

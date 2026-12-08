@@ -84,7 +84,7 @@ The specification leaves these to the binding (§2).
 | Choice | Python's reading |
 | --- | --- |
 | Names | `parse_core` and `on_warning` in snake case. Options are keyword-only, so an unknown option is the interpreter's `TypeError`. |
-| Omitted options | `None` omits `partials` and `on_warning`. JavaScript's distinction between `null` and `undefined` has no Python counterpart. |
+| Omitted options | `partials=None` and `on_warning=None` mean the option is left out, Python's idiom for an omitted keyword. A supplied `null` partial set, a JavaScript call error in §12.1, therefore has no Python spelling. |
 | Error mechanism | `LimaError(ValueError)`. Call errors are `TypeError` or `ValueError` without a Lima `code`. |
 | Text | Code points, as §1 counts them. A `str` holding a lone surrogate raises `INVALID_DOCUMENT` at its line, as do ill-formed `bytes`. |
 | Host values | Exact built-in types (above). Python has no accessors, holes or inherited members, so those checks of §8.1 have nothing to inspect. |
@@ -96,10 +96,11 @@ limit allows reads to its specified `RESOURCE_LIMIT` without approaching Python'
 
 ## Conformance and tests
 
-The corpus runner executes every Lima 2.0 case through a probe of this package, in both strict settings and as
-called, and compares values, selected errors and warnings. Calls that only JavaScript can express, such as
-option accessors or array holes, are declined with a reason. A differential run compares the package with the
-TypeScript reference on generated documents. [Probe protocol](https://github.com/limaformat/lima/blob/main/corpus/lima-2/protocol.md)
+The corpus runner executes every Lima 2.0 case through a probe of this package, as text and as UTF-8 bytes, in both
+strict settings and as called, and compares values, selected errors and warnings. Calls that only JavaScript can
+express, such as option accessors or array holes, are listed with the reason Python cannot express them. A
+differential run compares the package with the TypeScript reference on generated documents. [Probe
+protocol](https://github.com/limaformat/lima/blob/main/corpus/lima-2/protocol.md)
 
 From `python/`, run the package's own tests with `python -m pytest`. From `corpus/runner/`, run
 `bun src/lima-2.ts --probe python3 ../../python/tests/probe.py` for the corpus and

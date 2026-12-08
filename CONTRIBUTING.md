@@ -28,7 +28,8 @@ checks that need it and says so; CI requires every toolchain. The same gate chec
 ## The gate
 
 `./check.sh` passes before every commit. It checks the test-file convention, the four implementations with their
-tests, the conformance corpus (for Python through its probe, with a differential run against TypeScript), that `docs/facts.lima` and the documents state what is measured, and strict Core readings against the
+tests, the conformance corpus (for Python through its probe, with a differential run against TypeScript,
+`scripts/check-python.sh`), that `docs/facts.lima` and the documents state what is measured, and strict Core readings against the
 reference YAML. It also scans history and staged changes for secrets. Run it on its own and read its exit status.
 
 Run `./check.sh --release` for the TypeScript mutation campaign before a release.
