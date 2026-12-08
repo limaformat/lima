@@ -2,9 +2,11 @@
 
 | Mutants | Killed | Equivalent | Unreviewed survivors | Campaign time |
 | ---: | ---: | ---: | ---: | ---: |
-| 784 | 743 | 41 | 0 | 245.0 s |
+| 885 | 851 | 34 | 0 | 336.7 s |
 
-Ninety mutants survived the original tests. The new cases killed 49 of them. Removing the evaluation cache also made the interpolation growth test time out. A small test now catches that regression by counting allocated nodes. The final Linux run used Bun 1.4.5 and covered 100% of source lines and functions.
+This is the campaign of the 2.0.0 release commit. The Linux run used Bun 1.4.5 and covered 100% of source lines and functions.
+
+The first campaign had 784 mutants. Ninety of them survived the original tests. The new cases killed 49 of them and the other 41 were equivalent. Removing the evaluation cache also made the interpolation growth test time out. A small test now catches that regression by counting allocated nodes.
 
 ## Reproducing the measurement
 
@@ -14,7 +16,7 @@ The driver walks executable syntax in `js/src` with the repository's TypeScript 
 
 Each run starts with a passing baseline in a temporary copy. For each edit, the driver runs the expansion tests first and the Lima 2.0 conformance corpus if they pass. Each stage starts a fresh Bun process. A mutant that passes both gets a fresh package build and the complete JS suite. A failing test identifies the kill. The driver checks passing test counts against the baseline. Unclassified process failures and wall-clock timeouts stop the campaign.
 
-The copy caps each indexed `for` or `while` loop at 131,072 iterations per invocation. This lets a test report a stalled scanner or graph walk without relying on machine speed. Thirteen of the kills in this run reached that guard. The driver also runs every listed equivalent and rejects obsolete entries. Each entry identifies the file, position, operator and a digest of its source context. [Equivalence reasons](../js/scripts/mutation-equivalents.json)
+The copy caps each indexed `for` or `while` loop at 131,072 iterations per invocation. This lets a test report a stalled scanner or graph walk without relying on machine speed. Eleven of the kills in this run reached that guard. The driver also runs every listed equivalent and rejects obsolete entries. Each entry identifies the file, position, operator and a digest of its source context. [Equivalence reasons](../js/scripts/mutation-equivalents.json)
 
 ## Cases added to the shared corpus
 
