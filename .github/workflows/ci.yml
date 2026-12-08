@@ -58,7 +58,10 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Windows ]; then name=python; else name=python3; fi
           printf 'PYTHON=%s\n' "$name" >> "$GITHUB_ENV"
-      - name: Check the minimum and the newest Python and install pytest for both
+      # The minimum-Node jobs cover every system, so only they check the newest Python and the wheel.
+      - name: Check the minimum Python and install pytest, also for the newest Python in a minimum-Node job
+        env:
+          NODE_VERSION: ${{ matrix.node }}
         run: |
           minimum=$(sed -En 's/^python = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' mise.toml)
           required=$(sed -En 's/^requires-python = ">=([0-9]+\.[0-9]+)"$/\1/p' python/pyproject.toml)
@@ -69,7 +72,6 @@ jobs:
               exit 1
               ;;
           esac
-          mise install "python@$PYTHON_NEWEST"
           prepare() {
             expected=$1
             shift
@@ -82,14 +84,19 @@ jobs:
             "$@" -m pip install --group python/pyproject.toml:test
           }
           prepare "$minimum" "$PYTHON"
-          prepare "$PYTHON_NEWEST" mise exec "python@$PYTHON_NEWEST" -- "$PYTHON"
+          if [ "$NODE_VERSION" = minimum ]; then
+            mise install "python@$PYTHON_NEWEST"
+            prepare "$PYTHON_NEWEST" mise exec "python@$PYTHON_NEWEST" -- "$PYTHON"
+          fi
       - name: Install Rust toolchain
         run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy
       - name: Check implementations, editors and generated facts
         run: ./check.sh
       - name: Check the Python package with the newest Python
+        if: matrix.node == 'minimum'
         run: mise exec "python@$PYTHON_NEWEST" -- sh scripts/check-python.sh "$PYTHON"
-      - name: Build the Python wheel and use it from a clean directory
+      - name: Build the Python wheel, install it and use it from a clean directory
+        if: matrix.node == 'minimum'
         run: |
           wheels=$(mktemp -d)
           "$PYTHON" -m pip wheel --no-deps --wheel-dir "$wheels" ./python
