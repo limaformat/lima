@@ -1,0 +1,170 @@
+# A release of one npm package, started by pushing its tag: v<version> for @limaformat/lima in js/, or lsp/v<version>
+# for @limaformat/lima-language-server in editors/lsp/, with the version of that package.json; any other tag stops it.
+# The gate runs on three systems (ci.yml); then one Linux job builds the package without any write permission (npm run
+# build, then npm pack). The language server bundles the Lima source of the same checkout, the tagged commit. Two jobs
+# publish the package, each in the environment release, which waits for the maintainer's approval: the GitHub release
+# of the tag, with the package archive, its SHA256SUMS and a build provenance attestation of the archive; and the
+# package staged on npm by trusted publishing (OIDC, no token), which needs npm 11.15 and Node.js 22.14.0 or later. npm
+# adds its own provenance and publishes the package when a maintainer approves it with 2FA.
+# A version with a `-` is a prerelease on GitHub and goes to npm under the dist-tag next, which staging fixes. Every
+# action is pinned to a commit.
+name: release
+
+on:
+  push:
+    # The Rust and Go tags, rust/v<version> and go/v<version>, match neither pattern.
+    tags: ['v*', 'lsp/v*']
+
+permissions: {}
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      directory: ${{ steps.version.outputs.directory }}
+      title: ${{ steps.version.outputs.title }}
+      latest: ${{ steps.version.outputs.latest }}
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        run: |
+          case "$GITHUB_REF_NAME" in
+            v*) prefix=v directory=js title='Lima' latest=true ;;
+            lsp/v*) prefix=lsp/v directory=editors/lsp title='Lima language server' latest=false ;;
+            *)
+              printf 'the tag %s is neither v<version> nor lsp/v<version>\n' "$GITHUB_REF_NAME" >&2
+              exit 1
+              ;;
+          esac
+          version=$(jq -r .version "$directory/package.json")
+          if [[ "$GITHUB_REF_NAME" != "$prefix$version" ]]; then
+            printf 'the tag %s is not %s%s, the version of %s/package.json\n' \
+              "$GITHUB_REF_NAME" "$prefix" "$version" "$directory" >&2
+            exit 1
+          fi
+          if [[ "$version" == *-* ]]; then prerelease=true; else prerelease=false; fi
+          {
+            echo "directory=$directory"
+            echo "title=$title"
+            echo "latest=$latest"
+            echo "version=$version"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: [version, check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+        timeout-minutes: 10
+      # The npm job stages the archive with these tools. An npm without the command stops the release here, before
+      # anything is published.
+      - name: Check that the pinned npm can stage a package
+        run: npm stage publish --help > /dev/null
+      - run: bun install --frozen-lockfile --ignore-scripts
+        working-directory: ${{ needs.version.outputs.directory }}
+        timeout-minutes: 5
+      # The package is dist/ as its build script writes it; npm pack runs no package script.
+      - run: |
+          npm --ignore-scripts run build
+          mkdir "$GITHUB_WORKSPACE/package"
+          npm pack --ignore-scripts --pack-destination "$GITHUB_WORKSPACE/package"
+          (cd "$GITHUB_WORKSPACE/package" && sha256sum -- *.tgz > SHA256SUMS)
+        working-directory: ${{ needs.version.outputs.directory }}
+        timeout-minutes: 5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 5
+        with:
+          name: package
+          path: package
+          if-no-files-found: error
+
+  github:
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 5
+        with:
+          name: package
+          path: package
+      - run: (cd package && sha256sum --check --strict SHA256SUMS)
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        timeout-minutes: 5
+        with:
+          subject-path: package/*.tgz
+      - run: |
+          flags=()
+          if [[ "$PRERELEASE" == true ]]; then flags+=(--prerelease); fi
+          # The repository's latest release is one of the Lima package, never one of the language server.
+          if [[ "$LATEST" == false ]]; then flags+=(--latest=false); fi
+          notes="The changes are in [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/$DIRECTORY/CHANGELOG.md).
+          The package archive is checked with \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`."
+          gh release create "$GITHUB_REF_NAME" package/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$TITLE $VERSION" --notes "$notes" "${flags[@]}"
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIRECTORY: ${{ needs.version.outputs.directory }}
+          TITLE: ${{ needs.version.outputs.title }}
+          LATEST: ${{ needs.version.outputs.latest }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+
+  npm:
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # for the tools only; the package is the one the build job made
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+        timeout-minutes: 10
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 5
+        with:
+          name: package
+          path: package
+      - run: |
+          (cd package && sha256sum --check --strict SHA256SUMS)
+          # A path without ./ is read by npm as a GitHub shorthand (user/repo).
+          archive=(./package/*.tgz)
+          if [[ "$PRERELEASE" == true ]]; then
+            npm stage publish "${archive[0]}" --ignore-scripts --tag next
+          else
+            npm stage publish "${archive[0]}" --ignore-scripts
+          fi
+        timeout-minutes: 5
+        env:
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}

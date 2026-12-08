@@ -45,18 +45,78 @@ The ordinary gate checks the mutant inventory. [Campaign report](docs/typescript
 
 ## Releasing
 
-The TypeScript package's major version follows the language. The maintainer versions, tags,
-publishes and pushes each package when its release is ready.
+The major version of the TypeScript package, the language server and the VS Code extension follows the language. Rust
+and Go keep their own package versions until their ports follow. The maintainer versions, tags and pushes each package
+when its release is ready.
 
-For TypeScript, set the version in `js/package.json` and record the user-facing changes in
-`js/CHANGELOG.md`. Build `js/` and regenerate the measurements with `bun scripts/facts.ts` at the
-repository root. Run the release gate and wait for CI on every supported platform. The maintainer
-tags the release `v<version>`, publishes from `js/` with `npm publish` and verifies the published
-version with `npm view @limaformat/lima dist-tags`.
+### npm packages
 
-Rust and Go keep their own package versions until their ports follow. Their release tags are
-`rust/v<version>` and `go/v<version>`. The crate is published from `rust/` with `cargo publish`.
-The Go module is served from its tag.
+The [release workflow](.github/workflows/release.yml) publishes the two npm packages. Pushing a package's tag starts
+it; any other tag publishes nothing.
+
+| Package | Directory | Tag |
+| --- | --- | --- |
+| `@limaformat/lima` | `js/` | `v<version>` |
+| `@limaformat/lima-language-server` | `editors/lsp/` | `lsp/v<version>` |
+
+Set the version in the package's `package.json` and date the release in its `CHANGELOG.md`. Build `js/` and regenerate
+the measurements with `bun scripts/facts.ts` at the repository root. Run the release gate and wait for CI on every
+supported platform. Then tag that commit and push the tag on its own: GitHub starts no workflow when one push brings
+more than three tags.
+
+```sh
+git tag v<version>
+git push origin v<version>
+```
+
+The language server bundles the Lima source of the commit its tag names, not a published `@limaformat/lima`. To release
+both packages from one source, put both tags on the same commit.
+
+The workflow:
+
+1. Stops unless the tag names the version in the package's `package.json`.
+2. Runs the gate on Linux, macOS and Windows.
+3. Builds and packs the package without write permission.
+4. Waits for the maintainer to approve the environment `release`.
+5. Creates the GitHub release of the tag with the package archive, its `SHA256SUMS` and a build provenance attestation
+   of the archive.
+6. Stages the package on npm by trusted publishing, which needs no token. npm adds its own provenance.
+
+The maintainer then publishes the staged package with 2FA: `npm stage list <package>` names its stage,
+`npm stage approve <stage-id>` publishes it, and `npm view <package> dist-tags` verifies the published version. A
+version with a `-` is a prerelease on GitHub and goes to npm under the dist-tag `next`.
+
+The workflow needs this setup once:
+
+- The environment `release` in the repository's settings, with the maintainer as required reviewer.
+- A trusted publisher for each package in its npm settings. It names the repository `limaformat/lima`, the workflow
+  `release.yml` and the environment `release`, and allows staging. The same from the command line:
+
+  ```sh
+  npm trust github <package> --repo limaformat/lima --file release.yml --env release --allow-stage-publish
+  ```
+
+  A new trusted publisher expires if no workflow run uses it before its deadline. Create it right before the package's
+  first tag.
+
+### VS Code extension
+
+The workflow does not publish the VS Code extension. Set the version in `editors/vscode/package.json` and date the
+release in its `CHANGELOG.md`. The maintainer packages the release commit in `editors/vscode/` and publishes the same
+VSIX to the Visual Studio Marketplace, with the token in `VSCE_PAT`, and to Open VSX, with the token in `OVSX_PAT`.
+
+```sh
+cd editors/vscode
+bun install --frozen-lockfile
+bun run package
+bunx vsce publish --packagePath vscode-lima-<version>.vsix
+bun run publish:openvsx
+```
+
+### Rust and Go
+
+The release tags are `rust/v<version>` and `go/v<version>`. Neither starts the workflow. The crate is published from
+`rust/` with `cargo publish`. The Go module is served from its tag.
 
 ## Pull requests
 
