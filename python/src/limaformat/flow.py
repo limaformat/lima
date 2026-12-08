@@ -189,10 +189,10 @@ def _read_member(state: _FlowReader, parent: Value, key: Key, item: Item, level:
     ctx, line = state.ctx, state.line
     text = line.text
     name = member_name(text, key, parent, ctx, line.number)
-    limit_ = item.end if checked_end is None else checked_end
-    start = skip_padding(text, key.colon + 1, limit_)
-    check_padding(text[start:skip_space(text, start, trim_padding(text, start, limit_))], ctx, line.number)
-    end = _value_end(text, start, limit_, ctx, line.number) if checked_end is None else checked_end
+    bound = item.end if checked_end is None else checked_end
+    start = skip_padding(text, key.colon + 1, bound)
+    check_padding(text[start:skip_space(text, start, trim_padding(text, start, bound))], ctx, line.number)
+    end = _value_end(text, start, bound, ctx, line.number) if checked_end is None else checked_end
     parent.entries[name] = _read(state, start, end, level + 1, False)
 
 

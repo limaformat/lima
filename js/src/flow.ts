@@ -145,10 +145,10 @@ function readMember(state: FlowReader, parent: Mapping, key: Key, item: Item, le
 	const name = memberName(text, key, parent, ctx, line.number)
 	const recordDefinition = ctx.editor?.key(line, key, name)
 	ctx.editor?.path.push(name)
-	const limit = checkedEnd ?? item.end
-	const start = skipPadding(text, key.colon + 1, limit)
-	checkPadding(text.slice(start, skipSpace(text, start, trimPadding(text, start, limit))), ctx, line.number)
-	const child = read(state, start, checkedEnd ?? valueEnd(text, start, limit, ctx, line.number), level + 1, false)
+	const bound = checkedEnd ?? item.end
+	const start = skipPadding(text, key.colon + 1, bound)
+	checkPadding(text.slice(start, skipSpace(text, start, trimPadding(text, start, bound))), ctx, line.number)
+	const child = read(state, start, checkedEnd ?? valueEnd(text, start, bound, ctx, line.number), level + 1, false)
 	if (!child) return false
 	parent.entries[name] = child
 	recordDefinition?.(child)
