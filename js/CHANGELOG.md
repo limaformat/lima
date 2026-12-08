@@ -18,6 +18,11 @@ The package's major version follows the Lima language's major version.
   Strict results are unchanged.
 - A sequence item whose key candidate starts with a hash after whitespace other than padding, as in
   `- \u00a0#c: v`, reports its invalid key. The hash starts no comment there, so the separator stays visible.
+- Key recognition stops at the same comment boundary as the value, found by one scan. A colon inside a recovery
+  comment after a quoted sequence item no longer makes the item an invalid key: `- "q"\u00a0#n: v` reads as
+  `- "q"\u00a0#n` does, in both modes.
+- Finding a comment after a closing quote or closer reads the whitespace after it once. Every later hash read it
+  again, which took quadratic time on valid documents such as a balancing pair followed by text and many hashes.
 
 ## [2.0.0] — 2026-12-08
 

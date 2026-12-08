@@ -1,3 +1,8 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
 # Scanners keep offsets at character boundaries so retained text is a slice of the source. A Python string is a
 # sequence of code points, the unit §1 counts, so the next character is always one offset further. The empty string
 # marks end of line.
@@ -51,27 +56,35 @@ def trim(text: str) -> str:
     return text.strip(WHITESPACE_CHARACTERS)
 
 
-# §4.1. A hash starts a comment at the value start or after space or tab.
-def starts_comment(text: str, start: int, i: int, on_wide=None) -> bool:
-    if text[i] != '#':
-        return False
-    if i == start or padding(text, i - 1):
+# §4.1 step 3. The comment boundary of one slice, found from left to right. A hash starts a comment at the start of the
+# slice, after padding, or after a genuine close followed solely by whitespace: the quote that ended a quoted region,
+# or a closer that matched its opener. Other whitespace before a hash goes to on_wide. A scan asks about each hash
+# outside quoted regions in source order. The first hash after a close settles that close, so each run of whitespace
+# after a close is read once.
+@dataclass
+class CommentScan:
+    start: int
+    close: int | None = None
+    on_wide: Callable[[int], None] | None = None
+
+
+def starts_comment(text: str, scan: CommentScan, i: int) -> bool:
+    close = scan.close
+    scan.close = None
+    if close is not None and i > close + 1 and skip_space(text, close + 1, i) == i:
         return True
-    if on_wide is not None and white(text, i - 1):
-        on_wide(i - 1)
+    if i == scan.start or padding(text, i - 1):
+        return True
+    if scan.on_wide is not None and white(text, i - 1):
+        scan.on_wide(i - 1)
     return False
 
 
-# §4.1 step 3. A hash separated from a closing delimiter solely by whitespace starts a comment. Whitespace other than
-# padding before it is then a value edge, diagnosed there.
-def comment_after_close(text: str, close: int, i: int) -> bool:
-    return look_ahead(text, i) == '#' and i > close + 1 and skip_space(text, close + 1, i) == i
-
-
-def comment_start(text: str, start: int, from_: int, on_wide=None) -> int:
+# The first comment at or after from_, or the line end.
+def comment_start(text: str, scan: CommentScan, from_: int) -> int:
     i = text.find('#', from_)
     while i >= 0:
-        if starts_comment(text, start, i, on_wide):
+        if starts_comment(text, scan, i):
             return i
         i = text.find('#', i + 1)
     return len(text)

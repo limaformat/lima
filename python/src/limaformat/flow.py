@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from .chars import (comment_after_close, comment_start, look_ahead, skip_padding, skip_space, starts_comment, trim_end,
+from .chars import (CommentScan, comment_start, look_ahead, skip_padding, skip_space, starts_comment, trim_end,
                     trim_padding)
 from .errors import Diagnostic, LimaError, check_padding, line_message, quote_preview, recover
 from .keys import check_key, decode, explicit_key, key_at, key_hint, member_name, quote, quote_end, separator
@@ -36,10 +36,8 @@ class Frame:
 
 @dataclass
 class Match:
-    tail: int
     frames: dict[int, Frame]
-    closed: bool
-    comment: int | None
+    end: int
 
 
 @dataclass
@@ -70,25 +68,21 @@ def scan_inline(line: Line, start: int, ctx: Reader, checked: int | None = None)
     def on_wide(i: int) -> None:
         check_padding(text[i], ctx, line.number)
 
+    scan = CommentScan(start, on_wide=on_wide)
     check_padding(text[checked:skip_space(text, checked, len(text))], ctx, line.number)
     opener = look_ahead(text, start)
-    tail = start
     flow = None
     if opener == '[' or opener == '{':
-        flow = _match_collection(text, start, on_wide)
-        tail = flow.tail
-    elif quote(opener):
-        tail = quote_end(text, start, len(text))
-    # A collection scan reports the comment it stopped at. After a closing quote or the outer close, a comment can
-    # follow solely whitespace. A scan that stopped at a mismatched closer or the line end closed nothing.
-    closed = flow.closed if flow is not None else tail > start
-    after = skip_space(text, tail + 1, len(text))
-    if flow is not None and flow.comment is not None:
-        end = flow.comment
-    elif closed and comment_after_close(text, tail, after):
-        end = after
+        flow = _match_collection(text, start, scan)
+        end = flow.end
     else:
-        end = comment_start(text, start, tail, on_wide)
+        from_ = start
+        if quote(opener):
+            close = quote_end(text, start, len(text))
+            if close < len(text):
+                scan.close = close
+            from_ = close + 1
+        end = comment_start(text, scan, from_)
     return Scan(start=start, end=_value_end(text, start, end, ctx, line.number), flow=flow,
                 has_comment=end < len(text))
 
@@ -101,24 +95,21 @@ def _open(text: str, stack: list[Frame], frames: dict[int, Frame], i: int, colle
         frames[i] = frame
 
 
-# §4.2. Match once, recording each collection's item and separator boundaries. Balancing pairs inside plain text
-# never introduce item starts.
-def _match_collection(text: str, start: int, on_wide) -> Match:
+# §4.2. Match once, recording each collection's item and separator boundaries, and find the comment boundary.
+# Balancing pairs inside plain text never introduce item starts. After the outer close, a mismatched closer or the line
+# end, the rest of the line is plain text.
+def _match_collection(text: str, start: int, scan: CommentScan) -> Match:
     frames: dict[int, Frame] = {}
     stack: list[Frame] = []
     _open(text, stack, frames, start, True)
-    # The last closing quote or matched closer, after which a comment can follow other whitespace.
-    close = -1
-    comment = None
     i = start + 1
     while i < len(text):
         c = text[i]
         if c == ' ' or c == '\t':
             i += 1
             continue
-        if comment_after_close(text, close, i) or starts_comment(text, start, i, on_wide):
-            comment = i
-            break
+        if c == '#' and starts_comment(text, scan, i):
+            return Match(frames, i)
         top = stack[-1]
         at_start = top.at_start
         top.at_start = False
@@ -126,13 +117,13 @@ def _match_collection(text: str, start: int, on_wide) -> Match:
             i = quote_end(text, i, len(text))
             if i == len(text):
                 break
-            close = i
+            scan.close = i
         elif c == '[' or c == '{':
             _open(text, stack, frames, i, at_start and (top.closer == ']' or top.colon >= 0))
         elif c == ']' or c == '}':
             if c != top.closer:
                 break
-            close = i
+            scan.close = i
             top.close = i
             if top.collection:
                 top.items.append(Item(top.item_start, i, top.colon))
@@ -151,7 +142,7 @@ def _match_collection(text: str, start: int, on_wide) -> Match:
             elif top.closer == ']' and look_ahead(text, i + 1) in (',', '[', ']', '{', '}'):
                 top.colon = i
         i += 1
-    return Match(tail=i, frames=frames, closed=not stack, comment=comment)
+    return Match(frames, comment_start(text, scan, i))
 
 
 class _FlowReader:

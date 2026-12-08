@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .chars import WHITESPACE_CHARACTERS, comment_start, look_ahead, padding, trim_end, trim_padding, white
+from .chars import WHITESPACE_CHARACTERS, CommentScan, comment_start, look_ahead, padding, trim_end, trim_padding, white
 from .errors import Context, check_padding, quote_preview, quote_text, recover
 from .key_grammar import is_valid_unquoted_key
 from .limits import KEY_LENGTH, limit
@@ -113,18 +113,20 @@ def key_at(text: str, start: int, colon: int, raw_start: int) -> Key:
                spelling=text[raw_start:last] if has_wide_edge else candidate, typed=typed and not has_wide_edge)
 
 
-# A sequence item's retained text starts at raw_start, before any whitespace the key candidate skips. A hash after that
-# whitespace starts no comment (§4.1 step 3), so the separator after it stays visible.
+# §3 step 1. The separator search stops at the comment boundary of the line's slice (§4.1 step 3), which starts at
+# raw_start, before any whitespace the key candidate skips. The closing quote of a delimited key is a genuine close.
 def block_key(text: str, start: int, raw_start: int | None = None) -> Key | None:
     if raw_start is None:
         raw_start = start
+    scan = CommentScan(raw_start)
     from_ = start
     if quote(look_ahead(text, raw_start)):
         close = quote_end(text, start, len(text))
         if close == len(text):
             return None
+        scan.close = close
         from_ = close + 1
-    end = comment_start(text, raw_start, from_)
+    end = comment_start(text, scan, from_)
     i = text.find(':', from_, end)
     while i >= 0:
         if i + 1 == len(text) or separator(text, i):

@@ -45,3 +45,23 @@ test('wide whitespace diagnostics name the character at the boundary', () => {
 		}
 	}
 })
+
+// §4.1 step 3. Each hash after a matched closer asks whether only whitespace follows that closer. Reading that run
+// again for every hash would be quadratic in a valid document; the first hash settles it.
+test('the comment scan reads the whitespace after a closer once, however many hashes follow', () => {
+	const read = String.prototype.charCodeAt
+	for (const n of [512, 2048]) {
+		const text = 'k: [a{}' + ' '.repeat(n) + 'x' + '#'.repeat(n) + ']'
+		let reads = 0
+		String.prototype.charCodeAt = function (this: string, i: number) {
+			reads++
+			return read.call(this, i)
+		}
+		try {
+			assert.deepEqual(parseCore(text).k, ['a{}' + ' '.repeat(n) + 'x' + '#'.repeat(n)])
+		} finally {
+			String.prototype.charCodeAt = read
+		}
+		assert.ok(reads <= 2 * text.length, `${reads} character reads for ${text.length} characters`)
+	}
+})

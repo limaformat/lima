@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from limaformat import Diagnostic, LimaError, parse, parse_core
+from limaformat import Diagnostic, LimaError, chars, parse, parse_core
 
 
 def test_options_are_keyword_only_with_the_specified_defaults():
@@ -269,6 +269,26 @@ def test_references_resolve_across_deep_values_without_touching_the_recursion_li
     resolved = chained_mappings([f'${{a{i + 1}}}' for i in range(8)] + ['end'])
     error = at_caller_depth(lambda: parse(resolved))
     assert (error.code, error.line, error.token) == ('RESOURCE_LIMIT', 17, '${a1}')
+
+
+def test_the_comment_scan_reads_the_whitespace_after_a_closer_once(monkeypatch):
+    # §4.1 step 3. Each hash after a matched closer asks whether only whitespace follows that closer. Reading that run
+    # again for every hash would be quadratic in a valid document; the first hash settles it.
+    advances = 0
+    skip_space = chars.skip_space
+
+    def counted(text, start, end):
+        nonlocal advances
+        result = skip_space(text, start, end)
+        advances += result - start
+        return result
+
+    monkeypatch.setattr(chars, 'skip_space', counted)
+    for n in (512, 2048):
+        advances = 0
+        value = 'a{}' + ' ' * n + 'x' + '#' * n
+        assert parse_core(f'k: [{value}]') == {'k': [value]}
+        assert advances <= n
 
 
 def test_the_readme_examples_run():
