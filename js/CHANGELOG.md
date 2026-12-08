@@ -7,6 +7,29 @@ The package's major version follows the Lima language's major version.
 
 ## [Unreleased]
 
+Lima 2.1 changes non-strict mode: it reads three YAML forms as YAML reads them, and every recovery warns. Strict
+mode accepts the same documents with the same values. [Changes in 2.1](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#122-changes-in-21)
+
+- Every recovery warns. With `strict: false`, a skipped line, a nested block sequence, a flow sequence as a block
+  item, an unclosed quote or text after a closing quote, an invalid escape, a malformed flow collection, text after
+  a collection, an empty flow item, a trailing comma, a missing flow-mapping separator, an unsupported YAML header,
+  anchor, alias or tag, a float outside the binary64 range and an invalid date component now reach `onWarning`.
+  So does each unresolved reference the result keeps, as `UNRESOLVED_REFERENCE` with its line, column and token,
+  when the call returns. A call that reports no warning returns what strict mode returns.
+- Non-strict mode reads a folded block scalar under a key (`>` or `>-`) with YAML's folding and warns once at the
+  header. Strict mode refuses the header as before.
+- Non-strict mode reads a date-time with a space for `T`, fractional seconds, a space before the zone or an offset
+  without its colon, such as Jekyll's `2024-01-01 10:00:00 +0100`, as an instant and warns once. The fraction is
+  dropped, and the message gives Lima's spelling (`2024-01-01T10:00:00+01:00`). Strict mode reports `INVALID_DATE`
+  with that hint.
+- Non-strict mode reads a `key: value` pair in a flow sequence, as in `[a: b]`, as the mapping YAML reads and warns.
+  An item with an invalid key or a collection as its value stays text. Strict mode reports `INVALID_FLOW_SYNTAX` as
+  before.
+- A flow mapping item without a separator reports whitespace other than padding at its trailing edge before the
+  whole mapping becomes text: `x: {a\u00a0}` gives `UNSUPPORTED_YAML` in strict mode, and that warning first in
+  non-strict mode.
+- A recognised block key reports whitespace other than padding before a hash inside it: `\u00a0"k\u2009#h": 1` has
+  two warnings, as the same key has in a flow mapping.
 - A comment that starts inside an unclosed flow collection ends the value, even when the comment holds another
   hash after whitespace. Strict mode reports the unclosed collection rather than whitespace inside the comment,
   and non-strict mode keeps the text before the comment.
@@ -14,7 +37,7 @@ The package's major version follows the Lima language's major version.
   once, not again when the item is kept as text.
 - A sequence item whose key candidate starts with a hash after whitespace other than padding, as in
   `- \u00a0#c: v`, reports its invalid key. The hash starts no comment there, so the separator stays visible.
-- Non-strict mode reads whitespace other than space and tab as text, as YAML does (Lima 2.0.1, §1 and §12.2). It
+- Non-strict mode reads whitespace other than space and tab as text, as YAML does (Lima 2.1, §1 and §12.2). It
   starts no comment after a closing quote or bracket, is not trimmed after a quoted value or key, opens no item after
   a dash, makes no line empty or a comment line, and no longer keeps a key from being recognised: `\u00a0k: v` reads
   `{"\u00a0k":"v"}` with one warning. Each place where strict mode reports it still warns. Strict mode refuses the

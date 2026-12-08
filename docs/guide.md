@@ -121,7 +121,8 @@ allows up to <!-- facts:typescript_2.limits.reference_edges -->8<!-- /facts --> 
 For a bad document the parser throws a `LimaError`. For example, `draft: True` reports
 `UNSUPPORTED_YAML` on that line. Quoting the word preserves the text. Writing `draft: true` gives a
 boolean. Use `strict: false` only when you want the specified recoveries, such as a duplicate key's
-last value winning. Pass `onWarning` to receive warnings. Limits still apply. The error table specifies
-which conditions recover, which warn and which always throw. [Diagnostics](lima-spec.md#10-diagnostics)
+last value winning. Pass `onWarning` to receive warnings: every recovery warns, so a call without a
+warning returns what strict mode returns. Limits still apply. The error table specifies which conditions
+recover and which always throw. [Diagnostics](lima-spec.md#10-diagnostics)
 
 [YAML migration table](migrating-from-yaml.md) · [JavaScript options, errors and editor API](../js/README.md) · [Lima specification](lima-spec.md)

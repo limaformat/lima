@@ -1,12 +1,12 @@
 # Contributing
 
-The TypeScript and Python packages implement Lima 2.0. Rust and Go implement the earlier Core and References
+The TypeScript and Python packages implement Lima 2.1. Rust and Go implement the earlier Core and References
 specifications. [Project instructions](AGENTS.md) · [Reporting a vulnerability](SECURITY.md)
 
 ## Before you start
 
 An issue first, for anything larger than a fix: it saves work on a change that would not fit.
-[The Lima specification](docs/lima-spec.md) and [conformance corpus](corpus/lima-2/) define Lima 2.0.
+[The Lima specification](docs/lima-spec.md) and [conformance corpus](corpus/lima-2/) define Lima 2.1.
 The earlier specifications and suites remain normative for their implementations. A report says whether it is a defect of an
 implementation, of the corpus, or an ambiguity of a specification.
 

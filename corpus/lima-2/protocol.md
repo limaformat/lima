@@ -1,6 +1,6 @@
 # Running the corpus through a probe
 
-The runner executes every Lima 2.0 case, including the specification's example rows, against any implementation
+The runner executes every Lima 2.1 case, including the specification's example rows, against any implementation
 through a small probe program of that implementation. The probe reads one JSON request per line on standard
 input and writes one JSON response per line on standard output, in request order. Both streams are UTF-8 with
 LF line ends. A probe may answer each line as it arrives or after reading all of them. The TypeScript reference

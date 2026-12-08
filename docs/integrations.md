@@ -21,7 +21,7 @@ step. [Astro Content Loader API](https://docs.astro.build/en/reference/content-l
 ## Hugo
 
 Hugo recognises JSON, TOML and YAML front matter. A preprocessor can read Lima and emit a format Hugo
-accepts before the build. The TypeScript package implements Lima 2.0 today. The Go port follows.
+accepts before the build. The TypeScript package implements Lima 2.1 today. The Go port follows.
 [Hugo front matter](https://gohugo.io/content-management/front-matter/)
 
 ## Jekyll

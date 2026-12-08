@@ -7,7 +7,7 @@ References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line
 Strict Core uses the YAML 1.2 core schema plus the YAML 1.1 timestamp type as its baseline. For
 `draft: True`, strict Core reports an unsupported YAML scalar. Write `true` for a
 boolean or `"True"` for a string. Hard limits bound the document and its expansion. There are no aliases
-or tags. The TypeScript tests run the Lima 2.0 conformance corpus on Bun and Node, checking the selected
+or tags. The TypeScript tests run the Lima 2.1 conformance corpus on Bun and Node, checking the selected
 error and its source position. [Corpus](https://github.com/limaformat/lima/tree/main/corpus/lima-2) · [YAML differential test](https://github.com/limaformat/lima/blob/main/compat/test/frontmatter.test.ts)
 
 The front matter survey records agreement with the reference reader and counts each kind of refusal. [Measurement and migration table](https://github.com/limaformat/lima/blob/main/docs/migrating-from-yaml.md#measured-front-matter)
@@ -77,7 +77,9 @@ Each `LimaError` carries `code` and `message`. Additional fields depend on the f
 | `partial`, `path` | Partial name when known. A value failure also locates the offending value or containing mapping within that partial. Set-wide failures can omit both. |
 
 Set `strict: false` to use the recoveries in the diagnostics table. For example, a duplicate keeps the
-last value and warns. Some recoveries are silent and some failures still throw. `onWarning` receives
+last value and warns. Every recovery warns, so a call that reports no warning returns what strict mode
+returns. A folded block scalar (`>`), a date-time such as Jekyll's `2024-01-01 10:00:00 +0100` and a
+`[key: value]` pair read as YAML reads them, each with a warning. Some failures still throw. `onWarning` receives
 structured diagnostics as recovery happens, even if a later error ends the call. With no callback
 warnings are discarded. Exceptions thrown by the callback propagate. [Errors and recoveries](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#10-diagnostics)
 

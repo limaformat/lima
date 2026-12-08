@@ -3,9 +3,9 @@
 **Lima reads your YAML front matter the way YAML does — or tells you why not.**
 References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
 
-`limaformat` implements Lima 2.0, Core and References, in pure Python 3.11 or later with no runtime
+`limaformat` implements Lima 2.1, Core and References, in pure Python 3.11 or later with no runtime
 dependencies. It is a port of the TypeScript reference, module by module, and passes every case of the
-Lima 2.0 conformance corpus that Python can express. [Specification](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md) ·
+Lima 2.1 conformance corpus that Python can express. [Specification](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md) ·
 [Corpus](https://github.com/limaformat/lima/tree/main/corpus/lima-2) ·
 [TypeScript package](https://github.com/limaformat/lima/tree/main/js)
 
@@ -32,7 +32,7 @@ core = parse_core(text)
 | `parse_core(text, *, strict=True, on_warning=None)` | All keyword-only | Reads Core directly. Token spellings and `$$` stay literal. |
 
 `text` is a `str`, or `bytes` decoded as strict UTF-8. A byte order mark stays U+FEFF, as the specification
-requires. `strict=False` applies the specified recoveries and reports each warning to `on_warning`.
+requires. `strict=False` applies the specified recoveries and reports each to `on_warning`: every recovery warns.
 
 ## Values
 
@@ -98,7 +98,7 @@ far beyond the depth limit approach Python's recursion limit, which the package 
 
 ## Conformance and tests
 
-The corpus runner executes every Lima 2.0 case through a probe of this package, as text and as UTF-8 bytes, in both
+The corpus runner executes every Lima 2.1 case through a probe of this package, as text and as UTF-8 bytes, in both
 strict settings and as called, and compares values, selected errors and warnings. Calls that only JavaScript can
 express, such as option accessors or array holes, are listed with the reason Python cannot express them. A
 differential run compares the package with the TypeScript reference on generated documents. [Probe

@@ -1,4 +1,4 @@
-# Lima 2.0 conformance cases
+# Lima 2.1 conformance cases
 
 Each JSON file is a complete case or a supplement to a published example. Run `bun src/lima-2.ts` from `corpus/runner` to load and validate the suite. The TypeScript conformance tests compare each call with the binding's result and diagnostics under Bun and Node. Use `--execute` to run the cases directly, or `--probe` to run them through another implementation's probe program. [Language specification](../../docs/lima-spec.md) · [Case schema](../schema/lima-2.schema.json) · [Probe protocol](protocol.md)
 
@@ -15,7 +15,7 @@ The checker reads section numbers from Markdown headings. The form classificatio
 
 Opening words are the first four runs of ASCII letters or digits, lowercased, or all runs for a shorter label. Including them makes exchanging two numbered rules detectable even when both numbers still exist. Editing those words requires updating the citations.
 
-Every case lists one or more `rules`. For a published example, edit the document, entry point, options or outcome in its specification row. The loader reads the document cell and the `Result` or `Lima 2.0` cell, including mode-specific diagnostics and warnings. Document cells accept a JSON string or the exact spelling of a registered document builder. Table separators and headers do not count as examples.
+Every case lists one or more `rules`. For a published example, edit the document, entry point, options or outcome in its specification row. The loader reads the document cell and the `Result` or `Lima 2.1` cell, including mode-specific diagnostics and warnings. Document cells accept a JSON string or the exact spelling of a registered document builder. Table separators and headers do not count as examples.
 
 A supplement contains the case `id`, its `examples` and `rules` lists, and optionally `from`, `rewritten` and `notes`. Each positional example ID belongs to exactly one supplement. Identical rows can share a supplement and execute as one case. If their calls or outcomes diverge, give each its own supplement and case ID.
 
