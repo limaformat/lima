@@ -58,7 +58,8 @@ reference. Nothing of the Core 1.3 and References 2.1 readers remains.
 - `Parse`, `ParseCore` and `ParseReferences` read a `[]byte` as well as a
   `string`, and a value of a type defined on either, such as
   `json.RawMessage`. Bytes that are not UTF-8 are `INVALID_DOCUMENT` at their
-  line in each.
+  line in each. A byte slice over the document bound is refused without
+  being copied.
 - The fields `HasKey` and `HasPartial` of a `Diagnostic` say whether `Key`
   and `Partial` are there, since both can be the empty string.
 - The code `InvalidReferenceSyntax` (`INVALID_REFERENCE_SYNTAX`).

@@ -88,7 +88,7 @@ The specification leaves these to the binding (§2).
 | Names | `Parse`, `ParseCore` and the deprecated `ParseReferences`, which §2 keeps for a binding that offered it. |
 | Options | Structs whose zero value gives every default. `Lenient` is the negation of `strict`, as §2 suggests. `Mode` is `ModeReferences`, the zero value, or `ModeCore`. A nil `Partials` map is the omitted option and so is a nil `OnWarning`. The compiler refuses an unknown or mistyped option, so those call errors cannot occur. |
 | Error mechanism | `(map[string]any, error)`. The error is a `*LimaError` or a `*CallError`, for `errors.As`. No panic of the package leaves it. |
-| Text | A `string` or a `[]byte`. Either can hold bytes that are not UTF-8: the first one is `INVALID_DOCUMENT` at its physical line, before the document's size is checked. The document bound counts bytes. Every other length and every column counts code points, as §1 does. A byte order mark stays U+FEFF. |
+| Text | A `string` or a `[]byte`. Either can hold bytes that are not UTF-8: the first one is `INVALID_DOCUMENT` at its physical line, before the document's size is checked. The document bound counts bytes. Every other length and every column counts code points, as §1 does. A byte order mark stays U+FEFF. A byte slice within the bound is copied before it is read, and one over the bound is refused without being copied. |
 | Instants | `time.Time`. §2 names a signed 64-bit count of seconds for Go: it is `t.Unix()`. |
 | Host values | Kinds, by reflection (above). Go has no accessors, holes or inherited members, so those checks of §8.1 have nothing to inspect. |
 | `outline` | Not ported. The editor operation is outside the parse contract (§2). |

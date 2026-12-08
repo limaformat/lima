@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -304,6 +306,94 @@ func TestDefinedStringAndByteSliceTypesAreDocuments(t *testing.T) {
 	equal(t, fromRaw, want)
 	_, err = lima.Parse(frontMatterBytes("x: \xff"), lima.ParseOptions{})
 	equal(t, fields(refusal(t, err).Diagnostic), lima.Diagnostic{Code: lima.InvalidDocument, Line: 1})
+}
+
+// The bytes that a call allocates: the least of a few runs, since the runtime allocates beside the test.
+func allocatedBytes(call func()) uint64 {
+	least := uint64(math.MaxUint64)
+	var before, after runtime.MemStats
+	for run := 0; run < 5; run++ {
+		runtime.ReadMemStats(&before)
+		call()
+		runtime.ReadMemStats(&after)
+		least = min(least, after.TotalAlloc-before.TotalAlloc)
+	}
+	return least
+}
+
+func TestARefusedByteInputIsNotCopied(t *testing.T) {
+	// Sixteen times the document bound, with CRLF and characters of two and three bytes.
+	valid := bytes.Repeat([]byte("ä: €\r\n"), 1<<17)
+	illFormed := append(bytes.Clone(valid), "b: \xff"...)
+	cut := append(bytes.Clone(valid), "b: \xe2\x82"...)
+	lastLine := 1<<17 + 1
+	cases := []struct {
+		name  string
+		input []byte
+		call  func(input []byte) error
+		want  any
+	}{
+		{"an unknown mode", valid, func(input []byte) error {
+			_, err := lima.Parse(input, lima.ParseOptions{Mode: lima.ParseMode(-1)})
+			return err
+		}, &lima.CallError{}},
+		{"partials in Core mode", illFormed, func(input []byte) error {
+			_, err := lima.Parse(input, lima.ParseOptions{Mode: lima.ModeCore, Partials: map[string]any{}})
+			return err
+		}, &lima.CallError{}},
+		{"an invalid partial", illFormed, func(input []byte) error {
+			_, err := lima.Parse(input, lima.ParseOptions{Partials: map[string]any{"bad.name": 1}})
+			return err
+		}, lima.Diagnostic{Code: lima.InvalidPartial, Partial: "bad.name", HasPartial: true}},
+		{"too many bytes", valid, func(input []byte) error {
+			_, err := lima.Parse(input, lima.ParseOptions{})
+			return err
+		}, lima.Diagnostic{Code: lima.ResourceLimit, Line: 1}},
+		{"too many bytes for Core", valid, func(input []byte) error {
+			_, err := lima.ParseCore(input, lima.CoreOptions{Lenient: true})
+			return err
+		}, lima.Diagnostic{Code: lima.ResourceLimit, Line: 1}},
+		{"an ill-formed byte after the bound", illFormed, func(input []byte) error {
+			_, err := lima.Parse(input, lima.ParseOptions{Lenient: true})
+			return err
+		}, lima.Diagnostic{Code: lima.InvalidDocument, Line: lastLine}},
+		{"a sequence cut short after the bound", cut, func(input []byte) error {
+			_, err := lima.ParseCore(input, lima.CoreOptions{})
+			return err
+		}, lima.Diagnostic{Code: lima.InvalidDocument, Line: lastLine}},
+	}
+	for _, c := range cases {
+		err := c.call(c.input)
+		if _, isCallError := c.want.(*lima.CallError); isCallError {
+			var misused *lima.CallError
+			if !errors.As(err, &misused) {
+				t.Errorf("%s: expected a *CallError, got %#v", c.name, err)
+			}
+		} else {
+			equal(t, fields(refusal(t, err).Diagnostic), c.want)
+		}
+		if allocated := allocatedBytes(func() { c.call(c.input) }); allocated > uint64(len(c.input))/16 {
+			t.Errorf("%s: refusing %d bytes allocated %d bytes", c.name, len(c.input), allocated)
+		}
+	}
+}
+
+func TestAnAcceptedByteInputIsCopiedBeforeACallbackRuns(t *testing.T) {
+	source := []byte("a: 1\na: 2\nb: text\nc: [x, y]")
+	result, err := lima.Parse(source, lima.ParseOptions{Lenient: true, OnWarning: func(lima.Diagnostic) {
+		for i := range source {
+			source[i] = '#'
+		}
+	}})
+	equal(t, err, nil)
+	equal(t, result, map[string]any{"a": int64(2), "b": "text", "c": []any{"x", "y"}})
+}
+
+func TestAStringInputIsNotCopied(t *testing.T) {
+	document := "a: " + strings.Repeat("x", 16000) + "\nb: " + strings.Repeat("ü", 8000)
+	if allocated := allocatedBytes(func() { lima.Parse(document, lima.ParseOptions{}) }); allocated > uint64(len(document))/4 {
+		t.Errorf("reading a string of %d bytes allocated %d bytes", len(document), allocated)
+	}
 }
 
 func TestBytesReadLikeText(t *testing.T) {
