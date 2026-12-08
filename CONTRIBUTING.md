@@ -29,8 +29,9 @@ checks that need it and says so; CI requires every toolchain. The same gate chec
 
 `./check.sh` passes before every commit. It checks the test-file convention, the four implementations with their
 tests, the conformance corpus (for Python, Rust and Go through their probes, each with a differential run against
-TypeScript; Python's part is `scripts/check-python.sh`), the formatting of Rust and Go, that `docs/facts.lima` and the documents state what is measured, and strict Core readings against the
-reference YAML. It also scans history and staged changes for secrets. Run it on its own and read its exit status.
+TypeScript; Python's part is `scripts/check-python.sh`), the formatting of Rust and Go, that `docs/facts.lima` and the
+documents state what is measured, the rules of the release tags, and strict Core readings against the reference YAML.
+It also scans history and staged changes for secrets. Run it on its own and read its exit status.
 
 Run `./check.sh --release` for the TypeScript mutation campaign before a release.
 The ordinary gate checks the mutant inventory. [Campaign report](docs/typescript-mutation-campaign.md)
@@ -47,30 +48,41 @@ The ordinary gate checks the mutant inventory. [Campaign report](docs/typescript
 
 ## Releasing
 
-The major version of the TypeScript package, the Go module, the language server and the VS Code extension follows the
-language. Rust keeps its own package version until its port is released. The maintainer versions, tags and pushes each
-package when its release is ready.
+The major version of the TypeScript and Python packages, the Go module, the language server and the VS Code extension
+follows the language. Rust keeps its own package version until its port is released. The maintainer versions, tags and
+pushes each package when its release is ready.
 
-### npm packages
+The [release workflow](.github/workflows/release.yml) releases a package when its tag is pushed. Any other tag
+releases nothing.
 
-The [release workflow](.github/workflows/release.yml) publishes the two npm packages. Pushing a package's tag starts
-it; any other tag publishes nothing.
+| Package | Directory | Tag | Published |
+| --- | --- | --- | --- |
+| `@limaformat/lima` | `js/` | `v<version>` | staged on npm |
+| `@limaformat/lima-language-server` | `editors/lsp/` | `lsp/v<version>` | staged on npm |
+| `limaformat` | `python/` | `python/v<version>` | on PyPI |
+| `lima` | `rust/` | `rust/v<version>` | on crates.io |
+| `github.com/limaformat/lima/go/v2` | `go/` | `go/v<version>` | by the Go module proxy, which reads the tag |
 
-| Package | Directory | Tag |
-| --- | --- | --- |
-| `@limaformat/lima` | `js/` | `v<version>` |
-| `@limaformat/lima-language-server` | `editors/lsp/` | `lsp/v<version>` |
+Nothing in the repository holds a token of a registry, and the workflow reads no secret. npm, PyPI and crates.io
+accept the workflow by trusted publishing: the registry job proves with a short-lived OIDC token that it is
+`release.yml` of `limaformat/lima` running in the environment `release`.
 
-Before the first release:
+### Before the first release
 
-- The environment `release` in the repository's settings, with the maintainer as required reviewer.
-- A tag ruleset for `v*` and `lsp/v*` that restricts creation to the maintainer and forbids updates and deletions. A
-  release that needs another commit then takes the next version.
+The maintainer makes each of these settings once.
+
+- The environment `release` in the repository's settings, with the maintainer as required reviewer. Its deployment
+  branches and tags are "Selected branches and tags", with one rule for a tag per pattern: `v*`, `lsp/v*`,
+  `python/v*`, `rust/v*` and `go/v*`. A `*` matches no slash, so `v*` covers none of the others. The environment
+  needs no secret.
+- A tag ruleset that targets the same five patterns, `v*`, `lsp/v*`, `python/v*`, `rust/v*` and `go/v*`, restricts
+  creation to the maintainer and forbids updates and deletions. A release that needs another commit then takes the
+  next version.
 - An npm CLI with the `trust` and `stage` commands, npm 11.15 or later, logged in with write access to the package and
   with 2FA. The workflow stages with the npm of the pinned Node.js: `mise exec -- npm stage publish --help` succeeds
   before the first tag.
-- A trusted publisher for each package in its npm settings. It names the repository `limaformat/lima`, the workflow
-  `release.yml` and the environment `release`, and allows staging. The same from the command line:
+- A trusted publisher for each npm package in its npm settings. It names the repository `limaformat/lima`, the
+  workflow `release.yml` and the environment `release`, and allows staging. The same from the command line:
 
   ```sh
   npm trust github <package> --repo limaformat/lima --file release.yml --env release --allow-stage-publish
@@ -78,11 +90,51 @@ Before the first release:
 
   A new trusted publisher expires if no workflow run uses it before its deadline. Create it right before the package's
   first tag.
+- A pending publisher for `limaformat` on PyPI, under "Publishing" in the account settings, for GitHub Actions:
 
-For each release, set the version in the package's `package.json` and date the release in its `CHANGELOG.md`. Build
-`js/` and regenerate the measurements with `bun scripts/facts.ts` at the repository root. Run the release gate and wait
-for CI on every supported platform. Then put an annotated tag on the reviewed commit on `main` and push the tag on its
-own: GitHub starts no workflow when one push brings more than three tags.
+  | Field | Value |
+  | --- | --- |
+  | PyPI project name | `limaformat` |
+  | Owner | `limaformat` |
+  | Repository name | `lima` |
+  | Workflow name | `release.yml` |
+  | Environment name | `release` |
+
+  A pending publisher does not reserve the project name. Create it right before the first `python/v<version>` tag,
+  whose release creates the project and makes the publisher an ordinary one of it.
+- A trusted publisher for the crate `lima` on crates.io, under "Trusted Publishing" in the crate's settings, for
+  GitHub Actions:
+
+  | Field | Value |
+  | --- | --- |
+  | Repository owner | `limaformat` |
+  | Repository name | `lima` |
+  | Workflow filename | `release.yml` |
+  | Environment | `release` |
+
+The Go module needs no setting beyond the environment and the ruleset.
+
+### Every release
+
+Set the version in the package's manifest and date the release in the package's `CHANGELOG.md`.
+
+| Package | The version is |
+| --- | --- |
+| The npm packages | `version` in the package's `package.json`. |
+| `limaformat` | `version` under `[project]` in `python/pyproject.toml`. A pre-release is `a<n>`, `b<n>` or `rc<n>` right after the patch number, as in `2.2.0rc1`. |
+| `lima` | `version` under `[package]` in `rust/Cargo.toml`. Then run `cargo update --workspace` in `rust/`, so that `rust/Cargo.lock` names it too. |
+| The Go module | The tag alone: `go/go.mod` states the module path, which ends in `/v<major>` from major version 2 on. The dated heading of `go/CHANGELOG.md` names the version. |
+
+Build `js/` and regenerate the measurements with `bun scripts/facts.ts` at the repository root. Run the release gate and
+wait for CI on every supported platform. The tag script prints what a tag would release from the checked-out
+manifests, or why it would release nothing:
+
+```sh
+bun scripts/release-tag.ts <tag>
+```
+
+Then put an annotated tag on the reviewed commit on `main` and push the tag on its own: GitHub starts no workflow when
+one push brings more than three tags.
 
 ```sh
 git tag -a v<version> -m "Lima <version>"
@@ -90,21 +142,34 @@ git push origin v<version>
 
 git tag -a lsp/v<version> -m "Lima language server <version>"
 git push origin lsp/v<version>
+
+git tag -a python/v<version> -m "Lima for Python <version>"
+git push origin python/v<version>
+
+git tag -a rust/v<version> -m "Lima for Rust <version>"
+git push origin rust/v<version>
+
+git tag -a go/v<version> -m "Lima for Go <version>"
+git push origin go/v<version>
 ```
 
 The language server bundles the Lima source of the commit its tag names, not a published `@limaformat/lima`. To release
-both packages from one source, put both tags on the same commit.
+several packages from one source, put their tags on the same commit.
 
 The workflow:
 
-1. Stops unless the tag names the version in the package's `package.json`, written without build metadata.
-2. Runs the gate on Linux, macOS and Windows.
-3. Builds and packs the package without write permission. It stops unless the archive holds the tag's package and
+1. Stops unless the tag names the version in the package's manifest, written in its canonical form: without build
+   metadata, and for Python as above. For Go it stops unless `go/go.mod` names the module path of the tag's major
    version.
-4. Attests the build provenance of the archive.
+2. Runs the gate on Linux, macOS and Windows.
+3. Builds the package without write permission: the npm archive, the Python sdist and the wheel from it, or the
+   crate. It stops unless every archive holds the tag's package and version. The Go module has no archive.
+4. Attests the build provenance of the archives.
 5. Waits for the maintainer to approve the environment `release`.
-6. Creates the GitHub release of the tag with the package archive and its `SHA256SUMS`.
-7. Stages the package on npm by trusted publishing, which needs no token. npm adds its own provenance.
+6. Creates the GitHub release of the tag with the archives and their `SHA256SUMS`, or for Go with a note on how to
+   import the module.
+7. Hands the package to its registry by trusted publishing: staged on npm, which adds its own provenance, uploaded to
+   PyPI, or published on crates.io.
 
 Before approving the environment, check that the tag on GitHub names the reviewed commit on `main`. This prints the
 commit behind the tag and the head of `main`, which are the same unless `main` has moved on since.
@@ -114,8 +179,13 @@ git ls-remote origin 'refs/tags/<tag>^{}' refs/heads/main
 ```
 
 Steps 6 and 7 are two jobs that run in parallel, so either can fail alone; re-run a failed job from the page of the
-run. Publish on npm only when both have succeeded: the release holds the archive and `SHA256SUMS`, the staged entry is
-the tag's package and version, and its archive is the one the workflow attested. `npm stage approve` asks for 2FA.
+run. A version with a pre-release part is a prerelease on GitHub.
+
+### npm packages
+
+The workflow stages the package, and the maintainer publishes it. Publish on npm only when both jobs have succeeded:
+the release holds the archive and `SHA256SUMS`, the staged entry is the tag's package and version, and its archive is
+the one the workflow attested. `npm stage approve` asks for 2FA.
 
 ```sh
 gh release view <tag> --repo limaformat/lima
@@ -126,7 +196,34 @@ npm stage approve <stage-id>
 npm view <package> dist-tags
 ```
 
-A version with a `-` is a prerelease on GitHub and goes to npm under the dist-tag `next`.
+A version with a `-` goes to npm under the dist-tag `next`.
+
+### Python package and Rust crate
+
+PyPI and crates.io have no staging: approving the environment publishes, and a published version can be yanked and
+never replaced. The archives a registry then serves are the ones the workflow attested. `cargo publish` packages the
+checkout again, so the crates.io job first stops unless that gives the attested crate, byte for byte.
+
+```sh
+gh release view <tag> --repo limaformat/lima
+
+pip download limaformat==<version> --no-deps --no-binary :all:
+pip download limaformat==<version> --no-deps
+gh attestation verify <downloaded-archive> --repo limaformat/lima
+
+curl --location --output lima-<version>.crate https://crates.io/api/v1/crates/lima/<version>/download
+gh attestation verify lima-<version>.crate --repo limaformat/lima
+```
+
+### Go module
+
+The workflow uploads nothing. Once the tag is pushed, the module proxy serves the version to whoever asks for it,
+before the environment is approved or without it: a pushed Go tag is a published version. The workflow adds the gate
+and the GitHub release.
+
+```sh
+go list -m github.com/limaformat/lima/go/v2@v<version>
+```
 
 ### VS Code extension
 
@@ -141,11 +238,6 @@ bun run package
 bunx vsce publish --packagePath vscode-lima-<version>.vsix
 bun run publish:openvsx
 ```
-
-### Rust and Go
-
-The release tags are `rust/v<version>` and `go/v<version>`. Neither starts the workflow. The crate is published from
-`rust/` with `cargo publish`. The Go module is served from its tag.
 
 ## Pull requests
 
