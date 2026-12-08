@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import type { FixtureValue } from './fixture.ts'
 import { EXAMPLES_BEGIN, EXAMPLES_END, readSpec } from './spec.ts'
 import { specForms, type SpecForms } from './spec-forms.ts'
-import { loadSuite, type Case, type Diagnostic, type Outcome, type Shown } from './suite.ts'
+import { decodeCase, loadSuite, type Case, type Shown, type WrittenDiagnostic, type WrittenOutcome } from './suite.ts'
 
 // A run of one character, or of zeroes, longer than this prints as the JavaScript expression that builds it.
 const LONGEST_RUN = 64
@@ -46,9 +46,10 @@ function marker(value: FixtureValue): { type: string; value: FixtureValue } | un
 	return isMapping(value) && Object.hasOwn(value, '$type') ? { type: value.$type as string, value: value.value } : undefined
 }
 
-// The members of a returned mapping in the example notation of §2.
+// The members of a returned mapping in the example notation of §2. A name is a JSON string in full: the notation has
+// no expression for one.
 function resultMembers(members: { [key: string]: FixtureValue }): string {
-	return '{' + Object.entries(members).map(([key, member]) => `${text(key)}:${resultValue(member)}`).join(',') + '}'
+	return '{' + Object.entries(members).map(([key, member]) => `${inCell(JSON.stringify(key))}:${resultValue(member)}`).join(',') + '}'
 }
 
 function resultValue(value: FixtureValue): string {
@@ -93,13 +94,19 @@ function optionValue(value: FixtureValue): string {
 	const members = (marked ? marked.value : value) as { [key: string]: FixtureValue }
 	const depth = chain(members)
 	if (depth > DEEPEST_CHAIN) return `Array.from({length: ${depth}}).reduce(v => ({k: v}), {})`
-	return '{' + Object.entries(members).map(([key, member]) => `${memberName(key)}: ${optionValue(member)}`).join(', ') + '}'
+	return optionMembers(members)
 }
 
+// Members as an object literal. The options of a call are members, as the decoder reads them: a $type member at the
+// root is an option of that name.
+const optionMembers = (members: { [key: string]: FixtureValue }): string =>
+	'{' + Object.entries(members).map(([key, member]) => `${memberName(key)}: ${optionValue(member)}`).join(', ') + '}'
+
 // A member name of an object literal: a long run as a computed name, an identifier as it is, any other name quoted.
+// The name __proto__ is computed too: written plainly or quoted, a literal sets the prototype and has no such member.
 function memberName(key: string): string {
 	const printed = text(key)
-	if (!printed.endsWith('"')) return `[${printed}]`
+	if (!printed.endsWith('"') || key === '__proto__') return `[${printed}]`
 	return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : printed
 }
 
@@ -111,34 +118,43 @@ function documentCell(c: Case): string {
 }
 
 function optionsCell(c: Case): string {
-	const options = c.jsOptions !== undefined ? code(c.jsOptions) : c.options ? code(optionValue(c.options)) : ''
+	const options = c.jsOptions !== undefined ? code(c.jsOptions) : c.options ? code(optionMembers(c.options)) : ''
 	return c.inheritedMode ? `${options}; inherited in this JavaScript realm: ${code(`Object.prototype.mode = ${JSON.stringify(c.inheritedMode)}`)}` : options
 }
 
 const FIELDS = ['code', 'line', 'column', 'token', 'key', 'partial', 'path'] as const
 
-// A diagnostic as the API returns it: its structured fields in their order, its line and column as numbers.
-const diagnosticCell = (d: Diagnostic): string => code('{' + FIELDS.filter(field => d[field] !== undefined)
-	.map(field => `"${field}":${typeof d[field] === 'number' ? d[field] : text(d[field] as string)}`).join(',') + '}')
+// A diagnostic as the API returns it: its structured fields in their order, its line and column as numbers, which
+// are the spellings of the case.
+const diagnosticCell = (d: WrittenDiagnostic): string => code('{' + FIELDS.filter(field => d[field] !== undefined)
+	.map(field => `"${field}":${field === 'line' || field === 'column' ? d[field] : text(d[field]!)}`).join(',') + '}')
 
-const outcomeCell = (outcome: Outcome): string => outcome.callError ? 'Call error'
+const outcomeCell = (outcome: WrittenOutcome): string => outcome.callError ? 'Call error'
 	: outcome.error ? `Error ${diagnosticCell(outcome.error)}` : code(resultMembers(outcome.result!))
 
 type Mode = 'both' | 'strict' | 'nonStrict' | 'asCalled'
 const STRICTNESS: Record<Mode, string> = { both: '', strict: 'Strict', nonStrict: 'Non-strict', asCalled: 'As called' }
 
-// The rows of an example by the strictness of each: one row, or a strict and then a non-strict row. A case with
-// one outcome for both settings takes two rows where its earlier readings differ.
-function rowModes(c: Case, shown: Shown): Mode[] {
-	const expected = Object.keys(c.expect).join(' ')
-	const earlier = shown.earlier ? Object.keys(shown.earlier).join(' ') : expected
-	if (expected === 'strict nonStrict asCalled') throw new Error('an example gives the outcome of a call as shown, or of both settings, not of all three')
-	if (earlier !== expected && !(expected === 'both' && earlier === 'strict nonStrict'))
-		throw new Error(`the earlier readings (${earlier}) do not follow the outcomes (${expected})`)
-	return earlier.split(' ') as Mode[]
+// The rows an example can take, each in the order of §2: one row, or a strict and then a non-strict row.
+const ROWS: readonly (readonly Mode[])[] = [['both'], ['strict', 'nonStrict'], ['asCalled']]
+
+// The rows that the members name, whatever the order in which a file writes them.
+const rowsOf = (members: object): readonly Mode[] | undefined =>
+	ROWS.find(modes => Object.keys(members).length === modes.length && modes.every(mode => Object.hasOwn(members, mode)))
+
+// The rows of an example by the strictness of each. A case with one outcome for both settings takes two rows where
+// its earlier readings differ.
+function rowModes(c: Case, shown: Shown): readonly Mode[] {
+	const expected = rowsOf(c.expect)
+	if (!expected) throw new Error('an example gives the outcome of a call as shown, or of both settings, not of all three')
+	if (!shown.earlier) return expected
+	const earlier = rowsOf(shown.earlier)
+	if (!earlier || earlier !== expected && !(expected === ROWS[0] && earlier === ROWS[1]))
+		throw new Error(`the earlier readings (${Object.keys(shown.earlier).join(' ')}) do not follow the outcomes (${Object.keys(c.expect).join(' ')})`)
+	return earlier
 }
 
-const outcomeOf = (c: Case, mode: Mode): Outcome => Reflect.get(c.expect, mode) ?? Reflect.get(c.expect, 'both')
+const outcomeOf = (c: Case, mode: Mode): WrittenOutcome => Reflect.get(c.expect, mode) ?? Reflect.get(c.expect, 'both')
 
 interface Columns { entry: boolean; options: boolean; strictness: boolean; warnings: boolean; earlier?: string }
 
@@ -156,6 +172,8 @@ export function renderTable(examples: { c: Case; shown: Shown }[], earlier?: str
 			throw new Error(`${shown.at} (${c.id}): ${(cause as Error).message}`)
 		}
 	}
+	// A table shows only a case that a run accepts: the decoder of a case reads each one first, and names it.
+	for (const { c } of examples) decodeCase(c)
 	const rows = examples.map(example => named(example, () => {
 		const { c, shown } = example
 		if ((shown.change === undefined) !== (earlier === undefined) || (shown.earlier === undefined) !== (earlier === undefined))

@@ -36,6 +36,34 @@ export const stringOf = (value: WireString): string => value.type === 'string' ?
 // An integer travels as its decimal spelling, so no JSON decoder rounds it before it is checked.
 export const intTag = (value: number): Tagged => ({ type: 'int', value: String(value) })
 
+/**
+ * JSON text as its value. JSON.parse keeps the last of two members with one name, so the first would escape every
+ * check: a scan of the text refuses a name repeated within one object. What names the text for the message.
+ */
+export function readJson(text: string, what: string): unknown {
+	const value: unknown = JSON.parse(text)
+	const objects: (Set<string> | null)[] = [] // The names of each open object; null for an open array.
+	const colon = /[ \t\n\r]*:/y
+	for (let i = 0; i < text.length; i++) {
+		const char = text[i]
+		if (char === '{') objects.push(new Set())
+		else if (char === '[') objects.push(null)
+		else if (char === '}' || char === ']') objects.pop()
+		else if (char === '"') {
+			const start = i
+			while (text[++i] !== '"') if (text[i] === '\\') i++
+			const names = objects.at(-1)
+			colon.lastIndex = i + 1
+			// In an object, a string followed by a colon is a member name.
+			if (!names || !colon.test(text)) continue
+			const name = JSON.parse(text.slice(start, i + 1)) as string
+			if (names.has(name)) throw new Error(`${what} repeats the member name ${JSON.stringify(name)}`)
+			names.add(name)
+		}
+	}
+	return value
+}
+
 const INSTANT = /^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/
 
 /** An instant is its whole-second UTC spelling in years 0001 to 9999, which the date it names must reproduce. */

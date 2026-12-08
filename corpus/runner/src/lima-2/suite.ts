@@ -1,13 +1,14 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { isUtf8 } from 'node:buffer'
 import { join } from 'node:path'
-import { runGenerator } from '../generators/index.ts'
 import { decodeMapping, integer, position, type FixtureValue } from './fixture.ts'
+import { generate } from './generated.ts'
 import { exampleOptions } from './options.ts'
 import { validate } from './schema.ts'
 import { readSpec } from './spec.ts'
+import { readJson, type Tagged } from './wire.ts'
 
-/** An expected diagnostic: exactly its structured §10 fields. */
+/** A diagnostic: exactly its structured §10 fields. */
 export interface Diagnostic {
 	code: string
 	line?: number
@@ -18,15 +19,27 @@ export interface Diagnostic {
 	path?: string
 }
 
-/** An expected outcome. The result holds its members as the fixture writes them; fixture.ts decodes them. */
+/** An expected outcome, decoded: its result as a tagged mapping. */
 export interface Outcome {
-	result?: Record<string, FixtureValue>
+	result?: Tagged
 	error?: Diagnostic
 	callError?: true
 	warnings?: Diagnostic[]
 }
 
-export type Expectations = { both: Outcome } | { strict: Outcome; nonStrict: Outcome; asCalled?: Outcome } | { asCalled: Outcome }
+/** A diagnostic as a case writes it: its line and column are integers of a case, so strings. */
+export type WrittenDiagnostic = Omit<Diagnostic, 'line' | 'column'> & { line?: string; column?: string }
+
+/** An outcome as a case writes it: its result holds the members as written. */
+export interface WrittenOutcome {
+	result?: Record<string, FixtureValue>
+	error?: WrittenDiagnostic
+	callError?: true
+	warnings?: WrittenDiagnostic[]
+}
+
+/** The outcomes of a case by mode: one for both settings, one for each of them, or one for the call as supplied. */
+export type Expectations<O> = { both: O } | { strict: O; nonStrict: O; asCalled?: O } | { asCalled: O }
 
 /** The options of a call by name, as the fixture writes them. */
 export type Options = Record<string, FixtureValue>
@@ -41,6 +54,10 @@ export interface Shown {
 	earlier?: Partial<Record<'both' | 'strict' | 'nonStrict' | 'asCalled', string>>
 }
 
+/**
+ * A case as written, with its input read or generated and its partials repeated. Nothing in it is decoded: every run
+ * and every rendering starts from decodeCase, whether loadFixture returned the case or code built it.
+ */
 export interface Case {
 	id: string
 	specVersion: '2.1'
@@ -55,91 +72,127 @@ export interface Case {
 	options?: Options
 	jsOptions?: string
 	inheritedMode?: 'core'
-	expect: Expectations
+	expect: Expectations<WrittenOutcome>
 }
 
-// A case as its file holds it: one of three inputs, and every integer still its spelling.
-type CaseFile = Omit<Case, 'input' | 'expect'> & {
+/** A case decoded: the options its call supplies and the outcomes it is compared with. Only decodeCase makes one. */
+export interface Decoded extends Omit<Case, 'expect'> {
+	supplied?: Tagged
+	expect: Expectations<Outcome>
+}
+
+// A case as its file holds it: one of three inputs, and its partials not yet repeated.
+type CaseFile = Omit<Case, 'input'> & {
 	input?: string | null
 	inputFile?: string
 	generator?: { name: string; parameters: Record<string, unknown> }
 	repeatPartials?: Record<string, unknown>
-	expect: Record<string, Omit<Outcome, 'error' | 'warnings'> & { error?: Record<string, unknown>; warnings?: Record<string, unknown>[] }>
 }
 
-// An expected diagnostic with its line and column decoded.
-function diagnostic(d: Record<string, unknown>, where: string): Diagnostic {
-	const decoded = { ...d } as Record<string, unknown>
-	for (const coordinate of ['line', 'column']) if (Object.hasOwn(d, coordinate)) decoded[coordinate] = position(d[coordinate], `${where}.${coordinate}`)
-	return decoded as unknown as Diagnostic
-}
-
-/**
- * A case from the value of its file, or from the same value given directly: checked against the schema, its input
- * read or generated, and every integer and value decoded once by fixture.ts. A failure names the case and the field.
- */
-export function loadFixture(directory: string, value: unknown): Case {
+// A failure names the case.
+function named<T>(value: unknown, read: () => T): T {
 	const id: unknown = value !== null && typeof value === 'object' ? Reflect.get(value, 'id') : undefined
 	try {
-		validate(value)
-		const { inputFile, generator, repeatPartials, expect: expected, ...c } = value as CaseFile
-		let input = c.input
-		let options = c.options
-		if (inputFile) {
-			// Keep U+FEFF and reject damaged sidecar bytes, including on Windows.
-			input = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(join(directory, inputFile)))
-		} else if (generator) {
-			const generated = runGenerator(generator.name, generator.parameters)
-			input = generated.input
-			if (generated.partials) {
-				if (options?.partials !== undefined || c.jsOptions !== undefined) throw new Error('conflicting partials sources')
-				options = { ...options, partials: generated.partials }
-			}
-		}
-		if (repeatPartials) {
-			const seeds = options?.partials
-			if (!seeds || typeof seeds !== 'object' || Array.isArray(seeds)) throw new Error('repeatPartials needs options.partials')
-			const partials: Record<string, FixtureValue> = { ...seeds }
-			let total = 0
-			for (const name of Object.keys(repeatPartials)) {
-				const count = integer(repeatPartials[name], `repeatPartials.${name}`, 0, 65536)
-				total += count
-				if (total > 131072) throw new Error('repeatPartials exceeds the fixture size bound')
-				const seed = partials[name]
-				if (typeof seed === 'string' && [...seed].length === 1) partials[name] = seed.repeat(count)
-				else if (Array.isArray(seed) && seed.length === 1 && isNumber(seed[0])) partials[name] = Array<FixtureValue>(count).fill(seed[0])
-				else throw new Error('repeatPartials needs a single character or a singleton numeric array')
-			}
-			options = { ...options, partials }
-		}
-		if (c.rawBytes !== undefined) {
-			const lines = Buffer.from(c.rawBytes, 'hex').toString('latin1').split(/\r\n|\r|\n/)
-			const invalid = lines.findIndex(line => !isUtf8(Buffer.from(line, 'latin1')))
-			if (invalid < 0 || typeof input !== 'string' || input.split(/\r\n|\r|\n/).findIndex(line => !line.isWellFormed()) !== invalid)
-				throw new Error('rawBytes and input must contain ill-formed text on the same first failing line')
-		}
-		if (input === undefined) throw new Error('missing input')
-		if (c.jsOptions !== undefined) exampleOptions(c.jsOptions)
-		if (options !== undefined) decodeMapping(options, 'options', true)
-		const expect: Record<string, Outcome> = {}
-		for (const [mode, outcome] of Object.entries(expected)) {
-			const where = `expect.${mode}`
-			if (outcome.result) decodeMapping(outcome.result, `${where}.result`)
-			expect[mode] = {
-				...outcome as Outcome,
-				...(outcome.error ? { error: diagnostic(outcome.error, `${where}.error`) } : {}),
-				...(outcome.warnings ? { warnings: outcome.warnings.map((d, i) => diagnostic(d, `${where}.warnings[${i}]`)) } : {}),
-			}
-		}
-		if (typeof input === 'string') checkPositions(input, expect)
-		return { ...c, input, ...(options ? { options } : {}), expect: expect as Expectations }
+		return read()
 	} catch (cause) {
 		throw new Error(`${typeof id === 'string' ? id : 'a case without an id'}: ${(cause as Error).message}`)
 	}
 }
 
+/**
+ * A case from the value of its file, or from the same value built in code: checked against the schema, its input
+ * read or generated, its partials repeated, and refused unless decodeCase reads it.
+ */
+export function loadFixture(directory: string, value: unknown): Case {
+	return named(value, () => {
+		validate(value)
+		const c = resolve(directory, value as CaseFile)
+		decode(c)
+		return c
+	})
+}
+
+/**
+ * The decoder of a case: the one reading of its options and outcomes, for a case from a file and for one built in
+ * code. Every run and every rendering begins here, before a binding is invoked or a probe started. The case is checked
+ * against the schema, and fixture.ts decodes every number and value. A failure names the case and the field.
+ */
+export function decodeCase(value: unknown): Decoded {
+	return named(value, () => {
+		validate(value)
+		return decode(value as Case)
+	})
+}
+
+// The input of a case and the partials its call supplies, from whichever of them the file gives.
+function resolve(directory: string, file: CaseFile): Case {
+	const { inputFile, generator, repeatPartials, ...c } = file
+	let { input, options } = c
+	if (inputFile) {
+		// Keep U+FEFF and reject damaged sidecar bytes, including on Windows.
+		input = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(join(directory, inputFile)))
+	} else if (generator) {
+		const generated = generate(generator)
+		input = generated.input
+		if (generated.partials) {
+			if (options?.partials !== undefined || c.jsOptions !== undefined) throw new Error('conflicting partials sources')
+			options = { ...options, partials: generated.partials }
+		}
+	}
+	if (repeatPartials) {
+		// The options are decoded as written, before a count of zero can drop a seed.
+		decodeMapping(options ?? {}, 'options', true)
+		const seeds = options?.partials
+		if (!seeds || typeof seeds !== 'object' || Array.isArray(seeds)) throw new Error('repeatPartials needs options.partials')
+		const partials: Record<string, FixtureValue> = { ...seeds }
+		let total = 0
+		for (const name of Object.keys(repeatPartials)) {
+			const count = integer(repeatPartials[name], `repeatPartials.${name}`, 0, 65536)
+			total += count
+			if (total > 131072) throw new Error('repeatPartials exceeds the fixture size bound')
+			const seed = partials[name]
+			if (typeof seed === 'string' && [...seed].length === 1) partials[name] = seed.repeat(count)
+			else if (Array.isArray(seed) && seed.length === 1 && isNumber(seed[0])) partials[name] = Array<FixtureValue>(count).fill(seed[0])
+			else throw new Error('repeatPartials needs a single character or a singleton numeric array')
+		}
+		options = { ...options, partials }
+	}
+	if (input === undefined) throw new Error('missing input')
+	return { ...c, input, ...(options ? { options } : {}) }
+}
+
 const isNumber = (value: FixtureValue): boolean =>
 	value !== null && typeof value === 'object' && !Array.isArray(value) && (value.$type === 'int' || value.$type === 'float')
+
+// A diagnostic with its line and column decoded, its fields in the order written.
+const diagnostic = (d: WrittenDiagnostic, where: string) => Object.fromEntries(Object.entries(d).map(([field, value]) =>
+	[field, field === 'line' || field === 'column' ? position(value, `${where}.${field}`) : value])) as unknown as Diagnostic
+
+function decode(c: Case & { repeatPartials?: unknown }): Decoded {
+	if (c.input === undefined || c.repeatPartials !== undefined)
+		throw new Error('a case is decoded as loadFixture returns it, with its input read or generated and its partials repeated')
+	if (c.rawBytes !== undefined) {
+		const lines = Buffer.from(c.rawBytes, 'hex').toString('latin1').split(/\r\n|\r|\n/)
+		const invalid = lines.findIndex(line => !isUtf8(Buffer.from(line, 'latin1')))
+		if (invalid < 0 || typeof c.input !== 'string' || c.input.split(/\r\n|\r|\n/).findIndex(line => !line.isWellFormed()) !== invalid)
+			throw new Error('rawBytes and input must contain ill-formed text on the same first failing line')
+	}
+	if (c.jsOptions !== undefined) exampleOptions(c.jsOptions)
+	const expect: Record<string, Outcome> = {}
+	for (const [mode, written] of Object.entries(c.expect) as [string, WrittenOutcome][]) {
+		const where = `expect.${mode}`
+		// A call as supplied has no warning callback, so no call delivers a warning that its outcome lists.
+		if (mode === 'asCalled' && written.warnings?.length) throw new Error(`${where}.warnings: a call as supplied has no warning callback, so its outcome lists no warning`)
+		expect[mode] = {
+			...(written.result ? { result: decodeMapping(written.result, `${where}.result`) } : {}),
+			...(written.error ? { error: diagnostic(written.error, `${where}.error`) } : {}),
+			...(written.callError ? { callError: true } : {}),
+			...(written.warnings ? { warnings: written.warnings.map((d, i) => diagnostic(d, `${where}.warnings[${i}]`)) } : {}),
+		}
+	}
+	if (typeof c.input === 'string') checkPositions(c.input, expect)
+	return { ...c, ...(c.options ? { supplied: decodeMapping(c.options, 'options', true) } : {}), expect: expect as Expectations<Outcome> }
+}
 
 // Each expected diagnostic lies on a line of the document, and its token at its column.
 function checkPositions(input: string, expect: Record<string, Outcome>) {
@@ -187,17 +240,20 @@ export function checkCoverage(cases: Case[], spec: Pick<ReturnType<typeof readSp
 	return examples
 }
 
+/** The case of one file of the suite. A member name repeated in its JSON is refused, as in a probe's response. */
+export function loadFile(directory: string, file: string): Case {
+	try {
+		const c = loadFixture(directory, readJson(readFileSync(join(directory, file), 'utf8'), 'the case file'))
+		if (file !== c.id + '.json') throw new Error('filename must match id')
+		return c
+	} catch (cause) {
+		throw new Error(`${file}: ${(cause as Error).message}`)
+	}
+}
+
 export function loadSuite(corpusRoot: string) {
 	const spec = readSpec(readFileSync(join(corpusRoot, '..', 'docs', 'lima-spec.md'), 'utf8'))
 	const directory = join(corpusRoot, 'lima-2')
-	const cases = readdirSync(directory).filter(name => name.endsWith('.json')).sort().map(file => {
-		try {
-			const c = loadFixture(directory, JSON.parse(readFileSync(join(directory, file), 'utf8')))
-			if (file !== c.id + '.json') throw new Error('filename must match id')
-			return c
-		} catch (cause) {
-			throw new Error(`${file}: ${(cause as Error).message}`)
-		}
-	})
+	const cases = readdirSync(directory).filter(name => name.endsWith('.json')).sort().map(file => loadFile(directory, file))
 	return { cases, spec, examples: checkCoverage(cases, spec) }
 }

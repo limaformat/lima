@@ -1,8 +1,4 @@
 /** Small parameter-validation helpers shared by the generator functions. */
-import { integer, type FixtureValue } from '../lima-2/fixture.ts'
-
-/** The scalar element of a generated partial: the float 1, as a fixture writes it. */
-export const ONE: FixtureValue = { $type: 'float', value: '1.0' }
 
 export function requireString(
 	parameters: Record<string, unknown>,
@@ -17,14 +13,16 @@ export function requireString(
 	return value
 }
 
-/** The largest integer a generator parameter may hold: a fixture bounds the work it asks for. */
-const MAXIMUM = 131072
-
-/** An integer parameter as a fixture spells it: the string of its decimal spelling (lima-2/fixture.ts). */
-export function requireNonNegativeInt(parameters: Record<string, unknown>, name: string, maximum = MAXIMUM): number {
-	return integer(parameters[name], `generator parameter "${name}"`, 0, maximum)
+export function requireNonNegativeInt(parameters: Record<string, unknown>, name: string): number {
+	const value = parameters[name]
+	if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+		throw new Error(`generator parameter "${name}" must be a non-negative integer`)
+	}
+	return value
 }
 
 export function requirePositiveInt(parameters: Record<string, unknown>, name: string): number {
-	return integer(parameters[name], `generator parameter "${name}"`, 1, MAXIMUM)
+	const value = requireNonNegativeInt(parameters, name)
+	if (value < 1) throw new Error(`generator parameter "${name}" must be >= 1`)
+	return value
 }

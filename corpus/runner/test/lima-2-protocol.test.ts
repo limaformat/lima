@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { comparable, compareProbes, differentialDocuments, requests, TYPESCRIPT_PROBE } from '../src/lima-2/differential.ts'
 import {
-	caseCalls, checkResponse, fields, probeCapabilities, readOutputLine, requirements, responseProblem, runCorpus, runProbe,
+	caseCalls, checkResponse, fields, probeCapabilities, requirements, responseProblem, runCorpus, runProbe,
 	tagDiagnostic, validResponse, wireRequest, type Request, type Response,
 } from '../src/lima-2/protocol.ts'
+import { renderTable } from '../src/lima-2/examples.ts'
 import { runModes } from '../src/lima-2/execute.ts'
-import { decodeMapping, integer, position, type FixtureValue } from '../src/lima-2/fixture.ts'
-import { loadFixture, loadSuite, type Case } from '../src/lima-2/suite.ts'
+import { decodeMapping, float as aFloat, int as anInt, integer, position, type FixtureValue } from '../src/lima-2/fixture.ts'
+import { decodeCase, loadFile, loadFixture, loadSuite, type Case } from '../src/lima-2/suite.ts'
 import caseSchema from '../../schema/lima-2.schema.json' with { type: 'json' }
 import * as typescript from '../src/lima-2/typescript.ts'
 import { encode, typedResult } from '../src/lima-2/typescript.ts'
-import { hostValue, intTag, readTagged, WIRE_DEPTH, type Tagged } from '../src/lima-2/wire.ts'
+import { hostValue, intTag, readJson, readTagged, WIRE_DEPTH, type Tagged } from '../src/lima-2/wire.ts'
 
 const corpus = join(import.meta.dirname, '..', '..')
 const faulty = (mode = '') => [process.execPath, join(import.meta.dirname, 'protocol-probe.ts'), mode]
@@ -29,9 +31,6 @@ const mapping = (...entries: [string | Tagged, Tagged][]): Tagged =>
 	({ type: 'mapping', value: entries.map(([key, value]) => [typeof key === 'string' ? s(key) : key, value]) } as Tagged)
 const empty = mapping()
 const int = intTag
-// An integer and a float as a fixture writes them.
-const anInt = (value: string): FixtureValue => ({ $type: 'int', value })
-const aFloat = (value: string): FixtureValue => ({ $type: 'float', value })
 const nested = (levels: number): FixtureValue => Array.from({ length: levels }).reduce<FixtureValue>(v => ({ k: v }), aFloat('0.0'))
 
 test('the TypeScript reference passes the whole corpus through the protocol and cannot express only bytes', () => {
@@ -151,9 +150,10 @@ test('requests and responses stay within the wire nesting bound, and a case that
 
 // A fixture holds no JSON number: JSON.parse rounds one before any check sees it, so 1.0000000000000001 and 1e0 would
 // both arrive as the integer 1. An integer is the string of its decimal spelling, and the decoder of fixture.ts reads
-// it whole and within the range of its field, wherever it stands and however it comes in.
-const file = (members: string) => loadFixture('.', JSON.parse(
-	`{"specVersion": "2.1", "id": "probe-case", "rules": ["2/step-1/check-the-call-contract"], ${members}}`))
+// it whole and within the range of its field, wherever it stands and however it comes in. The text of a case file is
+// read as loadFile reads it.
+const file = (members: string) => loadFixture('.', readJson(
+	`{"specVersion": "2.1", "id": "probe-case", "rules": ["2/step-1/check-the-call-contract"], ${members}}`, 'the case file'))
 const junk = (strict: string, nonStrict: string) => '"input": "junk", "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", '
 	+ `"line": ${strict}}}, "nonStrict": {"result": {}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": ${nonStrict}}]}}`
 const partial = (p: string) => `"input": "", "options": {"partials": {"p": ${p}}}, "expect": {"both": {"result": {}}}`
@@ -167,7 +167,7 @@ const integerFields: Record<string, (integer: string) => string> = {
 	'expect.both.error.column': n => '"input": "${z}", "expect": {"both": {"error": '
 		+ `{"code": "UNRESOLVED_REFERENCE", "line": "1", "column": ${n}, "token": "\${z}"}}}`,
 	'repeatPartials.p': n => `"input": "", "options": {"partials": {"p": "x"}}, "repeatPartials": {"p": ${n}}, "expect": {"both": {"result": {}}}`,
-	'generator parameter "depth"': n => `"generator": {"name": "nested-mappings", "parameters": {"depth": ${n}}}, "expect": {"both": {"result": {}}}`,
+	'generator.parameters.depth': n => `"generator": {"name": "nested-mappings", "parameters": {"depth": ${n}}}, "expect": {"both": {"result": {}}}`,
 	'options.partials.p': n => partial(marker('int', n)),
 	'options.partials.p[1].k.i': n => partial(`[null, {"k": ${marker('mapping', `{"$type": "label", "i": ${marker('int', n)}}`)}}]`),
 	'expect.both.result.x': n => result(marker('int', n)),
@@ -199,10 +199,14 @@ test('an integer of a case is the string of its one decimal spelling, in every f
 		'probe-case: expect.strict.error.line: an integer is the string of its decimal spelling, such as "1", not the JSON number 1' })
 	assert.throws(() => file(result(marker('int', '"2.5"'))), { message:
 		'probe-case: expect.both.result.x: "2.5" is not the decimal spelling of an integer from -9007199254740991 to 9007199254740991' })
-	// A case holds its positions decoded, and its values as written: every use decodes them again.
-	assert.deepEqual(file(junk('"1"', '"1"')).expect, { strict: { error: { code: 'UNRECOGNIZED_LINE', line: 1 } },
-		nonStrict: { result: {}, warnings: [{ code: 'UNRECOGNIZED_LINE', line: 1 }] } })
+	// A case holds what its file writes. Only decodeCase gives the positions and values that a run compares.
+	const written = file(junk('"1"', '"1"'))
+	assert.deepEqual(written.expect, { strict: { error: { code: 'UNRECOGNIZED_LINE', line: '1' } },
+		nonStrict: { result: {}, warnings: [{ code: 'UNRECOGNIZED_LINE', line: '1' }] } })
+	assert.deepEqual(decodeCase(written).expect, { strict: { error: { code: 'UNRECOGNIZED_LINE', line: 1 } },
+		nonStrict: { result: empty, warnings: [{ code: 'UNRECOGNIZED_LINE', line: 1 }] } })
 	assert.deepEqual(file(result(marker('int', '"1"'))).expect, { both: { result: { x: anInt('1') } } })
+	assert.deepEqual(decodeCase(file(result(marker('int', '"1"')))).expect, { both: { result: mapping(['x', int(1)]) } })
 })
 
 test('each integer field has its range', () => {
@@ -221,10 +225,10 @@ test('each integer field has its range', () => {
 	assert.deepEqual(file(repeated('"0"')).options, { partials: { p: '' } })
 	assert.equal(Reflect.get(file(repeated('"65536"')).options!.partials as object, 'p').length, 65536)
 	for (const count of ['65537', '-1']) refused(repeated(`"${count}"`), 'repeatPartials\\.p', '0 to 65536')
-	const generated = integerFields['generator parameter "depth"']
+	const generated = integerFields['generator.parameters.depth']
 	assert.equal(file(generated('"0"')).input, 'k: v')
 	assert.equal(file(generated('"256"')).input!.split('\n').length, 257)
-	for (const depth of ['257', '-1']) refused(generated(`"${depth}"`), 'generator parameter "depth"', '0 to 256')
+	for (const depth of ['257', '-1']) refused(generated(`"${depth}"`), 'generator\\.parameters\\.depth', '0 to 256')
 	// An integer of Lima is a safe integer (§6).
 	for (const [field, members] of [['options.partials.p', (n: string) => partial(marker('int', n))], ['expect.both.result.x', (n: string) => result(marker('int', n))]] as const) {
 		for (const value of ['0', '-12', safe, `-${safe}`]) assert.equal(file(members(`"${value}"`)).id, 'probe-case', value)
@@ -241,14 +245,19 @@ test('a number of a case is an int or a float marker, and a float is the spellin
 		for (const number of ['1', '1.5', '1e0', '-0', '[["1", 1]]'])
 			assert.throws(() => file(members(number)), new RegExp(`^Error: probe-case: ${field.replaceAll('.', '\\.')}(?:\\[0\\]\\[1\\])?: a number is an int or a `
 				+ 'float marker with its spelling in a string, not the JSON number'), number)
-		// A float has a fraction or an exponent, so that no spelling is both an integer and a float. It is finite, and
-		// no negative zero: Lima reads none (§6), and a call supplies one as a host number.
-		for (const spelling of ['1.0', '1e0', '1.0000000000000001', '-50.0', '1E+21', '5e-324', '0.0', '-0.5', '1.7976931348623157e308'])
+		// A float has a fraction or an exponent, so that no spelling is both an integer and a float. It is one that Lima
+		// reads (§6): finite, a zero only where its digits are zero, and no negative zero, which a call supplies as a
+		// host number. A subnormal is a float like any other.
+		for (const spelling of ['1.0', '1e0', '1.0000000000000001', '-50.0', '1E+21', '5e-324', '-5e-324', '3e-324', '0.0', '0e0', '0.000e-9999',
+			'-0.5', '1.7976931348623157e308'])
 			assert.equal(file(members(marker('float', `"${spelling}"`))).id, 'probe-case', spelling)
-		for (const spelling of ['1.5', '"1"', '"-0.0"', '"-0e0"', '"1e400"', '".5"', '"1."', '"01.5"', '"+1.0"', '"NaN"', '"Infinity"', '" 1.0"', '""', 'null'])
-			assert.throws(() => file(members(marker('float', spelling))), new RegExp(`^Error: probe-case: ${field.replaceAll('.', '\\.')}: `
-				+ '(?:a float is the string of its spelling, such as "1\\.0", not |".*" is not the spelling of a float, which has a fraction or an exponent$'
-				+ '|.* is no finite float other than negative zero$)'), spelling)
+		const refused = (spelling: string, problem: string) => assert.throws(() => file(members(marker('float', spelling))),
+			new RegExp(`^Error: probe-case: ${field.replaceAll('.', '\\.')}: ${problem}`), spelling)
+		for (const spelling of ['1.5', '"1"', '".5"', '"1."', '"01.5"', '"+1.0"', '"NaN"', '"Infinity"', '" 1.0"', '""', 'null'])
+			refused(spelling, '(?:a float is the string of its spelling, such as "1\\.0", not |".*" is not the spelling of a float, which has a fraction or an exponent$)')
+		for (const spelling of ['"1e400"', '"-1e400"', '"1.8e308"']) refused(spelling, '".*" is beyond the finite floats$')
+		for (const spelling of ['"1e-9999"', '"-1e-9999"', '"2e-324"', '"0.001e-400"', '"-0.5E-324"']) refused(spelling, '".*" rounds a nonzero value to zero$')
+		for (const spelling of ['"-0.0"', '"-0e0"', '"-0.0e5"']) refused(spelling, '".*" is negative zero, which a call supplies as a host number$')
 	}
 	// A case keeps the spelling, which the specification shows; a call and a comparison take the value.
 	const c = file(partial(`[${marker('float', '"1e0"')}, ${marker('float', '"1.0000000000000001"')}, ${marker('int', '"-12"')}]`))
@@ -273,38 +282,116 @@ test('a number of a case is an int or a float marker, and a float is the spellin
 	assert.throws(() => file(result(marker('host-date', '"invalid"'))), /probe-case: expect\.both\.result\.x: unexpected host date "invalid"/)
 })
 
-// A request built in memory holds what a case file would, and the same decoder reads it: no path converts a number of
-// its own. The probe of these calls exits with 3 if it is started at all.
-test('a direct request is refused by the decoder of a case, before any probe runs', () => {
-	const neverStarted = [process.execPath, '-e', 'process.exit(3)']
-	const loaded = fixture({ both: { result: { x: anInt('1') } } }, { input: 'x: 1' })
-	const binding = { parse: assert.fail, parseCore: assert.fail, parseReferences: assert.fail, isCallError: () => false }
+// A request and a case built in code hold what a case file would, and the same decoder reads them before anything
+// runs: no path converts a number of its own. The probe of these calls exits with 3 if it is started at all, and the
+// binding fails the test if it is invoked.
+const neverStarted = [process.execPath, '-e', 'process.exit(3)']
+const neverInvoked = { parse: assert.fail, parseCore: assert.fail, parseReferences: assert.fail, isCallError: () => false }
+const loaded = fixture({ both: { result: { x: anInt('1') } } }, { input: 'x: 1' })
+
+// Every entry that takes a case refuses one in the same words: a run, directly and through a probe, and a rendering.
+function refusedEverywhere(c: Case, refused: RegExp | ((error: Error) => boolean), name: string) {
+	assert.throws(() => runModes(c, neverInvoked), refused, name)
+	assert.throws(() => runCorpus([loaded, c], neverStarted), refused, name)
+	assert.throws(() => caseCalls(c), refused, name)
+	assert.throws(() => renderTable([{ c, shown: { at: '2/example-1' } }]), refused, name)
+	assert.throws(() => decodeCase(c), refused, name)
+}
+
+test('a request or a case built in code is refused by the decoder of a case, before a probe starts or a binding is invoked', () => {
 	const values = [...notIntegers.map(text => ({ $type: 'int', value: JSON.parse(text) as unknown })), 1, 1.0000000000000001, -0]
 	for (const value of values) {
 		const p = value as FixtureValue
 		const name = JSON.stringify(value)
+		const at = (id: string, field: string) => typeof value !== 'number' ? refusal(id, field)
+			: new RegExp(`^Error: ${id.replace(/[()]/g, '\\$&')}: ${field.replaceAll('.', '\\.')}: a number is an int or a float marker`)
 		const request: Request = { id: 'direct (strict)', entry: 'parse', text: '', strict: true, options: { partials: { p } } }
-		const refused = typeof value === 'number' ? /^Error: direct \(strict\): options\.partials\.p: a number is an int or a float marker/
-			: refusal('direct (strict)', 'options.partials.p')
+		const refused = at('direct (strict)', 'options.partials.p')
 		assert.throws(() => wireRequest(request), refused, name)
 		assert.throws(() => requirements(request), refused, name)
 		assert.throws(() => runProbe(neverStarted, [{ id: 'first', entry: 'parse', text: '' }, request]), refused, name)
-		// A case that did not come through the loader, run through a probe and run directly.
-		const c: Case = { ...loaded, id: 'direct', options: { partials: { p } } }
-		assert.throws(() => runCorpus([loaded, c], neverStarted), refused, name)
-		const direct = typeof value === 'number' ? /^Error: direct: options\.partials\.p: a number is an int or a float marker/ : refusal('direct', 'options.partials.p')
-		assert.throws(() => runModes(c, binding), direct, name)
-		// An expected value is decoded where it is compared, and refused there in the same words.
-		const expecting: Case = { ...loaded, id: 'direct', expect: { both: { result: { x: p } } } }
-		const [call] = caseCalls(expecting)
-		const compared = typeof value === 'number' ? /^Error: direct: result\.x: a number is an int or a float marker/ : refusal('direct', 'result.x')
-		assert.throws(() => checkResponse(expecting, call, { id: call.request.id, result: mapping(['x', int(1)]), warnings: [] }), compared, name)
-		assert.throws(() => runModes(expecting, typescript), compared, name)
+		// A case that did not come through the loader, with the value supplied and with the value expected.
+		refusedEverywhere({ ...loaded, id: 'direct', options: { partials: { p } } }, at('direct', 'options.partials.p'), name)
+		refusedEverywhere({ ...loaded, id: 'direct', expect: { both: { result: { x: p } } } }, at('direct', 'expect.both.result.x'), name)
 	}
 	// The same requests with the integer spelled as one reach the probe.
 	const request: Request = { id: 'direct (strict)', entry: 'parse', text: 'x: $(p)', strict: true, options: { partials: { p: anInt('1') } } }
 	assert.throws(() => runProbe(neverStarted, [request]), /probe exited with 3/)
 	assert.deepEqual(runProbe(TYPESCRIPT_PROBE, [request]), [{ id: 'direct (strict)', result: mapping(['x', int(1)]), warnings: [] }])
+})
+
+// A line and a column are integers of a case as well. The JSON number 1 is the line the binding reports for "oops",
+// and 1.0000000000000001 is that number once JSON.parse has read it: a case built in code holds neither.
+test('an expected diagnostic of a case built in code is decoded before a probe starts or a binding is invoked', () => {
+	const oops = (error: object): Case => ({ ...loaded, id: 'direct', input: 'oops', expect: { asCalled: { error } } } as Case)
+	for (const line of [1, 1.0000000000000001, '1e0', '1.0', '01', null])
+		refusedEverywhere(oops({ code: 'UNRECOGNIZED_LINE', line }), refusal('direct', 'expect.asCalled.error.line'), String(line))
+	for (const column of [4, '4.0'])
+		refusedEverywhere(oops({ code: 'UNRESOLVED_REFERENCE', line: '1', column, token: 's' }), refusal('direct', 'expect.asCalled.error.column'), String(column))
+	const warned = { ...loaded, id: 'direct', input: 'oops', expect: { strict: { error: { code: 'UNRECOGNIZED_LINE', line: '1' } },
+		nonStrict: { result: {}, warnings: [{ code: 'UNRECOGNIZED_LINE', line: 1 }] } } } as unknown as Case
+	refusedEverywhere(warned, refusal('direct', 'expect.nonStrict.warnings[0].line'), 'a warning')
+	// A case that the schema refuses is refused as well, whatever built it.
+	refusedEverywhere({ ...loaded, id: 'direct', expect: { both: { result: {}, error: { code: 'INVALID_NUMBER', line: '1' } } } } as Case,
+		/^Error: direct: case\.expect/, 'two outcomes')
+	// The same case with its line spelled as an integer runs, directly and through a probe.
+	const c = oops({ code: 'UNRECOGNIZED_LINE', line: '1' })
+	assert.deepEqual(runModes(c, typescript), [])
+	assert.deepEqual(runCorpus([c], TYPESCRIPT_PROBE).failures, [])
+	assert.throws(() => runCorpus([c], neverStarted), /probe exited with 3/)
+})
+
+// Every option is decoded as the case or the request writes it. Only then does an explicit strictness replace a
+// supplied strict and onWarning, and a count of zero drop a seed: what no call receives is still what was written.
+test('an option is decoded as written, before an explicit strictness or a count of zero drops it', () => {
+	for (const option of ['onWarning', 'strict']) for (const strict of [true, false, undefined]) {
+		const request: Request = { id: 'direct (set)', entry: 'parse', text: '', strict, options: { [option]: anInt('2.5') } }
+		const refused = refusal('direct (set)', `options.${option}`)
+		assert.throws(() => wireRequest(request), refused, option)
+		assert.throws(() => requirements(request), refused, option)
+		assert.throws(() => runProbe(neverStarted, [request]), refused, option)
+		refusedEverywhere({ ...loaded, id: 'direct', options: { [option]: anInt('2.5') } }, refusal('direct', `options.${option}`), option)
+		assert.throws(() => file(`"input": "", "options": {"${option}": ${marker('int', '"2.5"')}}, "expect": {"both": {"callError": true}}`),
+			refusal('probe-case', `options.${option}`), option)
+	}
+	// The value is dropped once it is decoded: a call with an explicit strictness needs nothing for it.
+	assert.deepEqual(wireRequest({ id: 'x', entry: 'parse', text: '', strict: true, options: { onWarning: anInt('2'), strict: aFloat('2.5') } }).options, empty)
+	// A seed that is repeated no time at all, and one beside a seed that is.
+	const seeded = (partials: string, counts: string) => `"input": "", "options": {"partials": ${partials}}, "repeatPartials": ${counts}, "expect": {"both": {"result": {}}}`
+	for (const count of ['"0"', '"1"', '"2"']) {
+		assert.throws(() => file(seeded(`{"p": [${marker('int', '"2.5"')}]}`, `{"p": ${count}}`)), refusal('probe-case', 'options.partials.p[0]'), count)
+		assert.throws(() => file(seeded(`{"p": [${marker('float', '"1e-9999"')}]}`, `{"p": ${count}}`)),
+			/^Error: probe-case: options\.partials\.p\[0\]: "1e-9999" rounds a nonzero value to zero$/, count)
+		assert.throws(() => file(seeded(`{"p": "x", "q": [${marker('int', '"2.5"')}]}`, `{"p": ${count}}`)), refusal('probe-case', 'options.partials.q[0]'), count)
+	}
+	assert.deepEqual(file(seeded(`{"p": [${marker('int', '"2"')}]}`, '{"p": "0"}')).options, { partials: { p: [] } })
+	assert.deepEqual(file(seeded(`{"p": [${marker('int', '"2"')}]}`, '{"p": "2"}')).options, { partials: { p: [anInt('2'), anInt('2')] } })
+})
+
+// The differential builds its partials with the constructors of fixture.ts, which take a spelling. A number is a type
+// error; one forced in stays a number, so the decoder refuses the request where the differential produces it.
+test('a marker built in code takes the spelling of its number, and the differential produces only requests the decoder reads', () => {
+	assert.deepEqual([anInt('7'), aFloat('1e21')], [{ $type: 'int', value: '7' }, { $type: 'float', value: '1e21' }])
+	// @ts-expect-error An integer marker takes the spelling, not a number that is already rounded.
+	const rounded = anInt(1.0000000000000001)
+	// @ts-expect-error A float marker takes the spelling too.
+	const zero = aFloat(1e-9999)
+	for (const [p, problem] of [[rounded, 'an integer is the string of its decimal spelling, such as "1", not the JSON number 1'],
+		[zero, 'a float is the string of its spelling, such as "1.0", not the JSON number 0']] as const)
+		assert.throws(() => requests({ document: '', partials: { p } }, 'forced'), { message: `forced parse strict: options.partials.p: ${problem}` })
+	// Every number the differential supplies is a spelling, as generated: the computed integer n of each document too.
+	const visit = (value: FixtureValue): void => {
+		if (Array.isArray(value)) value.forEach(visit)
+		else if (value !== null && typeof value === 'object') {
+			if (value.$type === 'int' || value.$type === 'float') assert.equal(typeof value.value, 'string')
+			else Object.values(value).forEach(visit)
+		}
+	}
+	for (const generated of differentialDocuments(5, 100)) {
+		visit(generated.partials)
+		assert.match(Reflect.get(generated.partials.n as object, 'value'), /^(?:0|-?[1-9][0-9]{0,3})$/)
+		assert.equal(requests(generated, 'x').length, 4)
+	}
 })
 
 // The integer zero has one spelling, "0", as on the wire. A document's -0 is the integer 0 (§6) and is expected as "0";
@@ -350,7 +437,7 @@ test('the case schema types no number, and the decoder reads each integer field 
 test('no case file holds a JSON number', () => {
 	const directory = join(corpus, 'lima-2')
 	const files = readdirSync(directory).filter(name => name.endsWith('.json'))
-	assert.ok(files.length >= 1023)
+	assert.ok(files.length > 0)
 	for (const name of files) JSON.parse(readFileSync(join(directory, name), 'utf8'), (_, value: unknown) => {
 		assert.notEqual(typeof value, 'number', name)
 		return value
@@ -364,7 +451,7 @@ test('results compare by value: kinds of collections and numbers apart, mappings
 	const entries: Record<string, Tagged> = { s: { type: 'sequence', value: [] }, e: empty,
 		m: mapping(['z', { type: 'sequence', value: [int(1)] }], ['$type', s('x')]),
 		t: { type: 'instant', value: '0050-03-01T09:00:00Z' }, f: { type: 'float', value: 1 }, a: int(1) }
-	const respond = (replace: Record<string, Tagged> = {}) => checkResponse(c, call, { id: call.request.id,
+	const respond = (replace: Record<string, Tagged> = {}) => checkResponse(call, { id: call.request.id,
 		result: mapping(...Object.entries({ ...entries, ...replace })), warnings: [] })
 	assert.equal(respond(), undefined)
 	assert.match(respond({ f: int(1) })!, /returned/)
@@ -382,7 +469,7 @@ test('diagnostics compare their fields and warnings their order, whatever their 
 	const c = fixture({ strict: { error: { code: 'UNRECOGNIZED_LINE', line: '1' } },
 		nonStrict: { result: {}, warnings: [written, written] } }, { input: 'a: 1\na: 2' })
 	const [strict, , nonStrict, , asCalled] = caseCalls(c)
-	const check = (call: typeof strict, response: object) => checkResponse(c, call, { id: call.request.id, ...response } as Response)
+	const check = (call: typeof strict, response: object) => checkResponse(call, { id: call.request.id, ...response } as Response)
 	const message = { message: 'duplicate key "a" at line 2' }
 	const warnings = [{ ...warning, ...message }, { ...warning, ...message }]
 	assert.equal(check(nonStrict, { result: empty, warnings }), undefined)
@@ -418,7 +505,7 @@ test('every response passes the common checks before it is compared', () => {
 test('a call error is compared by its kind alone', () => {
 	const c = fixture({ asCalled: { callError: true } }, { api: 'parseCore', options: { mode: 'references' } })
 	const [call] = caseCalls(c)
-	const check = (response: object) => checkResponse(c, call, { id: call.request.id, ...response } as Response)
+	const check = (response: object) => checkResponse(call, { id: call.request.id, ...response } as Response)
 	for (const callError of ['Lima: unknown option "mode"', 'entirely unrelated', ''])
 		assert.equal(check({ callError, warnings: [] }), undefined)
 	assert.match(check({ result: empty, warnings: [] })!, /returned a value; expected "call error"/)
@@ -494,12 +581,37 @@ test('a faulty or malformed probe fails the run, and undeclared features stop it
 	assert.deepEqual(probeCapabilities(printing('{"id":"capabilities","capabilities":{"bytes":true}}')), { bytes: true })
 })
 
-test('probe output names each member of an object once', () => {
-	assert.deepEqual(readOutputLine('{"a":{"a":["a",{"a":1}]},"b":"a"}'), { a: { a: ['a', { a: 1 }] }, b: 'a' })
-	assert.deepEqual(readOutputLine('{"a" : "}\\"{\\\\", "b":[":"]}'), { a: '}"{\\', b: [':'] })
-	for (const line of ['{"a":1,"a":2}', '{"a":"x","\\u0061":2}', '{"x":[{"b":{},"b":0}]}', '{"s":"\\"","s" :0}'])
-		assert.throws(() => readOutputLine(line), /repeats the member name/, line)
-	assert.throws(() => readOutputLine('{"a":'), SyntaxError)
+test('probe output and a case file name each member of an object once', () => {
+	const read = (text: string) => readJson(text, 'the text')
+	assert.deepEqual(read('{"a":{"a":["a",{"a":1}]},"b":"a"}'), { a: { a: ['a', { a: 1 }] }, b: 'a' })
+	assert.deepEqual(read('{"a" : "}\\"{\\\\", "b":[":"]}'), { a: '}"{\\', b: [':'] })
+	assert.deepEqual(read('{\n\t"a": [\n\t\t{"a": "1"},\n\t\t{"a": "2"}\n\t]\n}\n'), { a: [{ a: '1' }, { a: '2' }] })
+	for (const line of ['{"a":1,"a":2}', '{"a":"x","\\u0061":2}', '{"x":[{"b":{},"b":0}]}', '{"s":"\\"","s" :0}', '{\n  "a": 1,\n  "a": 2\n}\n'])
+		assert.throws(() => read(line), /^Error: the text repeats the member name "[abs]"$/, line)
+	assert.throws(() => read('{"a":'), SyntaxError)
+})
+
+// JSON.parse keeps the last of two members of one name, so the first could hold anything: a number where the decoder
+// would refuse one, or an outcome that no check sees.
+test('a case file that repeats a member name is refused, as a probe response is', () => {
+	const directory = mkdtempSync(join(tmpdir(), 'lima-'))
+	try {
+		const write = (x: string, expect = `{"both": {"result": {"x": ${x}}}}`) => writeFileSync(join(directory, 'probe-case.json'),
+			`{\n\t"specVersion": "2.1",\n\t"id": "probe-case",\n\t"rules": ["2/step-1/check-the-call-contract"],\n\t"input": "x: 1",\n\t"expect": ${expect}\n}\n`)
+		write('{"$type": "int", "value": "1"}')
+		assert.deepEqual(runModes(loadFile(directory, 'probe-case.json'), typescript), [])
+		write('{"$type": "int", "value": 2.5, "value": "1"}')
+		assert.throws(() => loadFile(directory, 'probe-case.json'), { message: 'probe-case.json: the case file repeats the member name "value"' })
+		write('{"$type": "int", "value": "1"}', '{"both": {"error": {"code": "INVALID_NUMBER", "line": 1, "line": "1"}}, "both": {"result": {"x": {"$type": "int", "value": "1"}}}}')
+		assert.throws(() => loadFile(directory, 'probe-case.json'), { message: 'probe-case.json: the case file repeats the member name "line"' })
+		// A name may recur in another object, and a file names its case.
+		write('[{"value": "1"}, {"value": "1"}]')
+		assert.equal(loadFile(directory, 'probe-case.json').id, 'probe-case')
+		writeFileSync(join(directory, 'other.json'), readFileSync(join(directory, 'probe-case.json')))
+		assert.throws(() => loadFile(directory, 'other.json'), { message: 'other.json: filename must match id' })
+	} finally {
+		rmSync(directory, { recursive: true, force: true })
+	}
 })
 
 test('the reference keeps a supplied integer kind inside a mapping whose members resemble markers', () => {

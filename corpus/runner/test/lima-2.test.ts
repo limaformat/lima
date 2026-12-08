@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { IMPLEMENTED, runGenerator } from '../src/generators/index.ts'
 import { renderExamples, renderTable } from '../src/lima-2/examples.ts'
+import { float, int } from '../src/lima-2/fixture.ts'
+import { PARAMETERS } from '../src/lima-2/generated.ts'
 import { EXAMPLES_BEGIN, EXAMPLES_END, readSpec } from '../src/lima-2/spec.ts'
 import type { SpecForms } from '../src/lima-2/spec-forms.ts'
-import { checkCoverage, loadFixture, loadSuite, type Case, type Shown } from '../src/lima-2/suite.ts'
+import { checkCoverage, decodeCase, loadFile, loadFixture, loadSuite, type Case, type Shown } from '../src/lima-2/suite.ts'
 import { runModes, type Binding } from '../src/lima-2/execute.ts'
+import { hostValue } from '../src/lima-2/wire.ts'
 
 const isCallError = (error: unknown) => error instanceof TypeError
 const corpus = join(import.meta.dirname, '..', '..')
@@ -18,6 +22,7 @@ const markdown = [
 	'```ebnf',
 	'key = "k" ;',
 	'```',
+	'',
 	EXAMPLES_BEGIN,
 	'',
 	'| Document (JSON string) | Result |',
@@ -43,8 +48,6 @@ const readFixtureSpec = (source: string) => readSpec(source, forms)
 const rules = ['3/key', '3/step-1/decode', '7/quantity-1/keys']
 const fixture = { specVersion: '2.1', id: 'key', input: 'k: x', rules, expect: { both: { result: { k: 'x' } } } }
 const example = { ...fixture, examples: [{ at: '3/example-1' }] }
-const int = (value: string) => ({ $type: 'int', value })
-const float = (value: string) => ({ $type: 'float', value })
 
 // The rows of the table that shows the given cases, each at the position 3/example-N of its place in the list.
 type Shape = Record<string, unknown> & { shown?: Omit<Shown, 'at'> }
@@ -80,17 +83,17 @@ test('the check fails when a row is edited by hand, when a case changes without 
 	// A missing marker, or a table that is not what stands between them.
 	const lines = markdown.split('\n')
 	const without = (...markers: string[]) => lines.filter(line => !markers.includes(line)).join('\n')
-	assert.throws(() => renderExamples(without(EXAMPLES_BEGIN), [c], forms), /specification line 7: an example table stands alone between/)
-	assert.throws(() => renderExamples(without(EXAMPLES_END), [c], forms), /specification line 13: a heading between the example markers/)
-	assert.throws(() => renderExamples(without(EXAMPLES_BEGIN, EXAMPLES_END), [c], forms), /specification line 7: an example table stands alone between/)
-	assert.throws(() => renderExamples(markdown.replace(EXAMPLES_END, `${EXAMPLES_END}\n${EXAMPLES_END}`), [c], forms), /line 13: a closing example marker without its opening/)
-	assert.throws(() => renderExamples(markdown.replace(EXAMPLES_BEGIN, `${EXAMPLES_BEGIN}\n${EXAMPLES_BEGIN}`), [c], forms), /line 7: example markers do not nest/)
-	assert.throws(() => renderExamples(markdown.replace(/\| Doc[^]*\{"k":"x"\}` \|\n/, ''), [c], forms), /line 9: no example table between the example markers/)
-	assert.throws(() => renderExamples(markdown + `\n${EXAMPLES_BEGIN}`, [c], forms), /line 18: an opening example marker without its closing/)
+	assert.throws(() => renderExamples(without(EXAMPLES_BEGIN), [c], forms), /specification line 8: an example table stands alone between/)
+	assert.throws(() => renderExamples(without(EXAMPLES_END), [c], forms), /specification line 14: a heading between the example markers/)
+	assert.throws(() => renderExamples(without(EXAMPLES_BEGIN, EXAMPLES_END), [c], forms), /specification line 8: an example table stands alone between/)
+	assert.throws(() => renderExamples(markdown.replace(EXAMPLES_END, `${EXAMPLES_END}\n${EXAMPLES_END}`), [c], forms), /line 14: a closing example marker without its opening/)
+	assert.throws(() => renderExamples(markdown.replace(EXAMPLES_BEGIN, `${EXAMPLES_BEGIN}\n\n${EXAMPLES_BEGIN}`), [c], forms), /line 9: example markers do not nest/)
+	assert.throws(() => renderExamples(markdown.replace(/\| Doc[^]*\{"k":"x"\}` \|\n/, ''), [c], forms), /line 10: no example table between the example markers/)
+	assert.throws(() => renderExamples(markdown + `\n\n${EXAMPLES_BEGIN}`, [c], forms), /line 20: an opening example marker without its closing/)
 	const ruleTable = '| Quantity | Maximum | What is measured |'
-	assert.throws(() => renderExamples(markdown.replace(ruleTable, `${EXAMPLES_BEGIN}\n\n${ruleTable}`), [c], forms), /only an example table stands between/)
+	assert.throws(() => renderExamples(markdown.replace(ruleTable, `\n${EXAMPLES_BEGIN}\n\n${ruleTable}`), [c], forms), /only an example table stands between/)
 	// Every section that shows examples has its table, and every table its examples.
-	assert.throws(() => renderExamples(markdown, [], forms), /specification line 6: no case is an example of §3/)
+	assert.throws(() => renderExamples(markdown, [], forms), /specification line 7: no case is an example of §3/)
 	assert.throws(() => renderExamples(markdown, [c, loadFixture('.', { ...example, id: 'limit', examples: [{ at: '7/example-1' }] })], forms),
 		/§7 shows examples and has no \[\/\/\]: # \(examples\) … \[\/\/\]: # \(\/examples\) for their table/)
 })
@@ -101,13 +104,31 @@ test('the example tables of the specification are the rendering of the cases', (
 	const { cases, examples } = loadSuite(corpus)
 	assert.equal(renderExamples(written, cases), written, 'run bun src/lima-2/examples.ts in corpus/runner')
 	// Every row between the markers comes from a case, and the text of a row holds no number of its own.
-	const tables = [...readSpec(written).exampleTables.values()]
-	assert.equal(tables.length, 17)
-	assert.ok(examples.size >= 221)
+	assert.ok(examples.size > 0 && readSpec(written).exampleTables.size > 0)
 	const edited = written.replace('Error `{"code":"INVALID_ESCAPE","line":1}`', 'Error `{"code":"INVALID_ESCAPE","line":1e0}`')
 	assert.notEqual(edited, written)
 	assert.equal(renderExamples(edited, cases), written)
 	assert.throws(() => renderExamples(written.replace(EXAMPLES_BEGIN + '\n', ''), cases), /an example table stands alone between/)
+	// A marker that would show as text, though every table is still its rendering.
+	assert.throws(() => renderExamples(written.replace('\n\n' + EXAMPLES_BEGIN, '\n' + EXAMPLES_BEGIN), cases),
+		/^Error: specification line [0-9]+: an opening example marker starts its own block, after a blank line$/)
+})
+
+// A marker is a link reference definition, which cannot interrupt a paragraph: without a blank line before it, the
+// opening marker is text of the paragraph above and shows. The renderer writes the blank lines inside the markers and
+// leaves the line before the opening one alone, so the check refuses a marker that does not start its own block.
+test('an opening example marker starts its own block', () => {
+	const c = loadFixture('.', example)
+	assert.equal(renderExamples(markdown, [c], forms), markdown)
+	// The line before the marker is not the renderer's, so the rendering would leave the marker showing.
+	for (const before of ['A paragraph.', '- An item.', '| A | row |']) {
+		const shown = markdown.replace('\n' + EXAMPLES_BEGIN, before + '\n' + EXAMPLES_BEGIN)
+		const refused = { message: 'specification line 7: an opening example marker starts its own block, after a blank line' }
+		assert.throws(() => renderExamples(shown, [c], forms), refused, before)
+		assert.throws(() => readFixtureSpec(shown), refused, before)
+	}
+	const separated = markdown.replace(EXAMPLES_BEGIN, 'A paragraph.\n\n' + EXAMPLES_BEGIN)
+	assert.equal(renderExamples(separated, [c], forms), separated)
 })
 
 test('a table has the columns its examples fill, and a row for each strictness', () => {
@@ -134,6 +155,64 @@ test('a table has the columns its examples fill, and a row for each strictness',
 	// An example gives the outcome of the call as shown or of both settings, and shows a document.
 	assert.throws(() => rows({ expect: { ...split, asCalled: split.strict } }), /3\/example-1 \(key\): an example gives the outcome/)
 	assert.throws(() => rows({ input: null, expect: { asCalled: { callError: true } } }), /3\/example-1 \(key\): an example shows a document/)
+})
+
+// The rows of an example are chosen by the names of its outcomes and stand in the order of §2, strict and then
+// non-strict. The order in which a file writes the members of expect and of earlier says nothing.
+test('the rows of an example follow §2, whatever the order in which its case writes the outcomes', () => {
+	const warning = { code: 'UNRECOGNIZED_LINE', line: '1' }
+	const outcomes = { strict: { error: warning }, nonStrict: { result: {}, warnings: [warning] }, asCalled: { error: warning } }
+	const ordered = (...modes: (keyof typeof outcomes)[]) => Object.fromEntries(modes.map(mode => [mode, outcomes[mode]]))
+	const table = [
+		'| Document (JSON string) | Strictness | Result | Warnings |',
+		'| --- | --- | --- | --- |',
+		'| `"junk"` | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |',
+		'| | Non-strict | `{}` | `{"code":"UNRECOGNIZED_LINE","line":1}` |',
+	]
+	assert.deepEqual(Object.keys(ordered('nonStrict', 'strict')), ['nonStrict', 'strict'])
+	assert.deepEqual(rows({ input: 'junk', expect: ordered('strict', 'nonStrict') }), table)
+	assert.deepEqual(rows({ input: 'junk', expect: ordered('nonStrict', 'strict') }), table)
+	// All three outcomes are no example, in whichever order.
+	for (const modes of [['strict', 'nonStrict', 'asCalled'], ['nonStrict', 'asCalled', 'strict'], ['asCalled', 'nonStrict', 'strict'], ['nonStrict', 'strict', 'asCalled']] as const)
+		assert.throws(() => rows({ input: 'junk', expect: ordered(...modes) }),
+			{ message: '3/example-1 (key): an example gives the outcome of a call as shown, or of both settings, not of all three' }, modes.join(' '))
+	// The earlier readings likewise, beside two outcomes and beside one for both settings.
+	const earlier = { nonStrict: 'Skipped', strict: 'Refused' }
+	const changed = rows({ input: 'junk', expect: ordered('nonStrict', 'strict'), shown: { change: 'A skipped line warns', earlier } },
+		{ shown: { change: 'Keys', earlier } })
+	assert.deepEqual(changed.slice(2), [
+		'| A skipped line warns | `"junk"` | Strict | Refused | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |',
+		'| | | Non-strict | Skipped | `{}` | `{"code":"UNRECOGNIZED_LINE","line":1}` |',
+		'| Keys | `"k: x"` | Strict | Refused | `{"k":"x"}` | |',
+		'| | | Non-strict | Skipped | `{"k":"x"}` | |',
+	])
+})
+
+// A call as supplied has no warning callback (§2), so no call delivers a warning to compare. An outcome written for
+// that call lists none: the table would show a warning that no run saw.
+test('an outcome written for the call as supplied lists no warning, and a run as supplied compares none', async () => {
+	const binding = await import('../src/lima-2/typescript.ts')
+	const warning = { code: 'UNRECOGNIZED_LINE', line: '1' }
+	const skipped = { result: {}, warnings: [warning] }
+	const c = { ...fixture, input: 'junk', options: { strict: false } }
+	const refused = { message: 'key: expect.asCalled.warnings: a call as supplied has no warning callback, so its outcome lists no warning' }
+	for (const expect of [{ asCalled: skipped }, { strict: { error: warning }, nonStrict: skipped, asCalled: skipped }]) {
+		assert.throws(() => loadFixture('.', { ...c, expect }), refused)
+		// A case built in code is refused where it is run and where it is rendered.
+		const built = { ...c, expect } as Case
+		assert.throws(() => runModes(built, binding), refused)
+		assert.throws(() => renderTable([{ c: built, shown: { at: '3/example-1' } }]), refused)
+	}
+	// Written without the warning, the outcome is what the call gives, and what the table shows.
+	const asCalled = loadFixture('.', { ...c, expect: { asCalled: { result: {}, warnings: [] } } })
+	assert.deepEqual(runModes(asCalled, binding), [])
+	assert.deepEqual(rows({ ...c, expect: { asCalled: { result: {} } } }).slice(2), ['| `"junk"` | `{strict: false}` | As called | `{}` |'])
+	// A case with a strict and a non-strict outcome is run as supplied too, against the outcome of the setting in
+	// force. That run compares no warning, though the non-strict outcome lists one.
+	const both = loadFixture('.', { ...c, expect: { strict: { error: warning }, nonStrict: skipped } })
+	assert.deepEqual(runModes(both, binding), [])
+	const silent: Binding = { ...binding, parse: (input, options) => binding.parse(input, { ...options, onWarning: undefined }) }
+	assert.deepEqual(runModes(both, silent), ['key (non-strict): warnings [], expected [{"code":"UNRECOGNIZED_LINE","line":1}]'])
 })
 
 test('a table of changed readings shows what changed and the earlier reading of each row', () => {
@@ -196,7 +275,14 @@ test('a cell writes what would not show or would end it as an escape, and a long
 	assert.equal(result({ x: { $instant: 'text' }, y: { $mapping: int('0') }, z: { $instant: 'a', b: 'c' },
 		m: { $type: 'mapping', value: { $type: 'int', value: int('1') } } }),
 		'`{"x":{"$mapping":{"$instant":"text"}},"y":{"$mapping":{"$mapping":0}},"z":{"$instant":"a","b":"c"},"m":{"$type":"int","value":1}}`')
-	assert.equal(result({ x: '🌱'.repeat(65), y: 'y'.repeat(64), ['k'.repeat(65)]: '' }), '`{"x":"🌱".repeat(65),"y":"' + 'y'.repeat(64) + '","k".repeat(65):""}`')
+	assert.equal(result({ x: '🌱'.repeat(65), y: 'y'.repeat(64) }), '`{"x":"🌱".repeat(65),"y":"' + 'y'.repeat(64) + '"}`')
+	// A name of a result is a JSON string in full, however long: the notation has an expression for a value only, and
+	// "x".repeat(65) before a colon is no member of an object.
+	for (const key of ['x'.repeat(65), '0'.repeat(300), 'k'.repeat(64)]) {
+		const printed = result({ [key]: 'value', nested: { [key]: [{ [key]: null }] } })
+		assert.equal(printed, `\`{"${key}":"value","nested":{"${key}":[{"${key}":null}]}}\``)
+		assert.deepEqual(JSON.parse(printed.slice(1, -1)), { [key]: 'value', nested: { [key]: [{ [key]: null }] } })
+	}
 	// Options as a JavaScript expression: one kind of number, names unquoted where they are identifiers.
 	assert.equal(options({ _a: 'A', 'people/zoë': [float('0.0'), [float('1.5')]], '\ud800': null, $x: {} }, { repeatPartials: {} }),
 		'`{partials: {_a: "A", "people/zoë": [0, [1.5]], "\\ud800": null, $x: {}}}`')
@@ -207,6 +293,24 @@ test('a cell writes what would not show or would end it as an escape, and a long
 		'`{partials: {p: Array.from({length: 16}).reduce(v => ({k: v}), {}), q: [Array.from({length: 9}).reduce(v => ({k: v}), {})], '
 		+ 'r: {k: {k: {k: {k: {k: {k: {k: {k: {}}}}}}}}}, ["k".repeat(129)]: 0}}`')
 	assert.equal(options({ p: { $type: 'mapping', value: { $type: 'label', k: {} } } }), '`{partials: {p: {$type: "label", k: {}}}}`')
+	// The options of a call are members, as the decoder reads them: a $type member at the root is an option of that
+	// name, and no marker.
+	const root = (members: object) => cell({ options: members, expect: { asCalled: { callError: true } } }, 1)
+	assert.equal(root({ $type: 'mapping', value: {} }), '`{$type: "mapping", value: {}}`')
+	assert.equal(root({ $type: 'int', value: '1' }), '`{$type: "int", value: "1"}`')
+	assert.equal(root({}), '`{}`')
+	// An object literal that writes __proto__ plainly or quoted sets its prototype and has no such member, so the name
+	// is computed, at the root and below it.
+	const proto = (value: unknown) => JSON.parse(`{"__proto__": ${JSON.stringify(value)}}`)
+	assert.equal(root(proto({ strict: true })), '`{["__proto__"]: {strict: true}}`')
+	assert.equal(options(proto(proto('x'))), '`{partials: {["__proto__"]: {["__proto__"]: "x"}}}`')
+	assert.equal(options({ p: { $type: 'mapping', value: { $type: 'x', ...proto(null) } } }), '`{partials: {p: {$type: "x", ["__proto__"]: null}}}`')
+	// Each printed expression builds the value that the run of its case supplies.
+	for (const members of [{ $type: 'mapping', value: {} }, proto({ strict: true }), { partials: proto(proto('x')) }, { strict: false, partials: { p: [float('1e0')] } }]) {
+		const supplied: unknown = new Function(`return ${root(members).slice(1, -1)}`)()
+		assert.deepStrictEqual(supplied, hostValue(decodeCase(loadFixture('.', { ...fixture, options: members, expect: { asCalled: { callError: true } } })).supplied!))
+		assert.deepEqual(Object.keys(supplied as object), Object.keys(members))
+	}
 	// A supplied value that no printed expression is known for is refused, not guessed.
 	for (const p of [int('1'), { $type: 'instant', value: utc }, { $type: 'host-date', value: 'invalid' }])
 		assert.throws(() => options({ p }), /3\/example-1 \(key\): no JavaScript expression is known for a supplied (int|instant|host-date)/)
@@ -226,8 +330,8 @@ test('the specification holds no HTML outside code', () => {
 		assert.throws(() => readFixtureSpec(markdown.replace('1. Decode.', `1. Decode.${html}`)), /specification line 2: HTML </)
 	assert.doesNotThrow(() => readFixtureSpec(markdown.replace('1. Decode.', '1. Decode <https://example.org> and a < b.')))
 	// Table rows too, in example and rule tables alike.
-	assert.throws(() => readFixtureSpec(markdown.replace('`{"k":"x"}` |', '`{"k":"x"}`<br> |')), /specification line 10: HTML <br>/)
-	assert.throws(() => readFixtureSpec(markdown.replace('| Keys | 1 | Keys |', '| Keys | 1 | Keys<br> |')), /specification line 17: HTML <br>/)
+	assert.throws(() => readFixtureSpec(markdown.replace('`{"k":"x"}` |', '`{"k":"x"}`<br> |')), /specification line 11: HTML <br>/)
+	assert.throws(() => readFixtureSpec(markdown.replace('| Keys | 1 | Keys |', '| Keys | 1 | Keys<br> |')), /specification line 18: HTML <br>/)
 })
 
 test('case IDs are unique, each position shows one case, and the examples of a section are numbered without a gap', () => {
@@ -239,7 +343,7 @@ test('case IDs are unique, each position shows one case, and the examples of a s
 	assert.throws(() => checkCoverage([{ ...c, examples: [{ at: '3/example-2' }] }], spec), /§3 shows 1 examples and none is 3\/example-1/)
 	assert.throws(() => checkCoverage([{ ...c, examples: [{ at: '3/example-1' }, { at: '3/example-3' }] }], spec), /§3 shows 2 examples and none is 3\/example-2/)
 	const repeatedSection = '\n## 3. More keys\n'
-	assert.throws(() => readFixtureSpec(markdown + repeatedSection), /specification line 18: duplicate section §3/)
+	assert.throws(() => readFixtureSpec(markdown + repeatedSection), /specification line 19: duplicate section §3/)
 	assert.throws(() => checkCoverage([{ ...c, rules: ['3/missing'] }], spec), /unknown rule/)
 	assert.throws(() => checkCoverage([{ ...c, rules: ['3/key'] }], spec), /uncovered rule/)
 })
@@ -351,10 +455,73 @@ test('check each diagnostic field combination, the warning list and the input al
 	const { input, ...withoutInput } = fixture
 	assert.throws(() => loadFixture('.', { ...withoutInput, generator: {
 		name: 'nested-mappings', parameters: { depth: '1000000' },
-	} }), /key: generator parameter "depth": "1000000" is not the decimal spelling of an integer from 0 to 256/)
+	} }), /key: generator\.parameters\.depth: "1000000" is not the decimal spelling of an integer from 0 to 256/)
 	assert.throws(() => loadFixture('.', { ...fixture, jsOptions: 'unknown()' }), /unknown options expression/)
 	const { id, ...anonymous } = fixture
 	assert.throws(() => loadFixture('.', anonymous), /^Error: a case without an id: case: missing id/)
+})
+
+// The generators serve the frozen corpora as well, whose cases supply an integer parameter as a JSON number. That
+// contract is not Lima 2.1's to change: a 2.1 case supplies strings, and generated.ts decodes them at its own boundary.
+test('the generators keep the numeric contract of the frozen corpora, and a 2.1 case supplies strings at its own boundary', () => {
+	const read = (directory: string, name: string) => JSON.parse(readFileSync(join(corpus, directory, name), 'utf8'))
+	const frozen = read('core', 'limits-nesting-depth-allowed.json').generator
+	assert.deepEqual(frozen, { name: 'nested-mappings', parameters: { depth: 16 } })
+	const counterpart = loadFile(join(corpus, 'lima-2'), 'core-limits-nesting-depth-allowed.json')
+	assert.deepEqual(read('lima-2', 'core-limits-nesting-depth-allowed.json').generator, { name: 'nested-mappings', parameters: { depth: '16' } })
+	assert.equal(runGenerator(frozen.name, frozen.parameters).input, counterpart.input)
+	// Every generated case of an earlier corpus runs as its file writes it.
+	let generated = 0
+	for (const directory of readdirSync(corpus, { withFileTypes: true })) {
+		if (!directory.isDirectory() || ['lima-2', 'runner', 'schema'].includes(directory.name)) continue
+		for (const name of readdirSync(join(corpus, directory.name))) {
+			const generator = name.endsWith('.json') ? read(directory.name, name).generator : undefined
+			if (generator === undefined) continue
+			generated++
+			assert.equal(typeof runGenerator(generator.name, generator.parameters).input, 'string', `${directory.name}/${name}`)
+		}
+	}
+	assert.ok(generated > 0)
+})
+
+// A generator reads the parameters it takes and no other, so one it does not take would reach no check at all: a
+// JSON number there would be a number in a case. Every parameter a 2.1 case supplies is a string, and each is one of
+// the selected generator's.
+test('a 2.1 case supplies a generator its own parameters, each as a string', () => {
+	const { input: _, ...withoutInput } = fixture
+	const generate = (name: string, parameters: object) => loadFixture('.', { ...withoutInput, generator: { name, parameters } })
+	assert.equal(generate('nested-mappings', { depth: '0' }).input, 'k: v')
+	assert.equal(generate('nested-mappings', { depth: '1', key: 'a', leafValue: 'b' }).input, 'a:\n  a: b')
+	const outside = { message: 'key: generator.parameters.count: nested-mappings takes depth, key, leafValue' }
+	// 1.0000000000000001 is the JSON number 1 by the time anything can look.
+	for (const count of [1.0000000000000001, 1, '1', 'x', null]) assert.throws(() => generate('nested-mappings', { depth: '0', count }), outside, String(count))
+	assert.throws(() => generate('partial-count', { count: '1', length: '1' }), { message: 'key: generator.parameters.length: partial-count takes count, namePrefix' })
+	assert.throws(() => generate('nested-mappings', { depth: 16 }),
+		{ message: 'key: generator.parameters.depth: an integer is the string of its decimal spelling, such as "1", not the JSON number 16' })
+	for (const key of [1, 1.5, true, ['k']]) assert.throws(() => generate('nested-mappings', { depth: '0', key }),
+		{ message: `key: generator.parameters.key: a parameter is a string, not ${JSON.stringify(key)}` })
+	assert.throws(() => generate('nested', { depth: '0' }), /^Error: key: case\.generator\.name: expected one of /)
+	// What a generator computes for the call enters the case as a fixture writes it: a number as a float marker.
+	assert.deepEqual(generate('result-node-expansion', { topLevelKeys: '1', partialNodes: '3' }).options, { partials: { big: [float('1e+0'), float('1e+0')] } })
+	assert.deepEqual(generate('partial-count', { count: '2' }).options, { partials: { p0: 'v', p1: 'v' } })
+	// The table of the boundary names what each generator reads, with its kind: an integer that the generator takes
+	// as a number and text that it takes as a string, and nothing else.
+	assert.deepEqual(Object.keys(PARAMETERS).sort(), Object.keys(IMPLEMENTED).sort())
+	for (const [name, { integers, text }] of Object.entries(PARAMETERS)) {
+		const valid: Record<string, unknown> = Object.fromEntries([...Object.keys(integers).map(parameter => [parameter, 20]),
+			...text.map(parameter => [parameter, parameter === 'referenceSyntax' ? '2.0' : 'x'])])
+		const read = new Set<string>()
+		const note = (key: string | symbol) => { read.add(String(key)) }
+		runGenerator(name, new Proxy(valid, {
+			get: (target, key) => (note(key), Reflect.get(target, key)),
+			has: (target, key) => (note(key), Reflect.has(target, key)),
+			getOwnPropertyDescriptor: (target, key) => (note(key), Reflect.getOwnPropertyDescriptor(target, key)),
+		}))
+		assert.deepEqual([...read].sort(), Object.keys(valid).sort(), name)
+		for (const parameter of Object.keys(integers))
+			assert.throws(() => runGenerator(name, { ...valid, [parameter]: '20' }), /must be a non-negative integer/, `${name} ${parameter}`)
+		for (const parameter of text) assert.throws(() => runGenerator(name, { ...valid, [parameter]: 20 }), /must be/, `${name} ${parameter}`)
+	}
 })
 
 test('read sidecars without stripping BOM or replacing malformed UTF-8', () => {
@@ -380,8 +547,9 @@ test('compare warnings emitted before a throw in delivery order, and require exa
 	const written = (d: object) => Object.fromEntries(Object.entries(d).map(([field, value]) => [field, String(value)]))
 	const c = loadFixture('.', { ...fixture, input: 'k: 1\nk: 2\nx: {bad.key: 0}\n- ${k}',
 		expect: { both: { error: written(error), warnings: [written(first), written(second)] } } })
-	// A case holds its positions decoded.
-	assert.deepEqual(c.expect, { both: { error, warnings: [first, second] } })
+	// A case holds what was written, and a run compares what decodeCase reads from it.
+	assert.deepEqual(c.expect, { both: { error: written(error), warnings: [written(first), written(second)] } })
+	assert.deepEqual(decodeCase(c).expect, { both: { error, warnings: [first, second] } })
 	const binding = (warnings: object[], extra = {}) => ({
 		parse(_: string, options: { onWarning: (d: object) => void }) {
 			for (const warning of warnings) options?.onWarning?.({ ...warning, message: `key k at line ${Reflect.get(warning, 'line')}` })

@@ -2,7 +2,7 @@ import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { outline, parseCore, LimaError } from '../src/index.ts'
-import { loadSuite } from '../../corpus/runner/src/lima-2/suite.ts'
+import { decodeCase, loadSuite } from '../../corpus/runner/src/lima-2/suite.ts'
 
 const paths = (source: string) => outline(source).keys.map((key) => key.path)
 const buffer = (source: string) => source.startsWith('\uFEFF') ? source.slice(1) : source
@@ -307,7 +307,9 @@ for (const c of corpusInputs) {
 		// outline always uses the default References call. Compare its first
 		// diagnostic directly with the published outcome for that call.
 		if (!c.options && !c.jsOptions && !c.inheritedMode && c.api !== 'parseCore') {
-			const expected = 'both' in c.expect ? c.expect.both : 'strict' in c.expect ? c.expect.strict : c.expect.asCalled
+			// A case holds its outcomes as written; the decoder gives the line and column as numbers.
+			const { expect } = decodeCase(c)
+			const expected = 'both' in expect ? expect.both : 'strict' in expect ? expect.strict : expect.asCalled
 			if (expected.error) assert.partialDeepStrictEqual(result.diagnostics[0], expected.error)
 			else assert.deepEqual(result.diagnostics, [])
 		}

@@ -1,4 +1,4 @@
-import { ONE, requirePositiveInt, requireString } from './params.ts'
+import { requirePositiveInt, requireString } from './params.ts'
 import type { GeneratorResult } from './index.ts'
 
 /**
@@ -25,7 +25,7 @@ export function resultNodeExpansion(parameters: Record<string, unknown>): Genera
 	}
 	const token = `$(${partialName})`
 
-	const elements = Array.from({ length: partialNodes - 1 }, () => ONE)
+	const elements = Array.from({ length: partialNodes - 1 }, () => 1)
 	const lines: string[] = []
 	for (let i = 0; i < topLevelKeys; i++) lines.push(`${keyPrefix}${i}: ${token}`)
 

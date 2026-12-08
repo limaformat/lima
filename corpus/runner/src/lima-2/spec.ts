@@ -93,6 +93,9 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 			}
 			rejectHtml(line)
 			if (line === EXAMPLES_BEGIN) {
+				// A link reference definition cannot interrupt a paragraph: without a blank line before it the marker
+				// would show as text. The line after it and those around the closing marker belong to the rendering.
+				if (lines[index - 1]?.trim()) throw new Error('an opening example marker starts its own block, after a blank line')
 				if (marked) throw new Error('example markers do not nest')
 				if (exampleTables.has(section)) throw new Error(`a second example table in §${section}`)
 				marked = { begin: index, table: false }

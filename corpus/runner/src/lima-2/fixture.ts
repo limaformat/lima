@@ -11,6 +11,13 @@ import { isInstant, isInteger, wireString, type Tagged } from './wire.ts'
 /** A value as a fixture writes it. An object with a $type member is a marker: exactly that member and a value. */
 export type FixtureValue = null | boolean | string | FixtureValue[] | { [key: string]: FixtureValue }
 
+/**
+ * An integer and a float as a fixture writes them, for a value that code builds. Each takes the spelling: a number
+ * would be rounded before the decoder sees it, so a computed integer is turned into its spelling where it is computed.
+ */
+export const int = (spelling: string): FixtureValue => ({ $type: 'int', value: spelling })
+export const float = (spelling: string): FixtureValue => ({ $type: 'float', value: spelling })
+
 // A float as an example of the specification prints one (§2): a JSON number with a fraction or an exponent.
 const FLOAT = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+(?:[eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)$/
 
@@ -30,12 +37,16 @@ export function integer(value: unknown, where: string, minimum: number, maximum:
 /** A one-based line or column of an expected diagnostic. */
 export const position = (value: unknown, where: string): number => integer(value, where, 1, Number.MAX_SAFE_INTEGER)
 
-// The float a float marker holds. Lima reads no negative zero (§6), and a call supplies one as a host number.
-function float(value: unknown, where: string): number {
+// The float a float marker holds: one that Lima reads (§6 step 3). Overflow and the rounding of a nonzero value to
+// zero are number errors there, and it reads no negative zero, which a call supplies as a host number.
+function finiteFloat(value: unknown, where: string): number {
 	if (typeof value !== 'string') throw new Error(`${where}: a float is the string of its spelling, such as "1.0", not ${shown(value)}`)
 	if (!FLOAT.test(value)) throw new Error(`${where}: ${JSON.stringify(value)} is not the spelling of a float, which has a fraction or an exponent`)
 	const number = Number(value)
-	if (!Number.isFinite(number) || Object.is(number, -0)) throw new Error(`${where}: ${value} is no finite float other than negative zero`)
+	if (!Number.isFinite(number)) throw new Error(`${where}: ${JSON.stringify(value)} is beyond the finite floats`)
+	const significand = value.split(/[eE]/)[0]
+	if (number === 0 && /[1-9]/.test(significand)) throw new Error(`${where}: ${JSON.stringify(value)} rounds a nonzero value to zero`)
+	if (Object.is(number, -0)) throw new Error(`${where}: ${JSON.stringify(value)} is negative zero, which a call supplies as a host number`)
 	return number
 }
 
@@ -69,7 +80,7 @@ export function decode(value: unknown, where: string, call = false): Tagged {
 		case 'int':
 			return { type: 'int', value: String(integer(content, where, Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)) }
 		case 'float':
-			return { type: 'float', value: float(content, where) }
+			return { type: 'float', value: finiteFloat(content, where) }
 		case 'instant':
 			if (!isInstant(content)) throw new Error(`${where}: expected a whole-second UTC instant in years 0001 to 9999, not ${shown(content)}`)
 			return { type: 'instant', value: content }

@@ -6,9 +6,8 @@ export { isCallError } from '../../../../js/src/api.ts'
 import { isDeepStrictEqual } from 'node:util'
 import { parseValue, type ParseOptions } from '../../../../js/src/api.ts'
 import type { Value } from '../../../../js/src/value.ts'
-import { decode, decodeMapping, type FixtureValue } from './fixture.ts'
-import type { Case } from './suite.ts'
-import { canonical, hostValue, intTag, wireString, type Tagged } from './wire.ts'
+import type { Decoded } from './suite.ts'
+import { canonical, hostValue, intTag, stringOf, wireString, type Tagged } from './wire.ts'
 
 // JavaScript supplies every partial number as a float. A safe integer partial and its decimal string interpolate
 // identically, so reading the call again with each supplied integer as text identifies exactly the leaves that
@@ -90,10 +89,9 @@ export function typedResult(input: string, references: boolean, partials: Tagged
 }
 
 // The direct runner compares values through the public API, which erases numeric kinds. Compare them encoded.
-export function checkKinds(c: Case, options: ParseOptions, expected: Record<string, FixtureValue>, result: unknown) {
-	const partials = c.options?.partials
-	const actual = canonical(typedResult(c.input as string, c.api !== 'parseCore',
-		partials === undefined ? undefined : decode(partials, `${c.id}: options.partials`, true), options, result))
-	const wanted = canonical(decodeMapping(expected, `${c.id}: result`))
+export function checkKinds(c: Decoded, options: ParseOptions, expected: Tagged, result: unknown) {
+	const partials = c.supplied?.type === 'mapping' ? c.supplied.value.find(([name]) => stringOf(name) === 'partials')?.[1] : undefined
+	const actual = canonical(typedResult(c.input as string, c.api !== 'parseCore', partials, options, result))
+	const wanted = canonical(expected)
 	if (!isDeepStrictEqual(actual, wanted)) throw new Error(`${c.id}: read ${JSON.stringify(actual)}, expected ${JSON.stringify(wanted)}`)
 }

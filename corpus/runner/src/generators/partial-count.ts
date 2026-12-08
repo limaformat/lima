@@ -1,5 +1,4 @@
 import { requirePositiveInt, requireString } from './params.ts'
-import type { FixtureValue } from '../lima-2/fixture.ts'
 import type { GeneratorResult } from './index.ts'
 
 /**
@@ -15,7 +14,7 @@ export function partialCount(parameters: Record<string, unknown>): GeneratorResu
 	const count = requirePositiveInt(parameters, 'count')
 	const namePrefix = requireString(parameters, 'namePrefix', 'p')
 
-	const partials: Record<string, FixtureValue> = {}
+	const partials: Record<string, unknown> = {}
 	for (let i = 0; i < count; i++) partials[`${namePrefix}${i}`] = 'v'
 	return { input: '', partials }
 }

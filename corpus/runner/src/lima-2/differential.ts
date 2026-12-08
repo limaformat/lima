@@ -15,7 +15,7 @@ import { combinedDocuments } from '../../../../compat/test/combining-generator.t
 import { generatedDocuments } from '../../../../compat/test/frontmatter-generator.ts'
 import { sharedDocuments } from '../../../../compat/test/shared-generator.ts'
 import { seededRng, type Rng } from '../differential.ts'
-import type { FixtureValue } from './fixture.ts'
+import { float, int, type FixtureValue } from './fixture.ts'
 import { requirements, responseProblem, runProbe, type Request, type Response, type WireDiagnostic } from './protocol.ts'
 import { canonical } from './wire.ts'
 
@@ -30,13 +30,11 @@ const PARTIAL_TOKENS = ['$(p)', '$(p.k)', '$(p.list)', '$(p.k.k)', '$(n)', '$(f)
 const OTHER = ['$$', '$${topic0}', '${', '$(', '${topic0', '$']
 
 // The partials are values as a fixture writes them (fixture.ts): an integer and a float by their spelling.
-const float = (value: string): FixtureValue => ({ $type: 'float', value })
-const int = (value: number): FixtureValue => ({ $type: 'int', value: String(value) })
 // Supplied floats interpolate in ECMAScript notation (§9.3), including at both notation thresholds.
 const FLOATS: FixtureValue[] = ['2.5', '3.0', '1e21', '1e20', '1e-7', '0.000001', '123456789.125', '5e-324', '-0.5', '1.7976931348623157e308']
 	.map(float)
 const SCALARS: FixtureValue[] = [
-	'text', 'line ${topic0}', '', int(7), int(-9007199254740991), ...FLOATS, true, null,
+	'text', 'line ${topic0}', '', int('7'), int('-9007199254740991'), ...FLOATS, true, null,
 	{ $type: 'instant', value: '2032-08-03T08:45:14Z' }, { $type: 'instant', value: '0050-03-01T00:00:00Z' },
 ]
 
@@ -73,7 +71,7 @@ export interface Generated { document: string; partials: Record<string, FixtureV
 export function* differentialDocuments(seed: number, count: number): Generator<Generated> {
 	const rng = seededRng(seed ^ 0x5eed)
 	const partials = (): Record<string, FixtureValue> => ({
-		p: partialValue(rng, 3), n: int(Math.floor(rng() * 2000) - 1000), f: pick(rng, FLOATS),
+		p: partialValue(rng, 3), n: int(String(Math.floor(rng() * 2000) - 1000)), f: pick(rng, FLOATS),
 		d: { $type: 'instant', value: '2024-02-29T23:59:59Z' }, 'people/a': partialValue(rng, 1),
 	})
 	for (const { source } of generatedDocuments(seed, count)) {
@@ -117,24 +115,26 @@ export interface Tally { requests: number; differences: string[]; outcomes: Map<
 
 export function compareProbes(probe: readonly string[], seeds: number[], documents: number, chunk = 5000): Tally {
 	const tally: Tally = { requests: 0, differences: [], outcomes: new Map() }
-	for (const seed of seeds) {
+	// Every request is produced first, so the decoder has read each of them before a probe is started.
+	const batches = seeds.flatMap(seed => {
 		const all = [...differentialDocuments(seed, documents)]
-		for (let start = 0; start < all.length; start += chunk) {
-			const batch = all.slice(start, start + chunk).flatMap((generated, i) => requests(generated, `${seed}/${start + i}`))
-			const expected = runProbe(TYPESCRIPT_PROBE, batch)
-			const actual = runProbe(probe, batch)
-			batch.forEach((request, i) => {
-				const outcome = `${request.entry} ${outcomeName(expected[i])}`
-				tally.outcomes.set(outcome, (tally.outcomes.get(outcome) ?? 0) + 1)
-				// Each side passes the common checks first, so an exception fails the run even when both sides agree
-				// on it.
-				const problem = responseProblem(expected[i], request) ?? responseProblem(actual[i], request)
-				if (problem || !isDeepStrictEqual(comparable(expected[i]), comparable(actual[i]))) tally.differences.push(
-					`seed ${seed}, ${request.id}, strict ${request.strict}, document ${JSON.stringify(request.text)}\n` +
-					`${problem ? `  ${problem}\n` : ''}  TypeScript ${JSON.stringify(expected[i])}\n  probe      ${JSON.stringify(actual[i])}`)
-			})
-			tally.requests += batch.length
-		}
+		return Array.from({ length: Math.ceil(all.length / chunk) }, (_, n) => ({
+			seed, batch: all.slice(n * chunk, (n + 1) * chunk).flatMap((generated, i) => requests(generated, `${seed}/${n * chunk + i}`)),
+		}))
+	})
+	for (const { seed, batch } of batches) {
+		const expected = runProbe(TYPESCRIPT_PROBE, batch)
+		const actual = runProbe(probe, batch)
+		batch.forEach((request, i) => {
+			const outcome = `${request.entry} ${outcomeName(expected[i])}`
+			tally.outcomes.set(outcome, (tally.outcomes.get(outcome) ?? 0) + 1)
+			// Each side passes the common checks first, so an exception fails the run even when both sides agree on it.
+			const problem = responseProblem(expected[i], request) ?? responseProblem(actual[i], request)
+			if (problem || !isDeepStrictEqual(comparable(expected[i]), comparable(actual[i]))) tally.differences.push(
+				`seed ${seed}, ${request.id}, strict ${request.strict}, document ${JSON.stringify(request.text)}\n` +
+				`${problem ? `  ${problem}\n` : ''}  TypeScript ${JSON.stringify(expected[i])}\n  probe      ${JSON.stringify(actual[i])}`)
+		})
+		tally.requests += batch.length
 	}
 	return tally
 }

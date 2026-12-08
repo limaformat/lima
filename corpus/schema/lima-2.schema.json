@@ -433,7 +433,7 @@
       }
     },
     "parameter": {
-      "description": "Text of at most 256 code points. An integer parameter is an integer as below, which the generator hands to the decoder.",
+      "description": "A string of at most 256 code points: a 2.1 case supplies every parameter as one. The runner reads an integer parameter as an integer as below, and refuses a parameter that the selected generator does not take.",
       "maxLength": 256
     },
     "integer": {
