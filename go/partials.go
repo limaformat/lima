@@ -35,7 +35,7 @@ func validText(text string, maximum int) bool {
 }
 
 // A collection on the path from a partial's root to the value being read. A map is one object. A slice is a view
-// of an array, and a slice that contains itself has the same first element and length as its ancestor.
+// of an array, and the same view again, with the same first element and length, is the same sequence.
 type collection struct {
 	kind    reflect.Kind
 	pointer uintptr
