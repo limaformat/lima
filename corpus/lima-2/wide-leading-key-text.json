@@ -4,7 +4,7 @@
     "10/core-39/whitespace-other-than-padding"
   ],
   "specVersion": "2.0",
-  "input": "list:\n  -  \u00a0\"name\": x\n     next: y\nmap: {\u2009: three, \u00a001: two, 01\u00a0: one}\n'printed'\u00a0: yes",
+  "input": "list:\n  -  \u00a0\"name\": x\n     next: y\nmap: {\u2009 \t: three, \u00a001: two, 01\u00a0: one}\n'printed'\u00a0: yes\nitems:\n  -  \u00a0  : padded",
   "expect": {
     "strict": {
       "error": {
@@ -25,7 +25,12 @@
           "\u00a001": "two",
           "01\u00a0": "one"
         },
-        "printed": "yes"
+        "printed": "yes",
+        "items": [
+          {
+            "\u00a0": "padded"
+          }
+        ]
       },
       "warnings": [
         {
@@ -47,6 +52,10 @@
         {
           "code": "UNSUPPORTED_YAML",
           "line": 5
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 7
         }
       ]
     }

@@ -16,6 +16,21 @@ test('literal block whitespace and chomping agree with js-yaml', () => {
 	}
 })
 
+test('leading empty lines can reach the indentation of the first text line', () => {
+	for (const marker of ['|', '|-']) {
+		for (const width of [1, 2, 3]) {
+			const source = 'value: ' + marker + '\n' + ' '.repeat(width) + '\n  body'
+			if (width <= 2) {
+				assert.deepEqual({ ...parseCore(source) }, load(source))
+			} else {
+				assert.throws(() => load(source))
+				assert.throws(() => parseCore(source), { code: 'INVALID_INDENTATION', line: 2 })
+				assert.equal(parseCore(source, { strict: false }).value, ' \nbody' + (marker === '|' ? '\n' : ''))
+			}
+		}
+	}
+})
+
 test('a shorter leading tab that YAML reads as content needs explicit indentation', () => {
 	for (const marker of ['|', '|-']) {
 		for (const body of ['  \t  ', '  \t \n    b']) {

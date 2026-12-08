@@ -1,0 +1,42 @@
+{
+  "id": "keys-refused-as-scalars",
+  "rules": [
+    "10/core-38/typed-unquoted-key-requiring"
+  ],
+  "specVersion": "2.0",
+  "input": "2023-02-29: day\n2024-06-01T04:05: time\n9007199254740992: integer\n1e9999: float",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNSUPPORTED_YAML",
+        "line": 1
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "2023-02-29": "day",
+        "2024-06-01T04:05": "time",
+        "9007199254740992": "integer",
+        "1e9999": "float"
+      },
+      "warnings": [
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 2
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 3
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 4
+        }
+      ]
+    }
+  }
+}

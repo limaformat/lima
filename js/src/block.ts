@@ -3,7 +3,7 @@ import { lookAhead, padding, skipPadding, skipSpace, white } from './chars.ts'
 import { documentLines, type Line } from './document.ts'
 import { checkPadding, LimaError, lineMessage, quotePreview, recover } from './errors.ts'
 import { readInline, scanInline } from './flow.ts'
-import { blockKey, explicitKey, keyHint, memberName, quote, type Key } from './keys.ts'
+import { blockKey, checkKey, explicitKey, keyHint, memberName, quote, type Key } from './keys.ts'
 import { DEPTH, codePointCount, limit } from './limits.ts'
 import { plain, type Reader } from './reader.ts'
 import { mapping, nil, sequence, type Mapping, type Sequence, type Value } from './value.ts'
@@ -110,7 +110,7 @@ function mappingMember(state: BlockReader, line: Line, parent?: Mapping): Mappin
 	const { ctx } = state
 	if (explicitKey(line.text, line.indent, line.text.length, ctx, line.number)) return parent
 	const key = line.indent === 0 ? line.topKey : blockKey(line.text, line.indent)
-	if (!key?.valid) {
+	if (!key || !checkKey(line.text, key, ctx, line.number)) {
 		skipped(state, line, line.indent === 0 || key !== undefined || quote(line.text[line.indent]), key)
 		return parent
 	}
@@ -160,12 +160,13 @@ function item(state: BlockReader, line: Line): Value | undefined {
 	}
 	const keyStart = skipSpace(text, start, text.length)
 	const key = blockKey(text, keyStart, start)
-	if (key) checkPadding(text.slice(start, keyStart), ctx, line.number)
-	if (key?.valid) return objectItem(state, line, key)
 	if (key) {
-		if (!explicitKey(text, start, text.length, ctx, line.number))
+		checkPadding(text.slice(start, keyStart), ctx, line.number)
+		if (!explicitKey(text, start, text.length, ctx, line.number)) {
+			if (checkKey(text, key, ctx, line.number)) return objectItem(state, line, key)
 			recover(ctx, 'UNRECOGNIZED_LINE', line.number, `invalid key in sequence item: ${quotePreview(text.trim())}`,
 				{ warn: true, hint: keyHint(key.spelling) })
+		}
 		const scan = scanInline(line, start, ctx)
 		return plain(ctx, line, scan.start, scan.end)
 	}

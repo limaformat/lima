@@ -17,7 +17,8 @@ export function blockScalar(cursor: Cursor, k: number, header: Line, ctx: Reader
 	// Locate the first nonempty line before assigning any indentation to blank lines.
 	while (cursor.lineIndex < cursor.lines.length && /^[ \t]*$/.test(cursor.lines[cursor.lineIndex].text))
 		cursor.lineIndex++
-	const indent = cursor.lines[cursor.lineIndex]?.indent
+	const firstText = cursor.lineIndex
+	const indent = cursor.lines[firstText]?.indent
 	const margin = indent !== undefined && indent > k ? indent : Infinity
 	while (cursor.lineIndex < cursor.lines.length) {
 		const line = cursor.lines[cursor.lineIndex]
@@ -37,6 +38,9 @@ export function blockScalar(cursor: Cursor, k: number, header: Line, ctx: Reader
 		if (/^ *\t[ \t]*$/.test(line.text))
 			recover(ctx, 'INVALID_INDENTATION', line.number, 'tab on an empty block scalar line',
 				{ warn: true, hint: 'Use only spaces on empty lines' })
+		else if (i < firstText && line.text.length > margin)
+			recover(ctx, 'INVALID_INDENTATION', line.number, 'excess indentation on a leading empty block scalar line',
+				{ warn: true, hint: 'Use an empty line or align it with the first text line' })
 		const content = line.indent < margin ? '' : line.text.slice(margin)
 		if (content.length === 0) {
 			pendingBreaks++

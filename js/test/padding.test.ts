@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { skipPadding, skipSpace, trimEnd, trimPadding, white } from '../src/chars.ts'
+import { checkPadding } from '../src/errors.ts'
 import { parseCore } from '../src/index.ts'
 
 test('the whitespace fast path agrees with the full character class', () => {
@@ -20,6 +21,14 @@ test('padding and whitespace scans stay inside the specified slice', () => {
 			assert.equal(trimEnd(text, start, end), start + slice.trimEnd().length)
 			assert.equal(skipPadding(text, start, end), end - slice.replace(/^[ \t]+/, '').length)
 			assert.equal(trimPadding(text, start, end), start + slice.replace(/[ \t]+$/, '').length)
+		}
+	}
+})
+
+test('a padding boundary contains only whitespace', () => {
+	for (const run of ['x', ' \t\u00a0x']) {
+		for (const strict of [true, false]) {
+			assert.throws(() => checkPadding(run, { strict }, 1), /Expected whitespace at a padding boundary/)
 		}
 	}
 })

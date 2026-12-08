@@ -1,4 +1,4 @@
-import { nextCodePoint, skipPadding } from './chars.ts'
+import { nextCodePoint, skipPadding, skipSpace } from './chars.ts'
 
 export type LimaDiagnosticCode =
 	| 'INVALID_DOCUMENT'
@@ -84,6 +84,7 @@ export function recover(ctx: Context, code: LimaDiagnosticCode, line: number, de
 export function checkPadding(run: string, ctx: Context, line: number) {
 	const first = skipPadding(run, 0, run.length)
 	if (first < run.length) {
+		if (skipSpace(run, first, run.length) !== run.length) throw new Error('Expected whitespace at a padding boundary')
 		const cp = run.charCodeAt(first).toString(16).toUpperCase().padStart(4, '0')
 		recover(ctx, 'UNSUPPORTED_YAML', line, `U+${cp} in structural whitespace`,
 			{ warn: true, hint: 'Use a space or tab for padding, or quote the text' })

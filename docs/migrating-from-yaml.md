@@ -31,12 +31,13 @@ spelling. The hints below also cover common mistakes at the YAML boundary. [Diag
 | `&anchor`, `*alias`, `!tag` or `!!str` on a value | Reports `UNSUPPORTED_YAML`. | Write the value explicitly. Quote a literal leading `&`, `*` or `!`. For reuse, opt in to Lima references. |
 | YAML merge key `<<` | Rejects the unquoted key. | Write the resulting members explicitly. Quoting `"<<"` gives an ordinary key. |
 | Spaced key, dotted key, or a key containing `/` or `!` | Rejects the unquoted key, including in an inline mapping or an entry-like sequence item. | Quote the whole key to keep it. For a path like `seo.title`, write `seo:` with `title:` indented below it. Quote the whole item if `- Step one: Preheat` is meant as text. |
-| Explicit key (`?` alone or followed by whitespace), including `- ? key` and `[? key]` | Reports `UNSUPPORTED_YAML`. | Choose a string key and write an ordinary mapping entry. Quote the whole item if the question mark belongs to its text. |
+| Explicit key (`?` alone or followed by space or tab), including `- ? key` and `[? key]` | Reports `UNSUPPORTED_YAML`. | Choose a string key and write an ordinary mapping entry. Quote the whole item if the question mark belongs to its text. |
 | Implicit flow mapping such as `[part: one]` or `[part:]` | Reports `INVALID_FLOW_SYNTAX`. | Use `[{part: one}]` or `[{part: null}]` for a mapping, or quote the whole item for text. |
-| Unquoted scalar key such as `01`, `0x1F`, `1e3`, `True`, `NULL`, a float or a date | Reports `UNSUPPORTED_YAML` and asks for quotes. Keys such as `2024`, `true` and `null` keep their spelling as text. | Quote the desired key name, including any leading zeroes. |
+| Unquoted scalar key such as `01`, `0x1F`, `1e3`, `True`, `NULL`, a float or a date | Reports `UNSUPPORTED_YAML` and asks for quotes. Keys such as `2024`, `true` and `null` keep their spelling as text. A scalar spelling Lima refuses as a value, such as an out-of-range integer, also needs quotes as a key. | Quote the desired key name, including any leading zeroes. |
 | Whitespace other than space or tab at an inline or key edge, before a comment hash or after a dash | Reports `UNSUPPORTED_YAML` with the U+ number. Plain text can contain that character internally. | Use ordinary padding. Quote the key or value if the character or hash belongs to it. |
 | A less-indented comment or text line following literal content | The first nonempty line sets the indentation. A shorter nonempty line ends the body and follows the enclosing block rules. A comment there is skipped. | Align literal content with the first text line. Use a shorter empty line for a blank line. Keep literal tabs after the body indentation. |
 | A tab on a whitespace-only literal body line | Reports `INVALID_INDENTATION` even when the tab follows the body indentation. Non-strict mode warns and keeps the dedented text. | Use spaces on blank lines. On lines with text, a literal tab may follow the body indentation. |
+| A leading blank literal line with more spaces than the first text line | Reports `INVALID_INDENTATION`. Non-strict mode warns and keeps surplus spaces in the value. | Leave the line empty or align it with the first text line. |
 | Nonempty literal clip body at end of input | Appends a final LF even when the last physical line has no terminator. | Use the strip header if the value should end without LF. |
 | A second occurrence of the same key | Reports `DUPLICATE_KEY` on the later line. | Choose one value, or give the values distinct keys. |
 | Tab or non-space whitespace before a key, or misaligned siblings | Reports the offending line. Whitespace hints identify the character. | Indent with ordinary spaces and align sibling keys or dashes. A tab immediately after the colon is a valid separator. |
@@ -58,7 +59,8 @@ literal carets there, use a quoted string.
 ## Measured front matter
 
 On **2026-12-07**, the strict Core reader at `59ff17d` was compared with js-yaml 5.2.3's `load` using
-the §11 schema. The table covers **33,711** front matter blocks.
+the §11 schema. The survey was repeated at reader `c41d4bc` after the changes to typed keys, flow syntax,
+whitespace and tabs in literal bodies. All counts below were confirmed across the same **33,711** front matter blocks.
 
 | Outcome | Blocks |
 | --- | ---: |

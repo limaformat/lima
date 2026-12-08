@@ -1,0 +1,49 @@
+{
+  "id": "wide-edge-on-malformed-key",
+  "rules": [
+    "10/core-39/whitespace-other-than-padding"
+  ],
+  "specVersion": "2.0",
+  "input": "na me : hill\nmap: {na me : hill, ok: yes}\nseq:\n  - na me : hill\na: ok",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNSUPPORTED_YAML",
+        "line": 1
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "map": {
+          "ok": "yes"
+        },
+        "seq": [
+          "na me : hill"
+        ],
+        "a": "ok"
+      },
+      "warnings": [
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 2
+        },
+        {
+          "code": "INVALID_FLOW_SYNTAX",
+          "line": 2
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 4
+        },
+        {
+          "code": "UNRECOGNIZED_LINE",
+          "line": 4
+        }
+      ]
+    }
+  }
+}

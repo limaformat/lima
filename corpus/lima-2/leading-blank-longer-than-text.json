@@ -1,0 +1,9 @@
+{
+  "id": "leading-blank-longer-than-text",
+  "rules": [
+    "10/core-40/tab-on-an-empty"
+  ],
+  "examples": [
+    "12/example-74"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "question-before-nonpadding",
+  "rules": [
+    "10/core-36/explicit-yaml-key-indicator"
+  ],
+  "specVersion": "2.0",
+  "input": "a: ?  b\ns:\n  - ? b\nf: [?  b, {k: ?　b}]",
+  "expect": {
+    "both": {
+      "result": {
+        "a": "?  b",
+        "s": [
+          "? b"
+        ],
+        "f": [
+          "?  b",
+          {
+            "k": "?　b"
+          }
+        ]
+      }
+    }
+  }
+}

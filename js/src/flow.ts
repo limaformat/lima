@@ -1,7 +1,7 @@
 import { commentStart, lookAhead, nextCodePoint, padding, skipPadding, skipSpace, startsComment, trimEnd, trimPadding } from './chars.ts'
 import type { Line } from './document.ts'
 import { checkPadding, LimaError, lineMessage, quotePreview, recover } from './errors.ts'
-import { decode, explicitKey, keyAt, keyHint, memberName, quote, quoteEnd, separator } from './keys.ts'
+import { checkKey, decode, explicitKey, keyAt, keyHint, memberName, quote, quoteEnd, separator } from './keys.ts'
 import { tooLong, limit, STRING_LENGTH } from './limits.ts'
 import { plain, type Reader } from './reader.ts'
 import { blockScalarHint, convert } from './scalars.ts'
@@ -175,7 +175,7 @@ function readCollection(state: FlowReader, frame: Frame, start: number, end: num
 			}
 			if (explicit) continue
 			const key = keyAt(text, keyStart, item.colon, first)
-			if (!key.valid) {
+			if (!checkKey(text, key, ctx, line.number)) {
 				recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `invalid flow mapping key: ${quotePreview(key.spelling)}`,
 					{ warn: true, hint: keyHint(key.spelling) })
 				continue

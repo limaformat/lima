@@ -1,4 +1,4 @@
-import { commentStart, lookAhead, nextCodePoint, trimEnd, trimPadding, white } from './chars.ts'
+import { commentStart, lookAhead, nextCodePoint, padding, trimEnd, trimPadding, white } from './chars.ts'
 import { checkPadding, quotePreview, quoteText, recover, type Context } from './errors.ts'
 import { isValidUnquotedKey } from './key-grammar.ts'
 import { keyRequiresQuotes, typedPrefix } from './scalars.ts'
@@ -67,7 +67,7 @@ export function separator(text: string, i: number): boolean {
 
 // A leading question mark is the YAML explicit-key indicator only at a boundary.
 export function explicitKey(text: string, start: number, end: number, ctx: Context, line: number): boolean {
-	if (text[start] !== '?' || start + 1 !== end && !white(text, start + 1)) return false
+	if (text[start] !== '?' || start + 1 !== end && !padding(text, start + 1)) return false
 	recover(ctx, 'UNSUPPORTED_YAML', line, 'explicit YAML key', { warn: true, hint: 'Use an ordinary mapping entry, or quote the text' })
 	return true
 }
@@ -85,13 +85,14 @@ export interface Key {
 export function keyAt(text: string, start: number, colon: number, rawStart = start): Key {
 	const end = trimEnd(text, start, colon)
 	const quoted = quote(lookAhead(text, start))
-	const last = quoted && start === rawStart ? end : trimPadding(text, end, colon)
-	const spelling = text.slice(rawStart, last)
-	const typed = typedPrefix.test(spelling) && keyRequiresQuotes(spelling)
+	const last = quoted && start === rawStart ? end : trimPadding(text, rawStart, colon)
+	const candidate = text.slice(start, end)
+	const typed = typedPrefix.test(candidate) && keyRequiresQuotes(candidate)
 	const hasWideEdge = rawStart < start || end < last
-	const valid = hasWideEdge || (quoted ? quoteEnd(text, start, end) === end - 1
-		: typed || isValidUnquotedKey(spelling))
-	return { start: rawStart, end: last, colon, valid, paddingStart: end, spelling, typed }
+	const valid = quoted ? quoteEnd(text, start, end) === end - 1
+		: typed || isValidUnquotedKey(candidate) || (start === end && rawStart < start)
+	return { start: rawStart, end: last, colon, valid, paddingStart: end,
+		spelling: hasWideEdge ? text.slice(rawStart, last) : candidate, typed: typed && !hasWideEdge }
 }
 
 export function blockKey(text: string, start: number, rawStart = start): Key | undefined {
@@ -107,9 +108,14 @@ export function blockKey(text: string, start: number, rawStart = start): Key | u
 	}
 }
 
+// §3 step 2. Diagnose the key edge before applying invalid-key recovery.
+export function checkKey(text: string, key: Key, ctx: Context, line: number): boolean {
+	checkPadding(text.slice(key.paddingStart, key.colon), ctx, line)
+	return key.valid
+}
+
 // §3 step 3. Called only after ownership, kind and lexical validity are established.
 export function memberName(text: string, key: Key, parent: Mapping, ctx: Context, line: number): string {
-	checkPadding(text.slice(key.paddingStart, key.colon), ctx, line)
 	if (key.typed) recover(ctx, 'UNSUPPORTED_YAML', line, `typed YAML key: ${quotePreview(key.spelling)}`,
 		{ warn: true, hint: 'Quote the key to keep its spelling' })
 	const name = quote(text[key.start]) ? decode(text, key.start, key.end - 1, ctx, line)
