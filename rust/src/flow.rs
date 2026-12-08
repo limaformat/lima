@@ -1,6 +1,6 @@
 //! §4. Inline values: scalars, quoted text and flow collections on one line.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use crate::chars::{
     comment_start, look_ahead, next_code_point, padding, skip_padding, skip_space, starts_comment,
@@ -38,7 +38,7 @@ struct Frame {
 
 /// The collections of a matched value by the offset of their opener, and the value's comment boundary.
 struct Flow {
-    frames: HashMap<usize, Frame>,
+    frames: BTreeMap<usize, Frame>,
     end: usize,
 }
 
@@ -141,7 +141,7 @@ fn open(text: &str, i: usize, collection: bool) -> (usize, Frame) {
 /// quote. Every structural character is ASCII, so the match steps through bytes.
 fn match_collection(text: &str, start: usize, scan: &mut CommentScan, pair_values: bool) -> Flow {
     let bytes = text.as_bytes();
-    let mut frames = HashMap::new();
+    let mut frames = BTreeMap::new();
     let mut stack = vec![open(text, start, true)];
     let mut comment = None;
     let mut i = start + 1;

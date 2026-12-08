@@ -4,9 +4,9 @@
 //! whatever it holds. The returned tree is built from them once, after References has checked the logical size.
 
 use std::borrow::Borrow;
-use std::collections::{BTreeMap, HashMap};
+use std::cmp::Ordering;
+use std::collections::BTreeMap;
 use std::fmt;
-use std::hash::{Hash, Hasher};
 use std::ops::Deref;
 use std::rc::Rc;
 
@@ -143,9 +143,15 @@ impl PartialEq for Text<'_> {
 
 impl Eq for Text<'_> {}
 
-impl Hash for Text<'_> {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        (**self).hash(state)
+impl PartialOrd for Text<'_> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Text<'_> {
+    fn cmp(&self, other: &Self) -> Ordering {
+        (**self).cmp(&**other)
     }
 }
 
@@ -200,12 +206,15 @@ impl<'a> Node<'a> {
 
     /// The children of a collection, and none for a scalar.
     pub fn children(&self) -> impl Iterator<Item = &NodeRef<'a>> {
-        let (members, items): (&[(Text<'a>, NodeRef<'a>)], &[NodeRef<'a>]) = match &self.kind {
-            Kind::Mapping(entries) => (&entries.members, &[]),
-            Kind::Array(items) => (&[], items),
-            _ => (&[], &[]),
+        let (entries, items): (Option<&Entries<'a>>, &[NodeRef<'a>]) = match &self.kind {
+            Kind::Mapping(entries) => (Some(entries), &[]),
+            Kind::Array(items) => (None, items),
+            _ => (None, &[]),
         };
-        members.iter().map(|(_, child)| child).chain(items)
+        entries
+            .into_iter()
+            .flat_map(|entries| entries.members.values())
+            .chain(items)
     }
 
     /// The members of a mapping.
@@ -247,35 +256,29 @@ pub(crate) enum Kind<'a> {
     },
 }
 
-/// The members of a mapping in the order their keys first appeared. A later member of the same key replaces the
-/// earlier one in its place.
+/// The members of a mapping by key. Their order has no meaning (§1): a diagnostic is selected by its position in
+/// the document, never by the order in which the members of a mapping are visited.
 #[derive(Debug, Default)]
 pub(crate) struct Entries<'a> {
-    members: Vec<(Text<'a>, NodeRef<'a>)>,
-    index: HashMap<Text<'a>, usize>,
+    members: BTreeMap<Text<'a>, NodeRef<'a>>,
 }
 
 impl<'a> Entries<'a> {
     pub fn get(&self, name: &str) -> Option<&NodeRef<'a>> {
-        self.index.get(name).map(|&i| &self.members[i].1)
+        self.members.get(name)
     }
 
     pub fn contains(&self, name: &str) -> bool {
-        self.index.contains_key(name)
+        self.members.contains_key(name)
     }
 
+    /// Add a member. A later member of the same key replaces the earlier one.
     pub fn insert(&mut self, name: Text<'a>, value: NodeRef<'a>) {
-        match self.index.get(&*name) {
-            Some(&i) => self.members[i].1 = value,
-            None => {
-                self.index.insert(name.clone(), self.members.len());
-                self.members.push((name, value));
-            }
-        }
+        self.members.insert(name, value);
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&Text<'a>, &NodeRef<'a>)> {
-        self.members.iter().map(|(name, value)| (name, value))
+        self.members.iter()
     }
 }
 
