@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { runGenerator } from '../generators/index.ts'
 import { exampleOptions } from './options.ts'
-import { readTagged, tagMapping } from './wire.ts'
+import { readTagged, recordSpelling, tagMapping } from './wire.ts'
 import { validate } from './schema.ts'
 import { readSpec, type Example } from './spec.ts'
 import type { CorpusValue } from '../corpus-values.ts'
@@ -105,8 +105,11 @@ function materializeFixture(directory: string, c: CaseFile): Case {
 		}
 	}
 	if (c.jsOptions !== undefined) exampleOptions(c.jsOptions)
-	// The options read back under the probe wire's grammar, so the case data and the encoder agree.
+	// The options and each result read back under the probe wire's grammar, so the case data and the encoder agree
+	// however the case came in.
 	if (options !== undefined) readTagged(tagMapping(options, 'float'), 'case.options', true)
+	for (const [mode, outcome] of Object.entries(c.expect))
+		if (outcome.result) readTagged(tagMapping(outcome.result as Record<string, CorpusValue>, 'int'), `case.expect.${mode}.result`)
 	return { ...c, input, options }
 }
 
@@ -130,18 +133,14 @@ export function checkCoverage(cases: Case[], spec: ReturnType<typeof readSpec>) 
 	for (const id of spec.examples.keys()) if (!examples.has(id)) throw new Error(`missing supplement for ${id}`)
 }
 
-// A case file as JSON. JSON.parse rounds a number before validation sees it, so the value of an int marker must be
-// spelled as an integer in the file itself.
+// A case file as JSON. JSON.parse rounds a number before any check sees it, so each number keeps its spelling for the
+// check that knows its role (wire.ts).
 export function readCaseFile(text: string): unknown {
-	const nonIntegral = new WeakMap<object, string>()
-	return JSON.parse(text, function (this: object, _key: string, value: unknown, context?: { source?: string }) {
+	return JSON.parse(text, function (this: object, key: string, value: unknown, context?: { source?: string }) {
 		if (typeof value === 'number') {
 			if (context?.source === undefined) throw new Error('reading a case file needs the source text of its numbers')
-			if (!/^-?(?:0|[1-9][0-9]*)$/.test(context.source)) nonIntegral.set(this, context.source)
+			recordSpelling(this, key, context.source)
 		}
-		const marker = value as { $type?: unknown } | null
-		if (typeof marker === 'object' && marker !== null && marker.$type === 'int' && nonIntegral.has(marker))
-			throw new Error(`an int marker holds ${nonIntegral.get(marker)}, which is not spelled as an integer`)
 		return value
 	})
 }

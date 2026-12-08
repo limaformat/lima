@@ -9,7 +9,7 @@ import {
 import type { CorpusValue } from '../src/corpus-values.ts'
 import { loadFixture, loadSuite, readCaseFile } from '../src/lima-2/suite.ts'
 import { encode, typedResult } from '../src/lima-2/typescript.ts'
-import { hostValue, intTag, readTagged, WIRE_DEPTH, type Tagged } from '../src/lima-2/wire.ts'
+import { hostValue, intTag, readTagged, tagMapping, WIRE_DEPTH, type Tagged } from '../src/lima-2/wire.ts'
 
 const corpus = join(import.meta.dirname, '..', '..')
 const faulty = (mode = '') => [process.execPath, join(import.meta.dirname, 'protocol-probe.ts'), mode]
@@ -147,15 +147,43 @@ test('every request producer refuses a marker that is not of its kind before con
 	for (const p of [{ $type: 'mapping', value: 42 }, { $type: 'mapping', value: [] }, { $type: 'int', value: '1' },
 		{ $type: 'int', value: 1.5 }, { $type: 'float', value: '1' }, { $type: 'instant', value: 5 }, { $type: 'int', value: 1, x: 0 },
 		{ $type: 'int' }])
-		assert.throws(() => send(p), /malformed (mapping|int|float|instant) marker/, JSON.stringify(p))
+		assert.throws(() => send(p), /malformed (mapping|int|float|instant) marker|an int marker holds 1\.5, which is no safe integer/, JSON.stringify(p))
 	assert.deepEqual((send({ $type: 'int', value: 1 }) as { options: unknown }).options, mapping(['partials', mapping(['p', int(1)])]))
+	// A $type member makes a marker. A mapping that has such a member of its own is written inside a mapping marker.
+	assert.throws(() => send({ $type: 0 }), /malformed 0 marker/)
+	assert.throws(() => send({ $type: null, value: 1 }), /malformed null marker/)
+	assert.deepEqual((send({ $type: 'mapping', value: { $type: 0 } }) as { options: unknown }).options,
+		mapping(['partials', mapping(['p', mapping(['$type', { type: 'float', value: 0 }])])]))
 })
 
-test('an int marker in a case file is spelled as an integer, since JSON.parse rounds it', () => {
-	for (const token of ['1.0000000000000001', '1.0', '1e3'])
-		assert.throws(() => readCaseFile(`{"p": {"$type": "int", "value": ${token}}}`), new RegExp(`int marker holds ${token.replace('.', '\\.')}`))
-	assert.deepEqual(readCaseFile('{"p": {"$type": "int", "value": -12}, "f": {"$type": "float", "value": 1.0}}'),
-		{ p: { $type: 'int', value: -12 }, f: { $type: 'float', value: 1 } })
+// JSON.parse rounds a number before any check sees it. A number keeps its spelling until the role of its value is
+// known, and one check reads the value whether a case file or a direct request gives it.
+test('a number of a case is checked by its role, however the case comes in', () => {
+	const file = (members: string) => loadFixture('.', readCaseFile(
+		`{"specVersion": "2.0", "id": "probe-case", "input": "x: 1", "rules": ["2/step-1/check-the-call-contract"], ${members}}`))
+	const partial = (p: string) => file(`"options": {"partials": {"p": ${p}}}, "expect": {"both": {"result": {"x": 1}}}`)
+	const result = (x: string) => file(`"expect": {"both": {"result": {"x": ${x}}}}`)
+	// An int marker and an unmarked number of a result are integers, spelled as integers.
+	for (const token of ['1.0000000000000001', '1.0', '1e3']) {
+		assert.throws(() => partial(`{"$type": "int", "value": ${token}}`), new RegExp(`an int marker holds ${token.replace('.', '\\.')}, which is not spelled`))
+		assert.throws(() => result(token), new RegExp(`a result holds ${token.replace('.', '\\.')}, which is not spelled as an integer`))
+		assert.throws(() => result(`[{"k": ${token}}]`), /a result holds .* not spelled as an integer/)
+		assert.equal(partial(token).options!.partials instanceof Object, true)
+		assert.deepEqual(result(`{"$type": "float", "value": ${token}}`).expect, { both: { result: { x: { $type: 'float', value: Number(token) } } } })
+	}
+	assert.deepEqual(partial('{"$type": "int", "value": -12}').options, { partials: { p: { $type: 'int', value: -12 } } })
+	assert.throws(() => result('9007199254740993'), /case\.expect\.both\.result\.x: above maximum/)
+	assert.throws(() => tagMapping({ x: 2 ** 53 }, 'int'), /a result holds 9007199254740992, which is no safe integer/)
+	// The members of a literal mapping are values of their own: $type is text and value any number of the role.
+	const literal = '{"$type": "mapping", "value": {"$type": "int", "value": 2.5}}'
+	const inMemory = fixture({ both: { result: { x: 1 } } }, { input: 'x: 1', options: { partials: { p: JSON.parse(literal) } } })
+	assert.deepEqual(partial(literal).options, inMemory.options)
+	assert.deepEqual(wireRequest({ id: 'x', entry: 'parse', text: '', options: partial(literal).options }).options,
+		mapping(['partials', mapping(['p', mapping(['$type', s('int')], ['value', { type: 'float', value: 2.5 }])])]))
+	assert.throws(() => result(literal), /case\.expect\.both\.result\.x\.value\.value: expected integer/)
+	assert.throws(() => result(literal.replace('2.5', '2.0')), /a result holds 2\.0, which is not spelled as an integer/)
+	// A direct request is held to the case schema: a $type member that is no marker name is refused.
+	assert.throws(() => fixture({ both: { result: { x: { $type: 0 } } } }), /case\.expect/)
 })
 
 test('case options read back under the wire grammar when the case loads', () => {
@@ -214,14 +242,17 @@ test('every response passes the common checks before it is compared', () => {
 	assert.match(responseProblem(error('unclosed flow at line 1 \ud800'), request)!, /not well-formed/)
 	assert.match(responseProblem({ id: 'x', callError: 'bad \udc00', warnings: [] }, request)!, /not well-formed/)
 	assert.match(responseProblem({ id: 'x', result: mapping(['a', units('d800')]), warnings: [] }, request)!, /not well-formed/)
-	// §10. A date, number or escape message quotes the offending spelling from its line, as text or as bytes.
+	// §10. A date, number or escape message names the offending spelling of its line, read as text or as bytes.
 	const number: Request = { id: 'x', entry: 'parse', text: 'a: 1\nn: -9007199254740992' }
 	const numberError = (message: string) => ({ id: 'x', error: { code: 'INVALID_NUMBER', line: 2, message }, warnings: [] })
 	assert.equal(responseProblem(numberError('integer outside safe range: "-9007199254740992" at line 2'), number), undefined)
-	assert.match(responseProblem(numberError('at line 2'), number)!, /quotes no spelling from line 2/)
-	assert.match(responseProblem(numberError('"n" at line 2'), { ...number, text: 'a: 1\nm: -9007199254740992' })!, /quotes no spelling/)
+	assert.equal(responseProblem(numberError('integer -9007199254740992 out of range at line 2'), number), undefined)
+	assert.match(responseProblem(numberError('at line 2'), number)!, /names no offending spelling of line 2/)
+	// The field name is on the line and is not the subject, nor is the number without its sign.
+	assert.match(responseProblem(numberError('"n" at line 2'), number)!, /names no offending spelling/)
+	assert.match(responseProblem(numberError('"9007199254740992" at line 2'), number)!, /names no offending spelling/)
 	assert.match(responseProblem(numberError('at line 2'), { id: 'x', entry: 'parse', bytes: Buffer.from(number.text!).toString('hex') })!,
-		/quotes no spelling/)
+		/names no offending spelling/)
 	const named: Request = { id: 'x', entry: 'parse', text: '', options: { partials: { '\ud800': 0 } } }
 	const partial = { id: 'x', error: { code: 'INVALID_PARTIAL', partial: '\ud800', message: 'invalid partial "\\ud800"' }, warnings: [] }
 	assert.equal(responseProblem(partial, named), undefined)
@@ -426,7 +457,7 @@ test('the differential compares outcomes without messages and fails on every dif
 	const blank = compareProbes(altered('blank-messages'), [3], 100)
 	assert.ok(blank.differences.length > 0 && blank.differences.every(difference => /no descriptive message/.test(difference)))
 	const bare = compareProbes(altered('bare-spellings'), [3], 100)
-	assert.ok(bare.differences.length > 0 && bare.differences.every(difference => /quotes no spelling from line/.test(difference)))
+	assert.ok(bare.differences.length > 0 && bare.differences.every(difference => /names no offending spelling of line/.test(difference)))
 	// Each response is checked on its own, so the same malformed result on both sides cannot compare equal.
 	assert.throws(() => compareProbes(faulty('malformed-instant'), [3], 10), /result for "3\/0 parse strict"\.m\.d: expected a whole-second/)
 	assert.throws(() => compareProbes(faulty('year-zero'), [3], 10), /years 0001 to 9999/)

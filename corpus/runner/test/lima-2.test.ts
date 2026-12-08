@@ -7,6 +7,7 @@ import { readSpec } from '../src/lima-2/spec.ts'
 import type { SpecForms } from '../src/lima-2/spec-forms.ts'
 import { checkCoverage, loadFixture, loadSuite } from '../src/lima-2/suite.ts'
 import { runModes, type Binding } from '../src/lima-2/execute.ts'
+import { namesSpelling, PREVIEW_CODE_POINTS, refusedSpellings } from '../src/lima-2/subjects.ts'
 
 const isCallError = (error: unknown) => error instanceof TypeError
 
@@ -456,7 +457,7 @@ test('the reference binding distinguishes numeric kinds through pure copies', as
 	}
 })
 
-test('a number diagnostic quotes the offending spelling from its line', () => {
+test('a number diagnostic names the offending spelling of its line', () => {
 	const error = { code: 'INVALID_NUMBER', line: 1 }
 	const c = loadFixture('.', { ...fixture, input: 'n: -9007199254740992', expect: { both: { error } } })
 	const binding = (message: string): Binding => ({
@@ -465,7 +466,36 @@ test('a number diagnostic quotes the offending spelling from its line', () => {
 		parseCore: assert.fail, parseReferences: assert.fail, isCallError,
 	})
 	assert.deepEqual(runModes(c, binding('integer outside safe range: "-9007199254740992" at line 1')), [])
-	assert.match(runModes(c, binding('at line 1')).join('\n'), /quotes no spelling from line 1/)
+	assert.match(runModes(c, binding('at line 1')).join('\n'), /names no offending spelling of line 1/)
+	assert.match(runModes(c, binding('"n" at line 1')).join('\n'), /names no offending spelling of line 1/)
+})
+
+// §10. The runner reads the line itself for the spellings a code can mean, so a message that names another spelling
+// of the line, such as a valid date beside the invalid one, does not pass.
+test('the offending spellings of a line are those its rule refuses', () => {
+	assert.deepEqual(refusedSpellings('INVALID_NUMBER', 'x: [1, -2.5, 1e400, 2e-324, 0e999, 9007199254740992, -9007199254740991]'),
+		['1e400', '2e-324', '9007199254740992'])
+	assert.deepEqual(refusedSpellings('INVALID_DATE', 'x: [2024-02-29, 2023-02-29, 2024-03-01T09:00:00+14:00, 2024-03-01T09:00:00+14:01, 2024-03-01 09:00:00 +0100]'),
+		['2023-02-29', '2024-03-01T09:00:00+14:01', '2024-03-01 09:00:00 +0100'])
+	assert.deepEqual(refusedSpellings('INVALID_DATE', 'x: [0000-01-01, 0001-01-01T00:00:00+00:01, 9999-12-31T23:59:59-00:01, 2024-13-01, 2024-03-01T24:00:00Z, 2024-03-01T09:00]'),
+		['0000-01-01', '0001-01-01T00:00:00+00:01', '9999-12-31T23:59:59-00:01', '2024-13-01', '2024-03-01T24:00:00Z', '2024-03-01T09:00'])
+	assert.deepEqual(refusedSpellings('INVALID_ESCAPE', 'x: "\\\\ \\n \\q \\x4 \\u00e9 \\uD800 \\U0010FFFF \\U00110000 \\😀"'),
+		['\\q', '\\x4', '\\uD800', '\\U00110000', '\\😀'])
+	assert.equal(refusedSpellings('UNSUPPORTED_YAML', 'x: 1e400'), undefined)
+})
+
+test('a message names a spelling as it stands, in a JSON string, or as the preview of a long one', () => {
+	assert.ok(namesSpelling('number 1e400 too large at line 1', '1e400'))
+	assert.ok(namesSpelling('invalid escape: "\\\\q" at line 1', '\\q'))
+	assert.ok(!namesSpelling('number "1e40" too large at line 1', '1e400'))
+	const long = '9'.repeat(PREVIEW_CODE_POINTS + 1)
+	assert.ok(namesSpelling(`integer outside safe range: "${long}" at line 1`, long))
+	assert.ok(namesSpelling(`integer outside safe range: "${long.slice(0, PREVIEW_CODE_POINTS)}…" at line 1`, long))
+	assert.ok(namesSpelling(`integer ${long}… out of range at line 1`.replace(long, long.slice(0, -1)), long))
+	// A preview keeps at least the first 120 code points and ends at the ellipsis. A short spelling has no preview.
+	assert.ok(!namesSpelling(`integer "${long.slice(0, PREVIEW_CODE_POINTS - 1)}…" at line 1`, long))
+	assert.ok(!namesSpelling(`integer "${long.slice(0, PREVIEW_CODE_POINTS)}" at line 1`, long))
+	assert.ok(!namesSpelling('number "1e4…" too large at line 1', '1e400'))
 })
 
 test('a document diagnostic identifies its line, subject and occurrence', () => {

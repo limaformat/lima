@@ -33,32 +33,57 @@ export const wireString = (text: string): WireString =>
 
 export const stringOf = (value: WireString): string => value.type === 'string' ? value.value : fromCodeUnits(value.value)
 
+// The spelling of each number a case file gives, by the object or array that holds it. JSON.parse rounds a number
+// before any check sees it, and only the role of a value says how it may be spelled: an integer where a result or an
+// int marker holds it, any number in a call or a float marker, and text of its own in a literal mapping.
+const spellings = new WeakMap<object, Map<string, string>>()
+
+/** Keep the source spelling of a number for the check that knows its role. */
+export function recordSpelling(holder: object, key: string, spelling: string) {
+	let known = spellings.get(holder)
+	if (!known) spellings.set(holder, known = new Map())
+	known.set(key, spelling)
+}
+
+const spellingIn = (holder: object, key: string | number): string | undefined => spellings.get(holder)?.get(String(key))
+
 /** Members as a tagged mapping, as a root result or the options give them: a $type member is an ordinary member. */
-export const tagMapping = (members: Record<string, CorpusValue>, numbers: 'int' | 'float'): Tagged =>
-	({ type: 'mapping', value: Object.entries(members).map(([key, member]) => [wireString(key), tag(member, numbers)]) })
+export const tagMapping = (members: Record<string, CorpusValue>, numbers: 'int' | 'float'): Tagged => ({ type: 'mapping',
+	value: Object.entries(members).map(([key, member]) => [wireString(key), tag(member, numbers, spellingIn(members, key))]) })
 
 // An integer travels as its decimal spelling, so no JSON decoder rounds it before it is checked.
 export const intTag = (value: number): Tagged => ({ type: 'int', value: String(value) })
 
-/** A value in the corpus's typed JSON as a tagged value. An unmarked number is a float in a call, an integer in a result. */
-export function tag(value: CorpusValue, numbers: 'int' | 'float'): Tagged {
+// An integer of a case is a safe integer, spelled as one where a case file gave it.
+function integer(value: unknown, spelling: string | undefined, where: string): Tagged {
+	if (spelling !== undefined && !/^-?(?:0|[1-9][0-9]*)$/.test(spelling)) throw new Error(`${where} holds ${spelling}, which is not spelled as an integer`)
+	if (!Number.isSafeInteger(value)) throw new Error(`${where} holds ${JSON.stringify(value)}, which is no safe integer`)
+	return intTag(value as number)
+}
+
+/**
+ * A value in the corpus's typed JSON as a tagged value: the one check of such a value, whether a case file or a direct
+ * request gives it. An unmarked number is a float in a call, an integer in a result. The spelling is that of a number
+ * read from a case file.
+ */
+export function tag(value: CorpusValue, numbers: 'int' | 'float', spelling?: string): Tagged {
 	if (value === null) return { type: 'null' }
 	if (typeof value === 'boolean') return { type: 'bool', value }
-	if (typeof value === 'number') return numbers === 'int' ? intTag(value) : { type: 'float', value }
+	if (typeof value === 'number') return numbers === 'int' ? integer(value, spelling, 'a result') : { type: 'float', value }
 	if (typeof value === 'string') return wireString(value)
-	if (Array.isArray(value)) return { type: 'sequence', value: value.map(item => tag(item, numbers)) }
-	if (typeof value.$type !== 'string') return tagMapping(value as Record<string, CorpusValue>, numbers)
+	if (Array.isArray(value)) return { type: 'sequence', value: value.map((item, i) => tag(item, numbers, spellingIn(value, i))) }
+	if (!Object.hasOwn(value, '$type')) return tagMapping(value as Record<string, CorpusValue>, numbers)
 	// A marker has exactly its type and a value of that type's kind. The wire reader checks the rest of each value.
-	const { $type, value: content, ...extra } = value as { $type: string; value: unknown }
-	const malformed = () => new Error(`malformed ${$type} marker: ${JSON.stringify(value)}`)
-	if (Object.keys(extra).length || !Object.hasOwn(value, 'value')) throw malformed()
+	const { $type, value: content, ...extra } = value as { $type: unknown; value: unknown }
+	const malformed = () => new Error(`malformed ${typeof $type === 'string' ? $type : JSON.stringify($type)} marker: ${JSON.stringify(value)}`)
+	if (typeof $type !== 'string' || Object.keys(extra).length || !Object.hasOwn(value, 'value')) throw malformed()
 	switch ($type) {
 		case 'mapping':
 			if (content === null || typeof content !== 'object' || Array.isArray(content)) throw malformed()
 			return tagMapping(content as Record<string, CorpusValue>, numbers)
 		case 'int':
-			if (!Number.isSafeInteger(content)) throw malformed()
-			return intTag(content as number)
+			if (typeof content !== 'number') throw malformed()
+			return integer(content, spellingIn(value, 'value'), 'an int marker')
 		case 'float':
 			if (typeof content !== 'number') throw malformed()
 			return { type: 'float', value: content }

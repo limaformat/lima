@@ -4,6 +4,7 @@ import { hasOnlySafeOwnDataProperties } from '../normalize.ts'
 import type { Diagnostic, Outcome } from './spec.ts'
 import type { Case } from './suite.ts'
 import { exampleOptions } from './options.ts'
+import { namesSpelling, refusedSpellings } from './subjects.ts'
 
 type Entry = (input: string, options?: any) => unknown
 export type Binding = Record<'parse' | 'parseCore' | 'parseReferences', Entry> & { isCallError(error: unknown): boolean
@@ -42,25 +43,19 @@ function diagnostic(value: unknown): Partial<Diagnostic> {
 	return Object.fromEntries(present.map(key => [key, d[key]]))
 }
 
-// §10. These diagnostics name an offending spelling, which their message quotes from the reported line.
-const SPELLED = new Set(['INVALID_DATE', 'INVALID_NUMBER', 'INVALID_ESCAPE'])
-
 // A diagnostic message describes its subject: the line, token, decoded key, the offending spelling of a date, number
 // or escape, and any quantities the case names. The document gives the reported line.
 export function messageProblem(d: Partial<Diagnostic>, message: unknown, messageIncludes: string[] = [],
 	document?: string | null): string | undefined {
 	if (typeof message !== 'string' || !message.trim()) return 'diagnostic has no descriptive message'
 	if (d.line && !new RegExp(`at line ${d.line}(?![0-9])`).test(message)) return `diagnostic message omits line ${d.line}`
-	// A diagnostic may quote controls, separators or backslashes.
-	const quoted = (message.match(/"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/g) ?? [])
-		.map(subject => JSON.parse(subject) as string)
 	for (const part of [d.token, d.key, ...messageIncludes]) {
-		if (part && !message.includes(part) && !quoted.some(subject => subject.includes(part)))
-			return `diagnostic message omits ${JSON.stringify(part)}`
+		if (part && !namesSpelling(message, part)) return `diagnostic message omits ${JSON.stringify(part)}`
 	}
-	if (d.code && SPELLED.has(d.code) && d.line && typeof document === 'string') {
-		const line = document.split(/\r\n|\r|\n/)[d.line - 1] ?? ''
-		if (!quoted.some(subject => subject !== '' && line.includes(subject))) return `diagnostic message quotes no spelling from line ${d.line}`
+	if (d.code && d.line && typeof document === 'string') {
+		const refused = refusedSpellings(d.code, document.split(/\r\n|\r|\n/)[d.line - 1] ?? '')
+		if (refused && !refused.some(spelling => namesSpelling(message, spelling)))
+			return `diagnostic message names no offending spelling of line ${d.line}`
 	}
 }
 
