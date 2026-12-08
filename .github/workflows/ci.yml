@@ -95,14 +95,13 @@ jobs:
       - name: Check the Python package with the newest Python
         if: matrix.node == 'minimum'
         run: mise exec "python@$PYTHON_NEWEST" -- sh scripts/check-python.sh "$PYTHON"
-      # As release.yml builds and checks them. The wheel comes from the sdist, so the sdist holds all that a build
-      # needs.
+      # As release.yml builds and checks them, with the same script and so the same tools. The wheel comes from the
+      # sdist, so the sdist holds all that a build needs.
       - name: Build the Python sdist and wheel, check both, and install the wheel and use it from a clean directory
         if: matrix.node == 'minimum'
         run: |
           archives=$(mktemp -d)
-          "$PYTHON" -m pip install --group python/pyproject.toml:build
-          "$PYTHON" -m build --outdir "$archives" python
+          sh scripts/build-python.sh "$PYTHON" "$archives"
           version=$(sed -En 's/^version = "(.+)"$/\1/p' python/pyproject.toml)
           "$PYTHON" python/scripts/check_archives.py "$archives" limaformat "$version"
           "$PYTHON" python/scripts/check_wheel.py "$archives"/limaformat-*.whl

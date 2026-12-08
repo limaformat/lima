@@ -111,15 +111,14 @@ jobs:
             exit 1
           fi
 
-      # The wheel is built from the sdist, so the sdist holds all that a build needs. CI builds both the same way.
+      # The wheel is built from the sdist, so the sdist holds all that a build needs. CI builds both with the same
+      # script, which names the tools.
       - name: Build the Python sdist and, from it, the wheel
         if: needs.version.outputs.kind == 'python'
-        run: |
-          python3 -m pip install --upgrade pip
-          python3 -m pip install --group python/pyproject.toml:build
-          python3 -m build --outdir package python
+        run: sh scripts/build-python.sh python3 package
         timeout-minutes: 5
-      # PyPI reads the metadata inside each archive, so those are compared. The wheel is then installed and used.
+      # PyPI reads the metadata inside each archive, so those are compared, and the file names. The wheel is then
+      # installed and used.
       - name: Check that the sdist and the wheel hold the tag's package and version
         if: needs.version.outputs.kind == 'python'
         run: |

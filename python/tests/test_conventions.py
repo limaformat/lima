@@ -1,5 +1,5 @@
-"""Repository conventions for the Python package: RE2 patterns, Python 3.11 syntax, no runtime dependencies, the
-language's major version, the license and published links."""
+"""Repository conventions for the Python package: RE2 patterns, Python 3.11 syntax, no runtime dependencies, build
+tools at one release each, the language's major version, the license and published links."""
 import ast
 import importlib
 import re
@@ -81,6 +81,20 @@ def test_the_package_imports_only_the_standard_library():
                 assert name.split('.')[0] in sys.stdlib_module_names, f'{path.name} imports {name}'
     project = tomllib.loads((PYTHON / 'pyproject.toml').read_text(encoding='utf-8'))['project']
     assert 'dependencies' not in project
+
+
+def test_the_build_tools_are_each_pinned_to_one_release():
+    """The backend, the frontend and the pip that installs them. A range would let a release build with other tools
+    than CI did."""
+    pyproject = tomllib.loads((PYTHON / 'pyproject.toml').read_text(encoding='utf-8'))
+    release = r'==[0-9]+(?:\.[0-9]+)+'
+    pinned = {
+        'flit_core': pyproject['build-system']['requires'],
+        'build': pyproject['dependency-groups']['build'],
+        'pip': re.findall(r'-m pip install (pip\S*)$', (REPOSITORY / 'scripts' / 'build-python.sh').read_text(), re.M),
+    }
+    for tool, requirements in pinned.items():
+        assert len(requirements) == 1 and re.fullmatch(tool + release, requirements[0]), (tool, requirements)
 
 
 def test_the_package_carries_the_major_version_of_the_language():
