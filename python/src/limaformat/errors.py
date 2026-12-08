@@ -70,12 +70,13 @@ def line_message(line: int, detail: str, hint: str | None = None) -> str:
     return f'{detail} at line {line}' + (f'. {hint}' if hint else '')
 
 
-def recover(ctx: Context, code: str, line: int, detail: str, *, warn: bool = False, key: str | None = None,
+# §10. Strict mode refuses the condition. Non-strict mode warns and the caller applies the recovery.
+def recover(ctx: Context, code: str, line: int, detail: str, *, key: str | None = None,
             hint: str | None = None) -> None:
     diagnostic = Diagnostic(code, line_message(line, detail, hint), line=line, key=key)
     if ctx.strict:
         raise LimaError(diagnostic)
-    if warn and ctx.on_warning is not None:
+    if ctx.on_warning is not None:
         ctx.on_warning(diagnostic)
 
 
@@ -86,4 +87,4 @@ def check_padding(run: str, ctx: Context, line: int) -> None:
         if skip_space(run, first, len(run)) != len(run):
             raise AssertionError('Expected whitespace at a padding boundary')
         recover(ctx, 'UNSUPPORTED_YAML', line, f'U+{ord(run[first]):04X} in structural whitespace',
-                warn=True, hint='Use a space or tab for padding, or quote the text')
+                hint='Use a space or tab for padding, or quote the text')

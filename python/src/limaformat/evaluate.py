@@ -3,7 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from .limits import EDGES, STRING_LENGTH
-from .result import Failure, Insertion, check_result, earlier, earliest_site
+from .reader import Reader
+from .result import Failure, Insertion, check_result, diagnostic_of, earlier, earliest_site, site_order
 from .scalars import scalar_text
 from .steps import Steps, run
 from .tokens import Token
@@ -336,8 +337,13 @@ def _diagnose(state: _Evaluation) -> Failure | None:
     return failure
 
 
-def evaluate(document: Value, partials: Value, ids: Nodes, strict: bool) -> Value:
-    state = _Evaluation(document, partials, ids, strict)
+def evaluate(document: Value, partials: Value, ctx: Reader) -> Value:
+    state = _Evaluation(document, partials, ctx, ctx.strict)
     result = run(_complete(state, document, EDGES))
     check_result(result.value, state.insertions, None if result.resolved else _diagnose(state))
+    # §9.4 step 6. The returned value keeps the spelling of each unresolved token. Each such recovery warns.
+    if ctx.on_warning is not None:
+        kept = [missing.site for demand in state.demands.values() for missing in demand.missing]
+        for site in sorted(kept, key=site_order):
+            ctx.on_warning(diagnostic_of(Failure('unresolved', site)))
     return result.value

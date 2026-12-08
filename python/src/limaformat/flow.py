@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from .chars import (CommentScan, comment_start, look_ahead, skip_padding, skip_space, starts_comment, trim_end,
                     trim_padding)
 from .errors import Diagnostic, LimaError, check_padding, line_message, quote_preview, recover
-from .keys import check_key, decode, explicit_key, key_at, key_hint, member_name, quote, quote_end, separator
+from .keys import Key, check_key, decode, explicit_key, key_at, key_hint, member_name, quote, quote_end, separator
 from .limits import STRING_LENGTH, limit
 from .reader import Reader, plain
 from .scalars import BLOCK_SCALAR_HINT, convert
@@ -70,7 +70,7 @@ def scan_inline(line: Line, start: int, ctx: Reader, checked: int | None = None)
     opener = look_ahead(text, start)
     flow = None
     if opener == '[' or opener == '{':
-        flow = _match_collection(text, start, scan)
+        flow = _match_collection(text, start, scan, not ctx.strict)
         end = flow.end
     else:
         # An unclosed quote runs to the line end, so no hash follows it.
@@ -89,8 +89,8 @@ def _open(text: str, stack: list[Frame], frames: dict[int, Frame], i: int, colle
 
 # §4.2. Match once, recording each collection's item and separator boundaries, and find the comment boundary.
 # Balancing pairs inside plain text never introduce item starts. After the outer close, a mismatched closer or the line
-# end, the rest of the line is plain text.
-def _match_collection(text: str, start: int, scan: CommentScan) -> Match:
+# end, the rest of the line is plain text. On recovery the value of a pair in a sequence can start with a quote.
+def _match_collection(text: str, start: int, scan: CommentScan, pair_values: bool) -> Match:
     frames: dict[int, Frame] = {}
     stack: list[Frame] = []
     _open(text, stack, frames, start, True)
@@ -110,7 +110,8 @@ def _match_collection(text: str, start: int, scan: CommentScan) -> Match:
             if i == len(text):
                 break
         elif c == '[' or c == '{':
-            _open(text, stack, frames, i, at_start and (top.closer == ']' or top.colon >= 0))
+            # A collection starts a sequence item or follows a mapping member's separator.
+            _open(text, stack, frames, i, at_start and (top.closer == ']') == (top.colon < 0))
         elif c == ']' or c == '}':
             if c != top.closer:
                 break
@@ -128,7 +129,7 @@ def _match_collection(text: str, start: int, scan: CommentScan) -> Match:
         elif top.collection and c == ':' and top.colon < 0:
             if separator(text, i):
                 top.colon = i
-                top.at_start = top.closer == '}'
+                top.at_start = top.closer == '}' or pair_values
             elif top.closer == ']' and look_ahead(text, i + 1) in (',', '[', ']', '{', '}'):
                 top.colon = i
         i += 1
@@ -164,7 +165,7 @@ def _read(state: _FlowReader, start: int, end: int, level: int, mapping_allowed:
         if explicit_key(text, start, end, ctx, line.number):
             return plain(ctx, line, start, end)
         if level > 0 and (spelling == '|' or spelling == '|-'):
-            recover(ctx, 'UNSUPPORTED_YAML', line.number, 'block scalar header in flow collection', warn=True,
+            recover(ctx, 'UNSUPPORTED_YAML', line.number, 'block scalar header in flow collection',
                     hint=BLOCK_SCALAR_HINT)
         converted = convert(spelling, ctx, ctx, line.number)
         return converted if converted is not None else plain(ctx, line, start, end, spelling)
@@ -179,6 +180,35 @@ def _read(state: _FlowReader, start: int, end: int, level: int, mapping_allowed:
                     hint='Quote the entire value to keep the trailing text')
         return plain(ctx, line, start, end)
     return _read_collection(state, frame, start, end, level, mapping_allowed)
+
+
+# §4.2 steps 5–6. Read the value after a valid key's separator and add the member. A caller that has already checked
+# the item's trailing edge passes the trimmed end.
+def _read_member(state: _FlowReader, parent: Value, key: Key, item: Item, level: int,
+                 checked_end: int | None = None) -> None:
+    ctx, line = state.ctx, state.line
+    text = line.text
+    name = member_name(text, key, parent, ctx, line.number)
+    limit_ = item.end if checked_end is None else checked_end
+    start = skip_padding(text, key.colon + 1, limit_)
+    check_padding(text[start:skip_space(text, start, trim_padding(text, start, limit_))], ctx, line.number)
+    end = _value_end(text, start, limit_, ctx, line.number) if checked_end is None else checked_end
+    parent.entries[name] = _read(state, start, end, level + 1, False)
+
+
+# §4.2 step 5. On recovery, a sequence item with a valid key and no collection as its value is the mapping YAML
+# reads: that one pair. Any other item stays text.
+def _read_pair(state: _FlowReader, item: Item, first: int, key_start: int, end: int, level: int) -> Value | None:
+    ctx, line = state.ctx, state.line
+    text = line.text
+    key = key_at(text, key_start, item.colon, first)
+    opener = look_ahead(text, skip_padding(text, item.colon + 1, end))
+    if not key.valid or opener == '[' or opener == '{':
+        return None
+    check_key(text, key, ctx, line.number)
+    pair = mapping(ctx)
+    _read_member(state, pair, key, item, level, end)
+    return pair
 
 
 # §4.2 steps 4–6. Read members of the matched frame in source order.
@@ -210,6 +240,8 @@ def _read_collection(state: _FlowReader, frame: Frame, start: int, end: int, lev
         if parent.kind == 'mapping':
             explicit = explicit_key(text, first, last, ctx, line.number)
             if item.colon < 0:
+                # The item's trailing edge is checked before the whole mapping becomes text.
+                _value_end(text, first, item.end, ctx, line.number)
                 if not explicit:
                     recover(ctx, 'INVALID_FLOW_SYNTAX', line.number,
                             f'missing flow mapping separator: {quote_preview(text[first:last])}')
@@ -219,21 +251,19 @@ def _read_collection(state: _FlowReader, frame: Frame, start: int, end: int, lev
             key = key_at(text, key_start, item.colon, first)
             if not check_key(text, key, ctx, line.number):
                 recover(ctx, 'INVALID_FLOW_SYNTAX', line.number,
-                        f'invalid flow mapping key: {quote_preview(key.spelling)}', warn=True,
-                        hint=key_hint(key.spelling))
+                        f'invalid flow mapping key: {quote_preview(key.spelling)}', hint=key_hint(key.spelling))
                 continue
-            name = member_name(text, key, parent, ctx, line.number)
-            first = skip_padding(text, item.colon + 1, item.end)
-            check_padding(text[first:skip_space(text, first, last)], ctx, line.number)
-            parent.entries[name] = _read(state, first, _value_end(text, first, item.end, ctx, line.number),
-                                         level + 1, False)
+            _read_member(state, parent, key, item, level)
         else:
             value_end = _value_end(text, first, item.end, ctx, line.number)
+            child = None
             if item.colon >= 0:
                 if not explicit_key(text, first, last, ctx, line.number):
-                    recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, 'implicit mapping in flow sequence', warn=True,
+                    recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, 'implicit mapping in flow sequence',
                             hint='Quote the item or write {key: value}')
-                child = plain(ctx, line, first, value_end)
+                    child = _read_pair(state, item, first, key_start, value_end, level)
+                if child is None:
+                    child = plain(ctx, line, first, value_end)
             else:
                 child = _read(state, first, value_end, level + 1, True)
             parent.items.append(child)

@@ -53,8 +53,12 @@ class _BlockReader(Cursor):
         self.ctx = ctx
 
 
-def _is_block_scalar_header(text: str) -> bool:
+def _is_literal_header(text: str) -> bool:
     return text == '|' or text == '|-'
+
+
+def _is_folded_header(text: str) -> bool:
+    return text == '>' or text == '>-'
 
 
 # §5.1 step 1. Consume trivia without changing the owner of the next line.
@@ -67,7 +71,7 @@ def _peek(state: _BlockReader) -> Line | None:
             if line.text[line.indent] != '\t':
                 return line
             recover(ctx, 'INVALID_INDENTATION', line.number, f'U+0009 in indentation: {quote_preview(trim(line.text))}',
-                    warn=True, hint='Indent with spaces')
+                    hint='Indent with spaces')
         state.line_index += 1
     return None
 
@@ -83,13 +87,18 @@ def _entry(state: _BlockReader, parent: Value, key: Key, line: Line, stack: list
     scan = scan_inline(line, start, ctx)
     spelling = text[start:scan.end]
     value = None
-    if _is_block_scalar_header(spelling):
+    if _is_literal_header(spelling):
         if scan.has_comment:
-            recover(ctx, 'UNSUPPORTED_YAML', line.number, 'comment after block scalar header', warn=True,
+            recover(ctx, 'UNSUPPORTED_YAML', line.number, 'comment after block scalar header',
                     hint=BLOCK_SCALAR_HINT)
             value = plain(ctx, line, start, scan.end, spelling)
         else:
             value = block_scalar(state, column, line, ctx, spelling)
+    elif _is_folded_header(spelling) and not scan.has_comment:
+        # §4.1 step 1. Strict mode refuses the header. On recovery its body is read as YAML folds it.
+        recover(ctx, 'UNSUPPORTED_YAML', line.number, f'folded block scalar: {quote_preview(spelling)}',
+                hint=BLOCK_SCALAR_HINT)
+        value = block_scalar(state, column, line, ctx, spelling)
     elif scan.start < scan.end:
         value = read_inline(ctx, line, scan)
     else:
@@ -109,15 +118,14 @@ def _entry(state: _BlockReader, parent: Value, key: Key, line: Line, stack: list
 
 def _skipped(state: _BlockReader, line: Line, unrecognised: bool = False, key: Key | None = None) -> None:
     ctx = state.ctx
-    if ctx.strict:
-        spelling = quote_preview(trim(line.text))
-        if unrecognised:
-            recover(ctx, 'UNRECOGNIZED_LINE', line.number, f'unrecognised line: {spelling}',
-                    hint=key_hint(key.spelling if key is not None else line.text[line.indent:], key is not None))
-        else:
-            hint = key_hint(line.text[line.indent:], False)
-            recover(ctx, 'INVALID_INDENTATION', line.number, f'unexpected indentation: {spelling}',
-                    hint=hint if hint is not None else 'Use a mapping key with | or |- for multiline text')
+    spelling = quote_preview(trim(line.text))
+    if unrecognised:
+        recover(ctx, 'UNRECOGNIZED_LINE', line.number, f'unrecognised line: {spelling}',
+                hint=key_hint(key.spelling if key is not None else line.text[line.indent:], key is not None))
+    else:
+        hint = key_hint(line.text[line.indent:], False)
+        recover(ctx, 'INVALID_INDENTATION', line.number, f'unexpected indentation: {spelling}',
+                hint=hint if hint is not None else 'Use a mapping key with | or |- for multiline text')
 
 
 # At an accepted mapping offset an invalid candidate and an ordinary non-member have distinct diagnostics. Neither
@@ -176,13 +184,13 @@ def _item(state: _BlockReader, line: Line, stack: list[_Frame]) -> Value:
             if check_key(text, key, ctx, line.number):
                 return _object_item(state, line, key, stack)
             recover(ctx, 'UNRECOGNIZED_LINE', line.number, f'invalid key in sequence item: {quote_preview(trim(text))}',
-                    warn=True, hint=key_hint(key.spelling))
+                    hint=key_hint(key.spelling))
         scan = scan_inline(line, start, ctx, key_start)
         return plain(ctx, line, scan.start, scan.end)
     scan = scan_inline(line, start, ctx)
-    if _is_block_scalar_header(text[start:scan.end]):
+    if _is_literal_header(text[start:scan.end]):
         recover(ctx, 'UNSUPPORTED_YAML', line.number,
-                f'bare block scalar in sequence item: {quote_preview(text[line.indent:scan.end])}', warn=True,
+                f'bare block scalar in sequence item: {quote_preview(text[line.indent:scan.end])}',
                 hint='Put multiline text under a mapping key with | or |-, or quote a one-line string')
     return read_inline(ctx, line, scan)
 

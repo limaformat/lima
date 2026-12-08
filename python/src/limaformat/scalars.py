@@ -15,6 +15,10 @@ _DATE = re.compile('[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:Z
 _TIMESTAMP_SHAPE = re.compile(
     '[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[Tt]|[ \t]+)[0-9]{1,2}:[0-9]{2}(?::[0-9]{2}(?:[.][0-9]*)?)?'
     '(?:[ \t]*(?:[Zz]|[+-](?:[0-9]{1,2}(?::[0-9]{2})?|[0-9]{4})))?')
+# §6 step 5. A date-time with a space for T, a fraction after the seconds, a space before the zone or an offset
+# without its colon. The groups are the day, the clock, the fraction and the zone.
+_LOOSE_DATE_TIME = re.compile(
+    '([0-9]{4}-[0-9]{2}-[0-9]{2})[T ]([0-9]{2}:[0-9]{2}:[0-9]{2})([.][0-9]*)? ?(Z|[+-][0-9]{2}:?[0-9]{2})')
 # YAML 1.2.2 §10.3.2, after Lima's null, boolean and decimal conversions.
 _YAML_SCALAR = re.compile(
     'True|TRUE|False|FALSE|Null|NULL|0o[0-7]+|0x[0-9a-fA-F]+'
@@ -139,7 +143,7 @@ def convert(text: str, ctx: Context, nodes: Nodes, line: int) -> Value | None:
         value = _safe_integer(text)
         if value is not None:
             return Value(nodes, 'int', spelling=text, value=value)
-        recover(ctx, 'INVALID_NUMBER', line, f'integer outside safe range: {quote_preview(text)}', warn=True,
+        recover(ctx, 'INVALID_NUMBER', line, f'integer outside safe range: {quote_preview(text)}',
                 hint='Quote the value to keep its text')
     elif form == 'date':
         seconds = _epoch_seconds(text)
@@ -147,10 +151,21 @@ def convert(text: str, ctx: Context, nodes: Nodes, line: int) -> Value | None:
             return Value(nodes, 'instant', spelling=text, epoch_seconds=seconds)
         recover(ctx, 'INVALID_DATE', line, f'invalid date: {quote_preview(text)}')
     elif form == 'timestamp':
-        recover(ctx, 'INVALID_DATE', line, f'invalid timestamp: {quote_preview(text)}', warn=True,
-                hint='Use T and a zone such as Z or +01:00. Add seconds (:00) if omitted, or quote the value')
+        loose = _LOOSE_DATE_TIME.fullmatch(text)
+        hint = 'Use T and a zone such as Z or +01:00. Add seconds (:00) if omitted, or quote the value'
+        seconds = None
+        if loose is not None:
+            day, clock, fraction, zone = loose.groups()
+            spelling = f'{day}T{clock}{f"{zone[:3]}:{zone[3:]}" if len(zone) == 5 else zone}'
+            seconds = _epoch_seconds(spelling)
+            if seconds is not None:
+                dropped = '' if fraction is None else ', in whole seconds: the fraction is dropped'
+                hint = f"Lima's spelling is {spelling}{dropped}"
+        recover(ctx, 'INVALID_DATE', line, f"timestamp outside Lima's date grammar: {quote_preview(text)}", hint=hint)
+        if seconds is not None:
+            return Value(nodes, 'instant', spelling=text, epoch_seconds=seconds)
     elif form == 'yaml':
-        recover(ctx, 'UNSUPPORTED_YAML', line, f'unsupported YAML scalar: {quote_preview(text)}', warn=True,
+        recover(ctx, 'UNSUPPORTED_YAML', line, f'unsupported YAML scalar: {quote_preview(text)}',
                 hint="Quote the value or use Lima's spelling")
     return None
 

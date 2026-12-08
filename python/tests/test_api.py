@@ -124,6 +124,25 @@ def test_warnings_reach_the_callback_in_order_as_diagnostics():
     ]
 
 
+def test_the_three_yaml_forms_read_as_yaml_reads_them_and_each_warns():
+    warnings = []
+    source = 'note: >-\n  one\n  two\n\n   three\nat: 2024-01-01 10:00:00.5 +0100\ntags: [a, k: "x, y"]\nr: ${gone}'
+    result = parse(source, strict=False, on_warning=warnings.append)
+    assert result == {'note': 'one two\n\n three', 'at': datetime(2024, 1, 1, 9, tzinfo=timezone.utc),
+                      'tags': ['a', {'k': 'x, y'}], 'r': '${gone}'}
+    assert [(w.code, w.line, w.column, w.token) for w in warnings] == [
+        ('UNSUPPORTED_YAML', 1, None, None),
+        ('INVALID_DATE', 6, None, None),
+        ('INVALID_FLOW_SYNTAX', 7, None, None),
+        ('UNRESOLVED_REFERENCE', 8, 4, '${gone}'),
+    ]
+    assert "Lima's spelling is 2024-01-01T10:00:00+01:00" in warnings[1].message
+    assert 'fraction is dropped' in warnings[1].message
+    with pytest.raises(LimaError) as raised:
+        parse('at: 2024-01-01 10:00:00 +0100')
+    assert raised.value.code == 'INVALID_DATE' and "Lima's spelling is 2024-01-01T10:00:00+01:00" in str(raised.value)
+
+
 def test_an_exception_in_the_callback_propagates():
     def stop(diagnostic):
         raise RuntimeError(diagnostic.code)

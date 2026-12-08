@@ -57,7 +57,7 @@ def parse(text: str | bytes, *, mode: str = 'references', partials: dict[str, An
         raise ValueError(f"mode must be 'references' or 'core', not {mode!r}")
     supplied = mapping(ctx) if partials is _OMITTED else copy_partials(ctx, partials)
     root, has_tokens = read_document(text, ctx)
-    return native(evaluate(root, supplied, ctx, ctx.strict) if has_tokens else root)
+    return native(evaluate(root, supplied, ctx) if has_tokens else root)
 
 
 def parse_core(text: str | bytes, *, strict: bool = True, on_warning: WarningCallback | None = None) -> dict[str, Any]:

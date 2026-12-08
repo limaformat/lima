@@ -84,7 +84,7 @@ def separator(text: str, i: int) -> bool:
 def explicit_key(text: str, start: int, end: int, ctx: Context, line: int) -> bool:
     if look_ahead(text, start) != '?' or start + 1 != end and not padding(text, start + 1):
         return False
-    recover(ctx, 'UNSUPPORTED_YAML', line, 'explicit YAML key', warn=True,
+    recover(ctx, 'UNSUPPORTED_YAML', line, 'explicit YAML key',
             hint='Use an ordinary mapping entry, or quote the text')
     return True
 
@@ -98,6 +98,8 @@ class Key:
     typed: bool
     valid: bool
     spelling: str
+    # In a recognised block key, the offsets of wide whitespace before a hash that the separator search passed over.
+    wide_before_hash: tuple[int, ...] = ()
 
 
 def key_at(text: str, start: int, colon: int, raw_start: int) -> Key:
@@ -116,11 +118,14 @@ def key_at(text: str, start: int, colon: int, raw_start: int) -> Key:
 
 
 # §3 step 1. The separator search stops at the comment boundary of the line's slice (§4.1 step 3), which starts at
-# raw_start, before any whitespace the key candidate sets aside.
+# raw_start, before any whitespace the key candidate sets aside. Counting top-level entries precedes every local
+# diagnostic (§2 step 4), so the search records the wide whitespace it meets before a hash in a recognised key, and
+# check_key reports it. A skipped line needs no such check, and an item kept as text is scanned as a value.
 def block_key(text: str, start: int, raw_start: int | None = None) -> Key | None:
     if raw_start is None:
         raw_start = start
-    scan = CommentScan(raw_start)
+    wide_before_hash: list[int] = []
+    scan = CommentScan(raw_start, on_wide=wide_before_hash.append)
     from_ = start
     if quote(look_ahead(text, raw_start)):
         close = quote_end(text, start, len(text))
@@ -131,13 +136,19 @@ def block_key(text: str, start: int, raw_start: int | None = None) -> Key | None
     i = text.find(':', from_, end)
     while i >= 0:
         if i + 1 == len(text) or separator(text, i):
-            return key_at(text, start, i, raw_start)
+            key = key_at(text, start, i, raw_start)
+            # A hash after the separator belongs to the value, whose own scan reports it.
+            if key.valid:
+                key.wide_before_hash = tuple(offset for offset in wide_before_hash if offset < i)
+            return key
         i = text.find(':', i + 1, end)
     return None
 
 
-# §3 step 2. Diagnose the key edge before applying invalid-key recovery.
+# §3 step 2. Diagnose the key's comment scan and its edge before applying invalid-key recovery.
 def check_key(text: str, key: Key, ctx: Context, line: int) -> bool:
+    for offset in key.wide_before_hash:
+        check_padding(text[offset], ctx, line)
     check_padding(text[key.padding_start:key.colon], ctx, line)
     return key.valid
 
@@ -145,13 +156,13 @@ def check_key(text: str, key: Key, ctx: Context, line: int) -> bool:
 # §3 step 3. Called only after ownership, kind and lexical validity are established.
 def member_name(text: str, key: Key, parent: Value, ctx: Context, line: int) -> str:
     if key.typed:
-        recover(ctx, 'UNSUPPORTED_YAML', line, f'typed YAML key: {quote_preview(key.spelling)}', warn=True,
+        recover(ctx, 'UNSUPPORTED_YAML', line, f'typed YAML key: {quote_preview(key.spelling)}',
                 hint='Quote the key to keep its spelling')
     name = decode(text, key.start, key.end - 1, ctx, line) if quote(text[key.start]) else key.spelling
     if len(name) > KEY_LENGTH:
         limit('key length', KEY_LENGTH, line, key.spelling)
     if name in parent.entries:
-        recover(ctx, 'DUPLICATE_KEY', line, f'duplicate key: {quote_text(name)}', warn=True, key=name)
+        recover(ctx, 'DUPLICATE_KEY', line, f'duplicate key: {quote_text(name)}', key=name)
     return name
 
 

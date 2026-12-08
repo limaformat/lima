@@ -25,6 +25,11 @@ class Failure:
     site: Token
 
 
+def site_order(site: Token) -> tuple[int, int]:
+    """Physical order: the line, then the offset within it."""
+    return site.line.number, site.physical
+
+
 def _compare_sites(a: Token, b: Token) -> int:
     if a.line.number != b.line.number:
         return a.line.number - b.line.number
@@ -112,8 +117,12 @@ def check_result(root: Value, insertions: dict[int, Insertion], initial: Failure
     if total.nodes > RESULT_NODES:
         failure = earlier(failure, Failure('nodes', total.any))
     if failure is not None:
-        code, message = _CONDITIONS[failure.kind]
-        site = failure.site
-        line = site.line.number
-        raise LimaError(Diagnostic(code, line_message(line, f'{message}: {quote_text(site.token)}'), line=line,
-                                   column=site.physical + 1, token=site.token))
+        raise LimaError(diagnostic_of(failure))
+
+
+def diagnostic_of(failure: Failure) -> Diagnostic:
+    code, message = _CONDITIONS[failure.kind]
+    site = failure.site
+    line = site.line.number
+    return Diagnostic(code, line_message(line, f'{message}: {quote_text(site.token)}'), line=line,
+                      column=site.physical + 1, token=site.token)
