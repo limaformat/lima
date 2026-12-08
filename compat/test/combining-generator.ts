@@ -37,16 +37,19 @@ export function* combinedDocuments(seed: number, count: number): Generator<strin
 	}
 
 	const value = () => random() < 0.3 ? flow(1) : scalar()
-	const key = () => edge(pick(['k', 'name', 'k2', '山', '"quoted key"', "'single key'", '"k"']))
+	const keyNames = ['k', 'name', 'k2', '山', '"quoted key"', "'single key'", '"k"']
+	const key = () => edge(pick(keyNames))
 	// A separator, rarely spoiled by wide whitespace right after the colon.
 	const separator = () => random() < 0.05 ? ':' + wide() : pick([': ', ': ', ': ', ':\t', ': ' + wide(), wide() + ': ', ' : '])
 
 	function block(indent: string, depth: number, lines: string[], used: Set<string>) {
 		for (let i = 0; i < 1 + Math.floor(random() * 2); i++) {
-			let name = key()
-			// Duplicate keys only add a warning of their own.
-			while (used.has(name)) name += '2'
-			used.add(name)
+			// Duplicate keys only add a warning of their own. The suffix goes inside the quotes and the wide edges: wide
+			// whitespace inside a name is, like a space, outside the key grammar, which YAML does not have.
+			let spelling = pick(keyNames)
+			while (used.has(spelling)) spelling = spelling.replace(/["']?$/, '2$&')
+			used.add(spelling)
+			const name = edge(spelling)
 			const roll = random()
 			if (random() < 0.05) lines.push(indent + pick(['', wide(), ' ' + wide(), wide() + '# note', '# note', '  ']))
 			if (depth > 0 && roll < 0.25) {

@@ -10,10 +10,12 @@ const WIDE = /[\u000b\u000c\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u30
 const WHITESPACE_REPORT = /^Lima: U\+[0-9A-F]{4,6} in structural whitespace/
 
 // Non-strict Lima reads wide whitespace as YAML does (§1), so where js-yaml accepts a document that Lima reads with
-// whitespace reports only, their values agree. Some Lima recoveries report nothing, such as the whole-string fallback
-// of a flow mapping member without a separator. Apart from its reports and key recognition wide whitespace is inert
-// text, so a document counts only if strict Lima accepts it with each wide character replaced by a letter. js-yaml
-// drops a leading U+FEFF as a byte order mark, which Lima keeps as text (§2), so such documents are left out.
+// whitespace reports only, their values agree. Some Lima recoveries report nothing, such as a skipped line with a
+// malformed key or the whole-string fallback of a flow mapping member without a separator. Apart from its reports and
+// key recognition wide whitespace is inert text, so a document counts only if strict Lima accepts it with each wide
+// character replaced by a letter. The generator keeps wide whitespace out of the inside of names, where a letter would
+// be valid and wide whitespace, like a space, is not. js-yaml drops a leading U+FEFF as a byte order mark, which Lima
+// keeps as text (§2), so such documents are left out.
 function compareWhitespace(seed: number, count: number, minimumCompared: number) {
 	test(`non-strict Core against YAML with wide whitespace, seed ${seed}`, () => {
 		const tally = { documents: 0, leadingByteOrderMark: 0, otherRecovery: 0, yamlRefuses: 0, compared: 0 }

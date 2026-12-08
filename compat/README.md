@@ -8,7 +8,9 @@ Lima diagnostics and reference rejections. It runs under Bun and Node in the gat
 A second test reads generated documents that combine whitespace other than space and tab with comments, quotes,
 closers, keys, items and block scalars, now with non-strict `parseCore`. Lima reads that whitespace as text, as
 YAML does, so where js-yaml accepts a document that Lima reads with whitespace warnings only, their values must
-agree. It counts documents that need another Lima recovery and the reasons js-yaml refuses. Set
+agree. Some Lima recoveries warn nothing, so a document counts only if strict Lima also accepts it with each such
+character replaced by a letter. It counts documents that need another Lima recovery and the reasons js-yaml
+refuses. Set
 `LIMA_WHITESPACE_DOCUMENTS_PER_SEED` for a longer run. [Test](test/whitespace.test.ts) · [Whitespace](../docs/lima-spec.md#1-values-and-source-coordinates)
 
 From `compat/` run `bun run test` or `bun run test:node`.
