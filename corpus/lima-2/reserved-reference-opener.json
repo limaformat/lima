@@ -2,7 +2,8 @@
   "id": "reserved-reference-opener",
   "rules": [
     "9.1/step-2/in-each-eligible-span",
-    "10/references-9/invalid-reference-opener-in"
+    "10/references-9/invalid-reference-opener-in",
+    "10.1/source-16/malformed-reference-opener"
   ],
   "examples": [
     "12/example-46"

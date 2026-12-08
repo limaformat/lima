@@ -22,7 +22,7 @@ spelling. The hints below also cover common mistakes at the YAML boundary. [Diag
 | Impossible calendar day, clock time or zone offset in an ISO value | Reports `INVALID_DATE`. | Correct the component or quote the text. |
 | Folded `>`, `>-`, `>+`, keep `\|+` or an explicit indentation indicator such as `\|2` or `>2-` | Reports `UNSUPPORTED_YAML` at the header. | Use keyed `\|` to clip, `\|-` to strip. Place `^^` at the start of each dedented line you want to join. Use a quoted string with `\n` to keep extra final breaks. |
 | Comment after `\|` or `\|-` | Reports `UNSUPPORTED_YAML` at the header. | Move the comment to the line above the key. |
-| Bare block scalar in a sequence item (`- \|`, `- \|-`) or a folded header in a sequence or flow value | Reports `UNSUPPORTED_YAML`. | Quote a one-line string, use a double-quoted string with `\n`, or give the item a mapping key for the multiline text. |
+| Bare block scalar in a sequence item (`- \|`, `- \|-`) or a whole literal or folded header in a flow item or member value | Reports `UNSUPPORTED_YAML`. | Quote a one-line string, use a double-quoted string with `\n`, or give the item a mapping key for the multiline text. |
 | Quoted text spanning lines, or an indented continuation of a plain scalar | Reports `INVALID_QUOTE` or `INVALID_INDENTATION`. | Close the quote on its line. For multiline text use a keyed `\|` or `\|-` and join intended continuations with `^^`. |
 | Inline `[…]` or `{…}` spanning lines | Reports `INVALID_FLOW_SYNTAX`. | Close it on the line. For several lines use dash items or indented mapping entries. |
 | Text after a matched collection, such as `[WIP] draft` | Reports `INVALID_FLOW_SYNTAX`. | Quote the entire value to keep the trailing text. |
@@ -31,7 +31,13 @@ spelling. The hints below also cover common mistakes at the YAML boundary. [Diag
 | `&anchor`, `*alias`, `!tag` or `!!str` on a value | Reports `UNSUPPORTED_YAML`. | Write the value explicitly. Quote a literal leading `&`, `*` or `!`. For reuse, opt in to Lima references. |
 | YAML merge key `<<` | Rejects the unquoted key. | Write the resulting members explicitly. Quoting `"<<"` gives an ordinary key. |
 | Spaced key, dotted key, or a key containing `/` or `!` | Rejects the unquoted key, including in an inline mapping or an entry-like sequence item. | Quote the whole key to keep it. For a path like `seo.title`, write `seo:` with `title:` indented below it. Quote the whole item if `- Step one: Preheat` is meant as text. |
-| Complex YAML key or explicit `? key` syntax | Expects a string key with a separator. | Choose a string name and write a mapping entry. |
+| Explicit key (`?` alone or followed by whitespace), including `- ? key` and `[? key]` | Reports `UNSUPPORTED_YAML`. | Choose a string key and write an ordinary mapping entry. Quote the whole item if the question mark belongs to its text. |
+| Implicit flow mapping such as `[part: one]` or `[part:]` | Reports `INVALID_FLOW_SYNTAX`. | Use `[{part: one}]` or `[{part: null}]` for a mapping, or quote the whole item for text. |
+| Unquoted scalar key such as `01`, `0x1F`, `1e3`, `True`, `NULL`, a float or a date | Reports `UNSUPPORTED_YAML` and asks for quotes. Keys such as `2024`, `true` and `null` keep their spelling as text. | Quote the desired key name, including any leading zeroes. |
+| Whitespace other than space or tab at an inline or key edge, before a comment hash or after a dash | Reports `UNSUPPORTED_YAML` with the U+ number. Plain text can contain that character internally. | Use ordinary padding. Quote the key or value if the character or hash belongs to it. |
+| A less-indented comment or text line following literal content | The first nonempty line sets the indentation. A shorter nonempty line ends the body and follows the enclosing block rules. A comment there is skipped. | Align literal content with the first text line. Use a shorter empty line for a blank line. Keep literal tabs after the body indentation. |
+| An indented tab on a leading blank line that falls short of the eventual literal indentation | Reports `INVALID_INDENTATION` if dedenting would discard that tab. | Use an empty line or align the tab with the body content. |
+| Nonempty literal clip body at end of input | Appends a final LF even when the last physical line has no terminator. | Use the strip header if the value should end without LF. |
 | A second occurrence of the same key | Reports `DUPLICATE_KEY` on the later line. | Choose one value, or give the values distinct keys. |
 | Tab or non-space whitespace before a key, or misaligned siblings | Reports the offending line. Whitespace hints identify the character. | Indent with ordinary spaces and align sibling keys or dashes. A tab immediately after the colon is a valid separator. |
 | Fullwidth colon `：` or missing separator | Cannot recognise the entry. | Use ASCII `:` followed by a space or tab, or end a block line with `:`. |
@@ -52,8 +58,7 @@ literal carets there, use a quoted string.
 ## Measured front matter
 
 On **2026-12-07**, the strict Core reader at `59ff17d` was compared with js-yaml 5.2.3's `load` using
-the §11 schema. The measurement covered **33,711** front matter blocks. Both readers returned the
-same value for **29,967**. **0** blocks produced a different value.
+the §11 schema. The table covers **33,711** front matter blocks.
 
 | Outcome | Blocks |
 | --- | ---: |
@@ -77,6 +82,5 @@ the enclosed text with a final newline. The comparison ignores mapping key order
 and compares instants by epoch milliseconds. Each block counts once. The script groups Lima refusals
 by diagnostic, separating folded headers and YAML-typed scalars. The table names the forms found in that run.
 
-Run `bun scripts/measure-front-matter.ts` from the repository root with network access. It removes each temporary clone after reading it and prints aggregate counts and the checked-out revisions. The repositories'
-default branches move, so a later run can measure different inputs. The gate runs the offline
+Run `bun scripts/measure-front-matter.ts` from the repository root with network access. It removes each temporary clone after reading it and prints aggregate counts and the checked-out revisions. The original survey retained counts only. Save the script’s JSON output with each new measurement to retain the nine revisions alongside their counts. The gate runs the offline
 differential test on generated and hand-authored documents. [Measurement script](../scripts/measure-front-matter.ts) · [Differential test](../compat/test/frontmatter.test.ts)

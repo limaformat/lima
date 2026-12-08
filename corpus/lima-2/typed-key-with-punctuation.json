@@ -1,0 +1,9 @@
+{
+  "id": "typed-key-with-punctuation",
+  "rules": [
+    "3/step-3/decode-a-quoted-key"
+  ],
+  "examples": [
+    "12/example-69"
+  ]
+}

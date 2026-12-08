@@ -1,14 +1,14 @@
 # Lima
 
 **Lima reads your YAML front matter the way YAML does — or tells you why not.**
-References (`${…}`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
+References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
 
 ## Why Lima?
 
 A country code should survive a round trip through your publishing tools. Older YAML readers can turn
 `country: NO` into a boolean (the “Norway problem”). In Lima it reads as the string `"NO"`.
-If the reference YAML would type a scalar that Lima cannot read the same way, strict Core reports an error
-with guidance. For example, `draft: True` tells you to use `true` for the boolean or quote `"True"` for text.
+Strict Core reports an unsupported YAML scalar for `draft: True`. Its hint says “Quote the value or use
+Lima's spelling”. Write `draft: true` for the boolean or `draft: "True"` for text.
 The baseline is the YAML 1.2 core schema with the YAML 1.1 timestamp type. [YAML boundary](docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
 Lima bounds the input, nesting, strings and reference expansion. It reads a mapping of data with no
@@ -16,8 +16,7 @@ aliases or tags. When a document has several faults, conforming readers select t
 same source position. One conformance corpus checks values and structured diagnostics across <!-- facts:typescript_2.corpus.cases -->903<!-- /facts --> cases. [Lima conformance corpus](corpus/lima-2/)
 
 The [differential test](compat/test/frontmatter.test.ts) compares strict Core with the reference YAML.
-In the 2026-12-07 measurement of 33,711 public front matter blocks, both readers produced a value for
-29,967 blocks and agreed on every one. [Method, refusals and migration examples](docs/migrating-from-yaml.md#measured-front-matter)
+The dated front matter survey records which documents both readers accepted and why others were refused. [Method, refusals and migration examples](docs/migrating-from-yaml.md#measured-front-matter)
 
 ## How large is the reader?
 

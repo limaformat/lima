@@ -1,17 +1,16 @@
 # @limaformat/lima
 
 **Lima reads your YAML front matter the way YAML does — or tells you why not.**
-References (`${…}`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
+References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
 
 `country: NO` keeps the country code as text, avoiding YAML 1.1's “Norway problem”.
-Strict Core uses the YAML 1.2 core schema plus the YAML 1.1 timestamp type as its baseline. A YAML-typed
-scalar outside Lima's grammar raises an error with a hint. For `draft: True`, write `true` for a
+Strict Core uses the YAML 1.2 core schema plus the YAML 1.1 timestamp type as its baseline. For
+`draft: True`, strict Core reports an unsupported YAML scalar. Write `true` for a
 boolean or `"True"` for a string. Hard limits bound the document and its expansion. There are no aliases
-or tags. One conformance corpus checks that every implementation selects the same error at the same
-source position. [Corpus](https://github.com/limaformat/lima/tree/main/corpus/lima-2) · [YAML differential test](https://github.com/limaformat/lima/blob/main/compat/test/frontmatter.test.ts)
+or tags. The TypeScript tests run the Lima 2.0 conformance corpus on Bun and Node, checking the selected
+error and its source position. [Corpus](https://github.com/limaformat/lima/tree/main/corpus/lima-2) · [YAML differential test](https://github.com/limaformat/lima/blob/main/compat/test/frontmatter.test.ts)
 
-In the 2026-12-07 survey of 33,711 front matter blocks, both readers returned a value for 29,967
-and agreed on all of them. [Measurement and migration table](https://github.com/limaformat/lima/blob/main/docs/migrating-from-yaml.md#measured-front-matter)
+The front matter survey records agreement with the reference reader and counts each kind of refusal. [Measurement and migration table](https://github.com/limaformat/lima/blob/main/docs/migrating-from-yaml.md#measured-front-matter)
 
 The Core reader contains <!-- facts:typescript_2.reader_words.lima_core.code -->5,555<!-- /facts --> code words, compared with <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> for js-yaml's `load` path.
 The full TypeScript implementation, including References and the editor outline, contains <!-- facts:typescript_2.implementation_words.code -->9,052<!-- /facts --> code words.

@@ -1,0 +1,9 @@
+{
+  "id": "strip-header-in-flow",
+  "rules": [
+    "10/core-37/literal-header-in-flow"
+  ],
+  "examples": [
+    "12/example-70"
+  ]
+}

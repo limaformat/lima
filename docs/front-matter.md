@@ -36,7 +36,7 @@ keep a final line break or `|-` to strip it.
 | `note: 'It''s ready'` | The string `"It's ready"`. |
 | `label: null`, `label: ~` or a bare `label:` with no children | A null value. |
 
-Indent with spaces. A `#` starts a comment at the beginning of a value or after whitespace.
+Indent with spaces. A `#` starts a comment at the beginning of a value or after a space or tab.
 `link: /guide#dates` keeps the fragment. Quote `"Guide #1"` to keep a space and hash together.
 Quote a key that contains spaces or punctuation such as `/`.
 

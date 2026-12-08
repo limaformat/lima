@@ -41,7 +41,7 @@ label: "Section\tA"
 ```
 
 The title is `Don't panic`. An apostrophe inside plain text is ordinary. Outside quotes, a hash starts
-a comment at the beginning of the value or after whitespace. The hash in `C#` is part of the word.
+a comment at the beginning of the value or after a space or tab. The hash in `C#` is part of the word.
 A backslash is literal in plain text and single quotes. Double an apostrophe to include it in a
 single-quoted string. Double quotes support `\\`, `\"`, `\/`, `\n`, `\r`, `\t`, `\b`, `\f` and the
 Unicode escapes `\xHH`, `\uHHHH` and `\UHHHHHHHH`. Each escape must encode a Unicode scalar value.
