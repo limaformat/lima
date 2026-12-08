@@ -350,8 +350,8 @@ test('the differential compares outcomes without messages and fails on every dif
 		comparable({ id: 'x', result: mapping(['a', { type: 'float', value: 2 }]), warnings: [] }))
 	assert.deepEqual(compareProbes(TYPESCRIPT_PROBE, [3], 100).differences, [])
 	const tally = compareProbes(faulty(), [3], 100)
-	assert.ok(tally.differences.length > 0 && tally.requests === 400)
-	assert.equal(compareProbes(faulty('exception'), [3], 10).differences.length, 40)
+	assert.ok(tally.differences.length > 0 && tally.requests === 800)
+	assert.equal(compareProbes(faulty('exception'), [3], 10).differences.length, 80)
 	// Messages stay out of the comparison but must still describe their subject.
 	const blank = compareProbes(altered('blank-messages'), [3], 100)
 	assert.ok(blank.differences.length > 0 && blank.differences.every(difference => /no descriptive message/.test(difference)))

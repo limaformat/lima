@@ -1,0 +1,76 @@
+// Documents that combine whitespace other than space and tab with every place where it could change a reading:
+// comments, quotes, flow closers both matched and mismatched, keys and separators, sequence items, block scalars
+// and line starts. Most of each document is ordinary, so readers accept many of them. The same seed gives the same
+// documents on every machine.
+import { seededRng } from '../../corpus/runner/src/differential.ts'
+
+// Lima §1 whitespace other than space, tab and the line breaks. YAML refuses the two controls, so they come rarely.
+const WIDE = ['\u00a0', '\u1680', '\u2000', '\u2005', '\u2009', '\u200a', '\u202f', '\u205f', '\u3000', '\ufeff', '\u2028', '\u2029']
+const CONTROLS = ['\u000b', '\u000c']
+
+export function* combinedDocuments(seed: number, count: number): Generator<string> {
+	const random = seededRng(seed ^ 0xc0b1)
+	const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!
+	const sometimes = (chance: number, text: string) => random() < chance ? text : ''
+	const wide = () => random() < 0.05 ? pick(CONTROLS) : pick(WIDE)
+	// A gap where padding is usual: mostly padding, sometimes wide whitespace beside or instead of it.
+	const gap = () => pick([' ', ' ', ' ', '\t', '', wide(), ' ' + wide(), wide() + ' ', wide() + wide()])
+	const edge = (text: string) => sometimes(0.15, wide()) + text + sometimes(0.15, wide())
+
+	const comment = () => pick(['', '', '', ' # note', '\t# note', wide() + '# note', ' ' + wide() + '# note',
+		wide() + ' # note', '#tight', ' # a: b', wide() + '#: c'])
+	// After a bare key a comment led by wide whitespace removes the separator, so it comes rarely there.
+	const bareComment = () => random() < 0.05 ? comment() : pick(['', '', ' # note', '\t# note', ' # a: b', ' ' + wide() + '# note'])
+	const plain = () => pick(['text', 'two words', '1', '2.5', 'true', 'null', 'x#y', 'a:b', '2024-03-01', '樹', 'end.'])
+	const quoted = () => pick(['"quoted"', '"a #b"', "'single'", "'it''s'", '"a: b"', '""'])
+	const scalar = () => edge(random() < 0.3 ? quoted() : plain())
+
+	function flow(depth: number): string {
+		const sequence = random() < 0.5
+		const items = Array.from({ length: 1 + Math.floor(random() * 3) }, () => {
+			const value = depth > 0 && random() < 0.2 ? flow(depth - 1) : scalar()
+			return sometimes(0.3, gap()) + (sequence ? value : edge(pick(['k', 'm', '"q"'])) + ':' + gap() + value)
+				+ sometimes(0.3, gap())
+		})
+		const closer = random() < 0.85 ? (sequence ? ']' : '}') : pick([']', '}', ''])
+		return (sequence ? '[' : '{') + items.join(',') + closer
+	}
+
+	const value = () => random() < 0.3 ? flow(1) : scalar()
+	const key = () => edge(pick(['k', 'name', 'k2', '山', '"quoted key"', "'single key'", '"k"']))
+	// A separator, rarely spoiled by wide whitespace right after the colon.
+	const separator = () => random() < 0.05 ? ':' + wide() : pick([': ', ': ', ': ', ':\t', ': ' + wide(), wide() + ': ', ' : '])
+
+	function block(indent: string, depth: number, lines: string[], used: Set<string>) {
+		for (let i = 0; i < 1 + Math.floor(random() * 2); i++) {
+			let name = key()
+			// Duplicate keys only add a warning of their own.
+			while (used.has(name)) name += '2'
+			used.add(name)
+			const roll = random()
+			if (random() < 0.05) lines.push(indent + pick(['', wide(), ' ' + wide(), wide() + '# note', '# note', '  ']))
+			if (depth > 0 && roll < 0.25) {
+				lines.push(indent + name + ':' + bareComment())
+				block(indent + '  ', depth - 1, lines, new Set())
+			} else if (depth > 0 && roll < 0.5) {
+				lines.push(indent + name + ':' + bareComment())
+				for (let j = 0; j < 1 + Math.floor(random() * 3); j++) {
+					const dash = indent + '  -' + pick([' ', ' ', ' ', '', wide(), ' ' + wide()])
+					lines.push(dash + (random() < 0.3 ? key() + separator() + value() : value()) + comment())
+				}
+			} else if (roll < 0.65) {
+				lines.push(indent + name + ':' + pick([' ', ' ']) + pick(['|', '|-']) + pick(['', '', '', gap(), wide() + '# note']))
+				for (let j = 0; j < 1 + Math.floor(random() * 3); j++)
+					lines.push(pick([indent + '  ' + edge(plain()), indent + '  ' + wide(), '']))
+			} else {
+				lines.push(indent + name + separator() + value() + pick(['', gap()]) + comment())
+			}
+		}
+	}
+
+	for (let n = 0; n < count; n++) {
+		const lines: string[] = []
+		block('', 2, lines, new Set())
+		yield lines.join(pick(['\n', '\n', '\r\n'])) + pick(['', '\n'])
+	}
+}

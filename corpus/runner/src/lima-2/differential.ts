@@ -10,6 +10,7 @@
  */
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
+import { combinedDocuments } from '../../../../compat/test/combining-generator.ts'
 import { generatedDocuments } from '../../../../compat/test/frontmatter-generator.ts'
 import type { CorpusValue } from '../corpus-values.ts'
 import { seededRng, type Rng } from '../differential.ts'
@@ -62,8 +63,14 @@ function referenceEntry(rng: Rng, name: string): string[] {
 
 export interface Generated { document: string; partials: Record<string, CorpusValue> }
 
+// count documents from the YAML claim test's generator with reference entries, then count that combine wide
+// whitespace with comments, quotes, closers, keys, items and block scalars. Each comes with a set of typed partials.
 export function* differentialDocuments(seed: number, count: number): Generator<Generated> {
 	const rng = seededRng(seed ^ 0x5eed)
+	const partials = (): Record<string, CorpusValue> => ({
+		p: partialValue(rng, 3), n: int(Math.floor(rng() * 2000) - 1000), f: pick(rng, FLOATS),
+		d: { $type: 'instant', value: '2024-02-29T23:59:59Z' }, 'people/a': partialValue(rng, 1),
+	})
 	for (const { source } of generatedDocuments(seed, count)) {
 		const newline = /\r\n?|\n/.exec(source)?.[0] ?? '\n'
 		const lines: string[] = []
@@ -71,12 +78,9 @@ export function* differentialDocuments(seed: number, count: number): Generator<G
 		for (let i = 0; i < entries; i++) lines.push(...referenceEntry(rng, `r${i}`))
 		const document = lines.length === 0 ? source
 			: source + (source === '' || /[\r\n]$/.test(source) ? '' : newline) + lines.join(newline)
-		const partials: Record<string, CorpusValue> = {
-			p: partialValue(rng, 3), n: int(Math.floor(rng() * 2000) - 1000), f: pick(rng, FLOATS),
-			d: { $type: 'instant', value: '2024-02-29T23:59:59Z' }, 'people/a': partialValue(rng, 1),
-		}
-		yield { document, partials }
+		yield { document, partials: partials() }
 	}
+	for (const document of combinedDocuments(seed, count)) yield { document, partials: partials() }
 }
 
 // Every generated call is one any binding can express: well-formed text and typed Lima values.
@@ -145,7 +149,7 @@ if (import.meta.main) {
 	if (probe.length === 0) throw new Error('--probe needs a command')
 	const tally = compareProbes(probe, seeds, documents)
 	const outcomes = [...tally.outcomes].sort(([a], [b]) => a < b ? -1 : 1).map(([k, n]) => `${k} ${n}`).join(', ')
-	console.log(`${seeds.length * documents} documents, ${tally.requests} calls: ${outcomes}`)
+	console.log(`${tally.requests / 4} documents, ${tally.requests} calls: ${outcomes}`)
 	for (const difference of tally.differences.slice(0, 20)) console.error(difference)
 	console.log(`${tally.differences.length} differences from the TypeScript reference`)
 	if (tally.differences.length) process.exitCode = 1

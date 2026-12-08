@@ -5,6 +5,12 @@ js-yaml's YAML 1.2 core schema plus the YAML 1.1 timestamp type. Where both read
 document, their values must agree. Lima `^^` line joins are marked separately. The test records
 Lima diagnostics and reference rejections. It runs under Bun and Node in the gate. [Test](test/frontmatter.test.ts) · [YAML boundary](../docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
+A second test reads generated documents that combine whitespace other than space and tab with comments, quotes,
+closers, keys, items and block scalars, now with non-strict `parseCore`. Lima reads that whitespace as text, as
+YAML does, so where js-yaml accepts a document that Lima reads with whitespace warnings only, their values must
+agree. It counts documents that need another Lima recovery and the reasons js-yaml refuses. Set
+`LIMA_WHITESPACE_DOCUMENTS_PER_SEED` for a longer run. [Test](test/whitespace.test.ts) · [Whitespace](../docs/lima-spec.md#1-values-and-source-coordinates)
+
 From `compat/` run `bun run test` or `bun run test:node`.
 
 ## Reports

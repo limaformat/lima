@@ -107,6 +107,7 @@ code units, and numbers with their kind.
 generated documents to the TypeScript probe and the given one and compares value, selected error and warnings,
 leaving out messages. Each side's responses are checked as in the corpus run: a malformed one fails the run, and one
 that fails the common checks, an exception included, is a difference. The documents come from the YAML claim test's
-generator, followed by entries with references and a set of typed partials, and need no feature above. Each
-document is read by `parse` and `parseCore`, strict and non-strict. The gate runs 2,000 documents for each of four
-seeds.
+generator, followed by entries with references, and as many again from a generator that combines wide whitespace with
+comments, quotes, closers, keys, items and block scalars. Each has a set of typed partials and needs no feature above. Each
+document is read by `parse` and `parseCore`, strict and non-strict. The gate runs 2,000 documents of each kind for
+each of four seeds.
