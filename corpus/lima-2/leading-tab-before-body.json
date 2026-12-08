@@ -1,7 +1,7 @@
 {
   "id": "leading-tab-before-body",
   "rules": [
-    "10/core-40/ambiguous-leading-tab-in"
+    "10/core-40/tab-on-an-empty"
   ],
   "examples": [
     "12/example-67"

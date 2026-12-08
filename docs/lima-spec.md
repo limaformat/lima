@@ -208,7 +208,7 @@ The indentation increment may be any positive number of spaces.
 The header's key offset *k* applies also to the first key of an object item. Contents are literal: a hash, quote, bracket or apparent entry in the body is text.
 
 1. Starting on the line after the header, take empty lines (spaces and tabs only). If the first nonempty line has more than *k* leading spaces, its indentation fixes the body indentation. Take that line and each following empty line or line with at least the body indentation. Stop before any other line. Retry it under §5.1, including a less-indented comment.
-2. Remove the body indentation from each line that reaches it. Keep the entire remainder, including surplus spaces and any tab after the body indentation. A shorter empty line supplies the empty string. If no line fixes the indentation, every line supplies the empty string. Before the first nonempty line, a tab after more than *k* spaces that this rule would discard can be literal YAML content. Report `INVALID_INDENTATION` at that line. On recovery warn and supply the empty line.
+2. Remove the body indentation from each line that reaches it. Keep the entire remainder, including surplus spaces and any tab after the body indentation. A shorter empty line supplies the empty string. If no line fixes the indentation, every line supplies the empty string. Because tabs are never indentation, report `INVALID_INDENTATION` for a tab before the body indentation or anywhere on an empty body line, warning once per such line and retaining its dedented text on recovery.
 3. Start an empty list of output strings. Visit the dedented strings in order. If a string does not start with the two characters `^^`, append it to the list, including when its length is zero. Otherwise remove the two characters. Discard a zero-length remainder. For a positive-length remainder, if the last output string exists and has positive length, append one space and the remainder to it. Otherwise append the remainder as a new output string. A line of surplus spaces has positive length and can receive a join. Do not trim again.
 4. Remove trailing zero-length output strings. If the list is empty, return the empty string for either header. Otherwise join the lines with one LF between adjacent lines. For `|` (clip), append one final LF, including at end of input without a physical line break. If the last line was joined with `^^`, the LF follows the joined text. For `|-` (strip), append nothing. Preserve each retained source character's physical position for §9.1.
 
@@ -220,8 +220,8 @@ The header's key offset *k* applies also to the first key of an object item. Con
 | `"d: \u007c\n  first\n  ^^\n  ^^\t"` | `{"d":"first \t\n"}` |
 | `"d: \u007c\n    ^^literal\n  end\n"` | Strict error `{"code":"INVALID_INDENTATION","line":3}`<br>Non-strict `{"d":"literal\n"}` |
 | `"d: \u007c\n  first\n\tsecond"` | Strict error `{"code":"INVALID_INDENTATION","line":3}`<br>Non-strict `{"d":"first\n"}`<br>Warning `{"code":"INVALID_INDENTATION","line":3}` |
-| `"d: \u007c\n  first\n\t"` | `{"d":"first\n"}` |
-| `"a:\n  d: \u007c\n    one\n\t\n    two"` | `{"a":{"d":"one\n\ntwo\n"}}` |
+| `"d: \u007c\n  first\n\t"` | Strict error `{"code":"INVALID_INDENTATION","line":3}`<br>Non-strict `{"d":"first\n"}`<br>Warning `{"code":"INVALID_INDENTATION","line":3}` |
+| `"a:\n  d: \u007c\n    one\n\t\n    two"` | Strict error `{"code":"INVALID_INDENTATION","line":4}`<br>Non-strict `{"a":{"d":"one\n\ntwo\n"}}`<br>Warning `{"code":"INVALID_INDENTATION","line":4}` |
 | `"k: \u007c\n  one\n  \u00a0\n  two"` | `{"k":"one\n\u00a0\ntwo\n"}` |
 | `"k: \u007c\n  one\n  \u3000"` | `{"k":"one\n\u3000\n"}` |
 | `"k: \u007c\n    \u00a0\n  one"` | Strict error `{"code":"INVALID_INDENTATION","line":3}`<br>Non-strict `{"k":"\u00a0\n"}` |
@@ -501,7 +501,7 @@ A diagnostic's `line` is the physical line of the occurrence identified in the t
 | Literal header in flow position | `UNSUPPORTED_YAML` | `line`, header | **Warn**, string | §6 step 1 |
 | Typed unquoted key requiring quotes | `UNSUPPORTED_YAML` | `line`, key | **Warn**, use the spelling | §3 step 3 |
 | Whitespace other than padding at a structural boundary | `UNSUPPORTED_YAML` | `line`, offending character identified by U+ number | **Warn**, retain plain text or apply the structural recovery | §§1, 3–5 |
-| Ambiguous leading tab in a literal body | `INVALID_INDENTATION` | `line`, leading empty line | **Warn**, empty line | §5.3 step 2 |
+| Tab on an empty literal body line | `INVALID_INDENTATION` | `line`, offending line | **Warn**, keep dedented text | §5.3 step 2 |
 
 For the other-line rows a malformed key candidate is a line beginning at the content offset with a quote, or containing a block separator before a comment without a valid key. A remaining unrecognised line at a non-root **sequence** base is a wrong-kind/other line (invalid indentation), since no mapping key is expected there. A block awaiting its first member can accept a key. At a wrong indentation the indentation row applies first.
 
@@ -557,7 +557,7 @@ For strict Core reading, the baseline is the YAML 1.2 core schema with the YAML 
 | Single document mapping, bounded keys, explicit indentation and restricted flow nesting | A small metadata tree with predictable ownership and finite resource bounds |
 | Literal block scalars (`\|`, `\|-`) with opt-in `^^` joins | Authors choose which lines to join and whether the value ends with a line break |
 | Fixed scalar grammar, calendar days at UTC midnight and date-times with explicit zones | Portable values independent of locale and local time zone. YAML 1.2 core scalar spellings outside Lima’s grammar are diagnosed. In strict mode a YAML 1.1 timestamp gives the same instant or a date error. |
-| Space and tab delimit inline text. Other whitespace at these boundaries and ambiguous leading tabs in a literal body give a diagnostic | Invisible characters cannot silently change a field name, scalar type or body indentation |
+| Space and tab delimit inline text. Other whitespace at these boundaries and tabs on whitespace-only literal body lines give a diagnostic | Invisible characters cannot silently change a field name, scalar type or body indentation |
 | Clip supplies a final LF for a nonempty `\|` body at end of input | The value is independent of whether the caller retained the last physical line break |
 | Keys are text. Names such as `2024`, `true` and `null` keep their spelling. Other typed keys require quotes (§3). | Portable member names and exact lookup by their spelling |
 | No tags, anchors, merge keys, sequence spreading or general expression evaluation | Values can be read without constructing host objects, executing code or retaining aliases |
@@ -635,7 +635,7 @@ Correcting an implementation that deviated from the earlier specifications does 
 | Whitespace after an item dash (§5.2) | `"tags:\n  -\u00a0east"` | `{"tags":["east"]}` | Strict error `{"code":"UNSUPPORTED_YAML","line":2}`<br>Non-strict `{"tags":["east"]}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":2}` |
 | Whitespace on a comment line (§5.1) | `"\u3000# note\na: 1"` | `{"a":1}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"a":1}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
 | First text line sets literal indentation (§5.3) | `"note: \u007c\n    north\n  # detail\nend: yes"` | `{"note":"  north\n# detail","end":"yes"}` | `{"note":"north\n","end":"yes"}` |
-| Ambiguous leading tab before literal text (§5.3) | `"note: \u007c\n  \t\n    north"` | `{"note":"\nnorth"}` | Strict error `{"code":"INVALID_INDENTATION","line":2}`<br>Non-strict `{"note":"\nnorth\n"}`<br>Warning `{"code":"INVALID_INDENTATION","line":2}` |
+| Tab on a whitespace-only literal body line (§5.3) | `"note: \u007c\n  \t\n    north"` | `{"note":"\nnorth"}` | Strict error `{"code":"INVALID_INDENTATION","line":2}`<br>Non-strict `{"note":"\nnorth\n"}`<br>Warning `{"code":"INVALID_INDENTATION","line":2}` |
 | Explicit block key (§3) | `"? page: value"` | Strict error `{"code":"UNRECOGNIZED_LINE","line":1}`<br>Non-strict `{}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
 | A float key containing a decimal point (§3) | `"3.75: v"` | Strict error `{"code":"UNRECOGNIZED_LINE","line":1}`<br>Non-strict `{}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"3.75":"v"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
 | Strip header as a flow item (§6) | `"info: [\u007c-]"` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"info":["\u007c-"]}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"info":["\u007c-"]}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |

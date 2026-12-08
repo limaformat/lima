@@ -1,0 +1,31 @@
+{
+  "id": "blank-tabs-after-literal-text",
+  "rules": [
+    "5.3/step-2/remove-the-body-indentation"
+  ],
+  "specVersion": "2.0",
+  "input": "k: |-\n  \ttext\n  \t\n   \t ",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_INDENTATION",
+        "line": 3
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "k": "\ttext\n\t\n \t "
+      },
+      "warnings": [
+        {
+          "code": "INVALID_INDENTATION",
+          "line": 3
+        },
+        {
+          "code": "INVALID_INDENTATION",
+          "line": 4
+        }
+      ]
+    }
+  }
+}

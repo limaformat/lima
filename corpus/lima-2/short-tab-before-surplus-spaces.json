@@ -1,0 +1,27 @@
+{
+  "id": "short-tab-before-surplus-spaces",
+  "rules": [
+    "5.3/step-2/remove-the-body-indentation"
+  ],
+  "specVersion": "2.0",
+  "input": "k: |\n x\n\t\n  ",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_INDENTATION",
+        "line": 3
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "k": "x\n\n \n"
+      },
+      "warnings": [
+        {
+          "code": "INVALID_INDENTATION",
+          "line": 3
+        }
+      ]
+    }
+  }
+}

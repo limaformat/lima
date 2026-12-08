@@ -1,5 +1,4 @@
 {
-  "block-scalar.ts:38:9 < -> <= 6386f497b9": "At the first text line the indentation equals the body margin if the line was collected, so it cannot satisfy the shorter-line test.",
   "chars.ts:5:16 < -> <= 8d4f56eaaf": "At line end every caller compares the sentinel with a nonempty delimiter, and undefined matches none of them.",
   "chars.ts:50:42 >= -> > e2fb8628f0": "A hash in column one belongs to a whole comment line consumed by the block reader before inline scanning.",
   "document.ts:27:21 >= -> > dca68cb144": "The offending surrogate and a line-break match cannot begin at the same offset.",

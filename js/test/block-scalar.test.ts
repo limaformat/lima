@@ -7,7 +7,7 @@ test('literal block whitespace and chomping agree with js-yaml', () => {
 	for (const header of ['|', '|-']) {
 		assert.deepEqual({ ...parseCore('value: ' + header + '\n   ') }, load('value: ' + header + '\n   '))
 		for (const body of ['', '\n', '  a  ', '\n  a\t \n\n    b',
-			'  a\n    ', '  a\n \n  \t\n    \n  b  ', '  \t \n  b', '    a\n  # detail', '  a\n\t# detail', '    a\n  \t']) {
+			'  a\n    ', '  a\n \n    \n  b  ', '  \tb\n  c', '    a\n  # detail', '  a\n\t# detail']) {
 			for (const ending of ['', '\n', '\n\n\n', '\nnext: field']) {
 				const source = 'value: ' + header + '\n' + body + ending
 				assert.deepEqual({ ...parseCore(source) }, load(source), source)
@@ -25,6 +25,22 @@ test('a shorter leading tab that YAML reads as content needs explicit indentatio
 				assert.throws(() => parseCore(source), { code: 'INVALID_INDENTATION', line: 2 })
 				assert.equal(parseCore(source, { strict: false }).value,
 					body.includes('b') ? '\nb' + (marker === '|' ? '\n' : '') : '')
+			}
+		}
+	}
+})
+
+test('a whitespace-only literal line with a tab warns even when YAML agrees on the value', () => {
+	for (const marker of ['|', '|-']) {
+		for (const body of ['  a\n \n  \t\n    \n  b  ', '  \t \n  b', '    a\n  \t']) {
+			for (const ending of ['', '\n', '\n\n\n', '\nnext: field']) {
+				const source = 'value: ' + marker + '\n' + body + ending
+				const line = source.slice(0, source.indexOf('\t')).split('\n').length
+				assert.throws(() => parseCore(source), { code: 'INVALID_INDENTATION', line })
+				const warnings: number[] = []
+				const value = parseCore(source, { strict: false, onWarning: d => warnings.push(d.line!) })
+				assert.deepEqual({ ...value }, load(source))
+				assert.deepEqual(warnings, [line])
 			}
 		}
 	}
