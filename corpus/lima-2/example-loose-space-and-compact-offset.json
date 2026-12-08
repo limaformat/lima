@@ -1,5 +1,28 @@
 {
   "id": "example-loose-space-and-compact-offset",
-  "examples": ["12.2/example-5"],
-  "rules": ["6/step-5/for-a-value-matching", "6/loose-date-time", "6/loose-zone", "10.1/source-13/date-time-spelling-rejected"]
+  "specVersion": "2.1",
+  "rules": [
+    "6/step-5/for-a-value-matching",
+    "6/loose-date-time",
+    "6/loose-zone",
+    "10.1/source-13/date-time-spelling-rejected"
+  ],
+  "examples": [
+    {
+      "at": "12.2/example-5",
+      "change": "A space for `T` and an offset without its colon (§6)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"INVALID_DATE\",\"line\":1}`",
+        "nonStrict": "`{\"date\":\"2024-01-01 10:00:00 +0100\"}`"
+      }
+    }
+  ],
+  "input": "date: 2024-01-01 10:00:00 +0100",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_DATE", "line": "1"}},
+    "nonStrict": {
+      "result": {"date": {"$type": "instant", "value": "2024-01-01T09:00:00Z"}},
+      "warnings": [{"code": "INVALID_DATE", "line": "1"}]
+    }
+  }
 }

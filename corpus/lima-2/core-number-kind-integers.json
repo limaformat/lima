@@ -8,8 +8,8 @@
   "expect": {
     "both": {
       "result": {
-        "plain": {"$type": "int", "value": 42},
-        "safe_max": {"$type": "int", "value": 9007199254740991}
+        "plain": {"$type": "int", "value": "42"},
+        "safe_max": {"$type": "int", "value": "9007199254740991"}
       }
     }
   }

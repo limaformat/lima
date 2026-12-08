@@ -16,7 +16,7 @@
     "strict": {
       "error": {
         "code": "UNSUPPORTED_YAML",
-        "line": 2
+        "line": "2"
       }
     },
     "nonStrict": {
@@ -25,7 +25,7 @@
           "a": "|"
         }
       },
-      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}, {"code": "INVALID_INDENTATION", "line": 3}]
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}, {"code": "INVALID_INDENTATION", "line": "3"}]
     }
   },
   "rewritten": true

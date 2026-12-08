@@ -1,10 +1,17 @@
 {
   "id": "comment-after-block-header",
-  "rules": [
-    "4.1/step-1/at-a-block-mapping",
-    "10/core-34/comment-after-keyed-block"
-  ],
+  "specVersion": "2.1",
+  "rules": ["4.1/step-1/at-a-block-mapping", "10/core-34/comment-after-keyed-block"],
   "examples": [
-    "12/example-50"
-  ]
+    {
+      "at": "12/example-50",
+      "change": "Comment after a block header (§4.1)",
+      "earlier": {"strict": "`{\"k\":\"\\u007c\"}`", "nonStrict": "`{\"k\":\"\\u007c\"}`"}
+    }
+  ],
+  "input": "k: | # note",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"k": "|"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+  }
 }

@@ -6,10 +6,10 @@
   "api": "parseCore",
   "input": "author:\n  name: Alice\n  name: Bob",
   "expect": {
-    "strict": {"error": {"code": "DUPLICATE_KEY", "line": 3, "key": "name"}},
+    "strict": {"error": {"code": "DUPLICATE_KEY", "line": "3", "key": "name"}},
     "nonStrict": {
       "result": {"author": {"name": "Bob"}},
-      "warnings": [{"code": "DUPLICATE_KEY", "line": 3, "key": "name"}]
+      "warnings": [{"code": "DUPLICATE_KEY", "line": "3", "key": "name"}]
     }
   }
 }

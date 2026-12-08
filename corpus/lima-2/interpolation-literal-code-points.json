@@ -9,8 +9,8 @@
     "both": {
       "error": {
         "code": "INVALID_INTERPOLATION",
-        "line": 2,
-        "column": 8,
+        "line": "2",
+        "column": "8",
         "token": "${m}"
       }
     }
@@ -21,6 +21,6 @@
     }
   },
   "repeatPartials": {
-    "p": 16382
+    "p": "16382"
   }
 }

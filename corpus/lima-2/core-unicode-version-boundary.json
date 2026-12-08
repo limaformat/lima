@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "𠀀: supplementary\n࢏: unicode17\n՘: unicode18\n𞀇: unassigned\n",
   "expect": {
-    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 4}},
-    "nonStrict": {"result": {"𠀀": "supplementary", "࢏": "unicode17", "՘": "unicode18"}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 4}]}
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "4"}},
+    "nonStrict": {"result": {"𠀀": "supplementary", "࢏": "unicode17", "՘": "unicode18"}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "4"}]}
   }
 }

@@ -1,5 +1,20 @@
 {
   "id": "example-folded-clip",
-  "examples": ["12.2/example-3"],
-  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or"]
+  "specVersion": "2.1",
+  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or"],
+  "examples": [
+    {
+      "at": "12.2/example-3",
+      "change": "Folded clip keeps the breaks around a more indented line (§5.3)",
+      "earlier": {"strict": "Error `{\"code\":\"UNSUPPORTED_YAML\",\"line\":1}`", "nonStrict": "`{\"note\":\">\"}`"}
+    }
+  ],
+  "input": "note: >\n  one\n  two\n\n  three\n    four\n  five\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"note": "one two\nthree\n  four\nfive\n"},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]
+    }
+  }
 }

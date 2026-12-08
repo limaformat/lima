@@ -1,5 +1,18 @@
 {
   "id": "example-canonical-instants",
-  "examples": ["6/example-5"],
-  "rules": ["6/step-4/for-date-validate-the", "6/two", "6/year", "6/iso-day", "6/time", "6/zone", "6/date"]
+  "specVersion": "2.1",
+  "rules": ["6/step-4/for-date-validate-the", "6/two", "6/year", "6/iso-day", "6/time", "6/zone", "6/date"],
+  "examples": [{"at": "6/example-5"}],
+  "input": "x: [2026-12-03T11:00:00+01:00, 0050-03-01T09:00:00Z, 2000-02-29]",
+  "expect": {
+    "both": {
+      "result": {
+        "x": [
+          {"$type": "instant", "value": "2026-12-03T10:00:00Z"},
+          {"$type": "instant", "value": "0050-03-01T09:00:00Z"},
+          {"$type": "instant", "value": "2000-02-29T00:00:00Z"}
+        ]
+      }
+    }
+  }
 }

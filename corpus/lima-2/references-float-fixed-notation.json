@@ -7,8 +7,8 @@
   "expect": {
     "both": {
       "result": {
-        "f1": {"$type": "float", "value": 3.14},
-        "f2": {"$type": "float", "value": -0.5},
+        "f1": {"$type": "float", "value": "3.14"},
+        "f2": {"$type": "float", "value": "-0.5"},
         "label": "3.14|-0.5"
       }
     }

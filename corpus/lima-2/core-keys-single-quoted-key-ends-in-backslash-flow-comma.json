@@ -9,5 +9,5 @@
   "rewritten": true,
   "api": "parseCore",
   "input": "k: {'a\\': 1, b: 2}\n",
-  "expect": {"both": {"result": {"k": {"a\\": 1, "b": 2}}}}
+  "expect": {"both": {"result": {"k": {"a\\": {"$type": "int", "value": "1"}, "b": {"$type": "int", "value": "2"}}}}}
 }

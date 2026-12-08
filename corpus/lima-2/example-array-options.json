@@ -1,5 +1,16 @@
 {
   "id": "example-array-options",
-  "examples": ["12.1/example-1"],
-  "rules": ["2/step-1/check-the-call-contract"]
+  "specVersion": "2.1",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "examples": [
+    {
+      "at": "12.1/example-1",
+      "change": "An options argument must be a plain object unless omitted, null or undefined (§2)",
+      "earlier": {"asCalled": "`{\"a\":1}`"}
+    }
+  ],
+  "api": "parseCore",
+  "input": "a: 1",
+  "jsOptions": "[]",
+  "expect": {"asCalled": {"callError": true}}
 }

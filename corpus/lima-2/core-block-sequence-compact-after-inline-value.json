@@ -9,7 +9,7 @@
   "api": "parseCore",
   "input": "tags: x\n- a\n",
   "expect": {
-    "strict": {"error": {"line": 2, "code": "UNRECOGNIZED_LINE"}},
-    "nonStrict": {"result": {"tags": "x"}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 2}]}
+    "strict": {"error": {"line": "2", "code": "UNRECOGNIZED_LINE"}},
+    "nonStrict": {"result": {"tags": "x"}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "2"}]}
   }
 }

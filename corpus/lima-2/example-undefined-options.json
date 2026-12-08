@@ -1,5 +1,9 @@
 {
   "id": "example-undefined-options",
-  "examples": ["2/example-5"],
-  "rules": ["2/step-1/check-the-call-contract"]
+  "specVersion": "2.1",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "examples": [{"at": "2/example-5"}],
+  "input": "junk",
+  "jsOptions": "undefined",
+  "expect": {"asCalled": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}}}
 }

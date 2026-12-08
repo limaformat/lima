@@ -1,9 +1,22 @@
 {
   "id": "retained-cycle-exceeds-string-limit",
-  "rules": [
-    "9.4/step-2/record-an-invalid-interpolation"
-  ],
+  "specVersion": "2.1",
+  "rules": ["9.4/step-2/record-an-invalid-interpolation"],
   "examples": [
-    "12.1/example-29"
-  ]
+    {
+      "at": "12.1/example-29",
+      "change": "Cyclic spelling contributes to length only on recovery (§9.4)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"RESOURCE_LIMIT\",\"line\":1,\"column\":4,\"token\":\"$(p)\"}`",
+        "nonStrict": "Error `{\"code\":\"RESOURCE_LIMIT\",\"line\":1,\"column\":4,\"token\":\"$(p)\"}`"
+      }
+    }
+  ],
+  "input": "v: $(p)${v}",
+  "options": {"partials": {"p": "x"}},
+  "repeatPartials": {"p": "16384"},
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "8", "token": "${v}"}},
+    "nonStrict": {"error": {"code": "RESOURCE_LIMIT", "line": "1", "column": "4", "token": "$(p)"}}
+  }
 }

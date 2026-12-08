@@ -8,5 +8,5 @@
   ],
   "api": "parseCore",
   "input": "k:\n  k:\n    k:\n      k:\n        k:\n          k:\n            k:\n              k:\n                k:\n                  k:\n                    k:\n                      k:\n                        k:\n                          k:\n                            k:\n                              k:\n                                k: # c\n                                  k: v\n",
-  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": 1}}}
+  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": "1"}}}
 }

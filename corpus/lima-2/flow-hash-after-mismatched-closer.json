@@ -5,10 +5,10 @@
   "notes": "A mismatched closer closes nothing. The suffix is plain text, so the hash after the wide space stays text on recovery.",
   "input": "k: [a}\u00a0#c",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
     "nonStrict": {
       "result": {"k": "[a}\u00a0#c"},
-      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}]
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}]
     }
   }
 }

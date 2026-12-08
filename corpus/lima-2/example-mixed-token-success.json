@@ -1,5 +1,14 @@
 {
   "id": "example-mixed-token-success",
-  "examples": ["9.2/example-4"],
-  "rules": ["9.2/step-3/for-interpolation-check-the"]
+  "specVersion": "2.1",
+  "rules": ["9.2/step-3/for-interpolation-check-the"],
+  "examples": [{"at": "9.2/example-4"}],
+  "input": "ok: 1\na: ${ok} and ${missing}\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": "2", "column": "14", "token": "${missing}"}},
+    "nonStrict": {
+      "result": {"ok": {"$type": "int", "value": "1"}, "a": "1 and ${missing}"},
+      "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": "2", "column": "14", "token": "${missing}"}]
+    }
+  }
 }

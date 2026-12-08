@@ -56,7 +56,8 @@ nothing needs escaping.
 | Exceptional host value, in a call only | `{"type": "host-number", "value": "nan"}` for `nan`, `infinity`, `-infinity` or `-0`, and `{"type": "host-date", "value": "invalid"}` for `invalid`, `year-underflow` or `year-overflow`, as the [corpus README](README.md) describes them |
 
 A string is `code-units` exactly when it is not well-formed, so every JSON decoder reads every request intact. A
-number in a case's options or partials without a marker supplies a float. No request or response nests JSON arrays
+case writes each number of its options with an `int` or a `float` marker, which the runner decodes into these forms
+([Numbers](README.md#numbers)). No request or response nests JSON arrays
 and objects more than 64 deep: common decoders bound their recursion, serde_json's default at 128. A case that needs
 deeper input supplies it through a named host fixture.
 

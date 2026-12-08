@@ -5,7 +5,7 @@
   "notes": "A call that ends in an error reports no warning for a token it would have kept.",
   "input": "x: ${gone}\nm: {}\ny: see ${m}",
   "expect": {
-    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 4, "token": "${gone}"}},
-    "nonStrict": {"error": {"code": "INVALID_INTERPOLATION", "line": 3, "column": 8, "token": "${m}"}}
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "4", "token": "${gone}"}},
+    "nonStrict": {"error": {"code": "INVALID_INTERPOLATION", "line": "3", "column": "8", "token": "${m}"}}
   }
 }

@@ -5,5 +5,5 @@
   "from": ["core.numbers.subnormal-accepted"],
   "api": "parseCore",
   "input": "v: 5e-320\n",
-  "expect": {"both": {"result": {"v": {"$type": "float", "value": 5e-320}}}}
+  "expect": {"both": {"result": {"v": {"$type": "float", "value": "5e-320"}}}}
 }

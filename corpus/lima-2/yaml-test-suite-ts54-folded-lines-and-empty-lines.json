@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "k: >\n ab\n cd\n \n ef\n\n\n gh\n",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {"result": {"k": "ab cd\nef\n\ngh\n"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"k": "ab cd\nef\n\ngh\n"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
   }
 }

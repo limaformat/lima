@@ -1,5 +1,22 @@
 {
   "id": "example-trailing-text-after-child-sequence",
-  "examples": ["4.2/example-10", "12/example-33"],
-  "rules": ["4.2/step-6/check-nesting-only-on", "10/core-22/trailing-text-after-a", "10.1/source-6/text-after-a-matched"]
+  "specVersion": "2.1",
+  "rules": [
+    "4.2/step-6/check-nesting-only-on",
+    "10/core-22/trailing-text-after-a",
+    "10.1/source-6/text-after-a-matched"
+  ],
+  "examples": [
+    {"at": "4.2/example-10"},
+    {
+      "at": "12/example-33",
+      "change": "Trailing text after a collection in an item (§4.2)",
+      "earlier": {"strict": "`{\"x\":[\"[1] x\"]}`", "nonStrict": "`{\"x\":[\"[1] x\"]}`"}
+    }
+  ],
+  "input": "x: [[1] x]",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {"result": {"x": ["[1] x"]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
+  }
 }

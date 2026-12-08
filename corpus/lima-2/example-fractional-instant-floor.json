@@ -1,5 +1,9 @@
 {
   "id": "example-fractional-instant-floor",
-  "examples": ["8.1/example-1"],
-  "rules": ["8.1/step-3/accept-null-booleans-finite"]
+  "specVersion": "2.1",
+  "rules": ["8.1/step-3/accept-null-booleans-finite"],
+  "examples": [{"at": "8.1/example-1"}],
+  "input": "d: $(p)",
+  "jsOptions": "{partials: {p: new Date(-100)}}",
+  "expect": {"both": {"result": {"d": {"$type": "instant", "value": "1969-12-31T23:59:59Z"}}}}
 }

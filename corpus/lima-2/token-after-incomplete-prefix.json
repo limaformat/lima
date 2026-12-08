@@ -9,21 +9,21 @@
     "strict": {
       "error": {
         "code": "INVALID_REFERENCE_SYNTAX",
-        "line": 2,
-        "column": 4,
+        "line": "2",
+        "column": "4",
         "token": "${"
       }
     },
     "nonStrict": {
       "result": {
-        "a": 1,
+        "a": {"$type": "int", "value": "1"},
         "x": "${bad.1"
       },
       "warnings": [
         {
           "code": "INVALID_REFERENCE_SYNTAX",
-          "line": 2,
-          "column": 4,
+          "line": "2",
+          "column": "4",
           "token": "${"
         }
       ]

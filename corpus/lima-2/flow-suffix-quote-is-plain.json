@@ -9,7 +9,7 @@
     "strict": {
       "error": {
         "code": "INVALID_FLOW_SYNTAX",
-        "line": 1
+        "line": "1"
       }
     },
     "nonStrict": {
@@ -17,7 +17,7 @@
         "x": "[a}, \"",
         "y": "[a], [\""
       },
-      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 2}]
+      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "2"}]
     }
   }
 }

@@ -1,5 +1,6 @@
 {
   "id": "yaml-core-scalar",
+  "specVersion": "2.1",
   "rules": [
     "6/step-6/for-a-remaining-spelling",
     "6/yaml-core-scalar",
@@ -7,6 +8,15 @@
     "10/core-33/yaml-core-scalar-spelling"
   ],
   "examples": [
-    "12/example-47"
-  ]
+    {
+      "at": "12/example-47",
+      "change": "Spelling typed by the YAML core schema (§6)",
+      "earlier": {"strict": "`{\"n\":\"TRUE\"}`", "nonStrict": "`{\"n\":\"TRUE\"}`"}
+    }
+  ],
+  "input": "n: TRUE",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"n": "TRUE"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+  }
 }

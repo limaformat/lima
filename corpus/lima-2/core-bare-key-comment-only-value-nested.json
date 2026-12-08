@@ -5,5 +5,5 @@
   "from": ["core.bare-key.comment-only-value-nested.strict", "core.bare-key.comment-only-value-nested"],
   "api": "parseCore",
   "input": "m:\n  k: # c\n    a: 1\n  j: 2\n",
-  "expect": {"both": {"result": {"m": {"k": {"a": 1}, "j": 2}}}}
+  "expect": {"both": {"result": {"m": {"k": {"a": {"$type": "int", "value": "1"}}, "j": {"$type": "int", "value": "2"}}}}}
 }

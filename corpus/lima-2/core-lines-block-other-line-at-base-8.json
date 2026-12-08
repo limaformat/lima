@@ -6,5 +6,5 @@
   "from": ["core.lines.block-other-line-at-base-8-strict", "core.lines.block-other-line-at-base-8"],
   "api": "parseCore",
   "input": "a: 1\n\u00a0b: 2\nc: 3\n",
-  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}}, "nonStrict": {"result": {"a": 1, "\u00a0b": 2, "c": 3}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}]}}
+  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}}, "nonStrict": {"result": {"a": {"$type": "int", "value": "1"}, "\u00a0b": {"$type": "int", "value": "2"}, "c": {"$type": "int", "value": "3"}}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}]}}
 }

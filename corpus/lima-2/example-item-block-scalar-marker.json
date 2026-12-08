@@ -1,5 +1,21 @@
 {
   "id": "example-item-block-scalar-marker",
-  "examples": ["12/example-7"],
-  "rules": ["5.2/step-4/without-a-separator-read", "10/core-18/bare-block-scalar-marker", "10.1/source-10/bare-block-scalar-item"]
+  "specVersion": "2.1",
+  "rules": [
+    "5.2/step-4/without-a-separator-read",
+    "10/core-18/bare-block-scalar-marker",
+    "10.1/source-10/bare-block-scalar-item"
+  ],
+  "examples": [
+    {
+      "at": "12/example-7",
+      "change": "Bare scalar header in a sequence item (§5.2)",
+      "earlier": {"strict": "`{\"s\":[\"\\u007c\"]}`", "nonStrict": "`{\"s\":[\"\\u007c\"]}`"}
+    }
+  ],
+  "input": "s:\n  - |",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},
+    "nonStrict": {"result": {"s": ["|"]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}]}
+  }
 }

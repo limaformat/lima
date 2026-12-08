@@ -1,9 +1,20 @@
 {
   "id": "wide-trivia",
-  "rules": [
-    "10/core-39/whitespace-other-than-padding"
-  ],
+  "specVersion": "2.1",
+  "rules": ["10/core-39/whitespace-other-than-padding"],
   "examples": [
-    "12/example-65"
-  ]
+    {
+      "at": "12/example-65",
+      "change": "Whitespace on a comment line (§1)",
+      "earlier": {"strict": "`{\"a\":1}`", "nonStrict": "`{\"a\":1}`"}
+    }
+  ],
+  "input": "\u3000# note\na: 1",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
+    "nonStrict": {
+      "result": {"a": {"$type": "int", "value": "1"}},
+      "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "1"}]
+    }
+  }
 }

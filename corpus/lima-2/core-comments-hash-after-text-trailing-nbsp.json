@@ -10,10 +10,10 @@
   "input": "k: x#y \n",
   "rewritten": true,
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
     "nonStrict": {
       "result": {"k": "x#y\u00a0"},
-      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]
     }
   }
 }

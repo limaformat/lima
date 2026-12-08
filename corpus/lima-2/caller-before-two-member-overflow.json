@@ -16,23 +16,23 @@
     "strict": {
       "error": {
         "code": "UNRESOLVED_REFERENCE",
-        "line": 1,
-        "column": 8,
+        "line": "1",
+        "column": "8",
         "token": "${x}"
       }
     },
     "nonStrict": {
       "error": {
         "code": "RESOURCE_LIMIT",
-        "line": 3,
-        "column": 9,
+        "line": "3",
+        "column": "9",
         "token": "$(q)"
       }
     }
   },
   "repeatPartials": {
-    "r": 16384,
-    "p": 16380,
-    "q": 16383
+    "r": "16384",
+    "p": "16380",
+    "q": "16383"
   }
 }

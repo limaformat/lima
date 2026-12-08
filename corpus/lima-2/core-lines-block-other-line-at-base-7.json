@@ -6,5 +6,5 @@
   "rewritten": true,
   "api": "parseCore",
   "input": "a: 1\n\"x\" : 2\nb: 3\n",
-  "expect": {"both": {"result": {"a": 1, "x": 2, "b": 3}}}
+  "expect": {"both": {"result": {"a": {"$type": "int", "value": "1"}, "x": {"$type": "int", "value": "2"}, "b": {"$type": "int", "value": "3"}}}}
 }

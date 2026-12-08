@@ -9,19 +9,19 @@
     "strict": {
       "error": {
         "code": "UNRECOGNIZED_LINE",
-        "line": 7
+        "line": "7"
       }
     },
     "nonStrict": {
       "result": {
-        "\u2161": 1,
-        "\u00b2": 2,
-        "\u02b0": 3,
-        "a\u093e": 4,
-        "a\u20dd": 5,
-        "\u0669": 6
+        "\u2161": {"$type": "int", "value": "1"},
+        "\u00b2": {"$type": "int", "value": "2"},
+        "\u02b0": {"$type": "int", "value": "3"},
+        "a\u093e": {"$type": "int", "value": "4"},
+        "a\u20dd": {"$type": "int", "value": "5"},
+        "\u0669": {"$type": "int", "value": "6"}
       },
-      "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 7}]
+      "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "7"}]
     }
   }
 }

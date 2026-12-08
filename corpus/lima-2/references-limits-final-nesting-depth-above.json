@@ -7,5 +7,5 @@
     "references-2.limits.final-nesting-depth.above"
   ],
   "input": "a:\n  k:\n    k:\n      k:\n        k:\n          k:\n            k:\n              k:\n                k:\n                  k:\n                    k:\n                      k:\n                        k:\n                          k:\n                            k:\n                              k:\n                                leaf: v\nwrapper:\n  x1:\n    x2:\n      inner: ${a.k}\n",
-  "expect": {"both": {"error": {"line": 21, "token": "${a.k}", "code": "RESOURCE_LIMIT", "column": 14}}}
+  "expect": {"both": {"error": {"line": "21", "token": "${a.k}", "code": "RESOURCE_LIMIT", "column": "14"}}}
 }

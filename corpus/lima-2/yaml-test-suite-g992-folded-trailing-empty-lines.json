@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "k: >\n folded\n text\n\n\n",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {"result": {"k": "folded text\n"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"k": "folded text\n"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
   }
 }

@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "a: [x, y\n",
   "expect": {
-    "strict": {"error": {"line": 1, "code": "INVALID_FLOW_SYNTAX"}},
-    "nonStrict": {"result": {"a": "[x, y"}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}]}
+    "strict": {"error": {"line": "1", "code": "INVALID_FLOW_SYNTAX"}},
+    "nonStrict": {"result": {"a": "[x, y"}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
   }
 }

@@ -1,9 +1,8 @@
 {
   "id": "shell-dollar-escape",
-  "rules": [
-    "9.1/step-2/in-each-eligible-span"
-  ],
-  "examples": [
-    "9.1/example-7"
-  ]
+  "specVersion": "2.1",
+  "rules": ["9.1/step-2/in-each-eligible-span"],
+  "examples": [{"at": "9.1/example-7"}],
+  "input": "shell: |\n  echo $${HOME}\nprice: $$",
+  "expect": {"both": {"result": {"shell": "echo ${HOME}\n", "price": "$"}}}
 }

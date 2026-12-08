@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "k: >\n\n folded\n line\n\n next\n line\n   * bullet\n\n   * list\n   * lines\n\n last\n line\n\n# Comment\n",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {"result": {"k": "\nfolded line\nnext line\n  * bullet\n\n  * list\n  * lines\n\nlast line\n"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"k": "\nfolded line\nnext line\n  * bullet\n\n  * list\n  * lines\n\nlast line\n"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
   }
 }

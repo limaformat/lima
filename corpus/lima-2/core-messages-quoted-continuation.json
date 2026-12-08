@@ -5,5 +5,5 @@
   "from": ["core.messages.quoted-continuation.strict"],
   "api": "parseCore",
   "input": "k: \"a\n  b\"\n",
-  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": 1}}, "nonStrict": {"result": {"k": "\"a"}, "warnings": [{"code": "INVALID_QUOTE", "line": 1}, {"code": "INVALID_INDENTATION", "line": 2}]}}
+  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"k": "\"a"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}, {"code": "INVALID_INDENTATION", "line": "2"}]}}
 }

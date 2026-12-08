@@ -1,9 +1,14 @@
 {
   "id": "doubled-dollar",
-  "rules": [
-    "9.1/step-2/in-each-eligible-span"
-  ],
+  "specVersion": "2.1",
+  "rules": ["9.1/step-2/in-each-eligible-span"],
   "examples": [
-    "12/example-45"
-  ]
+    {
+      "at": "12/example-45",
+      "change": "A doubled dollar in active text (§9.1)",
+      "earlier": {"both": "`{\"a\":1,\"b\":\"$1\"}`"}
+    }
+  ],
+  "input": "a: 1\nb: $${a}",
+  "expect": {"both": {"result": {"a": {"$type": "int", "value": "1"}, "b": "${a}"}}}
 }

@@ -16,17 +16,17 @@
   "expect": {
     "both": {
       "result": {
-        "a": 42,
-        "b": -1,
-        "c": 0,
-        "d": {"$type": "float", "value": 3.14},
-        "e": {"$type": "float", "value": -0.5},
-        "f": {"$type": "float", "value": 0.5},
-        "g": {"$type": "float", "value": -0.5},
-        "h": {"$type": "float", "value": 1000},
-        "i": {"$type": "float", "value": 1000},
-        "j": {"$type": "float", "value": 50},
-        "k": {"$type": "float", "value": 0.015}
+        "a": {"$type": "int", "value": "42"},
+        "b": {"$type": "int", "value": "-1"},
+        "c": {"$type": "int", "value": "0"},
+        "d": {"$type": "float", "value": "3.14"},
+        "e": {"$type": "float", "value": "-0.5"},
+        "f": {"$type": "float", "value": "0.5"},
+        "g": {"$type": "float", "value": "-0.5"},
+        "h": {"$type": "float", "value": "1000.0"},
+        "i": {"$type": "float", "value": "1000.0"},
+        "j": {"$type": "float", "value": "50.0"},
+        "k": {"$type": "float", "value": "0.015"}
       }
     }
   }

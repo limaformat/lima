@@ -10,7 +10,7 @@
   "api": "parseCore",
   "input": "desc: >\n  Hello\n  World\n",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {"result": {"desc": "Hello World\n"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"desc": "Hello World\n"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
   }
 }

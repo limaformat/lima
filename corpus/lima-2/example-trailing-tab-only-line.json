@@ -1,5 +1,11 @@
 {
   "id": "example-trailing-tab-only-line",
-  "examples": ["5.3/example-7"],
-  "rules": ["5.3/step-4/remove-trailing-zero-length"]
+  "specVersion": "2.1",
+  "rules": ["5.3/step-4/remove-trailing-zero-length"],
+  "examples": [{"at": "5.3/example-7"}],
+  "input": "d: |\n  first\n\t",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": "3"}},
+    "nonStrict": {"result": {"d": "first\n"}, "warnings": [{"code": "INVALID_INDENTATION", "line": "3"}]}
+  }
 }

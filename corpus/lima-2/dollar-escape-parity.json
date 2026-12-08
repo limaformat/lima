@@ -8,7 +8,7 @@
   "expect": {
     "both": {
       "result": {
-        "k": 12,
+        "k": {"$type": "int", "value": "12"},
         "a": "$${k}",
         "b": "$${not ok}",
         "c": "$12",

@@ -5,7 +5,7 @@
   "from": ["references-2.cycles.two-key-cycle.non-strict", "references-2.cycles.two-key-cycle.strict"],
   "input": "a: ${b}\nb: ${a}\n",
   "expect": {
-    "strict": {"error": {"line": 1, "token": "${b}", "code": "UNRESOLVED_REFERENCE", "column": 4}},
-    "nonStrict": {"result": {"a": "${b}", "b": "${a}"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 4, "token": "${b}"}, {"code": "UNRESOLVED_REFERENCE", "line": 2, "column": 4, "token": "${a}"}]}
+    "strict": {"error": {"line": "1", "token": "${b}", "code": "UNRESOLVED_REFERENCE", "column": "4"}},
+    "nonStrict": {"result": {"a": "${b}", "b": "${a}"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "4", "token": "${b}"}, {"code": "UNRESOLVED_REFERENCE", "line": "2", "column": "4", "token": "${a}"}]}
   }
 }

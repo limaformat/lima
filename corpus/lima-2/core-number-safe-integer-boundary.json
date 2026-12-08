@@ -5,5 +5,5 @@
   "from": ["core.numbers.safe-integer-boundary"],
   "api": "parseCore",
   "input": "max: 9007199254740991\nmin: -9007199254740991\n",
-  "expect": {"both": {"result": {"max": 9007199254740991, "min": -9007199254740991}}}
+  "expect": {"both": {"result": {"max": {"$type": "int", "value": "9007199254740991"}, "min": {"$type": "int", "value": "-9007199254740991"}}}}
 }

@@ -9,8 +9,8 @@
   "api": "parseCore",
   "input": "a: |\n  kept\n# ends the scalar\n  stray\nz: ok\n",
   "expect": {
-    "strict": {"error": {"line": 4, "code": "INVALID_INDENTATION"}},
-    "nonStrict": {"result": {"a": "kept\n", "z": "ok"}, "warnings": [{"code": "INVALID_INDENTATION", "line": 4}]}
+    "strict": {"error": {"line": "4", "code": "INVALID_INDENTATION"}},
+    "nonStrict": {"result": {"a": "kept\n", "z": "ok"}, "warnings": [{"code": "INVALID_INDENTATION", "line": "4"}]}
   },
   "rewritten": true
 }

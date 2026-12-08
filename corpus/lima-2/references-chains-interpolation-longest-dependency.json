@@ -4,5 +4,5 @@
   "rules": ["9.2/step-2/track-unfinished-demands-on"],
   "from": ["references-2.chains.interpolation.longest-dependency"],
   "input": "a: ${b}\nb: ${c}\nc: 7\nx: X\nlabel: ${x}-${a}\n",
-  "expect": {"both": {"result": {"a": 7, "b": 7, "c": 7, "x": "X", "label": "X-7"}}}
+  "expect": {"both": {"result": {"a": {"$type": "int", "value": "7"}, "b": {"$type": "int", "value": "7"}, "c": {"$type": "int", "value": "7"}, "x": "X", "label": "X-7"}}}
 }

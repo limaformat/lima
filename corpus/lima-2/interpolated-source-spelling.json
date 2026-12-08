@@ -1,9 +1,25 @@
 {
   "id": "interpolated-source-spelling",
-  "rules": [
-    "9.3/step-3/after-the-shape-passes"
-  ],
+  "specVersion": "2.1",
+  "rules": ["9.3/step-3/after-the-shape-passes"],
   "examples": [
-    "12/example-51"
-  ]
+    {
+      "at": "12/example-51",
+      "change": "Document spelling in interpolation through a copy (§9.3)",
+      "earlier": {
+        "both": "`{\"d\":{\"$instant\":\"2024-03-01T00:00:00Z\"},\"v\":1.1,\"copy\":1.1,\"s\":\"on 2024-03-01T00:00:00Z for 1.1\"}`"
+      }
+    }
+  ],
+  "input": "d: 2024-03-01\nv: 1.10\ncopy: ${v}\ns: on ${d} for ${copy}",
+  "expect": {
+    "both": {
+      "result": {
+        "d": {"$type": "instant", "value": "2024-03-01T00:00:00Z"},
+        "v": {"$type": "float", "value": "1.1"},
+        "copy": {"$type": "float", "value": "1.1"},
+        "s": "on 2024-03-01 for 1.10"
+      }
+    }
+  }
 }

@@ -1,9 +1,14 @@
 {
   "id": "scalar-copy-on-deepest-path",
-  "rules": [
-    "9.4/step-4/check-final-depth-and"
-  ],
+  "specVersion": "2.1",
+  "rules": ["9.4/step-4/check-final-depth-and"],
   "examples": [
-    "12.1/example-26"
-  ]
+    {
+      "at": "12.1/example-26",
+      "change": "Only collection insertions participate in depth attribution (§9.4)",
+      "earlier": {"both": "Error `{\"code\":\"RESOURCE_LIMIT\",\"line\":3,\"column\":9,\"token\":\"${one}\"}`"}
+    }
+  ],
+  "input": "one: 1\nbox:\n  leaf: ${one}\nk0:\n  k1:\n    k2:\n      k3:\n        k4:\n          k5:\n            k6:\n              k7:\n                k8:\n                  k9:\n                    k10:\n                      k11:\n                        k12:\n                          k13:\n                            k14:\n                              k15:\n                                end: ${box}",
+  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": "20", "column": "38", "token": "${box}"}}}
 }

@@ -1,5 +1,14 @@
 {
   "id": "example-slash-date-text",
-  "examples": ["12/example-17"],
-  "rules": ["6/step-7/return-all-remaining-text"]
+  "specVersion": "2.1",
+  "rules": ["6/step-7/return-all-remaining-text"],
+  "examples": [
+    {
+      "at": "12/example-17",
+      "change": "Slash dates and times (§6)",
+      "earlier": {"both": "`{\"x\":[{\"$instant\":\"2024-03-01T00:00:00Z\"},{\"$instant\":\"2024-03-01T03:04:00Z\"}]}`"}
+    }
+  ],
+  "input": "x: [2024/03/01, 2024/03/01 03:04]",
+  "expect": {"both": {"result": {"x": ["2024/03/01", "2024/03/01 03:04"]}}}
 }

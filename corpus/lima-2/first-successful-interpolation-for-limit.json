@@ -1,5 +1,22 @@
 {
   "id": "first-successful-interpolation-for-limit",
-  "examples": ["12.1/example-21"],
-  "rules": ["9.4/step-2/record-an-invalid-interpolation", "9.4/step-5/put-these-errors-and"]
+  "specVersion": "2.1",
+  "rules": ["9.4/step-2/record-an-invalid-interpolation", "9.4/step-5/put-these-errors-and"],
+  "examples": [
+    {
+      "at": "12.1/example-21",
+      "change": "The first successful substitution identifies an overflowing string (§9.4 step 2)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"RESOURCE_LIMIT\",\"line\":1,\"column\":4,\"token\":\"${missing}\"}`",
+        "nonStrict": "Error `{\"code\":\"RESOURCE_LIMIT\",\"line\":1,\"column\":4,\"token\":\"${missing}\"}`"
+      }
+    }
+  ],
+  "input": "x: ${missing} $(p) $(p)",
+  "options": {"partials": {"p": "x"}},
+  "repeatPartials": {"p": "9000"},
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "4", "token": "${missing}"}},
+    "nonStrict": {"error": {"code": "RESOURCE_LIMIT", "line": "1", "column": "15", "token": "$(p)"}}
+  }
 }

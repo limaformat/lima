@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "x: [\"a\":1]\ny: {\"a\":1}",
   "expect": {
-    "strict": {"error": {"code": "INVALID_QUOTE", "line": 1}},
-    "nonStrict": {"result": {"x": ["\"a\":1"], "y": "{\"a\":1}"}, "warnings": [{"code": "INVALID_QUOTE", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 2}]}
+    "strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}},
+    "nonStrict": {"result": {"x": ["\"a\":1"], "y": "{\"a\":1}"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "2"}]}
   }
 }

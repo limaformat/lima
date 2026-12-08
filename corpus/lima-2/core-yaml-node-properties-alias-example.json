@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "note: *new*\n",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {"result": {"note": "*new*"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"note": "*new*"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
   }
 }

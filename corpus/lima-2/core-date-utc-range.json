@@ -7,7 +7,7 @@
   "api": "parseCore",
   "input": "a: 0001-01-01T00:00:00+14:00\nb: 9999-12-31T23:59:00-14:00\n",
   "expect": {
-    "strict": {"error": {"code": "INVALID_DATE", "line": 1}},
-    "nonStrict": {"result": {"a": "0001-01-01T00:00:00+14:00", "b": "9999-12-31T23:59:00-14:00"}, "warnings": [{"code": "INVALID_DATE", "line": 1}, {"code": "INVALID_DATE", "line": 2}]}
+    "strict": {"error": {"code": "INVALID_DATE", "line": "1"}},
+    "nonStrict": {"result": {"a": "0001-01-01T00:00:00+14:00", "b": "9999-12-31T23:59:00-14:00"}, "warnings": [{"code": "INVALID_DATE", "line": "1"}, {"code": "INVALID_DATE", "line": "2"}]}
   }
 }

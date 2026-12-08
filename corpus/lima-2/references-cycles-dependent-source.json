@@ -5,7 +5,7 @@
   "from": ["references-2.cycles.dependent-source.nonstrict"],
   "input": "outside: ${a}\na: ${b}\nb: ${a}\n",
   "expect": {
-    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 1, "token": "${a}", "column": 10}},
-    "nonStrict": {"result": {"outside": "${a}", "a": "${b}", "b": "${a}"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 10, "token": "${a}"}, {"code": "UNRESOLVED_REFERENCE", "line": 2, "column": 4, "token": "${b}"}, {"code": "UNRESOLVED_REFERENCE", "line": 3, "column": 4, "token": "${a}"}]}
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": "1", "token": "${a}", "column": "10"}},
+    "nonStrict": {"result": {"outside": "${a}", "a": "${b}", "b": "${a}"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "10", "token": "${a}"}, {"code": "UNRESOLVED_REFERENCE", "line": "2", "column": "4", "token": "${b}"}, {"code": "UNRESOLVED_REFERENCE", "line": "3", "column": "4", "token": "${a}"}]}
   }
 }

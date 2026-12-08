@@ -10,7 +10,7 @@
     "both": {
       "error": {
         "code": "INVALID_DOCUMENT",
-        "line": 2
+        "line": "2"
       }
     }
   },

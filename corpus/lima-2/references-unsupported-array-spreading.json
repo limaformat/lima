@@ -6,6 +6,6 @@
   "input": "keywords:\n  - $(baseTags)\n  - extra\n",
   "options": {"partials": {"baseTags": ["javascript", "webdev"]}},
   "expect": {
-    "both": {"error": {"line": 2, "code": "INVALID_REFERENCE_SHAPE", "token": "$(baseTags)", "column": 5}}
+    "both": {"error": {"line": "2", "code": "INVALID_REFERENCE_SHAPE", "token": "$(baseTags)", "column": "5"}}
   }
 }

@@ -10,8 +10,8 @@
     "both": {
       "error": {
         "code": "RESOURCE_LIMIT",
-        "line": 3,
-        "column": 4,
+        "line": "3",
+        "column": "4",
         "token": "${x}"
       }
     }

@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "v: [\"x\" trailing]\n",
   "expect": {
-    "strict": {"error": {"line": 1, "code": "INVALID_QUOTE"}},
-    "nonStrict": {"result": {"v": ["\"x\" trailing"]}, "warnings": [{"code": "INVALID_QUOTE", "line": 1}]}
+    "strict": {"error": {"line": "1", "code": "INVALID_QUOTE"}},
+    "nonStrict": {"result": {"v": ["\"x\" trailing"]}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}]}
   }
 }

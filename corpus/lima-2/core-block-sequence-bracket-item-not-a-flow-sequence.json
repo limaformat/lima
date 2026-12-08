@@ -9,7 +9,7 @@
   "api": "parseCore",
   "input": "l:\n  - [x] done\n",
   "expect": {
-    "strict": {"error": {"line": 2, "code": "INVALID_FLOW_SYNTAX"}},
-    "nonStrict": {"result": {"l": ["[x] done"]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 2}]}
+    "strict": {"error": {"line": "2", "code": "INVALID_FLOW_SYNTAX"}},
+    "nonStrict": {"result": {"l": ["[x] done"]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "2"}]}
   }
 }

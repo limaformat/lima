@@ -1,9 +1,17 @@
 {
   "id": "wide-value-edge",
-  "rules": [
-    "10/core-39/whitespace-other-than-padding"
-  ],
+  "specVersion": "2.1",
+  "rules": ["10/core-39/whitespace-other-than-padding"],
   "examples": [
-    "12/example-61"
-  ]
+    {
+      "at": "12/example-61",
+      "change": "Whitespace on an inline edge (§4.1)",
+      "earlier": {"strict": "`{\"draft\":false}`", "nonStrict": "`{\"draft\":false}`"}
+    }
+  ],
+  "input": "draft: false\u00a0",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"draft": "false\u00a0"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+  }
 }

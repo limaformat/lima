@@ -6,7 +6,7 @@
   "input": "site:\n  default: null\n  other: hello\na: ${site.missing.claim}\nb: ${site.default.claim}\nc: ${site.other.claim}\n",
   "expect": {
     "strict": {
-      "error": {"code": "UNRESOLVED_REFERENCE", "line": 4, "token": "${site.missing.claim}", "column": 4}
+      "error": {"code": "UNRESOLVED_REFERENCE", "line": "4", "token": "${site.missing.claim}", "column": "4"}
     },
     "nonStrict": {
       "result": {
@@ -15,7 +15,7 @@
         "b": "${site.default.claim}",
         "c": "${site.other.claim}"
       },
-      "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 4, "column": 4, "token": "${site.missing.claim}"}, {"code": "UNRESOLVED_REFERENCE", "line": 5, "column": 4, "token": "${site.default.claim}"}, {"code": "UNRESOLVED_REFERENCE", "line": 6, "column": 4, "token": "${site.other.claim}"}]
+      "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": "4", "column": "4", "token": "${site.missing.claim}"}, {"code": "UNRESOLVED_REFERENCE", "line": "5", "column": "4", "token": "${site.default.claim}"}, {"code": "UNRESOLVED_REFERENCE", "line": "6", "column": "4", "token": "${site.other.claim}"}]
     }
   }
 }

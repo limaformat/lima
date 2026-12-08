@@ -4,5 +4,5 @@
   "rules": ["9.4/step-5/put-these-errors-and"],
   "from": ["references-2.error-ordering.mixed-types-sorted-together"],
   "input": "c: Value ${b}\nb:\n  x: 1\na: ${missing}\n",
-  "expect": {"both": {"error": {"line": 1, "code": "INVALID_INTERPOLATION", "token": "${b}", "column": 10}}}
+  "expect": {"both": {"error": {"line": "1", "code": "INVALID_INTERPOLATION", "token": "${b}", "column": "10"}}}
 }

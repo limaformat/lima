@@ -4,6 +4,6 @@
   "rules": ["8.1/step-2/visit-values-in-that"],
   "from": ["references-2.value-model.empty-mapping-key-valid"],
   "input": "a: $(m)",
-  "options": {"partials": {"m": {"": "empty-key-value", "x": 1}}},
-  "expect": {"both": {"result": {"a": {"": "empty-key-value", "x": {"$type": "float", "value": 1}}}}}
+  "options": {"partials": {"m": {"": "empty-key-value", "x": {"$type": "float", "value": "1.0"}}}},
+  "expect": {"both": {"result": {"a": {"": "empty-key-value", "x": {"$type": "float", "value": "1.0"}}}}}
 }

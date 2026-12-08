@@ -3,6 +3,6 @@
   "specVersion": "2.1",
   "rules": ["8.1/step-1/after-2-has-checked", "7/quantity-6/supplied-partials"],
   "from": ["references-2.limits.partial-count.above"],
-  "generator": {"name": "partial-count", "parameters": {"count": 129}},
+  "generator": {"name": "partial-count", "parameters": {"count": "129"}},
   "expect": {"both": {"error": {"code": "INVALID_PARTIAL"}}}
 }

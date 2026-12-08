@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { formatFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes } from '../../scripts/facts-lib.ts'
+import { countSpecificationWords, formatFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes } from '../../scripts/facts-lib.ts'
 
 describe('fact markers', () => {
 	test('replaces values and reports differences', () => {
@@ -13,6 +13,17 @@ describe('fact markers', () => {
 	test('rejects an unknown key', () => {
 		assert.throws(() => replaceFactMarkers('<!-- facts:nope -->1<!-- /facts -->', {}), { message: /unknown fact marker: nope/ })
 	})
+})
+
+test('the words of a specification leave out the marker lines around its example tables', () => {
+	const markers = ['[//]: # (examples)', '[//]: # (/examples)']
+	const table = '| Document | Result |\n| --- | --- |\n| `"a: 1"` | `{"a":1}` |'
+	const marked = `Two words.\n\n${markers[0]}\n\n${table}\n\n${markers[1]}\n\nLast.`
+	assert.strictEqual(countSpecificationWords(`Two words.\n\n${table}\n\nLast.`, markers), 19)
+	assert.strictEqual(countSpecificationWords(marked, markers), 19)
+	// Only a whole line is a marker: the same text inside a line is counted.
+	assert.strictEqual(countSpecificationWords(`Write ${markers[0]} before a table.`, markers), 7)
+	assert.strictEqual(countSpecificationWords('', markers), 0)
 })
 
 test('facts formatting is deterministic Lima', () => {

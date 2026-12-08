@@ -8,9 +8,9 @@
   "expect": {
     "both": {
       "result": {
-        "a": {"$type": "float", "value": 0},
-        "b": {"$type": "float", "value": 0},
-        "c": {"$type": "float", "value": 0}
+        "a": {"$type": "float", "value": "0.0"},
+        "b": {"$type": "float", "value": "0.0"},
+        "c": {"$type": "float", "value": "0.0"}
       }
     }
   }

@@ -5,5 +5,5 @@
   "from": ["core.lines.object-item-deeper-after-bare-key-1"],
   "api": "parseCore",
   "input": "s:\n  - meta:\n      a: 1\n    role: y\n",
-  "expect": {"both": {"result": {"s": [{"meta": {"a": 1}, "role": "y"}]}}}
+  "expect": {"both": {"result": {"s": [{"meta": {"a": {"$type": "int", "value": "1"}}, "role": "y"}]}}}
 }

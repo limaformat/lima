@@ -1,9 +1,14 @@
 {
   "id": "clip-at-end-of-input",
-  "rules": [
-    "5.3/step-4/remove-trailing-zero-length"
-  ],
+  "specVersion": "2.1",
+  "rules": ["5.3/step-4/remove-trailing-zero-length"],
   "examples": [
-    "12/example-72"
-  ]
+    {
+      "at": "12/example-72",
+      "change": "Clip at end of input (§5.3)",
+      "earlier": {"both": "`{\"caption\":\"west\"}`"}
+    }
+  ],
+  "input": "caption: |\n  west",
+  "expect": {"both": {"result": {"caption": "west\n"}}}
 }

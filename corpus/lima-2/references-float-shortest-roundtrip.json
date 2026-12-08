@@ -6,7 +6,7 @@
   "input": "f: 0.30000000000000004\nlabel: Value: ${f}\n",
   "expect": {
     "both": {
-      "result": {"f": {"$type": "float", "value": 0.30000000000000004}, "label": "Value: 0.30000000000000004"}
+      "result": {"f": {"$type": "float", "value": "0.30000000000000004"}, "label": "Value: 0.30000000000000004"}
     }
   }
 }

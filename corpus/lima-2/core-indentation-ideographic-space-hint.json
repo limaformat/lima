@@ -6,5 +6,5 @@
   "from": ["core.keys.indentation-ideographic-space-hint"],
   "api": "parseCore",
   "input": "\u3000key: value\n",
-  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}}, "nonStrict": {"result": {"\u3000key": "value"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}}
+  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}}, "nonStrict": {"result": {"\u3000key": "value"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}}
 }

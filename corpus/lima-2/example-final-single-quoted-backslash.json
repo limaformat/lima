@@ -1,5 +1,14 @@
 {
   "id": "example-final-single-quoted-backslash",
-  "examples": ["12/example-12"],
-  "rules": ["3.1/step-1/start-immediately-after-the"]
+  "specVersion": "2.1",
+  "rules": ["3.1/step-1/start-immediately-after-the"],
+  "examples": [
+    {
+      "at": "12/example-12",
+      "change": "A final backslash in a single-quoted value (§3.1)",
+      "earlier": {"strict": "Error `{\"code\":\"INVALID_QUOTE\",\"line\":1}`", "nonStrict": "`{\"x\":\"'end\\\\'\"}`"}
+    }
+  ],
+  "input": "x: 'end\\'",
+  "expect": {"both": {"result": {"x": "end\\"}}}
 }

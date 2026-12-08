@@ -6,5 +6,5 @@
   "from": ["core.indentation.unicode-whitespace.first-line-of-block.strict", "core.indentation.unicode-whitespace.first-line-of-block"],
   "api": "parseCore",
   "input": "parent:\n  \u00a0child: value\n",
-  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}}, "nonStrict": {"result": {"parent": {"\u00a0child": "value"}}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}]}}
+  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}}, "nonStrict": {"result": {"parent": {"\u00a0child": "value"}}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}]}}
 }

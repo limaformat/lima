@@ -1,5 +1,24 @@
 {
   "id": "example-one-digit-month",
-  "examples": ["12/example-24"],
-  "rules": ["6/step-5/for-a-value-matching", "6/timestamp-shape", "6/day-time-sep", "6/hour-minute", "6/short-field", "10.1/source-13/date-time-spelling-rejected"]
+  "specVersion": "2.1",
+  "rules": [
+    "6/step-5/for-a-value-matching",
+    "6/timestamp-shape",
+    "6/day-time-sep",
+    "6/hour-minute",
+    "6/short-field",
+    "10.1/source-13/date-time-spelling-rejected"
+  ],
+  "examples": [
+    {
+      "at": "12/example-24",
+      "change": "One-digit month (§6)",
+      "earlier": {"strict": "`{\"d\":\"2024-3-01T09:00:00Z\"}`", "nonStrict": "`{\"d\":\"2024-3-01T09:00:00Z\"}`"}
+    }
+  ],
+  "input": "d: 2024-3-01T09:00:00Z",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_DATE", "line": "1"}},
+    "nonStrict": {"result": {"d": "2024-3-01T09:00:00Z"}, "warnings": [{"code": "INVALID_DATE", "line": "1"}]}
+  }
 }

@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "p:\n  a: 1\n  x y: 2\n  b: 3\n",
   "expect": {
-    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 3}},
-    "nonStrict": {"result": {"p": {"a": 1, "b": 3}}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 3}]}
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "3"}},
+    "nonStrict": {"result": {"p": {"a": {"$type": "int", "value": "1"}, "b": {"$type": "int", "value": "3"}}}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "3"}]}
   }
 }

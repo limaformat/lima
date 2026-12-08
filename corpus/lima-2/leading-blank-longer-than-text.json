@@ -1,9 +1,17 @@
 {
   "id": "leading-blank-longer-than-text",
-  "rules": [
-    "10/core-40/tab-on-an-empty"
-  ],
+  "specVersion": "2.1",
+  "rules": ["10/core-40/tab-on-an-empty"],
   "examples": [
-    "12/example-74"
-  ]
+    {
+      "at": "12/example-74",
+      "change": "Excess indentation on a leading empty literal line (§5.3)",
+      "earlier": {"strict": "`{\"a\":\"\\ntext\"}`", "nonStrict": "`{\"a\":\"\\ntext\"}`"}
+    }
+  ],
+  "input": "a: |\n     \n  text\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": "2"}},
+    "nonStrict": {"result": {"a": "   \ntext\n"}, "warnings": [{"code": "INVALID_INDENTATION", "line": "2"}]}
+  }
 }

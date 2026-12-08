@@ -5,5 +5,5 @@
   "from": ["core.numbers.integer.basic"],
   "api": "parseCore",
   "input": "count: 42\n",
-  "expect": {"both": {"result": {"count": 42}}}
+  "expect": {"both": {"result": {"count": {"$type": "int", "value": "42"}}}}
 }

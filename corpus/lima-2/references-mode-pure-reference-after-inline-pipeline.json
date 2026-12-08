@@ -4,5 +4,5 @@
   "rules": ["9.1/step-3/if-one-active-token"],
   "from": ["references-2.mode.pure-reference-after-inline-pipeline"],
   "input": "a: 42\nb: ${a}   # comment\n",
-  "expect": {"both": {"result": {"a": 42, "b": 42}}}
+  "expect": {"both": {"result": {"a": {"$type": "int", "value": "42"}, "b": {"$type": "int", "value": "42"}}}}
 }

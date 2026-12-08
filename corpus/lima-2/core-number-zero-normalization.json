@@ -5,5 +5,5 @@
   "from": ["core.numbers.zero-normalization"],
   "api": "parseCore",
   "input": "a: -0\nb: -0.0\n",
-  "expect": {"both": {"result": {"a": 0, "b": {"$type": "float", "value": 0}}}}
+  "expect": {"both": {"result": {"a": {"$type": "int", "value": "0"}, "b": {"$type": "float", "value": "0.0"}}}}
 }

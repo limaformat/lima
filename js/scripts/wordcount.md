@@ -31,7 +31,8 @@ bun scripts/wordcount.ts --manifest scripts/wordcount.manifest.json --bucket lim
 
 ## Counting specifications and packages
 
-The Lima count covers the entire raw specification Markdown, including tables and examples.
+The Lima count covers the entire raw specification Markdown, including tables and examples. It leaves out
+the two marker lines around each example table, which render as nothing.
 The external YAML figure is the recorded word count for YAML 1.2.2. For the tarballs, the facts
 script reads `size` from `npm pack --ignore-scripts --dry-run --json` for the built Lima package and
 the installed js-yaml package. Exact compressed sizes are measured on Linux.

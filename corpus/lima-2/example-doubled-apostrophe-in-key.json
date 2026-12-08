@@ -1,5 +1,14 @@
 {
   "id": "example-doubled-apostrophe-in-key",
-  "examples": ["12/example-10"],
-  "rules": ["3.1/step-2/decode-only-a-complete"]
+  "specVersion": "2.1",
+  "rules": ["3.1/step-2/decode-only-a-complete"],
+  "examples": [
+    {
+      "at": "12/example-10",
+      "change": "Doubled apostrophes in keys (§3.1)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{}`"}
+    }
+  ],
+  "input": "'isn''t': true",
+  "expect": {"both": {"result": {"isn't": true}}}
 }

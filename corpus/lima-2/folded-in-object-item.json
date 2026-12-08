@@ -5,7 +5,7 @@
   "api": "parseCore",
   "input": "s:\n  - k: >\n      one\n      two\n    m: >-\n     x\n\n     y\n  - after\n",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}},
-    "nonStrict": {"result": {"s": [{"k": "one two\n", "m": "x\ny"}, "after"]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}, {"code": "UNSUPPORTED_YAML", "line": 5}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},
+    "nonStrict": {"result": {"s": [{"k": "one two\n", "m": "x\ny"}, "after"]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}, {"code": "UNSUPPORTED_YAML", "line": "5"}]}
   }
 }

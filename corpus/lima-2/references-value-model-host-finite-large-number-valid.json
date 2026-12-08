@@ -4,6 +4,6 @@
   "rules": ["8.1/step-3/accept-null-booleans-finite"],
   "from": ["references-2.value-model.host-finite-large-number-valid"],
   "input": "a: $(n)",
-  "options": {"partials": {"n": 100000000000000000000}},
-  "expect": {"both": {"result": {"a": {"$type": "float", "value": 100000000000000000000}}}}
+  "options": {"partials": {"n": {"$type": "float", "value": "100000000000000000000.0"}}},
+  "expect": {"both": {"result": {"a": {"$type": "float", "value": "100000000000000000000.0"}}}}
 }

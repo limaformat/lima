@@ -14,19 +14,19 @@
         "a": {
           "x": {
             "$type": "float",
-            "value": 1000
+            "value": "1000.0"
           }
         },
         "copy1": {
           "x": {
             "$type": "float",
-            "value": 1000
+            "value": "1000.0"
           }
         },
         "copy2": {
           "x": {
             "$type": "float",
-            "value": 1000
+            "value": "1000.0"
           }
         },
         "label": "Value is 1000.0."

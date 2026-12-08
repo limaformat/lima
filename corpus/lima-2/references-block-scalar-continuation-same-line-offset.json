@@ -5,8 +5,8 @@
   "from": ["references-2.block-scalar.continuation.same-line-offset-order"],
   "input": "description: |\n  intro\n  ^^${missingA} then ${missingB}\n",
   "expect": {
-    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 3, "token": "${missingA}", "column": 5}},
-    "nonStrict": {"result": {"description": "intro ${missingA} then ${missingB}\n"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 3, "column": 5, "token": "${missingA}"}, {"code": "UNRESOLVED_REFERENCE", "line": 3, "column": 22, "token": "${missingB}"}]}
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": "3", "token": "${missingA}", "column": "5"}},
+    "nonStrict": {"result": {"description": "intro ${missingA} then ${missingB}\n"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": "3", "column": "5", "token": "${missingA}"}, {"code": "UNRESOLVED_REFERENCE", "line": "3", "column": "22", "token": "${missingB}"}]}
   },
   "rewritten": true
 }

@@ -1,5 +1,15 @@
 {
   "id": "example-symbol-in-partial",
-  "examples": ["12.1/example-11"],
-  "rules": ["8.1/step-2/visit-values-in-that"]
+  "specVersion": "2.1",
+  "rules": ["8.1/step-2/visit-values-in-that"],
+  "examples": [
+    {
+      "at": "12.1/example-11",
+      "change": "Symbol key on a partial collection (§8.1)",
+      "earlier": {"both": "`{}`"}
+    }
+  ],
+  "input": "",
+  "jsOptions": "{partials: {p: {[Symbol()]: 0}}}",
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p"}}}
 }

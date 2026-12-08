@@ -1,13 +1,12 @@
-import { materializeMapping, type CorpusValue } from '../corpus-values.ts'
 import { isDeepStrictEqual } from 'node:util'
 import { hasOnlySafeOwnDataProperties } from '../normalize.ts'
-import type { Diagnostic, Outcome } from './spec.ts'
-import type { Case } from './suite.ts'
 import { exampleOptions } from './options.ts'
+import { decodeCase, type Case, type Decoded, type Diagnostic, type Outcome } from './suite.ts'
+import { hostValue, type Tagged } from './wire.ts'
 
 type Entry = (input: string, options?: any) => unknown
 export type Binding = Record<'parse' | 'parseCore' | 'parseReferences', Entry> & { isCallError(error: unknown): boolean
-	checkKinds?(c: Case, options: unknown, expected: Record<string, CorpusValue>, result: unknown): void
+	checkKinds?(c: Decoded, options: unknown, expected: Tagged, result: unknown): void
 }
 
 /** The options each entry point declares (§2). */
@@ -28,11 +27,11 @@ function diagnostic(value: unknown): Partial<Diagnostic> {
 	return Object.fromEntries(present.map(key => [key, d[key]]))
 }
 
-function runCall(c: Case, binding: Binding, strict: boolean | undefined, expected: Outcome): string | undefined {
+function runCall(c: Decoded, binding: Binding, strict: boolean | undefined, expected: Outcome): string | undefined {
 	let getterRead = false
 	const options = c.jsOptions !== undefined
 		? exampleOptions(c.jsOptions, () => { getterRead = true })
-		: materializeMapping(c.options ?? {})
+		: hostValue(c.supplied ?? { type: 'mapping', value: [] })
 	const warnings: Partial<Diagnostic>[] = []
 	const onWarning = (w: Diagnostic) => { warnings.push(diagnostic(w)) }
 	// Each call owns fresh options. Adding these fields in place preserves accessors.
@@ -73,12 +72,12 @@ function runCall(c: Case, binding: Binding, strict: boolean | undefined, expecte
 	}
 	if (!expected.result) return `returned a value; expected ${JSON.stringify(expected.error ?? 'call error')}`
 	if (!hasOnlySafeOwnDataProperties(result)) return 'result has unsafe mapping properties'
-	if (!isDeepStrictEqual(result, materializeMapping(expected.result as Record<string, CorpusValue>), { skipPrototype: true })) return 'returned a different value'
-	binding.checkKinds?.(c, args, expected.result as Record<string, CorpusValue>, result)
+	if (!isDeepStrictEqual(result, hostValue(expected.result), { skipPrototype: true })) return 'returned a different value'
+	binding.checkKinds?.(c, args, expected.result, result)
 }
 
 // Each case runs with explicit strictness and as called. Undefined strictness passes the options as supplied.
-export function modes(c: Case): [boolean | undefined, Outcome][] {
+export function modes(c: Decoded): [boolean | undefined, Outcome][] {
 	if ('both' in c.expect) return [[true, c.expect.both], [false, c.expect.both], [undefined, c.expect.both]]
 	if ('strict' in c.expect) {
 		const defaultMode = c.options?.strict === false ? c.expect.nonStrict : c.expect.strict
@@ -89,7 +88,9 @@ export function modes(c: Case): [boolean | undefined, Outcome][] {
 
 export const modeName = (strict: boolean | undefined): string => strict === undefined ? 'as called' : strict ? 'strict' : 'non-strict'
 
-export function runModes(c: Case, binding: Binding): string[] {
+/** Run a case in each of its modes. The case is decoded first, before the binding is invoked. */
+export function runModes(written: Case, binding: Binding): string[] {
+	const c = decodeCase(written)
 	const failures: string[] = []
 	for (const [strict, expected] of modes(c)) {
 		const reason = runCall(c, binding, strict, expected)

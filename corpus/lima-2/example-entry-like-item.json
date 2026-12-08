@@ -1,5 +1,17 @@
 {
   "id": "example-entry-like-item",
-  "examples": ["12/example-6"],
-  "rules": ["5.2/step-3/otherwise-look-for-a"]
+  "specVersion": "2.1",
+  "rules": ["5.2/step-3/otherwise-look-for-a"],
+  "examples": [
+    {
+      "at": "12/example-6",
+      "change": "Invalid key in an entry-like sequence item (§5.2)",
+      "earlier": {"strict": "`{\"s\":[\"Step 1: Preheat\"]}`", "nonStrict": "`{\"s\":[\"Step 1: Preheat\"]}`"}
+    }
+  ],
+  "input": "s:\n  - Step 1: Preheat",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "2"}},
+    "nonStrict": {"result": {"s": ["Step 1: Preheat"]}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "2"}]}
+  }
 }

@@ -5,5 +5,5 @@
   "from": ["core.separator.tab-top-level.strict", "core.separator.tab-top-level"],
   "api": "parseCore",
   "input": "k:\t1\n",
-  "expect": {"both": {"result": {"k": 1}}}
+  "expect": {"both": {"result": {"k": {"$type": "int", "value": "1"}}}}
 }

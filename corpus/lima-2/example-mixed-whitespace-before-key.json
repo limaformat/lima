@@ -1,5 +1,20 @@
 {
   "id": "example-mixed-whitespace-before-key",
-  "examples": ["12.2/example-10"],
-  "rules": ["3/step-2/take-the-source-before"]
+  "specVersion": "2.1",
+  "rules": ["3/step-2/take-the-source-before"],
+  "examples": [
+    {
+      "at": "12.2/example-10",
+      "change": "A mixed whitespace run before a key belongs to its spelling (§3)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{}`"}
+    }
+  ],
+  "input": "\u00a0 k: 3",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"\u00a0 k": {"$type": "int", "value": "3"}},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]
+    }
+  }
 }

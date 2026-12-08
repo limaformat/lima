@@ -1,5 +1,22 @@
 {
   "id": "example-failed-interpolation-at-length-limit",
-  "examples": ["9.4/example-5", "12.1/example-24"],
-  "rules": ["9.2/step-5/an-invalid-interpolation-or", "9.3/step-1/expose-the-selected-value", "9.4/step-2/record-an-invalid-interpolation", "9.4/step-3/examine-the-logical-result"]
+  "specVersion": "2.1",
+  "rules": [
+    "9.2/step-5/an-invalid-interpolation-or",
+    "9.3/step-1/expose-the-selected-value",
+    "9.4/step-2/record-an-invalid-interpolation",
+    "9.4/step-3/examine-the-logical-result"
+  ],
+  "examples": [
+    {"at": "9.4/example-5"},
+    {
+      "at": "12.1/example-24",
+      "change": "A failed string conversion supplies zero characters (§9.2 step 5, §9.4 step 2)",
+      "earlier": {"both": "Error `{\"code\":\"RESOURCE_LIMIT\",\"line\":2,\"column\":4,\"token\":\"$(p)\"}`"}
+    }
+  ],
+  "input": "m: {}\nx: $(p)${m}",
+  "options": {"partials": {"p": "x"}},
+  "repeatPartials": {"p": "16384"},
+  "expect": {"both": {"error": {"code": "INVALID_INTERPOLATION", "line": "2", "column": "8", "token": "${m}"}}}
 }

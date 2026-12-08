@@ -1,5 +1,11 @@
 {
   "id": "example-comment-after-strip-header",
-  "examples": ["4.1/example-5"],
-  "rules": ["4.1/step-1/at-a-block-mapping", "10/core-34/comment-after-keyed-block"]
+  "specVersion": "2.1",
+  "rules": ["4.1/step-1/at-a-block-mapping", "10/core-34/comment-after-keyed-block"],
+  "examples": [{"at": "4.1/example-5"}],
+  "input": "k: |- # note",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"k": "|-"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+  }
 }

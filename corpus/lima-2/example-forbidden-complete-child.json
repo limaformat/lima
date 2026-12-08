@@ -1,5 +1,8 @@
 {
   "id": "example-forbidden-complete-child",
-  "examples": ["4.2/example-13"],
-  "rules": ["4.2/step-6/check-nesting-only-on", "10/core-23/forbidden-flow-child-occupying"]
+  "specVersion": "2.1",
+  "rules": ["4.2/step-6/check-nesting-only-on", "10/core-23/forbidden-flow-child-occupying"],
+  "examples": [{"at": "4.2/example-13"}],
+  "input": "x: {k: [x]}",
+  "expect": {"both": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}}}
 }

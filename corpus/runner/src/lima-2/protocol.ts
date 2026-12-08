@@ -4,11 +4,10 @@
  */
 import { spawnSync } from 'node:child_process'
 import { isDeepStrictEqual } from 'node:util'
-import type { CorpusValue } from '../corpus-values.ts'
 import { declaredOptions, modeName, modes } from './execute.ts'
-import type { Diagnostic, Outcome } from './spec.ts'
-import type { Case } from './suite.ts'
-import { canonical, intTag, readTagged, stringOf, tagMapping, WIRE_DEPTH, wireDepth, wellFormed, wireString, type Tagged } from './wire.ts'
+import { decodeMapping } from './fixture.ts'
+import { decodeCase, type Case, type Diagnostic, type Options, type Outcome } from './suite.ts'
+import { canonical, intTag, readJson, readTagged, stringOf, WIRE_DEPTH, wireDepth, wellFormed, wireString, type Tagged } from './wire.ts'
 
 export type Entry = 'parse' | 'parseCore' | 'parseReferences'
 
@@ -21,8 +20,8 @@ export interface Request {
 	text?: string | null
 	/** Instead of text: the document as hexadecimal bytes, possibly ill-formed UTF-8. */
 	bytes?: string
-	/** The options in the corpus's typed JSON. Absent: call without an options argument. */
-	options?: Record<string, CorpusValue>
+	/** The options as a fixture writes them. Absent: call without an options argument. */
+	options?: Options
 	/** Instead of options: a named host fixture or printed JavaScript expression from the corpus README. */
 	hostOptions?: string
 	/** A property the options object inherits during the call. */
@@ -57,8 +56,9 @@ const utf8 = new TextEncoder()
 const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex')
 
 // Every mode is a call. A byte-capable binding also reads each well-formed document as UTF-8 bytes, and each
-// malformed byte fixture as given.
-export function caseCalls(c: Case): Call[] {
+// malformed byte fixture as given. The case is decoded first, so each call carries a decoded outcome.
+export function caseCalls(written: Case): Call[] {
+	const c = decodeCase(written)
 	const documents: Pick<Request, 'text' | 'bytes'>[] = [{ text: c.input }]
 	if (c.rawBytes !== undefined) documents.push({ bytes: c.rawBytes })
 	else if (typeof c.input === 'string' && c.input.isWellFormed()) documents.push({ bytes: hex(utf8.encode(c.input)) })
@@ -71,22 +71,20 @@ export function caseCalls(c: Case): Call[] {
 	})))
 }
 
-// The options of the effective call: an explicit strictness and its warning callback replace the supplied ones.
-function effectiveOptions(request: Request): Record<string, CorpusValue> | undefined {
-	if (request.options === undefined || request.strict === undefined) return request.options
-	const { strict: _, onWarning: __, ...kept } = request.options
-	return kept
-}
-
-// The request as written. Its values must read back under the wire grammar, so the case data and the encoder agree,
-// and it stays within the wire's nesting bound.
+// The request as written on the wire: its options decoded by fixture.ts, whether a case or a direct request holds
+// them, and within the wire's nesting bound. Every option is decoded as supplied; only then do an explicit strictness
+// and its warning callback replace the supplied ones. A failure names the request, which carries its case's id, and
+// the field.
 export function wireRequest(request: Request): WireRequest {
-	const { text, options: _, inheritedMode, ...rest } = request
-	const options = effectiveOptions(request)
+	const { text, options: supplied, inheritedMode, ...rest } = request
+	const decoded = supplied === undefined ? undefined : decodeMapping(supplied, `${request.id}: options`, true)
+	const options = decoded?.type === 'mapping' && request.strict !== undefined
+		? { ...decoded, value: decoded.value.filter(([key]) => !['strict', 'onWarning'].includes(stringOf(key))) }
+		: decoded
 	const wire: WireRequest = {
 		...rest,
 		...(text === undefined ? {} : { text: text === null ? { type: 'null' } : wireString(text) }),
-		...(options === undefined ? {} : { options: readTagged(tagMapping(options, 'float'), `${request.id}: options`, true) }),
+		...(options === undefined ? {} : { options }),
 		...(inheritedMode === undefined ? {} : { inheritedMode: wireString(inheritedMode) }),
 	}
 	if (wireDepth(wire) > WIRE_DEPTH) throw new Error(`${request.id}: the request nests deeper than ${WIRE_DEPTH} arrays and `
@@ -213,8 +211,8 @@ export function responseProblem(response: Response, request: Request): string | 
 	if (illFormed && !requirements(request).includes('lone-surrogate')) return 'text that is not well-formed, from a call that supplied none'
 }
 
-/** Compare one response with the case outcome. Returns a failure, or undefined. */
-export function checkResponse(c: Case, call: Call, response: Response): string | undefined {
+/** Compare one response with the decoded outcome of its call. Returns a failure, or undefined. */
+export function checkResponse(call: Call, response: Response): string | undefined {
 	const { request, expected } = call
 	const problem = responseProblem(response, request)
 	if (problem || 'exception' in response) return problem
@@ -231,39 +229,11 @@ export function checkResponse(c: Case, call: Call, response: Response): string |
 	}
 	if (!expected.result) return `returned a value; expected ${JSON.stringify(expected.error ?? 'call error')}`
 	const actual = canonical(response.result)
-	const wanted = canonical(tagMapping(expected.result as Record<string, CorpusValue>, 'int'))
+	const wanted = canonical(expected.result)
 	if (!isDeepStrictEqual(actual, wanted)) return `returned ${JSON.stringify(actual)}, expected ${JSON.stringify(wanted)}`
 }
 
 const strictUtf8 = new TextDecoder('utf-8', { fatal: true })
-
-/**
- * One line of probe output as JSON. JSON.parse keeps the last of two members with one name, so a second id or variant
- * would escape every check: a scan of the parsed line refuses a name repeated within one object.
- */
-export function readOutputLine(line: string): unknown {
-	const value: unknown = JSON.parse(line)
-	const objects: (Set<string> | null)[] = [] // The names of each open object; null for an open array.
-	const colon = /[ \t\n\r]*:/y
-	for (let i = 0; i < line.length; i++) {
-		const char = line[i]
-		if (char === '{') objects.push(new Set())
-		else if (char === '[') objects.push(null)
-		else if (char === '}' || char === ']') objects.pop()
-		else if (char === '"') {
-			const start = i
-			while (line[++i] !== '"') if (line[i] === '\\') i++
-			const names = objects.at(-1)
-			colon.lastIndex = i + 1
-			// In an object, a string followed by a colon is a member name.
-			if (!names || !colon.test(line)) continue
-			const name = JSON.parse(line.slice(start, i + 1)) as string
-			if (names.has(name)) throw new Error(`probe output repeats the member name ${JSON.stringify(name)}: ${line}`)
-			names.add(name)
-		}
-	}
-	return value
-}
 
 function spawnProbe(command: readonly string[], lines: unknown[]): unknown[] {
 	const [program, ...args] = command
@@ -276,7 +246,8 @@ function spawnProbe(command: readonly string[], lines: unknown[]): unknown[] {
 	const output = strictUtf8.decode(run.stdout).split('\n')
 	if (output.pop() !== '') throw new Error('probe output must end with a line break')
 	if (output.length !== lines.length) throw new Error(`probe answered ${output.length} of ${lines.length} requests: ${stderr}`)
-	return output.map(readOutputLine)
+	// A second id or variant in a response would escape every check.
+	return output.map(line => readJson(line, `the probe output ${line}`))
 }
 
 /** Ask a probe which features its binding can express. */
@@ -298,27 +269,28 @@ export function runProbe(command: readonly string[], requests: Request[]): Respo
 export interface Inexpressible { feature: string; reason: string; ids: string[] }
 
 export function runCorpus(cases: Case[], command: readonly string[]) {
+	// Every case is decoded and every request produced before the probe is started.
+	const needed = cases.flatMap(c => caseCalls(c).map(call => ({ call, needs: requirements(call.request) })))
 	const capabilities = probeCapabilities(command)
-	const calls: { c: Case; call: Call }[] = []
+	const calls: Call[] = []
 	const inexpressible = new Map<string, Inexpressible>()
-	for (const c of cases) for (const call of caseCalls(c)) {
-		const needs = requirements(call.request)
+	for (const { call, needs } of needed) {
 		// unknown-option:<name> only refines unknown-option: a probe declares it to decline that one name.
 		const declared = (feature: string) => Object.hasOwn(capabilities, feature)
 		const undeclared = needs.filter(feature => !declared(feature) && !feature.startsWith('unknown-option:'))
 		if (undeclared.length) throw new Error(`the probe declares nothing about ${undeclared.join(', ')} (${call.request.id})`)
 		const missing = needs.find(feature => declared(feature) && capabilities[feature] !== true)
-		if (missing === undefined) calls.push({ c, call })
+		if (missing === undefined) calls.push(call)
 		else {
 			const entry = inexpressible.get(missing) ?? { feature: missing, reason: capabilities[missing] as string, ids: [] }
 			entry.ids.push(call.request.id)
 			inexpressible.set(missing, entry)
 		}
 	}
-	const responses = runProbe(command, calls.map(({ call }) => call.request))
+	const responses = runProbe(command, calls.map(call => call.request))
 	const failures: string[] = []
-	calls.forEach(({ c, call }, i) => {
-		const outcome = checkResponse(c, call, responses[i])
+	calls.forEach((call, i) => {
+		const outcome = checkResponse(call, responses[i])
 		if (outcome) failures.push(`${call.request.id}: ${outcome}`)
 	})
 	return { calls: calls.length, failures, inexpressible: [...inexpressible.values()] }

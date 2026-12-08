@@ -9,8 +9,8 @@
     "strict": {
       "error": {
         "code": "INVALID_REFERENCE_SYNTAX",
-        "line": 1,
-        "column": 6,
+        "line": "1",
+        "column": "6",
         "token": "${"
       }
     },
@@ -22,20 +22,20 @@
       "warnings": [
         {
           "code": "INVALID_REFERENCE_SYNTAX",
-          "line": 1,
-          "column": 6,
+          "line": "1",
+          "column": "6",
           "token": "${"
         },
         {
           "code": "INVALID_REFERENCE_SYNTAX",
-          "line": 1,
-          "column": 12,
+          "line": "1",
+          "column": "12",
           "token": "$("
         },
         {
           "code": "INVALID_REFERENCE_SYNTAX",
-          "line": 2,
-          "column": 4,
+          "line": "2",
+          "column": "4",
           "token": "${"
         }
       ]

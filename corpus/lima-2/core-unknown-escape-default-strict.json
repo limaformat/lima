@@ -7,8 +7,8 @@
   "api": "parseCore",
   "input": "value: \"a\\qb\"",
   "expect": {
-    "strict": {"error": {"code": "INVALID_ESCAPE", "line": 1}},
-    "nonStrict": {"result": {"value": "a\\qb"}, "warnings": [{"code": "INVALID_ESCAPE", "line": 1}]},
-    "asCalled": {"error": {"code": "INVALID_ESCAPE", "line": 1}}
+    "strict": {"error": {"code": "INVALID_ESCAPE", "line": "1"}},
+    "nonStrict": {"result": {"value": "a\\qb"}, "warnings": [{"code": "INVALID_ESCAPE", "line": "1"}]},
+    "asCalled": {"error": {"code": "INVALID_ESCAPE", "line": "1"}}
   }
 }

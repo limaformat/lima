@@ -1,9 +1,17 @@
 {
   "id": "wide-key-edge",
-  "rules": [
-    "10/core-39/whitespace-other-than-padding"
-  ],
+  "specVersion": "2.1",
+  "rules": ["10/core-39/whitespace-other-than-padding"],
   "examples": [
-    "12/example-63"
-  ]
+    {
+      "at": "12/example-63",
+      "change": "Whitespace before a key separator (§3)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{}`"}
+    }
+  ],
+  "input": "name\u00a0: hill",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"name\u00a0": "hill"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+  }
 }

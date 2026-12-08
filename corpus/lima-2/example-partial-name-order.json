@@ -1,5 +1,15 @@
 {
   "id": "example-partial-name-order",
-  "examples": ["12.1/example-14"],
-  "rules": ["8.1/step-1/after-2-has-checked", "8.1/step-2/visit-values-in-that"]
+  "specVersion": "2.1",
+  "rules": ["8.1/step-1/after-2-has-checked", "8.1/step-2/visit-values-in-that"],
+  "examples": [
+    {
+      "at": "12.1/example-14",
+      "change": "Partial values checked in name order (§8.1)",
+      "earlier": {"both": "Error `{\"code\":\"INVALID_PARTIAL\",\"partial\":\"b\",\"path\":\"b\"}`"}
+    }
+  ],
+  "input": "",
+  "options": {"partials": {"b": {"$type": "host-number", "value": "nan"}, "a": {"$type": "host-number", "value": "nan"}}},
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "a", "path": "a"}}}
 }

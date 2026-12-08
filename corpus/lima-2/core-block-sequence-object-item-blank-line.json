@@ -8,5 +8,5 @@
   ],
   "api": "parseCore",
   "input": "l:\n  - a: 1\n\n    b: 2\n   \n    c: 3\n",
-  "expect": {"both": {"result": {"l": [{"a": 1, "b": 2, "c": 3}]}}}
+  "expect": {"both": {"result": {"l": [{"a": {"$type": "int", "value": "1"}, "b": {"$type": "int", "value": "2"}, "c": {"$type": "int", "value": "3"}}]}}}
 }

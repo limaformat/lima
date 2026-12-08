@@ -1,5 +1,15 @@
 {
   "id": "example-array-hole",
-  "examples": ["12.1/example-12"],
-  "rules": ["8.1/step-4/for-a-container-reject"]
+  "specVersion": "2.1",
+  "rules": ["8.1/step-4/for-a-container-reject"],
+  "examples": [
+    {
+      "at": "12.1/example-12",
+      "change": "A missing array element is invalid at its index (§8.1)",
+      "earlier": {"both": "`{}`"}
+    }
+  ],
+  "input": "",
+  "jsOptions": "{partials: {p: Array(1)}}",
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p[0]"}}}
 }

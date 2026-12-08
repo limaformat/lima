@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "a: \"x\\0y\"\n",
   "expect": {
-    "strict": {"error": {"line": 1, "code": "INVALID_ESCAPE"}},
-    "nonStrict": {"result": {"a": "x\\0y"}, "warnings": [{"code": "INVALID_ESCAPE", "line": 1}]}
+    "strict": {"error": {"line": "1", "code": "INVALID_ESCAPE"}},
+    "nonStrict": {"result": {"a": "x\\0y"}, "warnings": [{"code": "INVALID_ESCAPE", "line": "1"}]}
   }
 }

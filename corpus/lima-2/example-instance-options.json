@@ -1,5 +1,15 @@
 {
   "id": "example-instance-options",
-  "examples": ["12.1/example-3"],
-  "rules": ["2/step-1/check-the-call-contract"]
+  "specVersion": "2.1",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "examples": [
+    {
+      "at": "12.1/example-3",
+      "change": "Class instance as options (§2)",
+      "earlier": {"asCalled": "`{\"a\":1}`"}
+    }
+  ],
+  "input": "a: 1",
+  "jsOptions": "new (class Options {})()",
+  "expect": {"asCalled": {"callError": true}}
 }

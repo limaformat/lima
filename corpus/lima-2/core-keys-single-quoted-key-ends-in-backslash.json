@@ -8,5 +8,5 @@
   ],
   "api": "parseCore",
   "input": "'a\\':\t1\n'b\\': 2\n",
-  "expect": {"both": {"result": {"a\\": 1, "b\\": 2}}}
+  "expect": {"both": {"result": {"a\\": {"$type": "int", "value": "1"}, "b\\": {"$type": "int", "value": "2"}}}}
 }

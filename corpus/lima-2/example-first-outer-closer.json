@@ -1,5 +1,18 @@
 {
   "id": "example-first-outer-closer",
-  "examples": ["4.2/example-3", "12/example-34"],
-  "rules": ["4.2/step-3/a-closer-must-match", "10/core-21/mismatched-or-missing-flow"]
+  "specVersion": "2.1",
+  "rules": ["4.2/step-3/a-closer-must-match", "10/core-21/mismatched-or-missing-flow"],
+  "examples": [
+    {"at": "4.2/example-3"},
+    {
+      "at": "12/example-34",
+      "change": "First matching closer ends a collection (§4.2)",
+      "earlier": {"strict": "`{\"x\":[\"a], [b\"]}`", "nonStrict": "`{\"x\":[\"a], [b\"]}`"}
+    }
+  ],
+  "input": "x: [a], [b]",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {"result": {"x": "[a], [b]"}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
+  }
 }

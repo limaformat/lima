@@ -1,5 +1,17 @@
 {
   "id": "example-partial-mapping-key-order",
-  "examples": ["12.1/example-20"],
-  "rules": ["8.1/step-2/visit-values-in-that", "8.1/step-4/for-a-container-reject"]
+  "specVersion": "2.1",
+  "rules": ["8.1/step-2/visit-values-in-that", "8.1/step-4/for-a-container-reject"],
+  "examples": [
+    {
+      "at": "12.1/example-20",
+      "change": "Mapping keys within a partial are visited in code-point order (§8.1 step 2)",
+      "earlier": {"both": "Error `{\"code\":\"INVALID_PARTIAL\",\"partial\":\"p\",\"path\":\"p.b[0]\"}`"}
+    }
+  ],
+  "input": "",
+  "options": {
+    "partials": {"p": {"b": [[{"$type": "float", "value": "0.0"}]], "a": [[{"$type": "float", "value": "0.0"}]]}}
+  },
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p.a[0]"}}}
 }

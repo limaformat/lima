@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "x: [\u00a0a: b, c\u00a0: d, e: \u00a0f, g: h\u00a0]",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {"result": {"x": [{"\u00a0a": "b"}, {"c\u00a0": "d"}, {"e": "\u00a0f"}, {"g": "h\u00a0"}]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"x": [{"\u00a0a": "b"}, {"c\u00a0": "d"}, {"e": "\u00a0f"}, {"g": "h\u00a0"}]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
   }
 }

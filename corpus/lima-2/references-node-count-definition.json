@@ -6,18 +6,18 @@
   "input": "a: $(m)",
   "options": {
     "partials": {
-      "m": {"a-very-long-key-name-that-does-not-count-as-a-node": 1, "another-long-key-name": [1, 2, 3]}
+      "m": {"a-very-long-key-name-that-does-not-count-as-a-node": {"$type": "float", "value": "1.0"}, "another-long-key-name": [{"$type": "float", "value": "1.0"}, {"$type": "float", "value": "2.0"}, {"$type": "float", "value": "3.0"}]}
     }
   },
   "expect": {
     "both": {
       "result": {
         "a": {
-          "a-very-long-key-name-that-does-not-count-as-a-node": {"$type": "float", "value": 1},
+          "a-very-long-key-name-that-does-not-count-as-a-node": {"$type": "float", "value": "1.0"},
           "another-long-key-name": [
-            {"$type": "float", "value": 1},
-            {"$type": "float", "value": 2},
-            {"$type": "float", "value": 3}
+            {"$type": "float", "value": "1.0"},
+            {"$type": "float", "value": "2.0"},
+            {"$type": "float", "value": "3.0"}
           ]
         }
       }

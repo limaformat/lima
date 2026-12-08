@@ -4,5 +4,5 @@
   "rules": ["4.1/step-3/outside-a-quoted-region", "4.2/step-3/a-closer-must-match"],
   "notes": "A hash after wide whitespace starts no comment, also after a closer (§§1, 4.1). The item has trailing text after the inner mapping and is kept as text.",
   "input": "k: [{a: b}\u00a0#c]",
-  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}}, "nonStrict": {"result": {"k": ["{a: b}\u00a0#c"]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}]}}
+  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}}, "nonStrict": {"result": {"k": ["{a: b}\u00a0#c"]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}}
 }

@@ -14,8 +14,8 @@
     "strict": {
       "error": {
         "code": "UNRESOLVED_REFERENCE",
-        "line": 1,
-        "column": 5,
+        "line": "1",
+        "column": "5",
         "token": "${k1}"
       }
     },
@@ -31,7 +31,7 @@
         "k7": "ok",
         "k8": "ok"
       },
-      "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 5, "token": "${k1}"}]
+      "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "5", "token": "${k1}"}]
     }
   }
 }

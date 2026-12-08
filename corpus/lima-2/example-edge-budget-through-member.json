@@ -1,5 +1,18 @@
 {
   "id": "example-edge-budget-through-member",
-  "examples": ["9.2/example-1"],
-  "rules": ["9.2/step-3/for-interpolation-check-the", "7/quantity-9/chain-of-references"]
+  "specVersion": "2.1",
+  "rules": ["9.2/step-3/for-interpolation-check-the", "7/quantity-9/chain-of-references"],
+  "examples": [{"at": "9.2/example-1"}],
+  "input": "a: ${b}\nb:\n  x: ${c}\nc: ${d}\nd: ${e}\ne: 7",
+  "expect": {
+    "both": {
+      "result": {
+        "a": {"x": {"$type": "int", "value": "7"}},
+        "b": {"x": {"$type": "int", "value": "7"}},
+        "c": {"$type": "int", "value": "7"},
+        "d": {"$type": "int", "value": "7"},
+        "e": {"$type": "int", "value": "7"}
+      }
+    }
+  }
 }

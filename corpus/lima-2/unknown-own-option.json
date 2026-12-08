@@ -1,9 +1,9 @@
 {
   "id": "unknown-own-option",
-  "rules": [
-    "2/step-1/check-the-call-contract"
-  ],
-  "examples": [
-    "12.1/example-25"
-  ]
+  "specVersion": "2.1",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "examples": [{"at": "12.1/example-25", "change": "Unknown enumerable option (§2)", "earlier": {"both": "`{\"a\":1}`"}}],
+  "input": "a: 1",
+  "options": {"Strict": false},
+  "expect": {"both": {"callError": true}}
 }

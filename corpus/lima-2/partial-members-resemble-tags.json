@@ -5,11 +5,11 @@
   "notes": "Members named like the probe protocol's tags are ordinary members, copied intact.",
   "input": "x: $(p)\ny: $(q)",
   "options": {"partials": {
-    "p": {"type": "int", "value": 1},
+    "p": {"type": "int", "value": {"$type": "float", "value": "1.0"}},
     "q": {"type": "mapping", "value": {"type": "null"}}
   }},
   "expect": {"both": {"result": {
-    "x": {"type": "int", "value": {"$type": "float", "value": 1}},
+    "x": {"type": "int", "value": {"$type": "float", "value": "1.0"}},
     "y": {"type": "mapping", "value": {"type": "null"}}
   }}}
 }

@@ -12,8 +12,8 @@
     "both": {
       "error": {
         "code": "INVALID_INTERPOLATION",
-        "line": 20,
-        "column": 9,
+        "line": "20",
+        "column": "9",
         "token": "${m}"
       }
     }
@@ -21,11 +21,11 @@
   "options": {
     "partials": {
       "p": [
-        0
+        {"$type": "float", "value": "0.0"}
       ]
     }
   },
   "repeatPartials": {
-    "p": 3853
+    "p": "3853"
   }
 }

@@ -5,5 +5,5 @@
   "from": ["core.keys.flow-mapping"],
   "api": "parseCore",
   "input": "map: {größe: 1}\n",
-  "expect": {"both": {"result": {"map": {"größe": 1}}}}
+  "expect": {"both": {"result": {"map": {"größe": {"$type": "int", "value": "1"}}}}}
 }

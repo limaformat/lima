@@ -1,9 +1,20 @@
 {
   "id": "strip-header-in-flow",
-  "rules": [
-    "10/core-37/literal-header-in-flow"
-  ],
+  "specVersion": "2.1",
+  "rules": ["10/core-37/literal-header-in-flow"],
   "examples": [
-    "12/example-70"
-  ]
+    {
+      "at": "12/example-70",
+      "change": "Strip header as a flow item (§6)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"UNSUPPORTED_YAML\",\"line\":1}`",
+        "nonStrict": "`{\"info\":[\"\\u007c-\"]}`"
+      }
+    }
+  ],
+  "input": "info: [|-]",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"info": ["|-"]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+  }
 }

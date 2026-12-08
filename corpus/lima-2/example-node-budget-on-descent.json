@@ -1,5 +1,16 @@
 {
   "id": "example-node-budget-on-descent",
-  "examples": ["12.1/example-15"],
-  "rules": ["8.1/step-2/visit-values-in-that"]
+  "specVersion": "2.1",
+  "rules": ["8.1/step-2/visit-values-in-that"],
+  "examples": [
+    {
+      "at": "12.1/example-15",
+      "change": "Combined partial budget checked on descent (§8.1)",
+      "earlier": {"both": "Error `{\"code\":\"INVALID_PARTIAL\",\"partial\":\"b\",\"path\":\"b\"}`"}
+    }
+  ],
+  "input": "",
+  "options": {"partials": {"a": [{"$type": "float", "value": "0.0"}], "b": {"$type": "host-number", "value": "nan"}}},
+  "repeatPartials": {"a": "4096"},
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL"}}}
 }

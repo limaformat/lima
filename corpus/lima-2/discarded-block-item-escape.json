@@ -9,7 +9,7 @@
     "strict": {
       "error": {
         "code": "INVALID_FLOW_SYNTAX",
-        "line": 2
+        "line": "2"
       }
     },
     "nonStrict": {
@@ -18,7 +18,7 @@
           null
         ]
       },
-      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 2}]
+      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "2"}]
     }
   }
 }

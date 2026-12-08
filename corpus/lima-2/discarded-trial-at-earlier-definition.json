@@ -9,25 +9,25 @@
     "strict": {
       "error": {
         "code": "UNRESOLVED_REFERENCE",
-        "line": 3,
-        "column": 5,
+        "line": "3",
+        "column": "5",
         "token": "${k1}"
       }
     },
     "nonStrict": {
       "result": {
-        "a": 1,
-        "b": 1,
+        "a": {"$type": "int", "value": "1"},
+        "b": {"$type": "int", "value": "1"},
         "k0": "${k1}",
-        "k1": 1,
-        "k2": 1,
-        "k3": 1,
-        "k4": 1,
-        "k5": 1,
-        "k6": 1,
-        "k7": 1
+        "k1": {"$type": "int", "value": "1"},
+        "k2": {"$type": "int", "value": "1"},
+        "k3": {"$type": "int", "value": "1"},
+        "k4": {"$type": "int", "value": "1"},
+        "k5": {"$type": "int", "value": "1"},
+        "k6": {"$type": "int", "value": "1"},
+        "k7": {"$type": "int", "value": "1"}
       },
-      "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 3, "column": 5, "token": "${k1}"}]
+      "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": "3", "column": "5", "token": "${k1}"}]
     }
   }
 }

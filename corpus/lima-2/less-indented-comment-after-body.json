@@ -1,9 +1,14 @@
 {
   "id": "less-indented-comment-after-body",
-  "rules": [
-    "5.3/step-1/starting-on-the-line"
-  ],
+  "specVersion": "2.1",
+  "rules": ["5.3/step-1/starting-on-the-line"],
   "examples": [
-    "12/example-66"
-  ]
+    {
+      "at": "12/example-66",
+      "change": "First text line sets literal indentation (§5.3)",
+      "earlier": {"both": "`{\"note\":\"  north\\n# detail\",\"end\":\"yes\"}`"}
+    }
+  ],
+  "input": "note: |\n    north\n  # detail\nend: yes",
+  "expect": {"both": {"result": {"note": "north\n", "end": "yes"}}}
 }

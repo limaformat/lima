@@ -5,5 +5,5 @@
   "from": ["core.keys.unicode-key-length-over-limit"],
   "api": "parseCore",
   "input": "題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題題: over\n",
-  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": 1}}}
+  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": "1"}}}
 }

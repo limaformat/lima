@@ -5,7 +5,7 @@
   "notes": "A folded body is active text. One token that fills it is a pure reference, and no token crosses the space of a fold.",
   "input": "n: 2\nt: >-\n  see ${n}\n  and ${n}\np: >-\n  ${n}\nq: >\n  a$\n  {n}\n",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}},
-    "nonStrict": {"result": {"n": 2, "t": "see 2 and 2", "p": 2, "q": "a$ {n}\n"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}, {"code": "UNSUPPORTED_YAML", "line": 5}, {"code": "UNSUPPORTED_YAML", "line": 7}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},
+    "nonStrict": {"result": {"n": {"$type": "int", "value": "2"}, "t": "see 2 and 2", "p": {"$type": "int", "value": "2"}, "q": "a$ {n}\n"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}, {"code": "UNSUPPORTED_YAML", "line": "5"}, {"code": "UNSUPPORTED_YAML", "line": "7"}]}
   }
 }

@@ -1,5 +1,23 @@
 {
   "id": "example-invalid-key-path",
-  "examples": ["12.1/example-13"],
-  "rules": ["8.1/step-2/visit-values-in-that"]
+  "specVersion": "2.1",
+  "rules": ["8.1/step-2/visit-values-in-that"],
+  "examples": [
+    {
+      "at": "12.1/example-13",
+      "change": "Invalid key reported at its containing mapping (§8.1)",
+      "earlier": {
+        "both": "Error `{\"code\":\"INVALID_PARTIAL\",\"partial\":\"p\",\"path\":…}`, with `path` `\"p.\" + \"k\".repeat(129)`"
+      }
+    }
+  ],
+  "input": "",
+  "options": {
+    "partials": {
+      "p": {
+        "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": {"$type": "float", "value": "0.0"}
+      }
+    }
+  },
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p"}}}
 }

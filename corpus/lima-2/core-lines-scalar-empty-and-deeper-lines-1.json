@@ -5,6 +5,6 @@
   "from": ["core.lines.scalar-empty-and-deeper-lines-1"],
   "api": "parseCore",
   "input": "k: |\n  one\n\n    two\nb: 2\n",
-  "expect": {"both": {"result": {"k": "one\n\n  two\n", "b": 2}}},
+  "expect": {"both": {"result": {"k": "one\n\n  two\n", "b": {"$type": "int", "value": "2"}}}},
   "rewritten": true
 }

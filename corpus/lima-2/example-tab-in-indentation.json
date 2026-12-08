@@ -1,5 +1,17 @@
 {
   "id": "example-tab-in-indentation",
-  "examples": ["12/example-14"],
-  "rules": ["5.1/step-1/an-open-block-scalar", "10/core-9/tab-in-structural-indentation"]
+  "specVersion": "2.1",
+  "rules": ["5.1/step-1/an-open-block-scalar", "10/core-9/tab-in-structural-indentation"],
+  "examples": [
+    {
+      "at": "12/example-14",
+      "change": "Tab in structural indentation (§5.1)",
+      "earlier": {"strict": "`{\"a\":{\"k\":1}}`", "nonStrict": "`{\"a\":{\"k\":1}}`"}
+    }
+  ],
+  "input": "a:\n\tk: 1",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": "2"}},
+    "nonStrict": {"result": {"a": null}, "warnings": [{"code": "INVALID_INDENTATION", "line": "2"}]}
+  }
 }

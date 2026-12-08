@@ -9,7 +9,7 @@
   "api": "parseCore",
   "input": "a:\n  freetext\n  - item\n",
   "expect": {
-    "strict": {"error": {"line": 2, "code": "INVALID_INDENTATION"}},
-    "nonStrict": {"result": {"a": ["item"]}, "warnings": [{"code": "INVALID_INDENTATION", "line": 2}]}
+    "strict": {"error": {"line": "2", "code": "INVALID_INDENTATION"}},
+    "nonStrict": {"result": {"a": ["item"]}, "warnings": [{"code": "INVALID_INDENTATION", "line": "2"}]}
   }
 }
