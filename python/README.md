@@ -91,10 +91,8 @@ The specification leaves these to the binding (§2).
 | `parseReferences` | Not provided. §2 keeps the deprecated alias only for bindings that offered it before Lima 2.0. |
 | `outline` | Not ported. The editor operation is outside the parse contract (§2). |
 
-The block reader recurses once per nested structure, as the reference does. The 65,536-byte limit allows
-documents a few hundred structures deep, beyond Python's default recursion limit of 1,000 frames. A call
-therefore raises the interpreter's recursion limit, if needed, to 1,600 frames above the caller's stack, so that
-such a document reads to its specified `RESOURCE_LIMIT`. It never lowers the limit.
+The reader keeps the open block structures on an explicit stack, so the most deeply nested document the byte
+limit allows reads to its specified `RESOURCE_LIMIT` without approaching Python's recursion limit.
 
 ## Conformance and tests
 

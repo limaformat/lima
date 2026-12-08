@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sys
+from typing import Callable
 
 from .block_scalar import Cursor, block_scalar
 from .chars import look_ahead, padding, skip_padding, skip_space, trim, white
@@ -19,28 +19,11 @@ def _dash(text: str, i: int) -> bool:
     return look_ahead(text, i) == '-' and (i + 1 == len(text) or white(text, i + 1))
 
 
-# The block reader recurses once per nested structure, as the reference does, taking at most four frames for each.
-# The document byte limit (§7) allows a few hundred nested structures, more than Python's default recursion limit
-# leaves room for. Raise the limit when needed, never lower it.
-_NESTING_FRAMES = 4 * 400
-
-
-def _reserve_stack() -> None:
-    depth = 0
-    frame = sys._getframe()
-    while frame is not None:
-        depth += 1
-        frame = frame.f_back
-    if sys.getrecursionlimit() < depth + _NESTING_FRAMES:
-        sys.setrecursionlimit(depth + _NESTING_FRAMES)
-
-
 def read_document(source: str | bytes, ctx: Reader) -> tuple[Value, bool]:
     lines = document_lines(source)
     root = mapping(ctx)
     state = _BlockReader(ctx, lines)
-    _reserve_stack()
-    _block(state, 0, root)
+    _read_structures(state, root)
     invalid: list[Token] = []
     has_tokens = _check_depth(root, 0, invalid)
     # Only surviving strings participate. Report them in source order.
@@ -84,7 +67,8 @@ def _peek(state: _BlockReader) -> Line | None:
     return None
 
 
-def _entry(state: _BlockReader, parent: Value, key: Key, line: Line, column: int | None = None) -> None:
+def _entry(state: _BlockReader, parent: Value, key: Key, line: Line, stack: list[_Frame],
+           column: int | None = None) -> None:
     ctx = state.ctx
     if column is None:
         column = line.indent
@@ -105,10 +89,16 @@ def _entry(state: _BlockReader, parent: Value, key: Key, line: Line, column: int
         value = read_inline(ctx, line, scan)
     else:
         next_line = _peek(state)
+
+        def assign(child: Value) -> None:
+            parent.entries[name] = child
+
         if next_line is not None and next_line.indent > column:
-            value = _block(state, next_line.indent)
-        elif next_line is not None and next_line.indent == column and _dash(next_line.text, column):
-            value = _block(state, column, sequence(ctx), True)
+            stack.append(_Block(next_line.indent, None, False, assign))
+            return
+        if next_line is not None and next_line.indent == column and _dash(next_line.text, column):
+            stack.append(_Block(column, sequence(ctx), True, assign))
+            return
     parent.entries[name] = value if value is not None else nil(ctx)
 
 
@@ -127,7 +117,7 @@ def _skipped(state: _BlockReader, line: Line, unrecognised: bool = False, key: K
 
 # At an accepted mapping offset an invalid candidate and an ordinary non-member have distinct diagnostics. Neither
 # fixes an undecided kind.
-def _mapping_member(state: _BlockReader, line: Line, parent: Value | None = None) -> Value | None:
+def _mapping_member(state: _BlockReader, line: Line, parent: Value | None, stack: list[_Frame]) -> Value | None:
     ctx = state.ctx
     if explicit_key(line.text, line.indent, len(line.text), ctx, line.number):
         return parent
@@ -137,30 +127,20 @@ def _mapping_member(state: _BlockReader, line: Line, parent: Value | None = None
         return parent
     if parent is None:
         parent = mapping(ctx)
-    _entry(state, parent, key, line)
+    _entry(state, parent, key, line, stack)
     return parent
 
 
-# §5.1 step 3. The first key's physical offset owns object-item siblings, including after that first key takes a
-# child or compact sequence.
-def _object_item(state: _BlockReader, line: Line, first_key: Key) -> Value:
-    ctx = state.ctx
-    parent = mapping(ctx)
+def _object_item(state: _BlockReader, line: Line, first_key: Key, stack: list[_Frame]) -> Value:
+    parent = mapping(state.ctx)
     column = first_key.start
-    _entry(state, parent, first_key, line, column)
-    while (next_line := _peek(state)) is not None and next_line.indent > line.indent:
-        state.line_index += 1
-        if next_line.indent == column and not _dash(next_line.text, next_line.indent):
-            _mapping_member(state, next_line, parent)
-        else:
-            _skipped(state, next_line)
-            if next_line.indent < column:
-                break
+    stack.append(_ObjectItem(line, column, parent))
+    _entry(state, parent, first_key, line, stack, column)
     return parent
 
 
 # §5.2. A second dash owns its skipped body. A single bare dash owns none.
-def _item(state: _BlockReader, line: Line) -> Value:
+def _item(state: _BlockReader, line: Line, stack: list[_Frame]) -> Value:
     ctx = state.ctx
     text = line.text
     prefix_end = line.indent + 1
@@ -188,7 +168,7 @@ def _item(state: _BlockReader, line: Line) -> Value:
         check_padding(text[start:key_start], ctx, line.number)
         if not explicit_key(text, start, len(text), ctx, line.number):
             if check_key(text, key, ctx, line.number):
-                return _object_item(state, line, key)
+                return _object_item(state, line, key, stack)
             recover(ctx, 'UNRECOGNIZED_LINE', line.number, f'invalid key in sequence item: {quote_preview(trim(text))}',
                     warn=True, hint=key_hint(key.spelling))
         scan = scan_inline(line, start, ctx, key_start)
@@ -201,29 +181,85 @@ def _item(state: _BlockReader, line: Line) -> Value:
     return read_inline(ctx, line, scan)
 
 
-# §5.1 steps 4–5. Retry by leaving state.line_index untouched at dedent.
-def _block(state: _BlockReader, base: int, parent: Value | None = None, compact: bool = False) -> Value:
-    ctx = state.ctx
-    while (line := _peek(state)) is not None:
+# §5.1. The open structures form a stack, innermost last. The reference recurses once per nested structure; the
+# document byte limit (§7) allows a few hundred, beyond Python's default recursion limit, and §2 checks the depth only
+# after the whole document is read. A frame reads the next line its structure owns, pushing a frame for a nested
+# block, and hands its value to its owner when a line closes it. The enclosing frame then retries that line.
+def _read_structures(state: _BlockReader, root: Value) -> None:
+    stack: list[_Frame] = [_Block(0, root, False, None)]
+    while stack:
+        frame = stack[-1]
+        if not frame.read(state, stack):
+            stack.pop()
+            frame.close(state.ctx)
+
+
+class _Block:
+    """§5.1 steps 4–5: a block at base b. Unless a parent is given, its first member fixes its kind."""
+
+    def __init__(self, base: int, parent: Value | None, compact: bool, owner: Callable[[Value], None] | None):
+        self.base = base
+        self.parent = parent
+        self.compact = compact
+        self.owner = owner
+
+    # Retry by leaving state.line_index untouched at dedent.
+    def read(self, state: _BlockReader, stack: list[_Frame]) -> bool:
+        ctx = state.ctx
+        line = _peek(state)
+        if line is None:
+            return False
         is_item = _dash(line.text, line.indent)
-        if line.indent < base or compact and line.indent == base and not is_item:
-            break
+        if line.indent < self.base or self.compact and line.indent == self.base and not is_item:
+            return False
         state.line_index += 1
-        if line.indent > base:
+        if line.indent > self.base:
             _skipped(state, line)
         elif is_item:
             check_padding(look_ahead(line.text, line.indent + 1), ctx, line.number)
-            if parent is not None and parent.kind == 'mapping':
-                _skipped(state, line, base == 0)
-                continue
-            if parent is None:
-                parent = sequence(ctx)
-            parent.items.append(_item(state, line))
-        elif parent is not None and parent.kind == 'array':
+            if self.parent is not None and self.parent.kind == 'mapping':
+                _skipped(state, line, self.base == 0)
+            else:
+                if self.parent is None:
+                    self.parent = sequence(ctx)
+                self.parent.items.append(_item(state, line, stack))
+        elif self.parent is not None and self.parent.kind == 'array':
             _skipped(state, line)
         else:
-            parent = _mapping_member(state, line, parent)
-    return parent if parent is not None else nil(ctx)
+            self.parent = _mapping_member(state, line, self.parent, stack)
+        return True
+
+    def close(self, ctx: Reader) -> None:
+        value = self.parent if self.parent is not None else nil(ctx)
+        if self.owner is not None:
+            self.owner(value)
+
+
+class _ObjectItem:
+    """§5.1 step 3. The first key's physical offset owns object-item siblings, including after that first key takes
+    a child or compact sequence. The item's mapping is already in its sequence."""
+
+    def __init__(self, line: Line, column: int, parent: Value):
+        self.line = line
+        self.column = column
+        self.parent = parent
+
+    def read(self, state: _BlockReader, stack: list[_Frame]) -> bool:
+        next_line = _peek(state)
+        if next_line is None or next_line.indent <= self.line.indent:
+            return False
+        state.line_index += 1
+        if next_line.indent == self.column and not _dash(next_line.text, next_line.indent):
+            _mapping_member(state, next_line, self.parent, stack)
+            return True
+        _skipped(state, next_line)
+        return next_line.indent >= self.column
+
+    def close(self, ctx: Reader) -> None:
+        pass
+
+
+_Frame = _Block | _ObjectItem
 
 
 # §2 steps 5–6. Check depth and look for tokens on surviving members.

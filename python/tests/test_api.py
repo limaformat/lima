@@ -205,7 +205,7 @@ def deepest_documents():
 
 
 @pytest.mark.parametrize('document', deepest_documents())
-def test_the_deepest_document_reads_to_its_depth_error_from_a_deep_caller(document):
+def test_the_deepest_document_reads_to_its_depth_error_without_touching_the_recursion_limit(document):
     def call_at(depth):
         if depth:
             return call_at(depth - 1)
@@ -217,8 +217,9 @@ def test_the_deepest_document_reads_to_its_depth_error_from_a_deep_caller(docume
     try:
         sys.setrecursionlimit(1000)
         error = call_at(900)
+        assert sys.getrecursionlimit() == 1000
     finally:
-        sys.setrecursionlimit(max(limit, sys.getrecursionlimit()))
+        sys.setrecursionlimit(limit)
     assert (error.code, error.line) == ('RESOURCE_LIMIT', 1) and 'container depth' in error.message
 
 
