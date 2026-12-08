@@ -38,7 +38,7 @@ fmt.Println(core["byline"]) // ${title} by $(author)
 | `Parse(input, ParseOptions{Mode, Partials, Lenient, OnWarning})` | The zero value gives every default | A lone token copies its value. A token embedded in text interpolates it. `Mode: lima.ModeCore` reads Core. |
 | `ParseCore(input, CoreOptions{Lenient, OnWarning})` | The zero value gives every default | Reads Core directly. Token spellings and `$$` stay literal. |
 
-`input` is a `string` or a `[]byte`, in UTF-8. Both entry points return the root mapping and an error. The default is strict. `Lenient: true` applies the specified recoveries and reports each to `OnWarning`: every recovery warns. `ParseReferences` remains as a deprecated alias of `Parse`.
+`input` is a `string` or a `[]byte`, in UTF-8, or a value of a type defined on either, such as `json.RawMessage`. Both entry points return the root mapping and an error. The default is strict. `Lenient: true` applies the specified recoveries and reports each to `OnWarning`: every recovery warns. `ParseReferences` remains as a deprecated alias of `Parse`.
 
 ## Values
 

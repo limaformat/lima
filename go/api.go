@@ -51,23 +51,23 @@ type ParseOptions struct {
 type ReferencesOptions = ParseOptions
 
 // Parse reads a Lima document and resolves its references (§2). The input is the front matter between its
-// delimiters, as a string or as bytes, in UTF-8.
+// delimiters, in UTF-8: a string or a byte slice, or a value of a type defined on either.
 //
 // The error is a *LimaError for a refused document or partial and a *CallError for an unknown mode or for partials
 // in Core mode.
-func Parse[Text string | []byte](input Text, options ParseOptions) (map[string]any, error) {
+func Parse[Text ~string | ~[]byte](input Text, options ParseOptions) (map[string]any, error) {
 	return parse(string(input), options, true)
 }
 
 // ParseCore reads a Lima document with the Core reader (§2). Reference spellings stay literal text.
-func ParseCore[Text string | []byte](input Text, options CoreOptions) (map[string]any, error) {
+func ParseCore[Text ~string | ~[]byte](input Text, options CoreOptions) (map[string]any, error) {
 	return parse(string(input), ParseOptions{Lenient: options.Lenient, OnWarning: options.OnWarning}, false)
 }
 
 // ParseReferences is Parse under its earlier name.
 //
 // Deprecated: Use Parse.
-func ParseReferences[Text string | []byte](input Text, options ReferencesOptions) (map[string]any, error) {
+func ParseReferences[Text ~string | ~[]byte](input Text, options ReferencesOptions) (map[string]any, error) {
 	return Parse(input, options)
 }
 

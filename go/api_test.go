@@ -2,6 +2,7 @@ package lima_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
@@ -247,6 +248,27 @@ func TestTheCallbackPanicPassesThroughTheCall(t *testing.T) {
 	}()
 	lima.Parse("a: 1\na: 2", lima.ParseOptions{Lenient: true, OnWarning: func(d lima.Diagnostic) { panic(d.Code) }})
 	t.Fatal("the panic of the callback was swallowed")
+}
+
+// Document types of a caller's own.
+type (
+	frontMatter      string
+	frontMatterBytes []byte
+)
+
+func TestDefinedStringAndByteSliceTypesAreDocuments(t *testing.T) {
+	want := map[string]any{"x": int64(1)}
+	fromText, err := lima.Parse(frontMatter("x: 1"), lima.ParseOptions{})
+	equal(t, err, nil)
+	equal(t, fromText, want)
+	fromBytes, err := lima.ParseReferences(frontMatterBytes("x: 1"), lima.ReferencesOptions{})
+	equal(t, err, nil)
+	equal(t, fromBytes, want)
+	fromRaw, err := lima.ParseCore(json.RawMessage("x: 1"), lima.CoreOptions{})
+	equal(t, err, nil)
+	equal(t, fromRaw, want)
+	_, err = lima.Parse(frontMatterBytes("x: \xff"), lima.ParseOptions{})
+	equal(t, fields(refusal(t, err).Diagnostic), lima.Diagnostic{Code: lima.InvalidDocument, Line: 1})
 }
 
 func TestBytesReadLikeText(t *testing.T) {
