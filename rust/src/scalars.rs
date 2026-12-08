@@ -21,18 +21,12 @@ struct Lexer<'a> {
 
 impl<'a> Lexer<'a> {
     fn new(text: &'a str) -> Self {
-        Self {
-            bytes: text.as_bytes(),
-            at: 0,
-        }
+        Self { bytes: text.as_bytes(), at: 0 }
     }
 
     /// Consume one byte of the set, if the next is one.
     fn one_of(&mut self, set: &[u8]) -> bool {
-        let found = self
-            .bytes
-            .get(self.at)
-            .is_some_and(|byte| set.contains(byte));
+        let found = self.bytes.get(self.at).is_some_and(|byte| set.contains(byte));
         self.at += usize::from(found);
         found
     }
@@ -66,14 +60,11 @@ impl<'a> Lexer<'a> {
 /// character for itself.
 fn shaped(text: &str, picture: &str) -> bool {
     text.len() == picture.len()
-        && text
-            .bytes()
-            .zip(picture.bytes())
-            .all(|(byte, expected)| match expected {
-                b'd' => byte.is_ascii_digit(),
-                b's' => byte == b'+' || byte == b'-',
-                _ => byte == expected,
-            })
+        && text.bytes().zip(picture.bytes()).all(|(byte, expected)| match expected {
+            b'd' => byte.is_ascii_digit(),
+            b's' => byte == b'+' || byte == b'-',
+            _ => byte == expected,
+        })
 }
 
 /// `number`: an optional minus, an integer without a leading zero and an optional fraction, or a fraction alone,
@@ -95,9 +86,7 @@ fn is_number(text: &str) -> bool {
 
 /// `date`: a calendar date, alone or with a time of day and a zone.
 fn is_date(text: &str) -> bool {
-    shaped(text, "dddd-dd-dd")
-        || shaped(text, "dddd-dd-ddTdd:dd:ddZ")
-        || shaped(text, "dddd-dd-ddTdd:dd:ddsdd:dd")
+    shaped(text, "dddd-dd-dd") || shaped(text, "dddd-dd-ddTdd:dd:ddZ") || shaped(text, "dddd-dd-ddTdd:dd:ddsdd:dd")
 }
 
 /// `timestamp-shape` (§6 step 5): the date-times YAML 1.2.2 reads that `date` does not.
@@ -135,11 +124,8 @@ fn is_timestamp_shape(text: &str) -> bool {
     }
     // An offset is hours, hours and minutes with a colon, or four digits.
     let hours = lexer.digits();
-    let offset = if lexer.one_of(b":") {
-        one_or_two(hours) && lexer.digits() == 2
-    } else {
-        one_or_two(hours) || hours == 4
-    };
+    let offset =
+        if lexer.one_of(b":") { one_or_two(hours) && lexer.digits() == 2 } else { one_or_two(hours) || hours == 4 };
     offset && lexer.at_end()
 }
 
@@ -158,10 +144,7 @@ fn loose_date_time(text: &str) -> Option<LooseDateTime<'_>> {
         return None;
     }
     let clock = text.get(11..19).filter(|clock| shaped(clock, "dd:dd:dd"))?;
-    let mut lexer = Lexer {
-        bytes: text.as_bytes(),
-        at: 19,
-    };
+    let mut lexer = Lexer { bytes: text.as_bytes(), at: 19 };
     let has_fraction = lexer.one_of(b".");
     if has_fraction {
         lexer.digits();
@@ -169,20 +152,12 @@ fn loose_date_time(text: &str) -> Option<LooseDateTime<'_>> {
     lexer.one_of(b" ");
     let zone = text.get(lexer.at..)?;
     let valid = zone == "Z" || shaped(zone, "sdd:dd") || shaped(zone, "sdddd");
-    valid.then_some(LooseDateTime {
-        day,
-        clock,
-        has_fraction,
-        zone,
-    })
+    valid.then_some(LooseDateTime { day, clock, has_fraction, zone })
 }
 
 /// YAML 1.2.2 §10.3.2, after Lima's null, boolean and decimal conversions.
 fn is_yaml_scalar(text: &str) -> bool {
-    if matches!(
-        text,
-        "True" | "TRUE" | "False" | "FALSE" | "Null" | "NULL" | ".nan" | ".NaN" | ".NAN"
-    ) {
+    if matches!(text, "True" | "TRUE" | "False" | "FALSE" | "Null" | "NULL" | ".nan" | ".NaN" | ".NAN") {
         return true;
     }
     if let Some(digits) = text.strip_prefix("0o") {
@@ -274,9 +249,7 @@ fn epoch_seconds(text: &str) -> Option<i64> {
     let direction = if sign == b'-' { -1 } else { 1 };
     let offset = direction * (zone_hour * 60 + zone_minute);
     let seconds = ((days * 24 + hour) * 60 + minute - offset) * 60 + second;
-    (-epoch * 86400..(days_before_year(10000) - epoch) * 86400)
-        .contains(&seconds)
-        .then_some(seconds)
+    (-epoch * 86400..(days_before_year(10000) - epoch) * 86400).contains(&seconds).then_some(seconds)
 }
 
 /// Prefix test for §6, including the three words true, false and null in any case.
@@ -285,11 +258,7 @@ pub(crate) fn typed_prefix(text: &str) -> bool {
     if matches!(bytes.first(), Some(b'0'..=b'9' | b'+' | b'.' | b'~' | b'-')) {
         return true;
     }
-    bytes.get(..2).is_some_and(|word| {
-        [b"tr", b"fa", b"nu"]
-            .iter()
-            .any(|prefix| word.eq_ignore_ascii_case(*prefix))
-    })
+    bytes.get(..2).is_some_and(|word| [b"tr", b"fa", b"nu"].iter().any(|prefix| word.eq_ignore_ascii_case(*prefix)))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -328,9 +297,7 @@ fn safe_integer(text: &str) -> Option<i64> {
     if digits.len() > 16 {
         return None;
     }
-    text.parse::<i64>()
-        .ok()
-        .filter(|value| value.abs() <= SAFE_INTEGER)
+    text.parse::<i64>().ok().filter(|value| value.abs() <= SAFE_INTEGER)
 }
 
 pub(crate) fn key_requires_quotes(text: &str) -> bool {
@@ -344,31 +311,13 @@ pub(crate) fn key_requires_quotes(text: &str) -> bool {
 }
 
 /// An unconverted spelling remains a source string under §4.1.
-pub(crate) fn convert<'a>(
-    text: &'a str,
-    ctx: &mut Reader<'_>,
-    line: usize,
-) -> Result<Option<NodeRef<'a>>, LimaError> {
-    let form = if typed_prefix(text) {
-        scalar_form(text)
-    } else {
-        None
-    };
+pub(crate) fn convert<'a>(text: &'a str, ctx: &mut Reader<'_>, line: usize) -> Result<Option<NodeRef<'a>>, LimaError> {
+    let form = if typed_prefix(text) { scalar_form(text) } else { None };
     let spelling = Some(text);
     let kind = if is_unsupported(text) {
-        let hint = if text.starts_with(['|', '>']) {
-            BLOCK_SCALAR_HINT
-        } else {
-            "Quote the value to keep its text"
-        };
+        let hint = if text.starts_with(['|', '>']) { BLOCK_SCALAR_HINT } else { "Quote the value to keep its text" };
         let detail = format!("unsupported YAML spelling: {}", quote_preview(text));
-        recover(
-            ctx,
-            LimaDiagnosticCode::UnsupportedYaml,
-            line,
-            &detail,
-            Extra::hint(hint),
-        )?;
+        recover(ctx, LimaDiagnosticCode::UnsupportedYaml, line, &detail, Extra::hint(hint))?;
         None
     } else {
         match form {
@@ -379,22 +328,12 @@ pub(crate) fn convert<'a>(
                 // IEEE 754, round to nearest, ties to even. The grammar is a subset of the one Rust parses.
                 let value: f64 = text.parse().expect("a number spelling parses as a float");
                 let mantissa = text.split(['e', 'E']).next().unwrap_or(text);
-                let underflow =
-                    value == 0.0 && mantissa.bytes().any(|byte| (b'1'..=b'9').contains(&byte));
+                let underflow = value == 0.0 && mantissa.bytes().any(|byte| (b'1'..=b'9').contains(&byte));
                 if value.is_finite() && !underflow {
-                    Some(Kind::Float {
-                        spelling,
-                        value: if value == 0.0 { 0.0 } else { value },
-                    })
+                    Some(Kind::Float { spelling, value: if value == 0.0 { 0.0 } else { value } })
                 } else {
                     let detail = format!("number outside binary64 range: {}", quote_preview(text));
-                    recover(
-                        ctx,
-                        LimaDiagnosticCode::InvalidNumber,
-                        line,
-                        &detail,
-                        Extra::default(),
-                    )?;
+                    recover(ctx, LimaDiagnosticCode::InvalidNumber, line, &detail, Extra::default())?;
                     None
                 }
             }
@@ -408,19 +347,10 @@ pub(crate) fn convert<'a>(
                 }
             },
             Some(Form::Date) => match epoch_seconds(text) {
-                Some(epoch_seconds) => Some(Kind::Instant {
-                    spelling,
-                    epoch_seconds,
-                }),
+                Some(epoch_seconds) => Some(Kind::Instant { spelling, epoch_seconds }),
                 None => {
                     let detail = format!("invalid date: {}", quote_preview(text));
-                    recover(
-                        ctx,
-                        LimaDiagnosticCode::InvalidDate,
-                        line,
-                        &detail,
-                        Extra::default(),
-                    )?;
+                    recover(ctx, LimaDiagnosticCode::InvalidDate, line, &detail, Extra::default())?;
                     None
                 }
             },
@@ -428,18 +358,8 @@ pub(crate) fn convert<'a>(
                 let mut hint =
                     "Use T and a zone such as Z or +01:00. Add seconds (:00) if omitted, or quote the value".to_owned();
                 let mut seconds = None;
-                if let Some(LooseDateTime {
-                    day,
-                    clock,
-                    has_fraction,
-                    zone,
-                }) = loose_date_time(text)
-                {
-                    let zone = if zone.len() == 5 {
-                        format!("{}:{}", &zone[..3], &zone[3..])
-                    } else {
-                        zone.to_owned()
-                    };
+                if let Some(LooseDateTime { day, clock, has_fraction, zone }) = loose_date_time(text) {
+                    let zone = if zone.len() == 5 { format!("{}:{}", &zone[..3], &zone[3..]) } else { zone.to_owned() };
                     let corrected = format!("{day}T{clock}{zone}");
                     seconds = epoch_seconds(&corrected);
                     hint = if seconds.is_none() {
@@ -451,32 +371,14 @@ pub(crate) fn convert<'a>(
                         format!("Lima's spelling is {corrected}")
                     };
                 }
-                let detail = format!(
-                    "timestamp outside Lima's date grammar: {}",
-                    quote_preview(text)
-                );
-                recover(
-                    ctx,
-                    LimaDiagnosticCode::InvalidDate,
-                    line,
-                    &detail,
-                    Extra::hint(&hint),
-                )?;
-                seconds.map(|epoch_seconds| Kind::Instant {
-                    spelling,
-                    epoch_seconds,
-                })
+                let detail = format!("timestamp outside Lima's date grammar: {}", quote_preview(text));
+                recover(ctx, LimaDiagnosticCode::InvalidDate, line, &detail, Extra::hint(&hint))?;
+                seconds.map(|epoch_seconds| Kind::Instant { spelling, epoch_seconds })
             }
             Some(Form::Yaml) => {
                 let detail = format!("unsupported YAML scalar: {}", quote_preview(text));
                 let hint = Extra::hint("Quote the value or use Lima's spelling");
-                recover(
-                    ctx,
-                    LimaDiagnosticCode::UnsupportedYaml,
-                    line,
-                    &detail,
-                    hint,
-                )?;
+                recover(ctx, LimaDiagnosticCode::UnsupportedYaml, line, &detail, hint)?;
                 None
             }
         }
@@ -491,9 +393,7 @@ pub(crate) fn float_text(value: f64) -> String {
         return "0".to_owned();
     }
     let scientific = format!("{:e}", value.abs());
-    let (mantissa, exponent) = scientific
-        .split_once('e')
-        .expect("the exponent format has an exponent");
+    let (mantissa, exponent) = scientific.split_once('e').expect("the exponent format has an exponent");
     let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
     // The value is 0.digits times ten to the n, the form in which ECMAScript states the notation thresholds.
     let n = exponent.parse::<i32>().expect("the exponent is an integer") + 1;
@@ -519,35 +419,14 @@ pub(crate) fn scalar_text<'n>(scalar: &'n Node<'_>) -> Cow<'n, str> {
         Kind::Null => Cow::Borrowed(""),
         Kind::Bool(value) => Cow::Borrowed(if *value { "true" } else { "false" }),
         Kind::String { value, .. } => Cow::Borrowed(value),
-        Kind::Instant {
-            spelling: Some(spelling),
-            ..
+        Kind::Instant { spelling: Some(spelling), .. }
+        | Kind::Float { spelling: Some(spelling), .. }
+        | Kind::Int { spelling: Some(spelling), .. } => Cow::Borrowed(spelling),
+        Kind::Instant { epoch_seconds, spelling: None } => {
+            Cow::Owned(Instant { epoch_seconds: *epoch_seconds }.to_string())
         }
-        | Kind::Float {
-            spelling: Some(spelling),
-            ..
-        }
-        | Kind::Int {
-            spelling: Some(spelling),
-            ..
-        } => Cow::Borrowed(spelling),
-        Kind::Instant {
-            epoch_seconds,
-            spelling: None,
-        } => Cow::Owned(
-            Instant {
-                epoch_seconds: *epoch_seconds,
-            }
-            .to_string(),
-        ),
-        Kind::Float {
-            value,
-            spelling: None,
-        } => Cow::Owned(float_text(*value)),
-        Kind::Int {
-            value,
-            spelling: None,
-        } => Cow::Owned(value.to_string()),
+        Kind::Float { value, spelling: None } => Cow::Owned(float_text(*value)),
+        Kind::Int { value, spelling: None } => Cow::Owned(value.to_string()),
         Kind::Mapping(_) | Kind::Array(_) => unreachable!("§9.3 step 1 has rejected a collection"),
     }
 }

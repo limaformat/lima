@@ -83,23 +83,11 @@ pub struct Diagnostic {
 
 impl Diagnostic {
     pub(crate) fn new(code: LimaDiagnosticCode, message: String) -> Self {
-        Self {
-            code,
-            message,
-            line: None,
-            column: None,
-            token: None,
-            key: None,
-            partial: None,
-            path: None,
-        }
+        Self { code, message, line: None, column: None, token: None, key: None, partial: None, path: None }
     }
 
     pub(crate) fn at_line(code: LimaDiagnosticCode, line: usize, message: String) -> Self {
-        Self {
-            line: Some(line),
-            ..Self::new(code, message)
-        }
+        Self { line: Some(line), ..Self::new(code, message) }
     }
 }
 
@@ -162,11 +150,9 @@ pub(crate) fn quote_text(text: &str) -> String {
             '\t' => out.push_str("\\t"),
             '\0'..='\u{1f}' | '\u{7f}'..='\u{9f}' | '\u{2028}' | '\u{2029}' => escape(&mut out, c),
             // Bidi_Control.
-            '\u{61c}'
-            | '\u{200e}'
-            | '\u{200f}'
-            | '\u{202a}'..='\u{202e}'
-            | '\u{2066}'..='\u{2069}' => escape(&mut out, c),
+            '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' => {
+                escape(&mut out, c)
+            }
             _ => out.push(c),
         }
     }
@@ -203,10 +189,7 @@ pub(crate) struct Extra<'a> {
 
 impl<'a> Extra<'a> {
     pub fn hint(hint: &'a str) -> Self {
-        Self {
-            key: None,
-            hint: Some(hint),
-        }
+        Self { key: None, hint: Some(hint) }
     }
 }
 
@@ -233,10 +216,7 @@ pub(crate) fn check_padding(run: &str, ctx: &mut Reader<'_>, line: usize) -> Res
     let Some(c) = run[first..].chars().next() else {
         return Ok(());
     };
-    debug_assert!(
-        run[first..].chars().all(is_white),
-        "expected whitespace at a padding boundary"
-    );
+    debug_assert!(run[first..].chars().all(is_white), "expected whitespace at a padding boundary");
     recover(
         ctx,
         LimaDiagnosticCode::UnsupportedYaml,

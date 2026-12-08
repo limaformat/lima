@@ -9,11 +9,8 @@ fn strict_error(document: impl AsRef<[u8]>) -> LimaError {
 
 fn warnings(document: &str) -> (Value, Vec<Diagnostic>) {
     let mut warnings = Vec::new();
-    let options = ParseOptions {
-        strict: false,
-        on_warning: Some(Box::new(|w| warnings.push(w))),
-        ..Default::default()
-    };
+    let options =
+        ParseOptions { strict: false, on_warning: Some(Box::new(|w| warnings.push(w))), ..Default::default() };
     let value = parse(document, options).unwrap();
     (value, warnings)
 }
@@ -22,10 +19,7 @@ fn warnings(document: &str) -> (Value, Vec<Diagnostic>) {
 /// bidirectional control.
 fn is_unsafe_in_a_message(c: char) -> bool {
     c.is_control()
-        || matches!(
-            c,
-            '\u{2028}' | '\u{2029}' | '\u{61c}' | '\u{200e}' | '\u{200f}'
-        )
+        || matches!(c, '\u{2028}' | '\u{2029}' | '\u{61c}' | '\u{200e}' | '\u{200f}')
         || ('\u{202a}'..='\u{202e}').contains(&c)
         || ('\u{2066}'..='\u{2069}').contains(&c)
 }
@@ -34,17 +28,9 @@ fn is_unsafe_in_a_message(c: char) -> bool {
 fn assert_message(diagnostic: &Diagnostic, code: &str, parts: &[&str]) {
     assert_eq!(diagnostic.code.as_str(), code, "{}", diagnostic.message);
     for part in parts {
-        assert!(
-            diagnostic.message.contains(part),
-            "{:?} lacks {part:?}",
-            diagnostic.message
-        );
+        assert!(diagnostic.message.contains(part), "{:?} lacks {part:?}", diagnostic.message);
     }
-    assert!(
-        !diagnostic.message.chars().any(is_unsafe_in_a_message),
-        "{:?}",
-        diagnostic.message
-    );
+    assert!(!diagnostic.message.chars().any(is_unsafe_in_a_message), "{:?}", diagnostic.message);
 }
 
 fn repeated(text: &str, count: usize) -> String {
@@ -52,9 +38,7 @@ fn repeated(text: &str, count: usize) -> String {
 }
 
 fn nested(levels: usize) -> String {
-    (0..levels)
-        .map(|level| format!("{}k:\n", "  ".repeat(level)))
-        .collect()
+    (0..levels).map(|level| format!("{}k:\n", "  ".repeat(level))).collect()
 }
 
 #[test]
@@ -64,198 +48,50 @@ fn a_document_message_names_its_line_and_its_subject() {
     let long_number = repeated("9", 121);
     let cases: Vec<(String, &str, Vec<String>)> = vec![
         // A bad escape names its spelling, a date or number its value, a duplicate its decoded key.
-        (
-            "a: \"\\0\"".into(),
-            "INVALID_ESCAPE",
-            vec!["invalid escape: \"\\\\0\" at line 1".into()],
-        ),
-        (
-            "a: \"ok\\n \\a\"".into(),
-            "INVALID_ESCAPE",
-            vec!["\"\\\\a\" at line 1".into()],
-        ),
-        (
-            "a: 2024-02-30".into(),
-            "INVALID_DATE",
-            vec!["invalid date: \"2024-02-30\" at line 1".into()],
-        ),
-        (
-            "a: 1\nd: 2024-00-01".into(),
-            "INVALID_DATE",
-            vec!["\"2024-00-01\" at line 2".into()],
-        ),
-        (
-            "d: 2024-01-01 10:00\nx: 1".into(),
-            "INVALID_DATE",
-            vec!["\"2024-01-01 10:00\" at line 1".into()],
-        ),
-        (
-            "a: 1e500".into(),
-            "INVALID_NUMBER",
-            vec!["\"1e500\" at line 1".into()],
-        ),
-        (
-            "n: [1, -2e-324]".into(),
-            "INVALID_NUMBER",
-            vec!["\"-2e-324\" at line 1".into()],
-        ),
-        (
-            "n: 18446744073709551616".into(),
-            "INVALID_NUMBER",
-            vec!["\"18446744073709551616\" at line 1".into()],
-        ),
-        (
-            "\"a\\u0062\\n\": 1\n\"ab\\n\": 2".into(),
-            "DUPLICATE_KEY",
-            vec!["\"ab\\n\" at line 2".into()],
-        ),
-        (
-            "a: 1\n\na: 2".into(),
-            "DUPLICATE_KEY",
-            vec!["duplicate key: \"a\" at line 3".into()],
-        ),
+        ("a: \"\\0\"".into(), "INVALID_ESCAPE", vec!["invalid escape: \"\\\\0\" at line 1".into()]),
+        ("a: \"ok\\n \\a\"".into(), "INVALID_ESCAPE", vec!["\"\\\\a\" at line 1".into()]),
+        ("a: 2024-02-30".into(), "INVALID_DATE", vec!["invalid date: \"2024-02-30\" at line 1".into()]),
+        ("a: 1\nd: 2024-00-01".into(), "INVALID_DATE", vec!["\"2024-00-01\" at line 2".into()]),
+        ("d: 2024-01-01 10:00\nx: 1".into(), "INVALID_DATE", vec!["\"2024-01-01 10:00\" at line 1".into()]),
+        ("a: 1e500".into(), "INVALID_NUMBER", vec!["\"1e500\" at line 1".into()]),
+        ("n: [1, -2e-324]".into(), "INVALID_NUMBER", vec!["\"-2e-324\" at line 1".into()]),
+        ("n: 18446744073709551616".into(), "INVALID_NUMBER", vec!["\"18446744073709551616\" at line 1".into()]),
+        ("\"a\\u0062\\n\": 1\n\"ab\\n\": 2".into(), "DUPLICATE_KEY", vec!["\"ab\\n\" at line 2".into()]),
+        ("a: 1\n\na: 2".into(), "DUPLICATE_KEY", vec!["duplicate key: \"a\" at line 3".into()]),
         // The other Core rows name the line, item or value they refuse.
-        (
-            "a: \"half".into(),
-            "INVALID_QUOTE",
-            vec!["unclosed quoted value: \"\\\"half\" at line 1".into()],
-        ),
+        ("a: \"half".into(), "INVALID_QUOTE", vec!["unclosed quoted value: \"\\\"half\" at line 1".into()]),
         (
             "a: \"closed\" trailing".into(),
             "INVALID_QUOTE",
             vec!["text after closing quote: \"\\\"closed\\\" trailing\" at line 1".into()],
         ),
-        (
-            "a: 1\n  half  ".into(),
-            "INVALID_INDENTATION",
-            vec!["\"half\" at line 2".into()],
-        ),
-        (
-            "list:\n  - - item".into(),
-            "INVALID_INDENTATION",
-            vec!["\"- - item\" at line 2".into()],
-        ),
-        (
-            "a:\n  - x\n  k: 1".into(),
-            "INVALID_INDENTATION",
-            vec!["\"k: 1\" at line 3".into()],
-        ),
-        (
-            "a: 1\nhalf  ".into(),
-            "UNRECOGNIZED_LINE",
-            vec!["unrecognised line: \"half\" at line 2".into()],
-        ),
-        (
-            "\"unclosed key: value".into(),
-            "UNRECOGNIZED_LINE",
-            vec!["\"\\\"unclosed key: value\" at line 1".into()],
-        ),
-        (
-            "a: [1, 2".into(),
-            "INVALID_FLOW_SYNTAX",
-            vec!["\"[1, 2\" at line 1".into()],
-        ),
-        (
-            "a: [[1] extra]".into(),
-            "INVALID_FLOW_SYNTAX",
-            vec!["\"[1] extra\" at line 1".into()],
-        ),
-        (
-            "a: {k: [1]}".into(),
-            "INVALID_FLOW_SYNTAX",
-            vec!["\"[1]\" at line 1".into()],
-        ),
-        (
-            "a: [1,,2]".into(),
-            "INVALID_FLOW_SYNTAX",
-            vec!["empty flow item in \"[1,,2]\" at line 1".into()],
-        ),
-        (
-            "a: [1,]".into(),
-            "INVALID_FLOW_SYNTAX",
-            vec!["trailing comma in \"[1,]\" at line 1".into()],
-        ),
-        (
-            "a: {no colon, k: 1}".into(),
-            "INVALID_FLOW_SYNTAX",
-            vec!["\"no colon\" at line 1".into()],
-        ),
-        (
-            "a: {bad key: 1}".into(),
-            "INVALID_FLOW_SYNTAX",
-            vec!["\"bad key\" at line 1".into()],
-        ),
-        (
-            "a:\n  - [1, 2]".into(),
-            "INVALID_FLOW_SYNTAX",
-            vec!["\"[1, 2]\" at line 2".into()],
-        ),
-        (
-            "a: &anchor\ttext".into(),
-            "UNSUPPORTED_YAML",
-            vec!["\"&anchor\\ttext\" at line 1".into()],
-        ),
-        (
-            "x: True".into(),
-            "UNSUPPORTED_YAML",
-            vec!["\"True\" at line 1".into()],
-        ),
-        (
-            "a: >-".into(),
-            "UNSUPPORTED_YAML",
-            vec!["\">-\" at line 1".into()],
-        ),
-        (
-            "01: first".into(),
-            "UNSUPPORTED_YAML",
-            vec!["\"01\" at line 1".into()],
-        ),
-        (
-            "x: a\u{a0}".into(),
-            "UNSUPPORTED_YAML",
-            vec!["U+00A0".into(), "at line 1".into()],
-        ),
-        (
-            "\u{a0}a: 1".into(),
-            "UNSUPPORTED_YAML",
-            vec!["U+00A0 in structural whitespace at line 1".into()],
-        ),
-        (
-            "a:\n  - |".into(),
-            "UNSUPPORTED_YAML",
-            vec!["\"- |\" at line 2".into()],
-        ),
+        ("a: 1\n  half  ".into(), "INVALID_INDENTATION", vec!["\"half\" at line 2".into()]),
+        ("list:\n  - - item".into(), "INVALID_INDENTATION", vec!["\"- - item\" at line 2".into()]),
+        ("a:\n  - x\n  k: 1".into(), "INVALID_INDENTATION", vec!["\"k: 1\" at line 3".into()]),
+        ("a: 1\nhalf  ".into(), "UNRECOGNIZED_LINE", vec!["unrecognised line: \"half\" at line 2".into()]),
+        ("\"unclosed key: value".into(), "UNRECOGNIZED_LINE", vec!["\"\\\"unclosed key: value\" at line 1".into()]),
+        ("a: [1, 2".into(), "INVALID_FLOW_SYNTAX", vec!["\"[1, 2\" at line 1".into()]),
+        ("a: [[1] extra]".into(), "INVALID_FLOW_SYNTAX", vec!["\"[1] extra\" at line 1".into()]),
+        ("a: {k: [1]}".into(), "INVALID_FLOW_SYNTAX", vec!["\"[1]\" at line 1".into()]),
+        ("a: [1,,2]".into(), "INVALID_FLOW_SYNTAX", vec!["empty flow item in \"[1,,2]\" at line 1".into()]),
+        ("a: [1,]".into(), "INVALID_FLOW_SYNTAX", vec!["trailing comma in \"[1,]\" at line 1".into()]),
+        ("a: {no colon, k: 1}".into(), "INVALID_FLOW_SYNTAX", vec!["\"no colon\" at line 1".into()]),
+        ("a: {bad key: 1}".into(), "INVALID_FLOW_SYNTAX", vec!["\"bad key\" at line 1".into()]),
+        ("a:\n  - [1, 2]".into(), "INVALID_FLOW_SYNTAX", vec!["\"[1, 2]\" at line 2".into()]),
+        ("a: &anchor\ttext".into(), "UNSUPPORTED_YAML", vec!["\"&anchor\\ttext\" at line 1".into()]),
+        ("x: True".into(), "UNSUPPORTED_YAML", vec!["\"True\" at line 1".into()]),
+        ("a: >-".into(), "UNSUPPORTED_YAML", vec!["\">-\" at line 1".into()]),
+        ("01: first".into(), "UNSUPPORTED_YAML", vec!["\"01\" at line 1".into()]),
+        ("x: a\u{a0}".into(), "UNSUPPORTED_YAML", vec!["U+00A0".into(), "at line 1".into()]),
+        ("\u{a0}a: 1".into(), "UNSUPPORTED_YAML", vec!["U+00A0 in structural whitespace at line 1".into()]),
+        ("a:\n  - |".into(), "UNSUPPORTED_YAML", vec!["\"- |\" at line 2".into()]),
         // A token message holds the spelling of its token, however long.
-        (
-            "a: 1\nb: see ${missing}".into(),
-            "UNRESOLVED_REFERENCE",
-            vec!["\"${missing}\" at line 2".into()],
-        ),
-        (
-            format!("a: {long_token}"),
-            "UNRESOLVED_REFERENCE",
-            vec![format!("\"{long_token}\" at line 1")],
-        ),
-        (
-            "a: ${ bad}".into(),
-            "INVALID_REFERENCE_SYNTAX",
-            vec!["${ at line 1".into()],
-        ),
-        (
-            "a: $(".into(),
-            "INVALID_REFERENCE_SYNTAX",
-            vec!["$( at line 1".into()],
-        ),
-        (
-            "a: [1]\nb: [${a}]".into(),
-            "INVALID_REFERENCE_SHAPE",
-            vec!["\"${a}\" at line 2".into()],
-        ),
-        (
-            "a: {}\nb: text ${a}".into(),
-            "INVALID_INTERPOLATION",
-            vec!["\"${a}\" at line 2".into()],
-        ),
+        ("a: 1\nb: see ${missing}".into(), "UNRESOLVED_REFERENCE", vec!["\"${missing}\" at line 2".into()]),
+        (format!("a: {long_token}"), "UNRESOLVED_REFERENCE", vec![format!("\"{long_token}\" at line 1")]),
+        ("a: ${ bad}".into(), "INVALID_REFERENCE_SYNTAX", vec!["${ at line 1".into()]),
+        ("a: $(".into(), "INVALID_REFERENCE_SYNTAX", vec!["$( at line 1".into()]),
+        ("a: [1]\nb: [${a}]".into(), "INVALID_REFERENCE_SHAPE", vec!["\"${a}\" at line 2".into()]),
+        ("a: {}\nb: text ${a}".into(), "INVALID_INTERPOLATION", vec!["\"${a}\" at line 2".into()]),
         // A limit names its quantity and its maximum, and the spelling that holds it.
         (
             format!("a: |\n  {x16385}"),
@@ -265,29 +101,19 @@ fn a_document_message_names_its_line_and_its_subject() {
         (
             format!("k: 1\nv: {x16385}"),
             "RESOURCE_LIMIT",
-            vec![format!(
-                "string length exceeds 16384: \"{}…\" at line 2",
-                repeated("x", 120)
-            )],
+            vec![format!("string length exceeds 16384: \"{}…\" at line 2", repeated("x", 120))],
         ),
         (
             format!("{}: 1", repeated("k", 129)),
             "RESOURCE_LIMIT",
-            vec![format!(
-                "key length exceeds 128: \"{}…\" at line 1",
-                repeated("k", 120)
-            )],
+            vec![format!("key length exceeds 128: \"{}…\" at line 1", repeated("k", 120))],
         ),
         (
             format!("{}{}k: 1", nested(17), "  ".repeat(17)),
             "RESOURCE_LIMIT",
             vec!["container depth exceeds 16 at line 1".into()],
         ),
-        (
-            format!("#{}", repeated("x", 65536)),
-            "RESOURCE_LIMIT",
-            vec!["document bytes exceeds 65536 at line 1".into()],
-        ),
+        (format!("#{}", repeated("x", 65536)), "RESOURCE_LIMIT", vec!["document bytes exceeds 65536 at line 1".into()]),
         (
             (0..129).map(|i| format!("k{i}: 0\n")).collect(),
             "RESOURCE_LIMIT",
@@ -301,17 +127,10 @@ fn a_document_message_names_its_line_and_its_subject() {
         (
             format!("{}x:\n  y: ${{k}}", nested(17)),
             "RESOURCE_LIMIT",
-            vec![
-                "result depth exceeds 16".into(),
-                "\"${k}\" at line 19".into(),
-            ],
+            vec!["result depth exceeds 16".into(), "\"${k}\" at line 19".into()],
         ),
         // A spelling longer than 120 code points is shown by its first 120 and an ellipsis.
-        (
-            format!("n: {long_number}"),
-            "INVALID_NUMBER",
-            vec![format!("\"{}…\" at line 1", repeated("9", 120))],
-        ),
+        (format!("n: {long_number}"), "INVALID_NUMBER", vec![format!("\"{}…\" at line 1", repeated("9", 120))]),
     ];
     for (document, code, parts) in cases {
         let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
@@ -321,36 +140,20 @@ fn a_document_message_names_its_line_and_its_subject() {
 
 #[test]
 fn ill_formed_bytes_are_named_with_their_line() {
-    assert_message(
-        &strict_error(b"a: ok\r\nb: \xff"),
-        "INVALID_DOCUMENT",
-        &["UTF-8", "0xFF", "at line 2"],
-    );
+    assert_message(&strict_error(b"a: ok\r\nb: \xff"), "INVALID_DOCUMENT", &["UTF-8", "0xFF", "at line 2"]);
 }
 
 #[test]
 fn a_node_limit_names_the_quantity_and_the_token() {
     let copies: String = (0..66).map(|i| format!("r{i}: ${{a}}\n")).collect();
     let document = format!("a: [{}]\n{copies}", vec!["0"; 1000].join(", "));
-    assert_message(
-        &strict_error(document),
-        "RESOURCE_LIMIT",
-        &["result node count exceeds 65536", "\"${a}\""],
-    );
+    assert_message(&strict_error(document), "RESOURCE_LIMIT", &["result node count exceeds 65536", "\"${a}\""]);
 }
 
 #[test]
 fn a_partial_message_names_the_partial_the_path_or_the_quantity() {
-    let fails = |partials: Mapping| {
-        parse(
-            "",
-            ParseOptions {
-                partials: Some(&partials),
-                ..Default::default()
-            },
-        )
-        .unwrap_err()
-    };
+    let fails =
+        |partials: Mapping| parse("", ParseOptions { partials: Some(&partials), ..Default::default() }).unwrap_err();
     let one = |name: &str, value: Value| Mapping::from([(name.to_owned(), value)]);
 
     let error = fails(one("p", Value::Sequence(vec![Value::Float(0.0); 4096])));
@@ -359,21 +162,10 @@ fn a_partial_message_names_the_partial_the_path_or_the_quantity() {
     assert_message(&error, "INVALID_PARTIAL", &["partial count exceeds 128"]);
     let error = fails(one("bad.name", Value::Integer(1)));
     assert_message(&error, "INVALID_PARTIAL", &["\"bad.name\""]);
-    let error = fails(one(
-        "settings",
-        Value::Mapping(one("bad\nkey", Value::Float(f64::NAN))),
-    ));
-    assert_message(
-        &error,
-        "INVALID_PARTIAL",
-        &["\"settings.bad\\nkey\"", "not finite"],
-    );
+    let error = fails(one("settings", Value::Mapping(one("bad\nkey", Value::Float(f64::NAN)))));
+    assert_message(&error, "INVALID_PARTIAL", &["\"settings.bad\\nkey\"", "not finite"]);
     let error = fails(one("p", Value::Sequence(vec![Value::Integer(1 << 53)])));
-    assert_message(
-        &error,
-        "INVALID_PARTIAL",
-        &["\"p[0]\"", "9007199254740992", "safe range"],
-    );
+    assert_message(&error, "INVALID_PARTIAL", &["\"p[0]\"", "9007199254740992", "safe range"]);
     let error = fails(one("p", Value::String("x".repeat(16385))));
     assert_message(&error, "INVALID_PARTIAL", &["\"p\"", "16384"]);
     // No partial message has a line: a partial is not in the document.
@@ -465,27 +257,16 @@ fn a_long_line_is_shortened_at_a_code_point_and_its_controls_and_quotes_are_esca
     let line = format!("{start}\t\0\u{85}\u{2028}\u{2029}\u{202e}\"\\🌱");
     let expected = format!("{start}\\t\\u0000\\u0085\\u2028\\u2029\\u202e\\\"\\\\🌱");
     let error = strict_error(format!("{line} omitted suffix\t "));
-    assert_eq!(
-        error.message,
-        format!("unrecognised line: \"{expected}…\" at line 1")
-    );
-    assert_eq!(
-        strict_error(&line).message,
-        format!("unrecognised line: \"{expected}\" at line 1")
-    );
+    assert_eq!(error.message, format!("unrecognised line: \"{expected}…\" at line 1"));
+    assert_eq!(strict_error(&line).message, format!("unrecognised line: \"{expected}\" at line 1"));
 }
 
 #[test]
 fn a_warning_has_the_offending_source_and_its_hint_after_the_line_number() {
-    let document =
-        " \tname: text\nlist:\n  - bad key: x\n  - |\nmap: {bad key: 1}\nday: 2024-02-29 12:00";
+    let document = " \tname: text\nlist:\n  - bad key: x\n  - |\nmap: {bad key: 1}\nday: 2024-02-29 12:00";
     let (_, warnings) = warnings(document);
     assert_eq!(warnings.len(), 5);
-    assert_message(
-        &warnings[0],
-        "INVALID_INDENTATION",
-        &["U+0009", "\"name: text\" at line 1. Indent with spaces"],
-    );
+    assert_message(&warnings[0], "INVALID_INDENTATION", &["U+0009", "\"name: text\" at line 1. Indent with spaces"]);
     assert_message(
         &warnings[1],
         "UNRECOGNIZED_LINE",
@@ -496,18 +277,11 @@ fn a_warning_has_the_offending_source_and_its_hint_after_the_line_number() {
         "UNSUPPORTED_YAML",
         &["\"- |\" at line 4. Put multiline text under a mapping key with |"],
     );
-    assert_message(
-        &warnings[3],
-        "INVALID_FLOW_SYNTAX",
-        &["\"bad key\" at line 5. Quote a key containing whitespace"],
-    );
+    assert_message(&warnings[3], "INVALID_FLOW_SYNTAX", &["\"bad key\" at line 5. Quote a key containing whitespace"]);
     assert_message(
         &warnings[4],
         "INVALID_DATE",
-        &[
-            "\"2024-02-29 12:00\" at line 6. Use T and a zone",
-            "Add seconds (:00) if omitted, or quote the value",
-        ],
+        &["\"2024-02-29 12:00\" at line 6. Use T and a zone", "Add seconds (:00) if omitted, or quote the value"],
     );
 }
 
@@ -521,22 +295,12 @@ fn a_loose_date_time_is_reported_with_its_date_spelling() {
         assert_eq!(error.code, LimaDiagnosticCode::InvalidDate);
         assert_eq!(warnings.len(), 1);
         assert_eq!(&warnings[0], error.diagnostic());
-        (
-            matches!(result.get("d"), Some(Value::Instant(_))),
-            error.message.clone(),
-        )
+        (matches!(result.get("d"), Some(Value::Instant(_))), error.message.clone())
     };
     let spelling = "Lima's spelling is 2024-01-01T10:00:00+01:00";
-    for value in [
-        "2024-01-01 10:00:00 +0100",
-        "2024-01-01T10:00:00 +01:00",
-        "2024-01-01 10:00:00+01:00",
-    ] {
+    for value in ["2024-01-01 10:00:00 +0100", "2024-01-01T10:00:00 +01:00", "2024-01-01 10:00:00+01:00"] {
         let (instant, message) = read(value);
-        assert!(
-            instant && message.ends_with(&format!(": \"{value}\" at line 1. {spelling}")),
-            "{message}"
-        );
+        assert!(instant && message.ends_with(&format!(": \"{value}\" at line 1. {spelling}")), "{message}");
     }
     for value in ["2024-01-01 10:00:00.75 +0100", "2024-01-01T10:00:00.+01:00"] {
         let (instant, message) = read(value);
@@ -557,11 +321,7 @@ fn a_loose_date_time_is_reported_with_its_date_spelling() {
         );
         assert!(!instant && message.ends_with(&hint), "{message}");
     }
-    for value in [
-        "2024-01-01 10:00:00",
-        "2024-01-01t10:00:00Z",
-        "2024-01-01 10:00 +01:00",
-    ] {
+    for value in ["2024-01-01 10:00:00", "2024-01-01t10:00:00Z", "2024-01-01 10:00 +01:00"] {
         let (instant, message) = read(value);
         let hint = ". Use T and a zone such as Z or +01:00. Add seconds (:00) if omitted, or quote the value";
         assert!(!instant && message.ends_with(hint), "{message}");

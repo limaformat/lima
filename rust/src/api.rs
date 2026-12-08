@@ -31,10 +31,7 @@ pub struct CoreOptions<'a> {
 
 impl Default for CoreOptions<'_> {
     fn default() -> Self {
-        Self {
-            strict: true,
-            on_warning: None,
-        }
+        Self { strict: true, on_warning: None }
     }
 }
 
@@ -52,12 +49,7 @@ pub struct ParseOptions<'a> {
 
 impl Default for ParseOptions<'_> {
     fn default() -> Self {
-        Self {
-            mode: ParseMode::References,
-            partials: None,
-            strict: true,
-            on_warning: None,
-        }
+        Self { mode: ParseMode::References, partials: None, strict: true, on_warning: None }
     }
 }
 
@@ -66,23 +58,13 @@ const CALL_ERROR: &str = "Lima call error";
 
 // Keep the abstract kinds until the binding materialises the returned tree.
 fn parse_value(input: &[u8], options: ParseOptions<'_>) -> Result<Value, LimaError> {
-    let ParseOptions {
-        mode,
-        partials,
-        strict,
-        on_warning,
-    } = options;
+    let ParseOptions { mode, partials, strict, on_warning } = options;
     let references = mode == ParseMode::References;
     // §2 step 1. The types hold the rest of the call contract.
     if !references && partials.is_some() {
         panic!("{CALL_ERROR}: Core mode has no partials");
     }
-    let mut ctx = Reader {
-        strict,
-        on_warning,
-        nodes: Nodes::default(),
-        references,
-    };
+    let mut ctx = Reader { strict, on_warning, nodes: Nodes::default(), references };
     let supplied = match partials {
         Some(partials) => copy_partials(&mut ctx.nodes, partials)?,
         None => Entries::default(),
@@ -101,15 +83,7 @@ fn parse_value(input: &[u8], options: ParseOptions<'_>) -> Result<Value, LimaErr
 /// their line.
 pub fn parse_core(input: impl AsRef<[u8]>, options: CoreOptions<'_>) -> Result<Value, LimaError> {
     let CoreOptions { strict, on_warning } = options;
-    parse_value(
-        input.as_ref(),
-        ParseOptions {
-            mode: ParseMode::Core,
-            partials: None,
-            strict,
-            on_warning,
-        },
-    )
+    parse_value(input.as_ref(), ParseOptions { mode: ParseMode::Core, partials: None, strict, on_warning })
 }
 
 /// Reads a document as Lima and returns its mapping, a [`Value::Mapping`], with its references resolved.
@@ -127,9 +101,6 @@ pub fn parse(input: impl AsRef<[u8]>, options: ParseOptions<'_>) -> Result<Value
 
 /// The earlier name of [`parse`], with identical behaviour.
 #[deprecated(note = "use `parse`")]
-pub fn parse_references(
-    input: impl AsRef<[u8]>,
-    options: ParseOptions<'_>,
-) -> Result<Value, LimaError> {
+pub fn parse_references(input: impl AsRef<[u8]>, options: ParseOptions<'_>) -> Result<Value, LimaError> {
     parse(input, options)
 }

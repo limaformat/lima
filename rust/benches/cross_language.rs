@@ -53,26 +53,11 @@ struct Scenario {
 }
 
 fn core(name: &str, document: impl Into<String>, iterations: usize) -> Scenario {
-    Scenario {
-        name: name.to_owned(),
-        document: document.into(),
-        partials: None,
-        iterations,
-    }
+    Scenario { name: name.to_owned(), document: document.into(), partials: None, iterations }
 }
 
-fn references(
-    name: &str,
-    document: impl Into<String>,
-    partials: Mapping,
-    iterations: usize,
-) -> Scenario {
-    Scenario {
-        name: name.to_owned(),
-        document: document.into(),
-        partials: Some(partials),
-        iterations,
-    }
+fn references(name: &str, document: impl Into<String>, partials: Mapping, iterations: usize) -> Scenario {
+    Scenario { name: name.to_owned(), document: document.into(), partials: Some(partials), iterations }
 }
 
 fn lines(count: usize, line: impl Fn(usize) -> String) -> String {
@@ -93,91 +78,27 @@ fn scenarios() -> Vec<Scenario> {
     let text = |text: &str| Value::String(text.to_owned());
     let small = "siteName: My Site\ntitle: Hello ${siteName}!\nbyline: Written by ${author}\nauthor: Alice\n\
         tagline: $(tagline)\n";
-    let deep = format!(
-        "a:\n{}{}leaf: v\n",
-        lines(15, |i| format!("{}k:\n", "  ".repeat(i + 1))),
-        "  ".repeat(16)
-    );
-    let interpolation = format!(
-        "{}summary: {}\n",
-        lines(20, |i| format!("k{i}: v{i}\n")),
-        lines(20, |i| format!("${{k{i}}} "))
-    );
+    let deep = format!("a:\n{}{}leaf: v\n", lines(15, |i| format!("{}k:\n", "  ".repeat(i + 1))), "  ".repeat(16));
+    let interpolation =
+        format!("{}summary: {}\n", lines(20, |i| format!("k{i}: v{i}\n")), lines(20, |i| format!("${{k{i}}} ")));
     let big = Value::Sequence((0..1999).map(Value::Integer).collect());
-    let shared = format!(
-        "target:\n  x: 1\n  y: 2\ncopies:\n{}",
-        lines(200, |i| format!("  copy{i}: ${{target}}\n"))
-    );
-    let person = one(
-        "person",
-        Value::Mapping(one("address", Value::Mapping(one("city", text("London"))))),
-    );
+    let shared = format!("target:\n  x: 1\n  y: 2\ncopies:\n{}", lines(200, |i| format!("  copy{i}: ${{target}}\n")));
+    let person = one("person", Value::Mapping(one("address", Value::Mapping(one("city", text("London"))))));
     let mut scenarios = vec![
         core("core typical", TYPICAL, 20000),
-        core(
-            "core German keys",
-            "größe: groß\ntítulo: spanisch\nautor*in: Alex\n",
-            20000,
-        ),
-        core(
-            "core Japanese keys",
-            "題名: 文書\n著者: 花子\n分類: 技術\n",
-            20000,
-        ),
+        core("core German keys", "größe: groß\ntítulo: spanisch\nautor*in: Alex\n", 20000),
+        core("core Japanese keys", "題名: 文書\n著者: 花子\n分類: 技術\n", 20000),
         references("references no references", TYPICAL, none(), 20000),
-        references(
-            "references small document",
-            small,
-            one("tagline", text("Welcome")),
-            20000,
-        ),
+        references("references small document", small, one("tagline", text("Welcome")), 20000),
         core("core maximum nesting depth", deep, 20000),
-        core(
-            "core 128 top-level keys",
-            lines(128, |i| format!("k{i}: value{i}\n")),
-            5000,
-        ),
-        core(
-            "core wide block array",
-            format!("items:\n{}", lines(1000, |i| format!("  - item{i}\n"))),
-            2000,
-        ),
-        references(
-            "references interpolation-heavy",
-            interpolation,
-            none(),
-            10000,
-        ),
-        references(
-            "references large partial copies",
-            lines(16, |i| format!("k{i}: $(big)\n")),
-            one("big", big),
-            200,
-        ),
-        references(
-            "references single direct document reference",
-            "base: 42\ncopy: ${base}\n",
-            none(),
-            20000,
-        ),
-        references(
-            "references chain at three-edge limit",
-            "a: ${b}\nb: ${c}\nc: ${d}\nd: 42\n",
-            none(),
-            20000,
-        ),
-        references(
-            "references shared mapping target cache",
-            shared,
-            none(),
-            500,
-        ),
-        references(
-            "references partial mapping path",
-            "city: $(person.address.city)\n",
-            person,
-            20000,
-        ),
+        core("core 128 top-level keys", lines(128, |i| format!("k{i}: value{i}\n")), 5000),
+        core("core wide block array", format!("items:\n{}", lines(1000, |i| format!("  - item{i}\n"))), 2000),
+        references("references interpolation-heavy", interpolation, none(), 10000),
+        references("references large partial copies", lines(16, |i| format!("k{i}: $(big)\n")), one("big", big), 200),
+        references("references single direct document reference", "base: 42\ncopy: ${base}\n", none(), 20000),
+        references("references chain at three-edge limit", "a: ${b}\nb: ${c}\nc: ${d}\nd: 42\n", none(), 20000),
+        references("references shared mapping target cache", shared, none(), 500),
+        references("references partial mapping path", "city: $(person.address.city)\n", person, 20000),
         references(
             "references block continuation source spans",
             "name: Ada\ndescription: |\n  Written by\n  ^^${name} today.\n",
@@ -187,23 +108,11 @@ fn scenarios() -> Vec<Scenario> {
     ];
     for n in [100, 200, 400, 800, 1600] {
         let document = format!("root:\n{}", lines(n, |i| format!("  k{i}: v{i}\n")));
-        scenarios.push(core(
-            &format!("scaling keys/{n}"),
-            document,
-            (20000 / n).max(50),
-        ));
+        scenarios.push(core(&format!("scaling keys/{n}"), document, (20000 / n).max(50)));
     }
     for n in [50, 100, 200, 400, 800, 1600, 3200] {
-        let document = format!(
-            "base: 42\nrefs:\n{}",
-            lines(n, |i| format!("  k{i}: ${{base}}\n"))
-        );
-        scenarios.push(references(
-            &format!("scaling references/{n}"),
-            document,
-            none(),
-            (5000 / n).max(30),
-        ));
+        let document = format!("base: 42\nrefs:\n{}", lines(n, |i| format!("  k{i}: ${{base}}\n")));
+        scenarios.push(references(&format!("scaling references/{n}"), document, none(), (5000 / n).max(30)));
     }
     scenarios
 }
@@ -211,41 +120,20 @@ fn scenarios() -> Vec<Scenario> {
 fn main() {
     let json = env::args().any(|argument| argument == "--json");
     let mut results = Vec::new();
-    for Scenario {
-        name,
-        document,
-        partials,
-        iterations,
-    } in scenarios()
-    {
+    for Scenario { name, document, partials, iterations } in scenarios() {
         let result = bench(&name, iterations, || {
             let value = match &partials {
                 Some(partials) => {
-                    let options = ParseOptions {
-                        partials: Some(partials),
-                        strict: false,
-                        ..Default::default()
-                    };
+                    let options = ParseOptions { partials: Some(partials), strict: false, ..Default::default() };
                     parse(black_box(&document), options)
                 }
-                None => parse_core(
-                    black_box(&document),
-                    CoreOptions {
-                        strict: false,
-                        on_warning: None,
-                    },
-                ),
+                None => parse_core(black_box(&document), CoreOptions { strict: false, on_warning: None }),
             };
             black_box(value.unwrap());
         });
         if !json {
-            let Measurement {
-                name, median, p95, ..
-            } = &result;
-            println!(
-                "{name:<45} median {median:>9.2} us/op p95 {p95:>9.2} {:>9.0} ops/sec",
-                1e6 / median
-            );
+            let Measurement { name, median, p95, .. } = &result;
+            println!("{name:<45} median {median:>9.2} us/op p95 {p95:>9.2} {:>9.0} ops/sec", 1e6 / median);
         }
         results.push(result);
     }
@@ -256,16 +144,7 @@ fn main() {
         ("core strict front matter with blocks", BLOCKS, true),
     ] {
         results.push(bench(name, 20000, || {
-            black_box(
-                parse_core(
-                    black_box(document),
-                    CoreOptions {
-                        strict,
-                        on_warning: None,
-                    },
-                )
-                .unwrap(),
-            );
+            black_box(parse_core(black_box(document), CoreOptions { strict, on_warning: None }).unwrap());
         }));
     }
     results.push(bench("references strict typical", 20000, || {
@@ -273,16 +152,10 @@ fn main() {
     }));
     for (name, document) in [
         ("core warning callback without duplicates", TYPICAL),
-        (
-            "core warning callback with duplicate",
-            "title: First\ntitle: Second\n",
-        ),
+        ("core warning callback with duplicate", "title: First\ntitle: Second\n"),
     ] {
         results.push(bench(name, 20000, || {
-            let options = CoreOptions {
-                strict: false,
-                on_warning: Some(Box::new(|_| {})),
-            };
+            let options = CoreOptions { strict: false, on_warning: Some(Box::new(|_| {})) };
             black_box(parse_core(black_box(document), options).unwrap());
         }));
     }

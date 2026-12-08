@@ -102,10 +102,7 @@ pub(crate) struct CommentScan {
 
 impl CommentScan {
     pub fn new(start: usize) -> Self {
-        Self {
-            start,
-            wide: Vec::new(),
-        }
+        Self { start, wide: Vec::new() }
     }
 }
 

@@ -1,0 +1,4 @@
+# The line width of the repository, which the comments already keep. A call, a struct literal or a chain that fits
+# that width stays on one line.
+max_width = 120
+use_small_heuristics = "Max"

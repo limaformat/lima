@@ -33,20 +33,9 @@ pub(crate) fn plain<'a>(
 ) -> Result<NodeRef<'a>, LimaError> {
     let value = &line.text[start..end];
     if too_long(value, STRING_LENGTH) {
-        return Err(limit(
-            "string length",
-            STRING_LENGTH,
-            line.number,
-            Some(value),
-        ));
+        return Err(limit("string length", STRING_LENGTH, line.number, Some(value)));
     }
-    let tokens = if ctx.references && value.contains('$') {
-        scan_tokens(value, line.number, start, 0)
-    } else {
-        Vec::new()
-    };
-    Ok(ctx.nodes.node(Kind::String {
-        value: Text::Source(value),
-        tokens,
-    }))
+    let tokens =
+        if ctx.references && value.contains('$') { scan_tokens(value, line.number, start, 0) } else { Vec::new() };
+    Ok(ctx.nodes.node(Kind::String { value: Text::Source(value), tokens }))
 }

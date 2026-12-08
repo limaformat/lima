@@ -7,14 +7,10 @@ use std::io::{self, BufRead, Write};
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Mutex;
 
-use lima::{
-    parse, parse_core, CoreOptions, Diagnostic, Instant, LimaError, Mapping, ParseMode,
-    ParseOptions, Value,
-};
+use lima::{parse, parse_core, CoreOptions, Diagnostic, Instant, LimaError, Mapping, ParseMode, ParseOptions, Value};
 use serde_json::{json, Map, Number, Value as Json};
 
-const NO_ACCESSORS: &str =
-    "a field of a Rust struct is a value, without accessors or property attributes";
+const NO_ACCESSORS: &str = "a field of a Rust struct is a value, without accessors or property attributes";
 const DENSE_SEQUENCES: &str = "a Vec has no holes, accessors or extra properties";
 const STRING_KEYS: &str = "the keys of a Rust mapping are strings";
 const TYPED: &str = "the Rust compiler rejects a value of another type";
@@ -28,23 +24,12 @@ struct Supplied {
 }
 
 fn partials(members: impl IntoIterator<Item = (&'static str, Value)>) -> Supplied {
-    let partials = members
-        .into_iter()
-        .map(|(name, value)| (name.to_owned(), value))
-        .collect();
-    Supplied {
-        partials: Some(partials),
-        ..Supplied::default()
-    }
+    let partials = members.into_iter().map(|(name, value)| (name.to_owned(), value)).collect();
+    Supplied { partials: Some(partials), ..Supplied::default() }
 }
 
 fn mapping(members: impl IntoIterator<Item = (&'static str, Value)>) -> Value {
-    Value::Mapping(
-        members
-            .into_iter()
-            .map(|(name, value)| (name.to_owned(), value))
-            .collect(),
-    )
+    Value::Mapping(members.into_iter().map(|(name, value)| (name.to_owned(), value)).collect())
 }
 
 /// The corpus's named JavaScript fixtures (corpus/lima-2/README.md) as Rust calls, or the reason Rust cannot
@@ -53,47 +38,30 @@ fn mapping(members: impl IntoIterator<Item = (&'static str, Value)>) -> Value {
 fn host_options(expression: &str) -> Option<Result<Supplied, &'static str>> {
     Some(match expression {
         "null" | "undefined" => Ok(Supplied::default()),
-        "{mode: \"core\", partials: undefined}" => Ok(Supplied {
-            mode: Some(ParseMode::Core),
-            ..Supplied::default()
-        }),
-        "{mode: \"references\", partials: undefined}" => Ok(Supplied {
-            mode: Some(ParseMode::References),
-            ..Supplied::default()
-        }),
+        "{mode: \"core\", partials: undefined}" => Ok(Supplied { mode: Some(ParseMode::Core), ..Supplied::default() }),
+        "{mode: \"references\", partials: undefined}" => {
+            Ok(Supplied { mode: Some(ParseMode::References), ..Supplied::default() })
+        }
         "shared-partial" => {
             let shared = mapping([("text", Value::String("${x}".to_owned()))]);
-            Ok(partials([(
-                "p",
-                Value::Sequence(vec![shared.clone(), shared]),
-            )]))
+            Ok(partials([("p", Value::Sequence(vec![shared.clone(), shared]))]))
         }
         "partial-shared-node-budget" => {
             let child = Value::Sequence(vec![Value::Float(0.0); 2047]);
-            Ok(partials([(
-                "p",
-                mapping([("a", child.clone()), ("b", child)]),
-            )]))
+            Ok(partials([("p", mapping([("a", child.clone()), ("b", child)]))]))
         }
-        "partial-nested-beyond-wire-depth" => Ok(partials([(
-            "p",
-            (0..43).fold(Value::Float(0.0), |inner, _| mapping([("k", inner)])),
-        )])),
-        "[]" | "new (class Options {})()" => {
-            Err("the options of a Rust call are a struct of the options type")
+        "partial-nested-beyond-wire-depth" => {
+            Ok(partials([("p", (0..43).fold(Value::Float(0.0), |inner, _| mapping([("k", inner)])))]))
         }
-        "{partials: {p: new Date(-100)}}" => {
-            Err("an Instant holds whole seconds, so it has no fraction to round down")
-        }
+        "[]" | "new (class Options {})()" => Err("the options of a Rust call are a struct of the options type"),
+        "{partials: {p: new Date(-100)}}" => Err("an Instant holds whole seconds, so it has no fraction to round down"),
         "{partials: {[Symbol()]: 0}}" | "{partials: {p: {[Symbol()]: 0}}}" => Err(STRING_KEYS),
         "partial-cycle" => Err("a Rust value owns its members, so none contains itself"),
         "{get strict() { return false }}"
         | "{get partials() { return {} }}"
         | "Object.defineProperty({}, \"strict\", {value: false})" => Err(NO_ACCESSORS),
         "partial-root-accessor" => Err("a Rust mapping has no accessors"),
-        "partial-structural-mapping" => {
-            Err("a Rust mapping has no inherited or non-enumerable members")
-        }
+        "partial-structural-mapping" => Err("a Rust mapping has no inherited or non-enumerable members"),
         "partial-undefined" => Err("Rust has no undefined value"),
         "{partials: {p: Array(1)}}"
         | "partial-hole-at-node-limit"
@@ -146,12 +114,8 @@ fn host_number(name: &str) -> Option<f64> {
 /// date has no Rust form, since every count of seconds is a time.
 fn host_date(name: &str) -> Option<Instant> {
     Some(match name {
-        "year-underflow" => Instant {
-            epoch_seconds: seconds_of(0, 1, 1, 0),
-        },
-        "year-overflow" => Instant {
-            epoch_seconds: seconds_of(10000, 1, 1, 0),
-        },
+        "year-underflow" => Instant { epoch_seconds: seconds_of(0, 1, 1, 0) },
+        "year-overflow" => Instant { epoch_seconds: seconds_of(10000, 1, 1, 0) },
         _ => return None,
     })
 }
@@ -160,43 +124,19 @@ fn host_date(name: &str) -> Option<Instant> {
 fn capabilities() -> Json {
     let mut features = Map::new();
     let mut declare = |feature: String, reason: Option<&str>| {
-        features.insert(
-            feature,
-            reason.map_or(Json::Bool(true), |reason| Json::String(reason.to_owned())),
-        );
+        features.insert(feature, reason.map_or(Json::Bool(true), |reason| Json::String(reason.to_owned())));
     };
     declare("bytes".to_owned(), None);
     declare("parseReferences".to_owned(), None);
-    declare(
-        "lone-surrogate".to_owned(),
-        Some("a Rust string holds Unicode scalar values only"),
-    );
-    declare(
-        "null-text".to_owned(),
-        Some("a Rust document is text or bytes, never null"),
-    );
-    declare(
-        "unknown-option".to_owned(),
-        Some("a Rust options struct has only its declared fields"),
-    );
-    declare(
-        "inherited-option".to_owned(),
-        Some("a Rust struct has no inherited members"),
-    );
-    declare(
-        "invalid-mode".to_owned(),
-        Some("ParseMode has only the two modes"),
-    );
+    declare("lone-surrogate".to_owned(), Some("a Rust string holds Unicode scalar values only"));
+    declare("null-text".to_owned(), Some("a Rust document is text or bytes, never null"));
+    declare("unknown-option".to_owned(), Some("a Rust options struct has only its declared fields"));
+    declare("inherited-option".to_owned(), Some("a Rust struct has no inherited members"));
+    declare("invalid-mode".to_owned(), Some("ParseMode has only the two modes"));
     declare("null:strict".to_owned(), Some("a bool has no null"));
     declare("null:mode".to_owned(), Some("ParseMode has no null"));
-    declare(
-        "null:partials".to_owned(),
-        Some("None is the omitted partials in Rust"),
-    );
-    declare(
-        "null:onWarning".to_owned(),
-        Some("None is the omitted on_warning in Rust"),
-    );
+    declare("null:partials".to_owned(), Some("None is the omitted partials in Rust"));
+    declare("null:onWarning".to_owned(), Some("None is the omitted on_warning in Rust"));
     for option in ["strict", "mode", "partials", "onWarning"] {
         declare(format!("mistyped:{option}"), Some(TYPED));
     }
@@ -210,10 +150,7 @@ fn capabilities() -> Json {
     for name in ["year-underflow", "year-overflow"] {
         declare(format!("host-date:{name}"), None);
     }
-    declare(
-        "host-date:invalid".to_owned(),
-        Some("an Instant is a count of seconds, and every count is a time"),
-    );
+    declare("host-date:invalid".to_owned(), Some("an Instant is a count of seconds, and every count is a time"));
     Json::Object(features)
 }
 
@@ -236,11 +173,8 @@ fn days_in_month(year: i64, month: i64) -> i64 {
 // The probe converts instants on its own, by walking the calendar, so that the wire form checks the crate's
 // arithmetic instead of repeating it.
 fn seconds_of(year: i64, month: i64, day: i64, second_of_day: i64) -> i64 {
-    let years: i64 = if year >= 1970 {
-        (1970..year).map(days_in_year).sum()
-    } else {
-        -(year..1970).map(days_in_year).sum::<i64>()
-    };
+    let years: i64 =
+        if year >= 1970 { (1970..year).map(days_in_year).sum() } else { -(year..1970).map(days_in_year).sum::<i64>() };
     let months: i64 = (1..month).map(|month| days_in_month(year, month)).sum();
     (years + months + day - 1) * 86400 + second_of_day
 }
@@ -248,28 +182,13 @@ fn seconds_of(year: i64, month: i64, day: i64, second_of_day: i64) -> i64 {
 fn instant_seconds(text: &str) -> Result<i64, String> {
     let shape = "0000-00-00T00:00:00Z";
     let shaped = text.len() == shape.len()
-        && text.bytes().zip(shape.bytes()).all(|(c, s)| {
-            if s == b'0' {
-                c.is_ascii_digit()
-            } else {
-                c == s
-            }
-        });
+        && text.bytes().zip(shape.bytes()).all(|(c, s)| if s == b'0' { c.is_ascii_digit() } else { c == s });
     if !shaped {
         return Err(format!("malformed instant {text:?}"));
     }
-    let field = |start: usize, end: usize| {
-        text[start..end]
-            .parse::<i64>()
-            .map_err(|error| error.to_string())
-    };
+    let field = |start: usize, end: usize| text[start..end].parse::<i64>().map_err(|error| error.to_string());
     let second_of_day = field(11, 13)? * 3600 + field(14, 16)? * 60 + field(17, 19)?;
-    Ok(seconds_of(
-        field(0, 4)?,
-        field(5, 7)?,
-        field(8, 10)?,
-        second_of_day,
-    ))
+    Ok(seconds_of(field(0, 4)?, field(5, 7)?, field(8, 10)?, second_of_day))
 }
 
 fn instant_text(instant: Instant) -> Result<String, String> {
@@ -293,34 +212,22 @@ fn instant_text(instant: Instant) -> Result<String, String> {
         return Err(format!("an instant of the year {year} in a result"));
     }
     let (hour, minute, second) = (second / 3600, second / 60 % 60, second % 60);
-    Ok(format!(
-        "{year:04}-{month:02}-{:02}T{hour:02}:{minute:02}:{second:02}Z",
-        days + 1
-    ))
+    Ok(format!("{year:04}-{month:02}-{:02}T{hour:02}:{minute:02}:{second:02}Z", days + 1))
 }
 
 /// The members of a JSON object, or an error that names what was expected.
 fn object<'j>(value: &'j Json, what: &str) -> Result<&'j Map<String, Json>, String> {
-    value
-        .as_object()
-        .ok_or_else(|| format!("{what} must be an object"))
+    value.as_object().ok_or_else(|| format!("{what} must be an object"))
 }
 
 fn text_of<'j>(value: &'j Json, what: &str) -> Result<&'j str, String> {
-    value
-        .as_str()
-        .ok_or_else(|| format!("{what} must be a string"))
+    value.as_str().ok_or_else(|| format!("{what} must be a string"))
 }
 
 /// A tagged value of a request: its type and, for all but null, its value.
 fn tagged<'j>(value: &'j Json, what: &str) -> Result<(&'j str, &'j Json), String> {
     let members = object(value, what)?;
-    let kind = text_of(
-        members
-            .get("type")
-            .ok_or_else(|| format!("{what} has no type"))?,
-        "a type",
-    )?;
+    let kind = text_of(members.get("type").ok_or_else(|| format!("{what} has no type"))?, "a type")?;
     Ok((kind, members.get("value").unwrap_or(&Json::Null)))
 }
 
@@ -344,16 +251,10 @@ fn host_value(value: &Json) -> Result<Value, String> {
         "string" => Value::String(text_of(content, "a string")?.to_owned()),
         "int" => {
             let digits = text_of(content, "an int")?;
-            Value::Integer(
-                digits
-                    .parse()
-                    .map_err(|_| format!("malformed int {digits:?}"))?,
-            )
+            Value::Integer(digits.parse().map_err(|_| format!("malformed int {digits:?}"))?)
         }
         "float" => Value::Float(content.as_f64().ok_or("a float must be a number")?),
-        "instant" => Value::Instant(Instant {
-            epoch_seconds: instant_seconds(text_of(content, "an instant")?)?,
-        }),
+        "instant" => Value::Instant(Instant { epoch_seconds: instant_seconds(text_of(content, "an instant")?)? }),
         "bool" => Value::Boolean(content.as_bool().ok_or("a bool must be true or false")?),
         "null" => Value::Null,
         "host-number" => {
@@ -362,9 +263,7 @@ fn host_value(value: &Json) -> Result<Value, String> {
         }
         "host-date" => {
             let name = text_of(content, "a host date")?;
-            Value::Instant(
-                host_date(name).ok_or_else(|| format!("host date {name} is not declared"))?,
-            )
+            Value::Instant(host_date(name).ok_or_else(|| format!("host date {name} is not declared"))?)
         }
         _ => return Err(format!("type {kind} is not declared")),
     })
@@ -373,17 +272,11 @@ fn host_value(value: &Json) -> Result<Value, String> {
 /// The pairs of a tagged mapping as a Rust mapping.
 fn host_mapping(pairs: &Json) -> Result<Mapping, String> {
     let mut members = BTreeMap::new();
-    for pair in pairs
-        .as_array()
-        .ok_or("a mapping must be an array of pairs")?
-    {
+    for pair in pairs.as_array().ok_or("a mapping must be an array of pairs")? {
         let [key, member] = pair.as_array().map(Vec::as_slice).unwrap_or_default() else {
             return Err("a mapping member must be a pair".to_owned());
         };
-        if members
-            .insert(host_string(key, "a key")?, host_value(member)?)
-            .is_some()
-        {
+        if members.insert(host_string(key, "a key")?, host_value(member)?).is_some() {
             return Err("a mapping names a key twice".to_owned());
         }
     }
@@ -406,19 +299,14 @@ fn supplied_options(request: &Map<String, Json>) -> Result<Supplied, String> {
     let ("mapping", pairs) = tagged(options, "options")? else {
         return Err("options must be a mapping".to_owned());
     };
-    for pair in pairs
-        .as_array()
-        .ok_or("options must be an array of pairs")?
-    {
+    for pair in pairs.as_array().ok_or("options must be an array of pairs")? {
         let [key, value] = pair.as_array().map(Vec::as_slice).unwrap_or_default() else {
             return Err("an option must be a pair".to_owned());
         };
         let name = host_string(key, "an option name")?;
         match (name.as_str(), tagged(value, "an option")?) {
             ("strict", ("bool", value)) => supplied.strict = value.as_bool(),
-            ("mode", ("string", Json::String(mode))) if mode == "core" => {
-                supplied.mode = Some(ParseMode::Core)
-            }
+            ("mode", ("string", Json::String(mode))) if mode == "core" => supplied.mode = Some(ParseMode::Core),
             ("mode", ("string", Json::String(mode))) if mode == "references" => {
                 supplied.mode = Some(ParseMode::References);
             }
@@ -465,12 +353,7 @@ fn diagnostic(d: &Diagnostic) -> Json {
             members.insert(name.to_owned(), tagged_int(value));
         }
     }
-    for (name, value) in [
-        ("token", &d.token),
-        ("key", &d.key),
-        ("partial", &d.partial),
-        ("path", &d.path),
-    ] {
+    for (name, value) in [("token", &d.token), ("key", &d.key), ("partial", &d.partial), ("path", &d.path)] {
         if let Some(value) = value {
             members.insert(name.to_owned(), tagged_string(value));
         }
@@ -486,8 +369,7 @@ fn typed(value: &Value) -> Result<Json, String> {
         Value::String(text) => tagged_string(text),
         Value::Integer(value) => tagged_int(value),
         Value::Float(value) => {
-            let number =
-                Number::from_f64(*value).ok_or_else(|| format!("the float {value} in a result"))?;
+            let number = Number::from_f64(*value).ok_or_else(|| format!("the float {value} in a result"))?;
             json!({"type": "float", "value": number})
         }
         Value::Instant(instant) => json!({"type": "instant", "value": instant_text(*instant)?}),
@@ -495,9 +377,7 @@ fn typed(value: &Value) -> Result<Json, String> {
             json!({"type": "sequence", "value": items.iter().map(typed).collect::<Result<Vec<_>, _>>()?})
         }
         Value::Mapping(members) => {
-            let pairs = members
-                .iter()
-                .map(|(key, member)| Ok(json!([tagged_string(key), typed(member)?])));
+            let pairs = members.iter().map(|(key, member)| Ok(json!([tagged_string(key), typed(member)?])));
             json!({"type": "mapping", "value": pairs.collect::<Result<Vec<_>, String>>()?})
         }
     })
@@ -552,10 +432,7 @@ fn call(
 /// The response to a call. Only the public call's own outcome is a result, a Lima error or a call error. A
 /// failure of the probe itself is an `Err`, which becomes an exception.
 fn respond(request: &Map<String, Json>) -> Result<Map<String, Json>, String> {
-    let entry = text_of(
-        request.get("entry").ok_or("a request names its entry")?,
-        "entry",
-    )?;
+    let entry = text_of(request.get("entry").ok_or("a request names its entry")?, "entry")?;
     if request.contains_key("inheritedMode") {
         return Err("an inherited option is not declared".to_owned());
     }
@@ -566,45 +443,29 @@ fn respond(request: &Map<String, Json>) -> Result<Map<String, Json>, String> {
     let document = document(request)?;
     let supplied = supplied_options(request)?;
     let mut warnings = Vec::new();
-    let outcome = panic::catch_unwind(AssertUnwindSafe(|| {
-        call(entry, &document, &supplied, strict, &mut warnings)
-    }));
+    let outcome = panic::catch_unwind(AssertUnwindSafe(|| call(entry, &document, &supplied, strict, &mut warnings)));
     let mut response = Map::new();
     match outcome {
         Ok(called) => match called? {
-            Ok(Value::Mapping(members)) => {
-                response.insert("result".to_owned(), typed(&Value::Mapping(members))?)
-            }
+            Ok(Value::Mapping(members)) => response.insert("result".to_owned(), typed(&Value::Mapping(members))?),
             Ok(other) => return Err(format!("the call returned {other:?}, not a mapping")),
             Err(error) => response.insert("error".to_owned(), diagnostic(&error)),
         },
         Err(payload) => {
-            let message = match (
-                payload.downcast_ref::<String>(),
-                payload.downcast_ref::<&str>(),
-            ) {
+            let message = match (payload.downcast_ref::<String>(), payload.downcast_ref::<&str>()) {
                 (Some(message), _) => message.clone(),
                 (_, Some(message)) => (*message).to_owned(),
                 _ => "a panic without a message".to_owned(),
             };
             // §2. A call error is the panic the API documents, which its first words identify.
             if !message.starts_with("Lima call error") {
-                let location = PANIC_LOCATION
-                    .lock()
-                    .ok()
-                    .and_then(|mut location| location.take());
-                return Err(format!(
-                    "panic at {}: {message}",
-                    location.as_deref().unwrap_or("an unknown place")
-                ));
+                let location = PANIC_LOCATION.lock().ok().and_then(|mut location| location.take());
+                return Err(format!("panic at {}: {message}", location.as_deref().unwrap_or("an unknown place")));
             }
             response.insert("callError".to_owned(), tagged_string(&message))
         }
     };
-    response.insert(
-        "warnings".to_owned(),
-        warnings.iter().map(diagnostic).collect(),
-    );
+    response.insert("warnings".to_owned(), warnings.iter().map(diagnostic).collect());
     Ok(response)
 }
 
@@ -612,9 +473,7 @@ fn respond(request: &Map<String, Json>) -> Result<Map<String, Json>, String> {
 fn answer(line: &str) -> Json {
     let request: Json = match serde_json::from_str(line) {
         Ok(request) => request,
-        Err(error) => {
-            return json!({"id": Json::Null, "exception": format!("malformed request: {error}")})
-        }
+        Err(error) => return json!({"id": Json::Null, "exception": format!("malformed request: {error}")}),
     };
     let id = request.get("id").cloned().unwrap_or(Json::Null);
     if request.get("capabilities") == Some(&Json::Bool(true)) {

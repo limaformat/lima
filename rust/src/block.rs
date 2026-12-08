@@ -4,8 +4,7 @@ use crate::block_scalar::{folded_scalar, literal_scalar, Cursor};
 use crate::chars::{look_ahead, next_code_point, padding, skip_padding, skip_space, trim, white};
 use crate::document::{document_lines, Line};
 use crate::errors::{
-    check_padding, line_message, quote_preview, recover, Diagnostic, Extra, LimaDiagnosticCode,
-    LimaError,
+    check_padding, line_message, quote_preview, recover, Diagnostic, Extra, LimaDiagnosticCode, LimaError,
 };
 use crate::flow::{read_inline, scan_inline};
 use crate::keys::{block_key, check_key, explicit_key, key_hint, member_name, quote, Key};
@@ -22,12 +21,7 @@ fn dash(text: &str, i: usize) -> bool {
 }
 
 /// §1. Where an item could begin, other whitespace after a dash is reported. It stays text, so no item begins.
-fn check_dash_gap(
-    text: &str,
-    i: usize,
-    ctx: &mut Reader<'_>,
-    line: usize,
-) -> Result<(), LimaError> {
+fn check_dash_gap(text: &str, i: usize, ctx: &mut Reader<'_>, line: usize) -> Result<(), LimaError> {
     if look_ahead(text, i) == Some(b'-') && white(text, i + 1) && !padding(text, i + 1) {
         check_padding(&text[i + 1..next_code_point(text, i + 1)], ctx, line)?;
     }
@@ -42,19 +36,10 @@ pub(crate) struct Document<'a> {
     pub lines: Vec<Line<'a>>,
 }
 
-pub(crate) fn read_document<'a>(
-    input: &'a str,
-    ctx: &mut Reader<'_>,
-) -> Result<Document<'a>, LimaError> {
+pub(crate) fn read_document<'a>(input: &'a str, ctx: &mut Reader<'_>) -> Result<Document<'a>, LimaError> {
     let lines = document_lines(input)?;
     let root = ctx.nodes.next_id();
-    let mut state = BlockReader {
-        cursor: Cursor {
-            lines: &lines,
-            line_index: 0,
-        },
-        ctx,
-    };
+    let mut state = BlockReader { cursor: Cursor { lines: &lines, line_index: 0 }, ctx };
     let root = read_structures(&mut state, root)?;
     let mut invalid = Vec::new();
     let has_tokens = check_depth(&root, 0, &mut invalid)?;
@@ -64,11 +49,7 @@ pub(crate) fn read_document<'a>(
         for (site, column) in with_columns(&lines, &invalid) {
             let detail = format!("invalid reference opener: {}", site.token);
             let message = line_message(site.line, &detail, Some("Use $$ for a literal dollar"));
-            let mut diagnostic = Diagnostic::at_line(
-                LimaDiagnosticCode::InvalidReferenceSyntax,
-                site.line,
-                message,
-            );
+            let mut diagnostic = Diagnostic::at_line(LimaDiagnosticCode::InvalidReferenceSyntax, site.line, message);
             diagnostic.column = Some(column);
             diagnostic.token = Some(site.token.to_owned());
             if ctx.strict {
@@ -77,11 +58,7 @@ pub(crate) fn read_document<'a>(
             ctx.warn(diagnostic);
         }
     }
-    Ok(Document {
-        root,
-        has_tokens,
-        lines,
-    })
+    Ok(Document { root, has_tokens, lines })
 }
 
 struct BlockReader<'a, 'r, 'w> {
@@ -108,13 +85,7 @@ fn peek<'a, 'r>(state: &mut BlockReader<'a, 'r, '_>) -> Result<Option<&'r Line<'
             }
             let detail = format!("U+0009 in indentation: {}", quote_preview(trim(line.text)));
             let hint = Extra::hint("Indent with spaces");
-            recover(
-                state.ctx,
-                LimaDiagnosticCode::InvalidIndentation,
-                line.number,
-                &detail,
-                hint,
-            )?;
+            recover(state.ctx, LimaDiagnosticCode::InvalidIndentation, line.number, &detail, hint)?;
         }
         state.cursor.line_index += 1;
     }
@@ -157,10 +128,7 @@ enum Frame<'a> {
 impl<'a> Block<'a> {
     /// The block's sequence, which an undecided block becomes. None for a mapping.
     fn sequence(&mut self, nodes: &mut Nodes) -> Option<&mut Vec<NodeRef<'a>>> {
-        match self
-            .parent
-            .get_or_insert_with(|| Collection::Sequence(nodes.next_id(), Vec::new()))
-        {
+        match self.parent.get_or_insert_with(|| Collection::Sequence(nodes.next_id(), Vec::new())) {
             Collection::Sequence(_, items) => Some(items),
             Collection::Mapping(..) => None,
         }
@@ -168,21 +136,14 @@ impl<'a> Block<'a> {
 
     /// The block's mapping, which an undecided block becomes. None for a sequence.
     fn mapping(&mut self, nodes: &mut Nodes) -> Option<&mut Entries<'a>> {
-        match self
-            .parent
-            .get_or_insert_with(|| Collection::Mapping(nodes.next_id(), Entries::default()))
-        {
+        match self.parent.get_or_insert_with(|| Collection::Mapping(nodes.next_id(), Entries::default())) {
             Collection::Mapping(_, entries) => Some(entries),
             Collection::Sequence(..) => None,
         }
     }
 
     /// Read the next line if the block owns it. A line it does not own is left for the enclosing structure.
-    fn read(
-        &mut self,
-        state: &mut BlockReader<'a, '_, '_>,
-        opened: &mut Vec<Frame<'a>>,
-    ) -> Result<bool, LimaError> {
+    fn read(&mut self, state: &mut BlockReader<'a, '_, '_>, opened: &mut Vec<Frame<'a>>) -> Result<bool, LimaError> {
         let base = self.base;
         let Some(line) = peek(state)? else {
             return Ok(false);
@@ -205,8 +166,7 @@ impl<'a> Block<'a> {
                 skipped(state.ctx, line, false, None)?;
             } else if let Some(key) = mapping_member(state, line)? {
                 if let Some(entries) = self.mapping(&mut state.ctx.nodes) {
-                    opened
-                        .extend(entry(state, entries, &key, line, line.indent)?.map(Frame::Block));
+                    opened.extend(entry(state, entries, &key, line, line.indent)?.map(Frame::Block));
                 }
             }
         }
@@ -215,20 +175,14 @@ impl<'a> Block<'a> {
 }
 
 impl<'a> ObjectItem<'a> {
-    fn read(
-        &mut self,
-        state: &mut BlockReader<'a, '_, '_>,
-        opened: &mut Vec<Frame<'a>>,
-    ) -> Result<bool, LimaError> {
+    fn read(&mut self, state: &mut BlockReader<'a, '_, '_>, opened: &mut Vec<Frame<'a>>) -> Result<bool, LimaError> {
         let Some(next) = peek(state)?.filter(|next| next.indent > self.indent) else {
             return Ok(false);
         };
         state.cursor.line_index += 1;
         if next.indent == self.column && !dash(next.text, next.indent) {
             if let Some(key) = mapping_member(state, next)? {
-                opened.extend(
-                    entry(state, &mut self.parent, &key, next, next.indent)?.map(Frame::Block),
-                );
+                opened.extend(entry(state, &mut self.parent, &key, next, next.indent)?.map(Frame::Block));
             }
             return Ok(true);
         }
@@ -238,11 +192,7 @@ impl<'a> ObjectItem<'a> {
 }
 
 impl<'a> Frame<'a> {
-    fn read(
-        &mut self,
-        state: &mut BlockReader<'a, '_, '_>,
-        opened: &mut Vec<Frame<'a>>,
-    ) -> Result<bool, LimaError> {
+    fn read(&mut self, state: &mut BlockReader<'a, '_, '_>, opened: &mut Vec<Frame<'a>>) -> Result<bool, LimaError> {
         match self {
             Self::Block(block) => block.read(state, opened),
             Self::ObjectItem(item) => item.read(state, opened),
@@ -252,19 +202,13 @@ impl<'a> Frame<'a> {
     /// The value of the closed structure, and for the value of a member its key.
     fn close(self, nodes: &mut Nodes) -> (Option<Text<'a>>, NodeRef<'a>) {
         match self {
-            Self::Block(Block {
-                parent: Some(Collection::Mapping(id, entries)),
-                name,
-                ..
-            }) => (name, Node::mapping(id, entries)),
-            Self::Block(Block {
-                parent: Some(Collection::Sequence(id, items)),
-                name,
-                ..
-            }) => (name, Node::array(id, items)),
-            Self::Block(Block {
-                parent: None, name, ..
-            }) => (name, nodes.nil()),
+            Self::Block(Block { parent: Some(Collection::Mapping(id, entries)), name, .. }) => {
+                (name, Node::mapping(id, entries))
+            }
+            Self::Block(Block { parent: Some(Collection::Sequence(id, items)), name, .. }) => {
+                (name, Node::array(id, items))
+            }
+            Self::Block(Block { parent: None, name, .. }) => (name, nodes.nil()),
             Self::ObjectItem(ObjectItem { id, parent, .. }) => (None, Node::mapping(id, parent)),
         }
     }
@@ -273,26 +217,9 @@ impl<'a> Frame<'a> {
     /// object item of its sequence.
     fn accept(&mut self, name: Option<Text<'a>>, value: NodeRef<'a>) {
         match (self, name) {
-            (
-                Self::Block(Block {
-                    parent: Some(Collection::Mapping(_, entries)),
-                    ..
-                }),
-                Some(name),
-            )
-            | (
-                Self::ObjectItem(ObjectItem {
-                    parent: entries, ..
-                }),
-                Some(name),
-            ) => entries.insert(name, value),
-            (
-                Self::Block(Block {
-                    parent: Some(Collection::Sequence(_, items)),
-                    ..
-                }),
-                None,
-            ) => items.push(value),
+            (Self::Block(Block { parent: Some(Collection::Mapping(_, entries)), .. }), Some(name))
+            | (Self::ObjectItem(ObjectItem { parent: entries, .. }), Some(name)) => entries.insert(name, value),
+            (Self::Block(Block { parent: Some(Collection::Sequence(_, items)), .. }), None) => items.push(value),
             _ => unreachable!("a structure closes into the member or the item that opened it"),
         }
     }
@@ -300,17 +227,9 @@ impl<'a> Frame<'a> {
 
 /// §5.1. Each turn the innermost structure reads the next line it owns, opening a frame for a nested structure.
 /// When a line closes it, it hands its value to its owner, which then retries that line.
-fn read_structures<'a>(
-    state: &mut BlockReader<'a, '_, '_>,
-    root: u32,
-) -> Result<NodeRef<'a>, LimaError> {
+fn read_structures<'a>(state: &mut BlockReader<'a, '_, '_>, root: u32) -> Result<NodeRef<'a>, LimaError> {
     let root = Collection::Mapping(root, Entries::default());
-    let mut stack = vec![Frame::Block(Block {
-        base: 0,
-        parent: Some(root),
-        compact: false,
-        name: None,
-    })];
+    let mut stack = vec![Frame::Block(Block { base: 0, parent: Some(root), compact: false, name: None })];
     let mut opened = Vec::new();
     loop {
         let reading = match stack.last_mut() {
@@ -321,9 +240,7 @@ fn read_structures<'a>(
             stack.append(&mut opened);
             continue;
         }
-        let Some(closed) = stack.pop() else {
-            unreachable!("the root closes last")
-        };
+        let Some(closed) = stack.pop() else { unreachable!("the root closes last") };
         let (name, value) = closed.close(&mut state.ctx.nodes);
         match stack.last_mut() {
             Some(owner) => owner.accept(name, value),
@@ -349,13 +266,7 @@ fn entry<'a>(
     let value = if is_literal_header(spelling) {
         if scan.has_comment {
             let detail = "comment after block scalar header";
-            recover(
-                ctx,
-                LimaDiagnosticCode::UnsupportedYaml,
-                line.number,
-                detail,
-                Extra::hint(BLOCK_SCALAR_HINT),
-            )?;
+            recover(ctx, LimaDiagnosticCode::UnsupportedYaml, line.number, detail, Extra::hint(BLOCK_SCALAR_HINT))?;
             plain(ctx, line, start, scan.end)?
         } else {
             literal_scalar(&mut state.cursor, column, line, ctx, spelling)?
@@ -373,21 +284,11 @@ fn entry<'a>(
         let nodes = &mut state.ctx.nodes;
         match next {
             Some(next) if next.indent > column => {
-                return Ok(Some(Block {
-                    base: next.indent,
-                    parent: None,
-                    compact: false,
-                    name: Some(name),
-                }));
+                return Ok(Some(Block { base: next.indent, parent: None, compact: false, name: Some(name) }));
             }
             Some(next) if next.indent == column && dash(next.text, column) => {
                 let parent = Some(Collection::Sequence(nodes.next_id(), Vec::new()));
-                return Ok(Some(Block {
-                    base: column,
-                    parent,
-                    compact: true,
-                    name: Some(name),
-                }));
+                return Ok(Some(Block { base: column, parent, compact: true, name: Some(name) }));
             }
             _ => nodes.nil(),
         }
@@ -396,61 +297,32 @@ fn entry<'a>(
     Ok(None)
 }
 
-fn skipped(
-    ctx: &mut Reader<'_>,
-    line: &Line<'_>,
-    unrecognised: bool,
-    key: Option<&Key<'_>>,
-) -> Result<(), LimaError> {
+fn skipped(ctx: &mut Reader<'_>, line: &Line<'_>, unrecognised: bool, key: Option<&Key<'_>>) -> Result<(), LimaError> {
     let spelling = quote_preview(trim(line.text));
     let candidate = &line.text[line.indent..];
     if unrecognised {
         let hint = key_hint(key.map_or(candidate, |key| key.spelling), key.is_some());
         let detail = format!("unrecognised line: {spelling}");
-        let extra = Extra {
-            key: None,
-            hint: hint.as_deref(),
-        };
-        recover(
-            ctx,
-            LimaDiagnosticCode::UnrecognizedLine,
-            line.number,
-            &detail,
-            extra,
-        )
+        let extra = Extra { key: None, hint: hint.as_deref() };
+        recover(ctx, LimaDiagnosticCode::UnrecognizedLine, line.number, &detail, extra)
     } else {
         let hint = key_hint(candidate, false);
-        let hint = hint
-            .as_deref()
-            .unwrap_or("Use a mapping key with | or |- for multiline text");
+        let hint = hint.as_deref().unwrap_or("Use a mapping key with | or |- for multiline text");
         let detail = format!("unexpected indentation: {spelling}");
-        recover(
-            ctx,
-            LimaDiagnosticCode::InvalidIndentation,
-            line.number,
-            &detail,
-            Extra::hint(hint),
-        )
+        recover(ctx, LimaDiagnosticCode::InvalidIndentation, line.number, &detail, Extra::hint(hint))
     }
 }
 
 /// At an accepted mapping offset an invalid candidate and an ordinary non-member have distinct diagnostics. Neither
 /// fixes an undecided kind: this returns the key of a member, and its caller then reads the entry into the mapping.
-fn mapping_member<'a>(
-    state: &mut BlockReader<'a, '_, '_>,
-    line: &Line<'a>,
-) -> Result<Option<Key<'a>>, LimaError> {
+fn mapping_member<'a>(state: &mut BlockReader<'a, '_, '_>, line: &Line<'a>) -> Result<Option<Key<'a>>, LimaError> {
     let ctx = &mut *state.ctx;
     let text = line.text;
     if explicit_key(text, line.indent, text.len(), ctx, line.number)? {
         return Ok(None);
     }
     let key_start = skip_space(text, line.indent, text.len());
-    let key = if line.indent == 0 {
-        line.top_key.clone()
-    } else {
-        block_key(text, key_start, line.indent)
-    };
+    let key = if line.indent == 0 { line.top_key.clone() } else { block_key(text, key_start, line.indent) };
     let valid = match &key {
         Some(key) => {
             check_padding(&text[line.indent..key_start], ctx, line.number)?;
@@ -459,8 +331,7 @@ fn mapping_member<'a>(
         None => false,
     };
     if !valid {
-        let unrecognised =
-            line.indent == 0 || key.is_some() || quote(look_ahead(text, line.indent));
+        let unrecognised = line.indent == 0 || key.is_some() || quote(look_ahead(text, line.indent));
         skipped(ctx, line, unrecognised, key.as_ref())?;
         return Ok(None);
     }
@@ -479,12 +350,7 @@ fn object_item<'a>(
     let mut parent = Entries::default();
     let column = code_point_count(&line.text[..first_key.start]);
     let child = entry(state, &mut parent, first_key, line, column)?;
-    opened.push(Frame::ObjectItem(ObjectItem {
-        indent: line.indent,
-        column,
-        id,
-        parent,
-    }));
+    opened.push(Frame::ObjectItem(ObjectItem { indent: line.indent, column, id, parent }));
     opened.extend(child.map(Frame::Block));
     Ok(())
 }
@@ -508,29 +374,14 @@ fn item<'a>(
         if opener != Some(b'[') || !scan.closes_at_end(start) {
             return read_inline(ctx, line, &scan).map(Some);
         }
-        let detail = format!(
-            "sequence inside block sequence: {}",
-            quote_preview(&text[scan.start..scan.end])
-        );
-        recover(
-            ctx,
-            LimaDiagnosticCode::InvalidFlowSyntax,
-            line.number,
-            &detail,
-            Extra::default(),
-        )?;
+        let detail = format!("sequence inside block sequence: {}", quote_preview(&text[scan.start..scan.end]));
+        recover(ctx, LimaDiagnosticCode::InvalidFlowSyntax, line.number, &detail, Extra::default())?;
         return Ok(Some(ctx.nodes.nil()));
     }
     check_dash_gap(text, start, ctx, line.number)?;
     if dash(text, start) {
         let detail = format!("nested block sequence: {}", quote_preview(trim(text)));
-        recover(
-            ctx,
-            LimaDiagnosticCode::InvalidIndentation,
-            line.number,
-            &detail,
-            Extra::default(),
-        )?;
+        recover(ctx, LimaDiagnosticCode::InvalidIndentation, line.number, &detail, Extra::default())?;
         while peek(state)?.is_some_and(|next| next.indent > line.indent) {
             state.cursor.line_index += 1;
         }
@@ -544,62 +395,30 @@ fn item<'a>(
                 object_item(state, line, &key, opened)?;
                 return Ok(None);
             }
-            let detail = format!(
-                "invalid key in sequence item: {}",
-                quote_preview(trim(text))
-            );
+            let detail = format!("invalid key in sequence item: {}", quote_preview(trim(text)));
             let hint = key_hint(key.spelling, true);
-            let extra = Extra {
-                key: None,
-                hint: hint.as_deref(),
-            };
-            recover(
-                ctx,
-                LimaDiagnosticCode::UnrecognizedLine,
-                line.number,
-                &detail,
-                extra,
-            )?;
+            let extra = Extra { key: None, hint: hint.as_deref() };
+            recover(ctx, LimaDiagnosticCode::UnrecognizedLine, line.number, &detail, extra)?;
         }
         let scan = scan_inline(line, start, ctx, key_start)?;
         return plain(ctx, line, scan.start, scan.end).map(Some);
     }
     let scan = scan_inline(line, start, ctx, start)?;
     if is_literal_header(&text[start..scan.end]) {
-        let detail = format!(
-            "bare block scalar in sequence item: {}",
-            quote_preview(&text[line.indent..scan.end])
-        );
-        let hint = Extra::hint(
-            "Put multiline text under a mapping key with | or |-, or quote a one-line string",
-        );
-        recover(
-            ctx,
-            LimaDiagnosticCode::UnsupportedYaml,
-            line.number,
-            &detail,
-            hint,
-        )?;
+        let detail = format!("bare block scalar in sequence item: {}", quote_preview(&text[line.indent..scan.end]));
+        let hint = Extra::hint("Put multiline text under a mapping key with | or |-, or quote a one-line string");
+        recover(ctx, LimaDiagnosticCode::UnsupportedYaml, line.number, &detail, hint)?;
     }
     read_inline(ctx, line, &scan).map(Some)
 }
 
 /// §2 steps 5–6. Check depth and look for tokens on surviving members.
-fn check_depth<'a>(
-    value: &Node<'a>,
-    level: usize,
-    invalid: &mut Vec<Site<'a>>,
-) -> Result<bool, LimaError> {
+fn check_depth<'a>(value: &Node<'a>, level: usize, invalid: &mut Vec<Site<'a>>) -> Result<bool, LimaError> {
     if !value.is_collection() {
         let Kind::String { tokens, .. } = &value.kind else {
             return Ok(false);
         };
-        invalid.extend(
-            tokens
-                .iter()
-                .filter(|token| token.kind == TokenKind::Invalid)
-                .map(|token| token.site),
-        );
+        invalid.extend(tokens.iter().filter(|token| token.kind == TokenKind::Invalid).map(|token| token.site));
         return Ok(!tokens.is_empty());
     }
     if level > DEPTH {

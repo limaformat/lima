@@ -15,22 +15,12 @@ pub(crate) const EDGES: usize = 8;
 pub(crate) const SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 
 /// The error of a quantity over its maximum, with the source spelling that holds it.
-pub(crate) fn limit(
-    quantity: &str,
-    maximum: usize,
-    line: usize,
-    source: Option<&str>,
-) -> LimaError {
+pub(crate) fn limit(quantity: &str, maximum: usize, line: usize, source: Option<&str>) -> LimaError {
     let detail = match source {
         Some(source) => format!("{quantity} exceeds {maximum}: {}", quote_preview(source)),
         None => format!("{quantity} exceeds {maximum}"),
     };
-    Diagnostic::at_line(
-        LimaDiagnosticCode::ResourceLimit,
-        line,
-        line_message(line, &detail, None),
-    )
-    .into()
+    Diagnostic::at_line(LimaDiagnosticCode::ResourceLimit, line, line_message(line, &detail, None)).into()
 }
 
 /// The length §7 bounds: Unicode code points.

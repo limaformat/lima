@@ -22,30 +22,18 @@ pub(crate) enum FailureKind {
 impl FailureKind {
     fn condition(self) -> (LimaDiagnosticCode, String) {
         match self {
-            Self::Interpolation => (
-                LimaDiagnosticCode::InvalidInterpolation,
-                "cannot interpolate this collection".to_owned(),
-            ),
-            Self::Shape => (
-                LimaDiagnosticCode::InvalidReferenceShape,
-                "reference inserts an array as an array element".to_owned(),
-            ),
-            Self::Length => (
-                LimaDiagnosticCode::ResourceLimit,
-                format!("interpolated string exceeds {STRING_LENGTH} characters"),
-            ),
-            Self::Depth => (
-                LimaDiagnosticCode::ResourceLimit,
-                format!("result depth exceeds {DEPTH}"),
-            ),
-            Self::Nodes => (
-                LimaDiagnosticCode::ResourceLimit,
-                format!("result node count exceeds {RESULT_NODES}"),
-            ),
-            Self::Unresolved => (
-                LimaDiagnosticCode::UnresolvedReference,
-                "unresolved reference".to_owned(),
-            ),
+            Self::Interpolation => {
+                (LimaDiagnosticCode::InvalidInterpolation, "cannot interpolate this collection".to_owned())
+            }
+            Self::Shape => {
+                (LimaDiagnosticCode::InvalidReferenceShape, "reference inserts an array as an array element".to_owned())
+            }
+            Self::Length => {
+                (LimaDiagnosticCode::ResourceLimit, format!("interpolated string exceeds {STRING_LENGTH} characters"))
+            }
+            Self::Depth => (LimaDiagnosticCode::ResourceLimit, format!("result depth exceeds {DEPTH}")),
+            Self::Nodes => (LimaDiagnosticCode::ResourceLimit, format!("result node count exceeds {RESULT_NODES}")),
+            Self::Unresolved => (LimaDiagnosticCode::UnresolvedReference, "unresolved reference".to_owned()),
         }
     }
 }
@@ -124,28 +112,16 @@ fn measure<'a>(state: &mut Measurement<'a, '_>, v: &Node<'a>) -> Summary<'a> {
         state.measured.insert(v.id, copy);
         return copy;
     }
-    let mut summary = Summary {
-        nodes: 1,
-        depth: 0,
-        any: None,
-        deepest: None,
-    };
+    let mut summary = Summary { nodes: 1, depth: 0, any: None, deepest: None };
     if v.is_collection() {
         summary.depth = 1;
         let in_array = matches!(v.kind, Kind::Array(_));
         for child in v.children() {
             if in_array && matches!(child.kind, Kind::Array(_)) {
                 // §4.2 and §8.1 admit no array as an array's element, so a reference inserted this one.
-                let insertion = insertions
-                    .get(&child.id)
-                    .expect("an array in an array was inserted");
-                state.failure = earlier(
-                    state.failure,
-                    Some(Failure {
-                        kind: FailureKind::Shape,
-                        site: insertion.site,
-                    }),
-                );
+                let insertion = insertions.get(&child.id).expect("an array in an array was inserted");
+                state.failure =
+                    earlier(state.failure, Some(Failure { kind: FailureKind::Shape, site: insertion.site }));
             }
             let s = measure(state, child);
             summary.nodes = (summary.nodes + s.nodes).min(RESULT_NODES + 1);
@@ -171,40 +147,20 @@ pub(crate) fn check_result<'a>(
     initial: Option<Failure<'a>>,
     lines: &[Line<'_>],
 ) -> Result<(), LimaError> {
-    let mut state = Measurement {
-        measured: HashMap::new(),
-        insertions,
-        failure: initial,
-    };
+    let mut state = Measurement { measured: HashMap::new(), insertions, failure: initial };
     let total = measure(&mut state, root);
     let mut failure = state.failure;
     // The Core tree is within both limits (§2 step 5, §7), so a result beyond one holds an insertion.
     if total.depth > DEPTH + 1 {
         let site = total.deepest.expect("a result too deep holds an insertion");
-        failure = earlier(
-            failure,
-            Some(Failure {
-                kind: FailureKind::Depth,
-                site,
-            }),
-        );
+        failure = earlier(failure, Some(Failure { kind: FailureKind::Depth, site }));
     }
     if total.nodes > RESULT_NODES {
-        let site = total
-            .any
-            .expect("a result with too many nodes holds an insertion");
-        failure = earlier(
-            failure,
-            Some(Failure {
-                kind: FailureKind::Nodes,
-                site,
-            }),
-        );
+        let site = total.any.expect("a result with too many nodes holds an insertion");
+        failure = earlier(failure, Some(Failure { kind: FailureKind::Nodes, site }));
     }
     match failure {
-        Some(failure) => {
-            Err(diagnostic_of(failure.kind, with_columns(lines, &[failure.site])[0]).into())
-        }
+        Some(failure) => Err(diagnostic_of(failure.kind, with_columns(lines, &[failure.site])[0]).into()),
         None => Ok(()),
     }
 }
@@ -228,11 +184,7 @@ pub(crate) fn with_columns<'a>(lines: &[Line<'_>], sites: &[Site<'a>]) -> Vec<(S
 
 pub(crate) fn diagnostic_of(kind: FailureKind, (site, column): (Site<'_>, usize)) -> Diagnostic {
     let (code, detail) = kind.condition();
-    let message = line_message(
-        site.line,
-        &format!("{detail}: {}", quote_text(site.token)),
-        None,
-    );
+    let message = line_message(site.line, &format!("{detail}: {}", quote_text(site.token)), None);
     let mut diagnostic = Diagnostic::at_line(code, site.line, message);
     diagnostic.column = Some(column);
     diagnostic.token = Some(site.token.to_owned());

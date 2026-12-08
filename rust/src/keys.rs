@@ -1,12 +1,10 @@
 //! §3. Keys, separators and quoted text.
 
 use crate::chars::{
-    char_at, comment_start, index_of, is_white, look_ahead, next_code_point, padding, trim_end,
-    trim_padding, CommentScan,
+    char_at, comment_start, index_of, is_white, look_ahead, next_code_point, padding, trim_end, trim_padding,
+    CommentScan,
 };
-use crate::errors::{
-    check_padding, quote_preview, quote_text, recover, Extra, LimaDiagnosticCode, LimaError,
-};
+use crate::errors::{check_padding, quote_preview, quote_text, recover, Extra, LimaDiagnosticCode, LimaError};
 use crate::key_grammar::is_valid_unquoted_key;
 use crate::limits::{limit, too_long, KEY_LENGTH};
 use crate::reader::Reader;
@@ -106,13 +104,7 @@ pub(crate) fn decode(
                     None
                 };
                 let detail = format!("invalid escape: {}", quote_text(spelling));
-                recover(
-                    ctx,
-                    LimaDiagnosticCode::InvalidEscape,
-                    line,
-                    &detail,
-                    Extra { key: None, hint },
-                )?;
+                recover(ctx, LimaDiagnosticCode::InvalidEscape, line, &detail, Extra { key: None, hint })?;
                 out.push_str(spelling);
             }
         }
@@ -137,13 +129,7 @@ pub(crate) fn explicit_key(
         return Ok(false);
     }
     let hint = Extra::hint("Use an ordinary mapping entry, or quote the text");
-    recover(
-        ctx,
-        LimaDiagnosticCode::UnsupportedYaml,
-        line,
-        "explicit YAML key",
-        hint,
-    )?;
+    recover(ctx, LimaDiagnosticCode::UnsupportedYaml, line, "explicit YAML key", hint)?;
     Ok(true)
 }
 
@@ -181,11 +167,7 @@ pub(crate) fn key_at(text: &str, start: usize, colon: usize, raw_start: usize) -
         colon,
         valid,
         padding_start: end,
-        spelling: if has_wide_edge {
-            &text[raw_start..last]
-        } else {
-            candidate
-        },
+        spelling: if has_wide_edge { &text[raw_start..last] } else { candidate },
         typed: typed && !has_wide_edge,
         wide_before_hash: Vec::new(),
     }
@@ -222,12 +204,7 @@ pub(crate) fn block_key(text: &str, start: usize, raw_start: usize) -> Option<Ke
 }
 
 /// §3 step 2. Diagnose the key's comment scan and its edge before applying invalid-key recovery.
-pub(crate) fn check_key(
-    text: &str,
-    key: &Key<'_>,
-    ctx: &mut Reader<'_>,
-    line: usize,
-) -> Result<bool, LimaError> {
+pub(crate) fn check_key(text: &str, key: &Key<'_>, ctx: &mut Reader<'_>, line: usize) -> Result<bool, LimaError> {
     for &offset in &key.wide_before_hash {
         check_padding(&text[offset..next_code_point(text, offset)], ctx, line)?;
     }
@@ -246,13 +223,7 @@ pub(crate) fn member_name<'a>(
     if key.typed {
         let detail = format!("typed YAML key: {}", quote_preview(key.spelling));
         let hint = Extra::hint("Quote the key to keep its spelling");
-        recover(
-            ctx,
-            LimaDiagnosticCode::UnsupportedYaml,
-            line,
-            &detail,
-            hint,
-        )?;
+        recover(ctx, LimaDiagnosticCode::UnsupportedYaml, line, &detail, hint)?;
     }
     let name = if quote(look_ahead(text, key.start)) {
         Text::from(decode(text, key.start, key.end - 1, ctx, line)?)
@@ -264,16 +235,7 @@ pub(crate) fn member_name<'a>(
     }
     if parent.contains(&name) {
         let detail = format!("duplicate key: {}", quote_text(&name));
-        recover(
-            ctx,
-            LimaDiagnosticCode::DuplicateKey,
-            line,
-            &detail,
-            Extra {
-                key: Some(&name),
-                hint: None,
-            },
-        )?;
+        recover(ctx, LimaDiagnosticCode::DuplicateKey, line, &detail, Extra { key: Some(&name), hint: None })?;
     }
     Ok(name)
 }
@@ -281,16 +243,11 @@ pub(crate) fn member_name<'a>(
 /// §10.1. Use only the already delimited candidate for diagnostic hints.
 pub(crate) fn key_hint(candidate: &str, has_separator: bool) -> Option<String> {
     if let Some(first) = candidate.chars().next().filter(|&c| is_white(c)) {
-        return Some(format!(
-            "U+{:04X} before key. Use spaces for indentation",
-            u32::from(first)
-        ));
+        return Some(format!("U+{:04X} before key. Use spaces for indentation", u32::from(first)));
     }
     let candidate = candidate.trim_end_matches(is_white);
     if candidate.starts_with('%') {
-        return Some(
-            "Remove the YAML directive and strip surrounding front matter delimiters".to_owned(),
-        );
+        return Some("Remove the YAML directive and strip surrounding front matter delimiters".to_owned());
     }
     if candidate == "---" || candidate == "..." {
         return Some("YAML document marker. Strip surrounding front matter delimiters".to_owned());
@@ -312,8 +269,5 @@ pub(crate) fn key_hint(candidate: &str, has_separator: bool) -> Option<String> {
         let inner = quote_preview(&format!("{}:", parts[1]));
         return Some(format!("Write {outer} with {inner} indented below it"));
     }
-    candidate
-        .chars()
-        .any(is_white)
-        .then(|| "Quote a key containing whitespace".to_owned())
+    candidate.chars().any(is_white).then(|| "Quote a key containing whitespace".to_owned())
 }

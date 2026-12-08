@@ -39,12 +39,7 @@ pub(crate) fn document_text(input: &[u8]) -> Result<&str, LimaError> {
             }
         }
         let detail = format!("ill-formed UTF-8: byte 0x{:02X}", input[offset]);
-        Diagnostic::at_line(
-            LimaDiagnosticCode::InvalidDocument,
-            line,
-            line_message(line, &detail, None),
-        )
-        .into()
+        Diagnostic::at_line(LimaDiagnosticCode::InvalidDocument, line, line_message(line, &detail, None)).into()
     })
 }
 
@@ -73,24 +68,14 @@ pub(crate) fn document_lines(input: &str) -> Result<Vec<Line<'_>>, LimaError> {
         }
         let content_start = skip_padding(text, indent, text.len());
         // §2 step 4. Speed only: reuse the lexical key in the block reader.
-        let top_key = if content_start == 0 {
-            block_key(text, skip_space(text, 0, text.len()), 0)
-        } else {
-            None
-        };
+        let top_key = if content_start == 0 { block_key(text, skip_space(text, 0, text.len()), 0) } else { None };
         if top_key.as_ref().is_some_and(|key| key.valid) {
             count += 1;
             if count > TOP_ENTRIES {
                 return Err(limit("top-level entries", TOP_ENTRIES, 1, None));
             }
         }
-        lines.push(Line {
-            top_key,
-            text,
-            number: lines.len() + 1,
-            indent,
-            content_start,
-        });
+        lines.push(Line { top_key, text, number: lines.len() + 1, indent, content_start });
         match next {
             Some(after) => start = after,
             None => return Ok(lines),

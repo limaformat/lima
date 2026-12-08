@@ -3,18 +3,14 @@
 use std::collections::BTreeMap;
 
 use crate::chars::{
-    comment_start, look_ahead, next_code_point, padding, skip_padding, skip_space, starts_comment,
-    trim_end, trim_padding, CommentScan,
+    comment_start, look_ahead, next_code_point, padding, skip_padding, skip_space, starts_comment, trim_end,
+    trim_padding, CommentScan,
 };
 use crate::document::Line;
 use crate::errors::{
-    check_padding, line_message, quote_preview, recover, Diagnostic, Extra, LimaDiagnosticCode,
-    LimaError,
+    check_padding, line_message, quote_preview, recover, Diagnostic, Extra, LimaDiagnosticCode, LimaError,
 };
-use crate::keys::{
-    check_key, decode, explicit_key, key_at, key_hint, member_name, quote, quote_end, separator,
-    Key,
-};
+use crate::keys::{check_key, decode, explicit_key, key_at, key_hint, member_name, quote, quote_end, separator, Key};
 use crate::limits::{limit, too_long, STRING_LENGTH};
 use crate::reader::{plain, Reader};
 use crate::scalars::{convert, BLOCK_SCALAR_HINT};
@@ -59,13 +55,7 @@ impl Scan {
 }
 
 /// §4.1 step 4. Trimming removes padding only. Other whitespace at the edge is reported and stays text (§1).
-fn value_end(
-    text: &str,
-    start: usize,
-    end: usize,
-    ctx: &mut Reader<'_>,
-    line: usize,
-) -> Result<usize, LimaError> {
+fn value_end(text: &str, start: usize, end: usize, ctx: &mut Reader<'_>, line: usize) -> Result<usize, LimaError> {
     let last = trim_padding(text, start, end);
     check_padding(&text[trim_end(text, start, last)..last], ctx, line)?;
     Ok(last)
@@ -81,11 +71,7 @@ pub(crate) fn scan_inline(
 ) -> Result<Scan, LimaError> {
     let text = line.text;
     let mut scan = CommentScan::new(start);
-    check_padding(
-        &text[checked..skip_space(text, checked, text.len())],
-        ctx,
-        line.number,
-    )?;
+    check_padding(&text[checked..skip_space(text, checked, text.len())], ctx, line.number)?;
     let opener = look_ahead(text, start);
     let (flow, end) = if matches!(opener, Some(b'[' | b'{')) {
         let flow = match_collection(text, start, &mut scan, !ctx.strict);
@@ -93,36 +79,19 @@ pub(crate) fn scan_inline(
         (Some(flow), end)
     } else {
         // An unclosed quote runs to the line end, so no hash follows it.
-        let from = if quote(opener) {
-            quote_end(text, start, text.len()) + 1
-        } else {
-            start
-        };
+        let from = if quote(opener) { quote_end(text, start, text.len()) + 1 } else { start };
         (None, comment_start(text, &mut scan, from))
     };
     // Whitespace other than padding before a hash, in the order the scan met it.
     for offset in scan.wide {
-        check_padding(
-            &text[offset..next_code_point(text, offset)],
-            ctx,
-            line.number,
-        )?;
+        check_padding(&text[offset..next_code_point(text, offset)], ctx, line.number)?;
     }
     let has_comment = end < text.len();
-    Ok(Scan {
-        start,
-        end: value_end(text, start, end, ctx, line.number)?,
-        flow,
-        has_comment,
-    })
+    Ok(Scan { start, end: value_end(text, start, end, ctx, line.number)?, flow, has_comment })
 }
 
 fn open(text: &str, i: usize, collection: bool) -> (usize, Frame) {
-    let closer = if look_ahead(text, i) == Some(b'[') {
-        b']'
-    } else {
-        b'}'
-    };
+    let closer = if look_ahead(text, i) == Some(b'[') { b']' } else { b'}' };
     let frame = Frame {
         close: None,
         closer,
@@ -175,11 +144,7 @@ fn match_collection(text: &str, start: usize, scan: &mut CommentScan, pair_value
             }
             top.close = Some(i);
             if top.collection {
-                top.items.push(Item {
-                    start: top.item_start,
-                    end: i,
-                    colon: top.colon,
-                });
+                top.items.push(Item { start: top.item_start, end: i, colon: top.colon });
             }
             if let Some((opener, frame)) = stack.pop().filter(|(_, frame)| frame.collection) {
                 frames.insert(opener, frame);
@@ -188,11 +153,7 @@ fn match_collection(text: &str, start: usize, scan: &mut CommentScan, pair_value
                 break;
             }
         } else if top.collection && c == b',' {
-            top.items.push(Item {
-                start: top.item_start,
-                end: i,
-                colon: top.colon,
-            });
+            top.items.push(Item { start: top.item_start, end: i, colon: top.colon });
             top.item_start = i + 1;
             top.colon = None;
             top.at_start = true;
@@ -200,12 +161,7 @@ fn match_collection(text: &str, start: usize, scan: &mut CommentScan, pair_value
             if separator(text, i) {
                 top.colon = Some(i);
                 top.at_start = top.closer == b'}' || pair_values;
-            } else if top.closer == b']'
-                && matches!(
-                    look_ahead(text, i + 1),
-                    Some(b',' | b'[' | b']' | b'{' | b'}')
-                )
-            {
+            } else if top.closer == b']' && matches!(look_ahead(text, i + 1), Some(b',' | b'[' | b']' | b'{' | b'}')) {
                 top.colon = Some(i);
             }
         }
@@ -239,36 +195,18 @@ fn read<'a>(
     if quote(look_ahead(text, start)) {
         let close = quote_end(text, start, end);
         if close + 1 != end {
-            let problem = if close == end {
-                "unclosed quoted value"
-            } else {
-                "text after closing quote"
-            };
+            let problem = if close == end { "unclosed quoted value" } else { "text after closing quote" };
             let detail = format!("{problem}: {}", quote_preview(&text[start..end]));
             let hint =
                 Extra::hint("Close quoted values on the same line. Use a mapping key with | or |- for multiline text");
-            recover(
-                ctx,
-                LimaDiagnosticCode::InvalidQuote,
-                line.number,
-                &detail,
-                hint,
-            )?;
+            recover(ctx, LimaDiagnosticCode::InvalidQuote, line.number, &detail, hint)?;
             return plain(ctx, line, start, end);
         }
         let value = decode(text, start, close, ctx, line.number)?;
         if too_long(&value, STRING_LENGTH) {
-            return Err(limit(
-                "string length",
-                STRING_LENGTH,
-                line.number,
-                Some(&text[start..end]),
-            ));
+            return Err(limit("string length", STRING_LENGTH, line.number, Some(&text[start..end])));
         }
-        return Ok(ctx.nodes.node(Kind::String {
-            value: value.into(),
-            tokens: Vec::new(),
-        }));
+        return Ok(ctx.nodes.node(Kind::String { value: value.into(), tokens: Vec::new() }));
     }
     let Some(frame) = scan.flow.as_ref().and_then(|flow| flow.frames.get(&start)) else {
         let spelling = &text[start..end];
@@ -277,13 +215,7 @@ fn read<'a>(
         }
         if level > 0 && (spelling == "|" || spelling == "|-") {
             let detail = "block scalar header in flow collection";
-            recover(
-                ctx,
-                LimaDiagnosticCode::UnsupportedYaml,
-                line.number,
-                detail,
-                Extra::hint(BLOCK_SCALAR_HINT),
-            )?;
+            recover(ctx, LimaDiagnosticCode::UnsupportedYaml, line.number, detail, Extra::hint(BLOCK_SCALAR_HINT))?;
         }
         return match convert(spelling, ctx, line.number)? {
             Some(value) => Ok(value),
@@ -303,13 +235,7 @@ fn read<'a>(
                 "Quote the entire value to keep the trailing text",
             )
         };
-        recover(
-            ctx,
-            LimaDiagnosticCode::InvalidFlowSyntax,
-            line.number,
-            &detail,
-            Extra::hint(hint),
-        )?;
+        recover(ctx, LimaDiagnosticCode::InvalidFlowSyntax, line.number, &detail, Extra::hint(hint))?;
         return plain(ctx, line, start, end);
     }
     read_collection(state, frame, start, end, level, mapping_allowed)
@@ -380,17 +306,9 @@ fn read_collection<'a>(
     let text = line.text;
     let is_map = frame.closer == b'}';
     if level > 0 && !(mapping_allowed && is_map) {
-        let detail = format!(
-            "forbidden nested collection: {}",
-            quote_preview(&text[start..end])
-        );
+        let detail = format!("forbidden nested collection: {}", quote_preview(&text[start..end]));
         let message = line_message(line.number, &detail, None);
-        return Err(Diagnostic::at_line(
-            LimaDiagnosticCode::InvalidFlowSyntax,
-            line.number,
-            message,
-        )
-        .into());
+        return Err(Diagnostic::at_line(LimaDiagnosticCode::InvalidFlowSyntax, line.number, message).into());
     }
     let id = state.ctx.nodes.next_id();
     // One of the two is filled, as the closer decides.
@@ -406,21 +324,10 @@ fn read_collection<'a>(
         if first == last {
             if frame.items.len() > 1 {
                 let trailing = frame.close == Some(item.end);
-                let problem = if trailing {
-                    "trailing comma"
-                } else {
-                    "empty flow item"
-                };
-                let spelling =
-                    collection_spelling.get_or_insert_with(|| quote_preview(&text[start..end]));
+                let problem = if trailing { "trailing comma" } else { "empty flow item" };
+                let spelling = collection_spelling.get_or_insert_with(|| quote_preview(&text[start..end]));
                 let detail = format!("{problem} in {spelling}");
-                recover(
-                    ctx,
-                    LimaDiagnosticCode::InvalidFlowSyntax,
-                    line.number,
-                    &detail,
-                    Extra::default(),
-                )?;
+                recover(ctx, LimaDiagnosticCode::InvalidFlowSyntax, line.number, &detail, Extra::default())?;
                 if !is_map && !trailing {
                     items.push(ctx.nodes.nil());
                 }
@@ -433,17 +340,8 @@ fn read_collection<'a>(
                 // The item's trailing edge is checked before the whole mapping becomes text.
                 value_end(text, first, item.end, ctx, line.number)?;
                 if !explicit {
-                    let detail = format!(
-                        "missing flow mapping separator: {}",
-                        quote_preview(&text[first..last])
-                    );
-                    recover(
-                        ctx,
-                        LimaDiagnosticCode::InvalidFlowSyntax,
-                        line.number,
-                        &detail,
-                        Extra::default(),
-                    )?;
+                    let detail = format!("missing flow mapping separator: {}", quote_preview(&text[first..last]));
+                    recover(ctx, LimaDiagnosticCode::InvalidFlowSyntax, line.number, &detail, Extra::default())?;
                 }
                 return plain(ctx, line, start, end);
             };
@@ -454,17 +352,8 @@ fn read_collection<'a>(
             if !check_key(text, &key, ctx, line.number)? {
                 let detail = format!("invalid flow mapping key: {}", quote_preview(key.spelling));
                 let hint = key_hint(key.spelling, true);
-                let extra = Extra {
-                    key: None,
-                    hint: hint.as_deref(),
-                };
-                recover(
-                    ctx,
-                    LimaDiagnosticCode::InvalidFlowSyntax,
-                    line.number,
-                    &detail,
-                    extra,
-                )?;
+                let extra = Extra { key: None, hint: hint.as_deref() };
+                recover(ctx, LimaDiagnosticCode::InvalidFlowSyntax, line.number, &detail, extra)?;
                 continue;
             }
             read_member(state, &mut entries, &key, item, level, None)?;
@@ -476,19 +365,10 @@ fn read_collection<'a>(
                     if !explicit {
                         let detail = "implicit mapping in flow sequence";
                         let hint = Extra::hint("Quote the item or write {key: value}");
-                        recover(
-                            ctx,
-                            LimaDiagnosticCode::InvalidFlowSyntax,
-                            line.number,
-                            detail,
-                            hint,
-                        )?;
+                        recover(ctx, LimaDiagnosticCode::InvalidFlowSyntax, line.number, detail, hint)?;
                     }
-                    let pair = if explicit {
-                        None
-                    } else {
-                        read_pair(state, item, colon, first, key_start, end, level)?
-                    };
+                    let pair =
+                        if explicit { None } else { read_pair(state, item, colon, first, key_start, end, level)? };
                     match pair {
                         Some(pair) => pair,
                         None => plain(state.ctx, line, first, end)?,
@@ -499,18 +379,10 @@ fn read_collection<'a>(
             items.push(child);
         }
     }
-    Ok(if is_map {
-        Node::mapping(id, entries)
-    } else {
-        Node::array(id, items)
-    })
+    Ok(if is_map { Node::mapping(id, entries) } else { Node::array(id, items) })
 }
 
-pub(crate) fn read_inline<'a>(
-    ctx: &mut Reader<'_>,
-    line: &Line<'a>,
-    scan: &Scan,
-) -> Result<NodeRef<'a>, LimaError> {
+pub(crate) fn read_inline<'a>(ctx: &mut Reader<'_>, line: &Line<'a>, scan: &Scan) -> Result<NodeRef<'a>, LimaError> {
     let mut state = FlowReader { ctx, line, scan };
     read(&mut state, scan.start, scan.end, 0, false)
 }

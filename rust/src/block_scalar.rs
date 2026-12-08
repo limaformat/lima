@@ -30,13 +30,7 @@ struct Joining<'a, 'h> {
 
 impl<'a, 'h> Joining<'a, 'h> {
     fn new(ctx: &Reader<'_>, header: &'h Line<'a>) -> Self {
-        Self {
-            header,
-            references: ctx.references,
-            value: String::new(),
-            tokens: Vec::new(),
-            size: 0,
-        }
+        Self { header, references: ctx.references, value: String::new(), tokens: Vec::new(), size: 0 }
     }
 
     /// Whether a line has been added. No added line is empty.
@@ -57,20 +51,10 @@ impl<'a, 'h> Joining<'a, 'h> {
         self.size += separator.len() + code_point_count(text);
         if self.size + final_break.len() > STRING_LENGTH {
             let header = trim(self.header.text);
-            return Err(limit(
-                "block scalar length",
-                STRING_LENGTH,
-                self.header.number,
-                Some(header),
-            ));
+            return Err(limit("block scalar length", STRING_LENGTH, self.header.number, Some(header)));
         }
         if self.references {
-            self.tokens.extend(scan_tokens(
-                text,
-                line.number,
-                physical,
-                self.value.len() + separator.len(),
-            ));
+            self.tokens.extend(scan_tokens(text, line.number, physical, self.value.len() + separator.len()));
         }
         self.value.push_str(separator);
         self.value.push_str(text);
@@ -81,10 +65,7 @@ impl<'a, 'h> Joining<'a, 'h> {
         if self.started() {
             self.value.push_str(final_break);
         }
-        ctx.nodes.node(Kind::String {
-            value: self.value.into(),
-            tokens: self.tokens,
-        })
+        ctx.nodes.node(Kind::String { value: self.value.into(), tokens: self.tokens })
     }
 }
 
@@ -94,10 +75,7 @@ fn only_padding(text: &str) -> bool {
 
 /// The indentation of the body's first text line, the margin, if it is deeper than the key's offset `k`.
 fn margin_of(first_text: Option<&Line<'_>>, k: usize) -> usize {
-    first_text
-        .map(|line| line.indent)
-        .filter(|&indent| indent > k)
-        .unwrap_or(NO_MARGIN)
+    first_text.map(|line| line.indent).filter(|&indent| indent > k).unwrap_or(NO_MARGIN)
 }
 
 /// §5.3 steps 1–4. The body of a literal header is Lima's own.
@@ -130,23 +108,11 @@ pub(crate) fn literal_scalar<'a>(
         if only_padding(line.text) && look_ahead(line.text, line.indent) == Some(b'\t') {
             let hint = Extra::hint("Use only spaces on empty lines");
             let detail = "tab on an empty block scalar line";
-            recover(
-                ctx,
-                LimaDiagnosticCode::InvalidIndentation,
-                line.number,
-                detail,
-                hint,
-            )?;
+            recover(ctx, LimaDiagnosticCode::InvalidIndentation, line.number, detail, hint)?;
         } else if first + i < first_text && line.text.len() > margin {
             let hint = Extra::hint("Use an empty line or align it with the first text line");
             let detail = "excess indentation on a leading empty block scalar line";
-            recover(
-                ctx,
-                LimaDiagnosticCode::InvalidIndentation,
-                line.number,
-                detail,
-                hint,
-            )?;
+            recover(ctx, LimaDiagnosticCode::InvalidIndentation, line.number, detail, hint)?;
         }
     }
     // Step 4. Clip supplies a final break, also at the end of input. Strip has none.
@@ -155,11 +121,7 @@ pub(crate) fn literal_scalar<'a>(
     let mut last_nonempty = false;
     let mut pending_breaks = 0;
     for line in body {
-        let content = if line.indent < margin {
-            ""
-        } else {
-            &line.text[margin..]
-        };
+        let content = if line.indent < margin { "" } else { &line.text[margin..] };
         if content.is_empty() {
             pending_breaks += 1;
             last_nonempty = false;
@@ -176,13 +138,7 @@ pub(crate) fn literal_scalar<'a>(
         } else {
             "\n".repeat(pending_breaks + usize::from(value.started()))
         };
-        value.add(
-            &separator,
-            text,
-            line,
-            margin + content.len() - text.len(),
-            final_break,
-        )?;
+        value.add(&separator, text, line, margin + content.len() - text.len(), final_break)?;
         last_nonempty = true;
         pending_breaks = 0;
     }
@@ -214,13 +170,7 @@ pub(crate) fn folded_scalar<'a>(
         return Ok(None);
     }
     let detail = format!("folded block scalar: {}", quote_preview(marker));
-    recover(
-        ctx,
-        LimaDiagnosticCode::UnsupportedYaml,
-        header.number,
-        &detail,
-        Extra::hint(BLOCK_SCALAR_HINT),
-    )?;
+    recover(ctx, LimaDiagnosticCode::UnsupportedYaml, header.number, &detail, Extra::hint(BLOCK_SCALAR_HINT))?;
     // YAML §8.1.1.2. Strip excludes the final break. Clip keeps the one that ends the last content line, and the
     // last line of the input may have none.
     let final_break = |last: usize| {
@@ -240,11 +190,7 @@ pub(crate) fn folded_scalar<'a>(
         if line.indent < margin && !empty(line) {
             break;
         }
-        let content = if line.indent < margin {
-            ""
-        } else {
-            &line.text[margin..]
-        };
+        let content = if line.indent < margin { "" } else { &line.text[margin..] };
         if content.is_empty() {
             empty_lines += 1;
         } else {
@@ -260,13 +206,7 @@ pub(crate) fn folded_scalar<'a>(
             } else {
                 "\n".repeat(empty_lines)
             };
-            value.add(
-                &separator,
-                content,
-                line,
-                margin,
-                final_break(cursor.line_index),
-            )?;
+            value.add(&separator, content, line, margin, final_break(cursor.line_index))?;
             last_content = cursor.line_index;
             last_spaced = spaced;
             empty_lines = 0;

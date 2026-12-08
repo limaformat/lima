@@ -38,12 +38,7 @@ impl Token<'_> {
 }
 
 /// The tokens of `text`, which starts at byte `physical` of line `line` and at byte `offset` of the produced string.
-pub(crate) fn scan_tokens<'a>(
-    text: &'a str,
-    line: usize,
-    physical: usize,
-    offset: usize,
-) -> Vec<Token<'a>> {
+pub(crate) fn scan_tokens<'a>(text: &'a str, line: usize, physical: usize, offset: usize) -> Vec<Token<'a>> {
     let mut tokens = Vec::new();
     let mut next = index_of(text, b'$', 0);
     while let Some(i) = next {
@@ -55,11 +50,7 @@ pub(crate) fn scan_tokens<'a>(
         }
         let mut j = i + 2;
         let mut path = Vec::new();
-        let mut kind = if opener == Some(b'$') {
-            TokenKind::Escape
-        } else {
-            TokenKind::Invalid
-        };
+        let mut kind = if opener == Some(b'$') { TokenKind::Escape } else { TokenKind::Invalid };
         let mut end = j;
         while kind != TokenKind::Escape {
             let Some(initial) = char_at(text, j).filter(|&c| is_key_initial(c)) else {
@@ -77,29 +68,15 @@ pub(crate) fn scan_tokens<'a>(
             let delimiter = look_ahead(text, j);
             if delimiter != Some(b'.') {
                 if delimiter == Some(if partial { b')' } else { b'}' }) {
-                    kind = if partial {
-                        TokenKind::Partial
-                    } else {
-                        TokenKind::Document
-                    };
+                    kind = if partial { TokenKind::Partial } else { TokenKind::Document };
                     end = j + 1;
                 }
                 break;
             }
             j += 1;
         }
-        let site = Site {
-            line,
-            physical: physical + i,
-            token: &text[i..end],
-        };
-        tokens.push(Token {
-            site,
-            start: offset + i,
-            end: offset + end,
-            kind,
-            path,
-        });
+        let site = Site { line, physical: physical + i, token: &text[i..end] };
+        tokens.push(Token { site, start: offset + i, end: offset + end, kind, path });
         next = index_of(text, b'$', end);
     }
     tokens

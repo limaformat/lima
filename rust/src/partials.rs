@@ -7,9 +7,7 @@
 
 use crate::errors::{quote_preview, Diagnostic, LimaDiagnosticCode, LimaError};
 use crate::key_grammar::is_valid_unquoted_key;
-use crate::limits::{
-    too_long, DEPTH, KEY_LENGTH, PARTIAL_COUNT, PARTIAL_NODES, SAFE_INTEGER, STRING_LENGTH,
-};
+use crate::limits::{too_long, DEPTH, KEY_LENGTH, PARTIAL_COUNT, PARTIAL_NODES, SAFE_INTEGER, STRING_LENGTH};
 use crate::value::{Entries, Kind, Mapping, Node, NodeRef, Nodes, Text, Value};
 
 /// The UTC years 0001 through 9999 as seconds since the Unix epoch.
@@ -51,13 +49,7 @@ struct PartialReader<'p, 'r> {
 
 impl PartialReader<'_, '_> {
     fn invalid(&self, message: &str) -> LimaError {
-        invalid(
-            message,
-            Location::Path {
-                partial: self.partial,
-                path: &self.path,
-            },
-        )
+        invalid(message, Location::Path { partial: self.partial, path: &self.path })
     }
 }
 
@@ -69,56 +61,36 @@ fn member<'p>(
 ) -> Result<NodeRef<'p>, LimaError> {
     state.count += 1;
     if state.count > PARTIAL_NODES {
-        return Err(invalid(
-            &format!("partial nodes exceed {PARTIAL_NODES}"),
-            Location::Set,
-        ));
+        return Err(invalid(&format!("partial nodes exceed {PARTIAL_NODES}"), Location::Set));
     }
     let kind = match value {
         Value::Null => Kind::Null,
         Value::String(text) => {
             if too_long(text, STRING_LENGTH) {
-                let message = format!(
-                    "string longer than {STRING_LENGTH} characters: {}",
-                    quote_preview(text)
-                );
+                let message = format!("string longer than {STRING_LENGTH} characters: {}", quote_preview(text));
                 return Err(state.invalid(&message));
             }
-            Kind::String {
-                value: Text::Source(text),
-                tokens: Vec::new(),
-            }
+            Kind::String { value: Text::Source(text), tokens: Vec::new() }
         }
         Value::Boolean(value) => Kind::Bool(*value),
         Value::Integer(value) => {
             if value.unsigned_abs() > SAFE_INTEGER.unsigned_abs() {
                 return Err(state.invalid(&format!("integer outside the safe range: {value}")));
             }
-            Kind::Int {
-                value: *value,
-                spelling: None,
-            }
+            Kind::Int { value: *value, spelling: None }
         }
         Value::Float(value) => {
             if !value.is_finite() {
                 return Err(state.invalid(&format!("number that is not finite: {value}")));
             }
             // Negative zero is zero (step 3).
-            Kind::Float {
-                value: if *value == 0.0 { 0.0 } else { *value },
-                spelling: None,
-            }
+            Kind::Float { value: if *value == 0.0 { 0.0 } else { *value }, spelling: None }
         }
         Value::Instant(instant) => {
             if !(FIRST_INSTANT..END_OF_INSTANTS).contains(&instant.epoch_seconds) {
-                return Err(state.invalid(&format!(
-                    "instant outside the years 0001 through 9999: {instant}"
-                )));
+                return Err(state.invalid(&format!("instant outside the years 0001 through 9999: {instant}")));
             }
-            Kind::Instant {
-                epoch_seconds: instant.epoch_seconds,
-                spelling: None,
-            }
+            Kind::Instant { epoch_seconds: instant.epoch_seconds, spelling: None }
         }
         Value::Sequence(items) => {
             if parent_is_sequence {
@@ -147,10 +119,7 @@ fn member<'p>(
             for (key, element) in members {
                 // An invalid key is reported at the containing mapping's path (step 2).
                 if too_long(key, KEY_LENGTH) {
-                    let message = format!(
-                        "key longer than {KEY_LENGTH} characters: {}",
-                        quote_preview(key)
-                    );
+                    let message = format!("key longer than {KEY_LENGTH} characters: {}", quote_preview(key));
                     return Err(state.invalid(&message));
                 }
                 state.path.push('.');
@@ -165,15 +134,9 @@ fn member<'p>(
 }
 
 /// §8.1 steps 1–5. Validate and copy every partial, used or not.
-pub(crate) fn copy_partials<'p>(
-    nodes: &mut Nodes,
-    supplied: &'p Mapping,
-) -> Result<Entries<'p>, LimaError> {
+pub(crate) fn copy_partials<'p>(nodes: &mut Nodes, supplied: &'p Mapping) -> Result<Entries<'p>, LimaError> {
     if supplied.len() > PARTIAL_COUNT {
-        return Err(invalid(
-            &format!("partial count exceeds {PARTIAL_COUNT}"),
-            Location::Set,
-        ));
+        return Err(invalid(&format!("partial count exceeds {PARTIAL_COUNT}"), Location::Set));
     }
     for name in supplied.keys() {
         if too_long(name, KEY_LENGTH) || !is_valid_unquoted_key(name, true) {
@@ -184,12 +147,7 @@ pub(crate) fn copy_partials<'p>(
     let mut result = Entries::default();
     let mut count = 0;
     for (name, value) in supplied {
-        let mut state = PartialReader {
-            nodes,
-            count,
-            partial: name,
-            path: name.clone(),
-        };
+        let mut state = PartialReader { nodes, count, partial: name, path: name.clone() };
         result.insert(Text::Source(name), member(&mut state, false, value, 1)?);
         count = state.count;
     }

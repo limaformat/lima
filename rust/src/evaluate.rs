@@ -8,8 +8,7 @@ use crate::errors::LimaError;
 use crate::limits::{code_point_count, EDGES, STRING_LENGTH};
 use crate::reader::Reader;
 use crate::result::{
-    check_result, compare_sites, diagnostic_of, earlier, earliest_site, with_columns, Failure,
-    FailureKind, Insertion,
+    check_result, compare_sites, diagnostic_of, earlier, earliest_site, with_columns, Failure, FailureKind, Insertion,
 };
 use crate::scalars::scalar_text;
 use crate::tokens::{Site, Token, TokenKind};
@@ -61,9 +60,7 @@ impl<'a> Demands<'a> {
     }
 
     fn iter(&self) -> impl Iterator<Item = (u32, &Demand<'a>)> {
-        self.order
-            .iter()
-            .filter_map(|&id| Some((id, self.get(id)?)))
+        self.order.iter().filter_map(|&id| Some((id, self.get(id)?)))
     }
 }
 
@@ -92,34 +89,18 @@ fn pure<'n, 'a>(v: &'n Node<'a>) -> Option<&'n Token<'a>> {
 }
 
 /// §9.2 steps 1–2. Selecting a field needs only the mapping's outer kind.
-fn select<'a>(
-    state: &mut Evaluation<'a, '_>,
-    token: &Token<'a>,
-    budget: usize,
-) -> Option<Selection<'a>> {
+fn select<'a>(state: &mut Evaluation<'a, '_>, token: &Token<'a>, budget: usize) -> Option<Selection<'a>> {
     if budget == 0 {
         return None;
     }
     let (first, rest) = token.path.split_first()?;
-    let namespace = if token.kind == TokenKind::Partial {
-        Some(&state.partials)
-    } else {
-        state.document.entries()
-    };
+    let namespace = if token.kind == TokenKind::Partial { Some(&state.partials) } else { state.document.entries() };
     let root = namespace?.get(first)?.clone();
-    let mut current = Selection {
-        value: root,
-        budget: budget - 1,
-        via: None,
-    };
+    let mut current = Selection { value: root, budget: budget - 1, via: None };
     for name in rest {
         let seen = expose(state, current)?;
         let member = seen.value.entries()?.get(name)?.clone();
-        current = Selection {
-            value: member,
-            budget: seen.budget,
-            via: seen.via,
-        };
+        current = Selection { value: member, budget: seen.budget, via: seen.via };
     }
     Some(current)
 }
@@ -148,14 +129,7 @@ fn invalid_shape<'a>(state: &mut Evaluation<'a, '_>, selection: Selection<'a>) -
         return outer.value.is_collection();
     };
     items.iter().any(|item| {
-        let element = expose(
-            state,
-            Selection {
-                value: item.clone(),
-                budget: outer.budget,
-                via: None,
-            },
-        );
+        let element = expose(state, Selection { value: item.clone(), budget: outer.budget, via: None });
         element.is_some_and(|element| element.value.is_collection())
     })
 }
@@ -205,35 +179,20 @@ fn substitute<'a>(
         end = token.end;
         if !token.is_reference() {
             // An escape is one dollar. A malformed opener stays as its two characters.
-            let kept = if token.kind == TokenKind::Escape {
-                "$"
-            } else {
-                token.site.token
-            };
+            let kept = if token.kind == TokenKind::Escape { "$" } else { token.site.token };
             text.push_str(kept);
             size += kept.len();
             continue;
         }
         let target = select(state, token, budget);
         if let Some(target) = target.as_ref().filter(|_| !is_pure) {
-            let selection = Selection {
-                value: target.value.clone(),
-                ..*target
-            };
+            let selection = Selection { value: target.value.clone(), ..*target };
             if invalid_shape(state, selection) {
-                hard = earlier(
-                    hard,
-                    Some(Failure {
-                        kind: FailureKind::Interpolation,
-                        site: token.site,
-                    }),
-                );
+                hard = earlier(hard, Some(Failure { kind: FailureKind::Interpolation, site: token.site }));
                 continue;
             }
         }
-        let result = target
-            .as_ref()
-            .map(|target| complete(state, &target.value, target.budget));
+        let result = target.as_ref().map(|target| complete(state, &target.value, target.budget));
         match (result.filter(|result| result.resolved), target) {
             (Some(result), Some(target)) if is_pure => {
                 let copy = state.nodes.node(result.value.kind.clone());
@@ -241,22 +200,11 @@ fn substitute<'a>(
                 let participant = earliest_site(Some(token.site), target.via);
                 let participant = earliest_site(participant, prior.map(|prior| prior.participant));
                 if copy.is_collection() {
-                    let source =
-                        prior.map_or_else(|| result.value.clone(), |prior| prior.source.clone());
+                    let source = prior.map_or_else(|| result.value.clone(), |prior| prior.source.clone());
                     let participant = participant.unwrap_or(token.site);
-                    state.insertions.insert(
-                        copy.id,
-                        Insertion {
-                            source,
-                            site: token.site,
-                            participant,
-                        },
-                    );
+                    state.insertions.insert(copy.id, Insertion { source, site: token.site, participant });
                 }
-                return Completion {
-                    value: copy,
-                    resolved: true,
-                };
+                return Completion { value: copy, resolved: true };
             }
             (Some(result), _) => {
                 let (replacement, replacement_size) = as_text(&result.value);
@@ -267,10 +215,7 @@ fn substitute<'a>(
                 }
             }
             (None, target) => {
-                missing.push(Missing {
-                    site: token.site,
-                    target: target.map(|target| target.value.id),
-                });
+                missing.push(Missing { site: token.site, target: target.map(|target| target.value.id) });
                 if own_site && !state.strict {
                     retained += code_point_count(token.site.token);
                     text.push_str(token.site.token);
@@ -282,46 +227,19 @@ fn substitute<'a>(
     size += code_point_count(tail);
     // Without a successful substitution the string is no longer than its source, which is within the bound.
     if let Some(site) = success.filter(|_| size > STRING_LENGTH) {
-        hard = earlier(
-            hard,
-            Some(Failure {
-                kind: FailureKind::Length,
-                site,
-            }),
-        );
+        hard = earlier(hard, Some(Failure { kind: FailureKind::Length, site }));
     }
     let resolved = hard.is_none() && missing.is_empty();
     let over = hard.is_some() || size + retained > STRING_LENGTH;
     if own_site && !resolved {
-        let requires = missing
-            .iter()
-            .filter_map(|missing| missing.target)
-            .collect();
-        state.demands.set(
-            source.id,
-            Demand {
-                requires,
-                missing,
-                hard,
-                size,
-                success,
-            },
-        );
+        let requires = missing.iter().filter_map(|missing| missing.target).collect();
+        state.demands.set(source.id, Demand { requires, missing, hard, size, success });
     }
     if over {
-        return Completion {
-            value: state.nodes.nil(),
-            resolved: false,
-        };
+        return Completion { value: state.nodes.nil(), resolved: false };
     }
     text.push_str(tail);
-    Completion {
-        value: state.nodes.node(Kind::String {
-            value: text.into(),
-            tokens: Vec::new(),
-        }),
-        resolved,
-    }
+    Completion { value: state.nodes.node(Kind::String { value: text.into(), tokens: Vec::new() }), resolved }
 }
 
 fn complete_child<'a>(
@@ -339,19 +257,12 @@ fn complete_child<'a>(
 
 /// §9.2 steps 3–4. A trial supplies a copy only when every required branch completes with its remaining budget.
 /// Diagnostics belong to full-budget sites.
-fn complete<'a>(
-    state: &mut Evaluation<'a, '_>,
-    source: &NodeRef<'a>,
-    budget: usize,
-) -> Completion<'a> {
+fn complete<'a>(state: &mut Evaluation<'a, '_>, source: &NodeRef<'a>, budget: usize) -> Completion<'a> {
     if let Some(known) = state.completed[budget].get(&source.id) {
         return known.clone();
     }
     if !state.unfinished_values.insert(source.id) {
-        return Completion {
-            value: source.clone(),
-            resolved: false,
-        };
+        return Completion { value: source.clone(), resolved: false };
     }
     let result = match &source.kind {
         Kind::Array(items) => {
@@ -368,26 +279,12 @@ fn complete<'a>(
             let mut requires = Vec::new();
             let mut completed = Entries::default();
             for (name, child) in entries.iter() {
-                completed.insert(
-                    name.clone(),
-                    complete_child(state, child, budget, &mut requires),
-                );
+                completed.insert(name.clone(), complete_child(state, child, budget, &mut requires));
             }
-            collection(
-                state,
-                source,
-                Node::mapping(id, completed),
-                requires,
-                budget,
-            )
+            collection(state, source, Node::mapping(id, completed), requires, budget)
         }
-        Kind::String { value, tokens } if !tokens.is_empty() => {
-            substitute(state, source, value, tokens, budget)
-        }
-        _ => Completion {
-            value: source.clone(),
-            resolved: true,
-        },
+        Kind::String { value, tokens } if !tokens.is_empty() => substitute(state, source, value, tokens, budget),
+        _ => Completion { value: source.clone(), resolved: true },
     };
     state.unfinished_values.remove(&source.id);
     state.completed[budget].insert(source.id, result.clone());
@@ -404,16 +301,7 @@ fn collection<'a>(
 ) -> Completion<'a> {
     let resolved = requires.is_empty();
     if budget == EDGES && !resolved {
-        state.demands.set(
-            source.id,
-            Demand {
-                requires,
-                missing: Vec::new(),
-                hard: None,
-                size: 0,
-                success: None,
-            },
-        );
+        state.demands.set(source.id, Demand { requires, missing: Vec::new(), hard: None, size: 0, success: None });
     }
     Completion { value, resolved }
 }
@@ -421,8 +309,7 @@ fn collection<'a>(
 /// Visit strongly connected components in dependency-first order (Kosaraju). A chain of blocked callers can be
 /// much longer than the trial edge budget.
 fn dependency_groups(demands: &Demands<'_>) -> Vec<Vec<u32>> {
-    let mut callers: HashMap<u32, Vec<u32>> =
-        demands.order.iter().map(|&id| (id, Vec::new())).collect();
+    let mut callers: HashMap<u32, Vec<u32>> = demands.order.iter().map(|&id| (id, Vec::new())).collect();
     for (id, demand) in demands.iter() {
         for target in &demand.requires {
             if let Some(callers) = callers.get_mut(target) {
@@ -440,13 +327,7 @@ fn dependency_groups(demands: &Demands<'_>) -> Vec<Vec<u32>> {
                 finished.push(id);
             } else if seen.insert(id) {
                 stack.push((id, true));
-                stack.extend(
-                    callers
-                        .get(&id)
-                        .into_iter()
-                        .flatten()
-                        .map(|&caller| (caller, false)),
-                );
+                stack.extend(callers.get(&id).into_iter().flatten().map(|&caller| (caller, false)));
             }
         }
     }
@@ -463,15 +344,8 @@ fn dependency_groups(demands: &Demands<'_>) -> Vec<Vec<u32>> {
                 continue;
             }
             group.push(id);
-            let requires = demands
-                .get(id)
-                .into_iter()
-                .flat_map(|demand| &demand.requires);
-            stack.extend(
-                requires
-                    .copied()
-                    .filter(|&target| demands.get(target).is_some()),
-            );
+            let requires = demands.get(id).into_iter().flat_map(|demand| &demand.requires);
+            stack.extend(requires.copied().filter(|&target| demands.get(target).is_some()));
         }
         groups.push(group);
     }
@@ -491,11 +365,7 @@ fn diagnose<'a>(state: &Evaluation<'a, '_>) -> Option<Failure<'a>> {
         let mut blocked_by_child = false;
         for demand in group.iter().filter_map(|&id| state.demands.get(id)) {
             hard = earlier(hard, demand.hard);
-            if demand
-                .requires
-                .iter()
-                .any(|target| blocked.contains(target))
-            {
+            if demand.requires.iter().any(|target| blocked.contains(target)) {
                 blocked_by_child = true;
             }
             let mut size = demand.size;
@@ -506,10 +376,7 @@ fn diagnose<'a>(state: &Evaluation<'a, '_>) -> Option<Failure<'a>> {
                 }
                 let cyclic = target.is_some_and(|target| members.contains(&target));
                 if state.strict {
-                    let miss = Some(Failure {
-                        kind: FailureKind::Unresolved,
-                        site: *site,
-                    });
+                    let miss = Some(Failure { kind: FailureKind::Unresolved, site: *site });
                     if cyclic {
                         cyclic_miss = earlier(cyclic_miss, miss);
                     } else {
@@ -521,14 +388,8 @@ fn diagnose<'a>(state: &Evaluation<'a, '_>) -> Option<Failure<'a>> {
                     size += code_point_count(site.token);
                 }
             }
-            if let Some(site) = demand
-                .success
-                .filter(|_| size + cyclic_size > STRING_LENGTH)
-            {
-                let overflow = Some(Failure {
-                    kind: FailureKind::Length,
-                    site,
-                });
+            if let Some(site) = demand.success.filter(|_| size + cyclic_size > STRING_LENGTH) {
+                let overflow = Some(Failure { kind: FailureKind::Length, site });
                 if size > STRING_LENGTH {
                     hard = earlier(hard, overflow);
                 } else {
@@ -568,19 +429,13 @@ pub(crate) fn evaluate<'a>(
         demands: Demands::default(),
     };
     let result = complete(&mut state, &document.root, EDGES);
-    let initial = if result.resolved {
-        None
-    } else {
-        diagnose(&state)
-    };
+    let initial = if result.resolved { None } else { diagnose(&state) };
     check_result(&result.value, &state.insertions, initial, &document.lines)?;
     // §9.4 step 6. The returned value keeps the spelling of each unresolved token. Each such recovery warns.
     let demands = state.demands;
     if ctx.on_warning.is_some() {
-        let mut kept: Vec<Site<'_>> = demands
-            .iter()
-            .flat_map(|(_, demand)| demand.missing.iter().map(|missing| missing.site))
-            .collect();
+        let mut kept: Vec<Site<'_>> =
+            demands.iter().flat_map(|(_, demand)| demand.missing.iter().map(|missing| missing.site)).collect();
         kept.sort_by(compare_sites);
         for located in with_columns(&document.lines, &kept) {
             ctx.warn(diagnostic_of(FailureKind::Unresolved, located));

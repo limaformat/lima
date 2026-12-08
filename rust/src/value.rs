@@ -75,13 +75,7 @@ impl fmt::Display for Instant {
         } else {
             write!(f, "{year:+07}")?;
         }
-        write!(
-            f,
-            "-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
-            second / 3600,
-            second / 60 % 60,
-            second % 60
-        )
+        write!(f, "-{month:02}-{day:02}T{:02}:{:02}:{:02}Z", second / 3600, second / 60 % 60, second % 60)
     }
 }
 
@@ -91,16 +85,11 @@ fn civil_date(days: i64) -> (i64, i64, i64) {
     let shifted = days + 719_468;
     let era = shifted.div_euclid(146_097);
     let day_of_era = shifted.rem_euclid(146_097);
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let year_of_era = (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let month_from_march = (5 * day_of_year + 2) / 153;
     let day = day_of_year - (153 * month_from_march + 2) / 5 + 1;
-    let month = if month_from_march < 10 {
-        month_from_march + 3
-    } else {
-        month_from_march - 9
-    };
+    let month = if month_from_march < 10 { month_from_march + 3 } else { month_from_march - 9 };
     (year_of_era + era * 400 + i64::from(month <= 2), month, day)
 }
 
@@ -169,10 +158,7 @@ impl Nodes {
     }
 
     pub fn node<'a>(&mut self, kind: Kind<'a>) -> NodeRef<'a> {
-        Rc::new(Node {
-            id: self.next_id(),
-            kind,
-        })
+        Rc::new(Node { id: self.next_id(), kind })
     }
 
     pub fn nil<'a>(&mut self) -> NodeRef<'a> {
@@ -191,17 +177,11 @@ pub(crate) struct Node<'a> {
 impl<'a> Node<'a> {
     /// A mapping whose number was taken when its first member was read.
     pub fn mapping(id: u32, entries: Entries<'a>) -> NodeRef<'a> {
-        Rc::new(Self {
-            id,
-            kind: Kind::Mapping(Rc::new(entries)),
-        })
+        Rc::new(Self { id, kind: Kind::Mapping(Rc::new(entries)) })
     }
 
     pub fn array(id: u32, items: Vec<NodeRef<'a>>) -> NodeRef<'a> {
-        Rc::new(Self {
-            id,
-            kind: Kind::Array(Rc::new(items)),
-        })
+        Rc::new(Self { id, kind: Kind::Array(Rc::new(items)) })
     }
 
     /// The children of a collection, and none for a scalar.
@@ -211,10 +191,7 @@ impl<'a> Node<'a> {
             Kind::Array(items) => (None, items),
             _ => (None, &[]),
         };
-        entries
-            .into_iter()
-            .flat_map(|entries| entries.members.values())
-            .chain(items)
+        entries.into_iter().flat_map(|entries| entries.members.values()).chain(items)
     }
 
     /// The members of a mapping.
@@ -270,22 +247,10 @@ pub(crate) enum Kind<'a> {
     Array(Rc<Vec<NodeRef<'a>>>),
     Null,
     Bool(bool),
-    Int {
-        value: i64,
-        spelling: Option<&'a str>,
-    },
-    Float {
-        value: f64,
-        spelling: Option<&'a str>,
-    },
-    Instant {
-        epoch_seconds: i64,
-        spelling: Option<&'a str>,
-    },
-    String {
-        value: Text<'a>,
-        tokens: Vec<Token<'a>>,
-    },
+    Int { value: i64, spelling: Option<&'a str> },
+    Float { value: f64, spelling: Option<&'a str> },
+    Instant { epoch_seconds: i64, spelling: Option<&'a str> },
+    String { value: Text<'a>, tokens: Vec<Token<'a>> },
 }
 
 /// The members of a mapping by key. Their order has no meaning (§1): a diagnostic is selected by its position in
@@ -317,20 +282,15 @@ impl<'a> Entries<'a> {
 /// The returned tree of a checked result. Each occurrence of a shared node becomes a value of its own.
 pub(crate) fn native(node: &Node<'_>) -> Value {
     match &node.kind {
-        Kind::Mapping(entries) => Value::Mapping(
-            entries
-                .iter()
-                .map(|(name, child)| (name.to_string(), native(child)))
-                .collect(),
-        ),
+        Kind::Mapping(entries) => {
+            Value::Mapping(entries.iter().map(|(name, child)| (name.to_string(), native(child))).collect())
+        }
         Kind::Array(items) => Value::Sequence(items.iter().map(|item| native(item)).collect()),
         Kind::Null => Value::Null,
         Kind::Bool(value) => Value::Boolean(*value),
         Kind::Int { value, .. } => Value::Integer(*value),
         Kind::Float { value, .. } => Value::Float(*value),
-        Kind::Instant { epoch_seconds, .. } => Value::Instant(Instant {
-            epoch_seconds: *epoch_seconds,
-        }),
+        Kind::Instant { epoch_seconds, .. } => Value::Instant(Instant { epoch_seconds: *epoch_seconds }),
         Kind::String { value, .. } => Value::String(value.to_string()),
     }
 }
