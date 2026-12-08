@@ -63,3 +63,13 @@ test('reports symlinked directories in package test paths', () => {
 	assert.ok(result.stderr.includes('js/test/linked (symlinked test directory)'), result.stderr)
 	assert.ok(result.stderr.includes('compat/test (symlinked test directory)'), result.stderr)
 })
+
+test('a package test script names its own time limit for Bun', () => {
+	const script = (test: string) => (cwd: string) => writeFileSync(join(cwd, 'js/package.json'), JSON.stringify({ scripts: { test } }))
+	assert.strictEqual(checkTestFiles(['js/test/good.test.ts'], script('bun test --timeout 300000 ./test')).status, 0)
+	for (const test of ['bun test ./test', 'bun test --timeout 5000 ./test', 'bun test --timeout']) {
+		const result = checkTestFiles(['js/test/good.test.ts'], script(test))
+		assert.strictEqual(result.status, 1, result.stderr)
+		assert.match(result.stderr, /js\/package\.json: the test script must start with "bun test --timeout <milliseconds>"/)
+	}
+})

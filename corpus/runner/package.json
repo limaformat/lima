@@ -5,7 +5,7 @@
   "description": "Loader and runner for the Lima conformance corpus — not published.",
   "type": "module",
   "scripts": {
-    "test": "bun test ./test",
+    "test": "bun test --timeout 300000 ./test",
     "test:node": "node --test \"test/**/*.test.ts\"",
     "run": "bun src/lima-2.ts --execute",
     "typecheck": "tsc --noEmit"

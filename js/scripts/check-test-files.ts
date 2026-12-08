@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 const testMarker = /[._](?:test|spec)\.(?:[cm]?[jt]s|[jt]sx)$/i
@@ -27,9 +27,28 @@ function testPathProblems(root: string, prefix = ''): string[] {
 	return problems
 }
 
+// Bun stops a test after five seconds by default. A test whose time grows with the corpus or a generator can pass
+// that on a slow or busy machine, so each package's Bun test script names its own limit.
+function testScriptProblems(root: string): string[] {
+	const problems: string[] = []
+	for (const directory of ['js', 'corpus/runner', 'compat']) {
+		const path = join(root, directory, 'package.json')
+		if (!existsSync(path)) continue
+		const script: unknown = JSON.parse(readFileSync(path, 'utf8')).scripts?.test
+		if (typeof script !== 'string' || !/^bun test --timeout [1-9][0-9]{5,} /.test(script))
+			problems.push(`${directory}/package.json: the test script must start with "bun test --timeout <milliseconds>", of a minute or more`)
+	}
+	return problems
+}
+
 const problems = testPathProblems(process.cwd())
 if (problems.length) {
 	console.error('check.sh: use <package>/test/**/*.test.ts under js, corpus/runner or compat, with visible names and real directories:')
 	console.error(problems.sort().join('\n'))
+	process.exitCode = 1
+}
+const scriptProblems = testScriptProblems(process.cwd())
+if (scriptProblems.length) {
+	console.error('check.sh: ' + scriptProblems.join('\n'))
 	process.exitCode = 1
 }

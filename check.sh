@@ -123,6 +123,10 @@ fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# Bun stops a test after five seconds unless told otherwise. A test whose time grows with the corpus or a generator
+# passes that on a slow or busy machine, so every Bun run of the gate names a limit far from any test's time. The
+# package scripts name the same one, and Node has none.
+bun_test_timeout=300000
 if "$js"; then
     (
         cd js
@@ -143,7 +147,7 @@ if "$js"; then
     cp js/test/package-export.test.ts js/test/package-consumer.ts "$tmp/"
     (
         cd "$tmp"
-        bun test ./package-export.test.ts
+        bun test --timeout "$bun_test_timeout" ./package-export.test.ts
         node --test ./package-export.test.ts
     )
     (
@@ -180,12 +184,12 @@ if "$editors"; then
             cd "editors/$editor"
             bun install --frozen-lockfile --ignore-scripts
             node node_modules/typescript/bin/tsc --noEmit
-            bun test
+            bun test --timeout "$bun_test_timeout"
             bun run build
         )
     done
     bun editors/shared/scripts/generate-grammar-fragments.ts --check
-    bun test ./editors/shared
+    bun test --timeout "$bun_test_timeout" ./editors/shared
 fi
 
 if "$go"; then
