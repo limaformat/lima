@@ -69,6 +69,14 @@ reference. Nothing of the Core 1.3 and References 2.1 readers remains.
 - `ReferencesOptions`. Use `ParseOptions`. `ParseReferences` stays
   deprecated in favour of `Parse`.
 
+### Fixed
+
+- A number with a fraction or an exponent is converted from its exact
+  decimal value however long it is (§6). One with more than 800 digits and
+  no point could be read a power of ten too small, and one with an exponent
+  beyond 10,000 as if the exponent ended there: `1` followed by 10,000 zeros
+  and `e-100000` read 1.
+
 ## [0.9.0] — 2026-11-16
 
 Lima Core 1.3: Lima reads five forms as YAML front matter writes

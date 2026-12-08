@@ -1,6 +1,7 @@
 package lima
 
 import (
+	"errors"
 	"math"
 	"regexp"
 	"strconv"
@@ -158,16 +159,10 @@ func convert(text string, ctx *reader, line int) *value {
 		v.boolean = text == "true"
 		return v
 	case form == formFloat:
-		// IEEE 754, round to nearest, ties to even. An error here is a magnitude beyond binary64.
-		float, err := strconv.ParseFloat(text, 64)
-		mantissa := text
-		if exponent := strings.IndexAny(text, "eE"); exponent >= 0 {
-			mantissa = text[:exponent]
-		}
-		if err == nil && (float != 0 || !strings.ContainsAny(mantissa, "123456789")) {
+		if float, inRange := binary64(text); inRange {
 			v := ctx.node(kindFloat)
 			v.spelling = text
-			v.float = positiveZero(float)
+			v.float = float
 			return v
 		}
 		refuseOrWarn(ctx, InvalidNumber, line, "number outside binary64 range: "+quotePreview(text), "")
@@ -214,6 +209,67 @@ func convert(text string, ctx *reader, line int) *value {
 			"Quote the value or use Lima's spelling")
 	}
 	return nil
+}
+
+// An exponent of this size decides whether a value is in range whatever its digits are: a document holds a
+// hundredth as many (§7).
+const farExponent = 100 * maxDocumentBytes
+
+// The exponent of a decimal spelling, from the text after its e: an optional sign and digits, of which there can
+// be more than an int counts. Counting stops at farExponent, where only the direction matters.
+func decimalExponent(text string) int {
+	digits := strings.TrimLeft(text, "+-")
+	exponent := 0
+	for i := 0; i < len(digits) && exponent < farExponent; i++ {
+		exponent = exponent*10 + int(digits[i]-'0')
+	}
+	if strings.HasPrefix(text, "-") {
+		return -exponent
+	}
+	return exponent
+}
+
+// §6 step 3. The binary64 value nearest to the exact value of a decimal spelling, ties to even, and whether it is
+// in range: no infinity, and no zero for a value that is not zero. The number production has accepted the text.
+//
+// strconv.ParseFloat rounds correctly within two limits of its own: it stops counting an exponent at 10,000, and
+// it places the point of a spelling that has none after at most 800 digits. So the text is first reduced to its
+// significant digits and the power of ten that multiplies them as a fraction. That power alone decides a value far
+// outside the range, and every other value is handed over with its point written and an exponent of three digits.
+func binary64(text string) (float float64, inRange bool) {
+	negative := text[0] == '-'
+	if negative {
+		text = text[1:]
+	}
+	mantissa, exponent := text, ""
+	if e := strings.IndexAny(text, "eE"); e >= 0 {
+		mantissa, exponent = text[:e], text[e+1:]
+	}
+	whole, fraction, _ := strings.Cut(mantissa, ".")
+	digits := strings.TrimLeft(whole+fraction, "0")
+	// The value is 0.digits × 10^point. Zeros at the end of the digits add nothing to it.
+	point := len(digits) - len(fraction) + decimalExponent(exponent)
+	digits = strings.TrimRight(digits, "0")
+	if digits == "" {
+		// Lima reads no negative zero.
+		return 0, true
+	}
+	// The value is at least 10^(point-1) and less than 10^point. The greatest binary64 value is below 10^309,
+	// and every value below 10^-324 is nearer to zero than to the least one.
+	if point > 309 || point < -323 {
+		return 0, false
+	}
+	float, err := strconv.ParseFloat("0."+digits+"e"+strconv.Itoa(point), 64)
+	if err != nil && !errors.Is(err, strconv.ErrRange) {
+		panic("lima: unexpected decimal spelling: " + err.Error())
+	}
+	if err != nil || float == 0 {
+		return 0, false
+	}
+	if negative {
+		float = -float
+	}
+	return float, true
 }
 
 // Lima reads no negative zero (§6).
