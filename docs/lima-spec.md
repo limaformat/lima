@@ -73,6 +73,8 @@ sep           = ":" ( " " | tab ) ;
 block-sep     = sep | ":" (? at physical end of line or input ?) ;
 ```
 
+At the start of a block member, sequence item or inline key or value, an unquoted `?` followed by whitespace or the end of the slice introduces an unsupported explicit YAML key. This check takes precedence over an implicit mapping or invalid key at that site. In non-strict mode warn and keep a value or sequence item as text. Skip a block mapping member. In a flow mapping skip the member if it has a separator, otherwise recover the mapping as its whole spelling.
+
 The literal `·` is U+00B7 MIDDLE DOT. Readers need category data for the exact Unicode Character Database version in the grammar. Unassigned, control and format characters have none of the listed categories. A quoted key may contain any representable string, including the empty string and a decoded newline. An empty unquoted key is invalid.
 
 1. At the key's start, a leading quote opens a delimited key. Find its end on the same line by §3.1. In looking for the separator pass over that region. In all other key text a quote is ordinary. Take the **first** colon outside the region physically followed by space or tab, or, outside flow, ending the line. In block form when searching for an entry, stop at the start of an inline comment (§4). A physical `:` before U+00A0 fails the separator test even if a later trim removes the U+00A0.
@@ -107,7 +109,7 @@ hex4          = hex hex hex hex ;
 Apply this procedure once to the whole value after an entry separator or item prefix. For an object item first identify its key under §§3 and 5.2. Retain the source slices, including whitespace after colons inside flow collections.
 
 1. At a block mapping entry (including an object item's key), trim the raw value to **test** for exactly `|` or `|-`. If either matches, read §5.3 immediately. If only removing a comment leaves one of these headers, report `UNSUPPORTED_YAML` with the block scalar hint. In non-strict mode warn and read the header as a string. No other context takes a block scalar body.
-2. Scan left to right, initially at the start of a value. A quote opens a region only as the first non-whitespace character of the whole value, of an item after a flow opener or comma, or of a flow-mapping value after its first separator. Pass over the entire quoted region by §3.1, through line end if unclosed. After it, stay outside quotes until a new start. A quote encountered within plain text has no effect. Use §4.2 to recognise flow boundaries. Outside a flow collection a comma, colon or bracket in plain text creates no new start.
+2. Scan left to right, initially at the start of a value. A quote opens a region only as the first non-whitespace character of the whole value, of an item after a flow opener or comma, or of a flow-mapping value after its first separator. Pass over the entire quoted region by §3.1, through line end if unclosed. After it, stay outside quotes until a new start. A quote encountered within plain text has no effect, including after a colon in a plain sequence item. Use §4.2 to recognise flow boundaries. Outside a flow collection a comma, colon or bracket in plain text creates no new start.
 3. Outside a quoted region, the first `#` at the start of the entire value or physically preceded by whitespace ends the slice. Discard it and the rest of the line. Evaluate the preceding character **before** trimming and only once, also for flow items. A backslash is an ordinary character outside double quotes.
 4. Trim the surviving whole slice. An empty slice leaves an entry bare or an item null. Otherwise dispatch on its first character. A leading quote requires a matching close at the end of the trimmed slice. A missing close or trailing text takes the quote error/recovery of §10 before any escape decoding. For a complete quoted slice return the string decoded by §3.1. A leading `[` or `{` selects §4.2. Otherwise convert the entire unquoted scalar by §6. Apply this dispatch to already delimited flow values without a second comment scan. Empty flow-mapping values are null.
 5. Keep the original positions corresponding to the surviving value text for References (§9.1). On a whole-string fallback retain the trimmed, comment-stripped spelling, delimiters included. Do not repair a quote, insert a missing bracket or decode any escapes in that spelling.
@@ -128,7 +130,7 @@ The matching procedure is shared with the comment scanner. Delimiter matching co
 2. Outside quote regions, push an expected closer for **each** `[` or `{`. An opener at the start of a value introduces a collection frame. Every other opener, including one where a key is expected, introduces a balancing pair in the current text. Within such a pair all further openers are balancing pairs, commas and colons are ordinary text, and quotes cannot open regions. Apply the comment test of §4.1 while scanning.
 3. A closer must match the top of the stack. On mismatch, or at the end of the surviving slice with anything still on the stack, the **whole outer value** is malformed. A closer inside an unterminated quoted region cannot close a collection. The first pop that empties the stack closes the outer value. Any non-whitespace after that closer and before a comment is trailing content, even another complete collection. These conditions give `INVALID_FLOW_SYNTAX` in strict mode and a whole-string fallback in non-strict mode. Matching takes precedence over checks on inner nesting. After the outer close or a mismatch, scan any remaining suffix as plain text for its comment boundary.
 4. For a matched frame, split at commas at its own stack level. Whitespace-only interior with no comma is the empty collection. Otherwise keep all slices. Visit the slices from left to right. For an empty trimmed slice, strict mode errors. Non-strict mode ignores a trailing empty slice and otherwise adds a null in a sequence or skips the item in a mapping. Apply steps 5–6 to each nonempty slice as it is visited.
-5. For each nonempty sequence item take its trimmed slice as the value for step 6. For a mapping item use the first §3 `sep` at its own stack level in the **untrimmed** item, outside a quoted key. Without a separator, strict mode errors and non-strict mode returns the whole spelling of that mapping as a string. With a separator but an invalid key, strict mode errors and non-strict mode warns and skips just the item. Process a valid key by §3 and take the trimmed slice after its separator as the value for step 6. A mapping nested as a sequence item has its own recovery scope. Earlier emitted warnings stand even if a later item causes a whole-mapping fallback.
+5. For each nonempty sequence item check for a colon at its own stack level outside quotes followed by a space, tab, comma, bracket or brace. This includes a colon at the end of the item before its comma or closer. Such an implicit mapping is a strict `INVALID_FLOW_SYNTAX`. On recovery warn and keep the trimmed item as a string. Otherwise take its trimmed slice as the value for step 6. For a mapping item use the first §3 `sep` at its own stack level in the **untrimmed** item, outside a quoted key. Without a separator, strict mode errors and non-strict mode returns the whole spelling of that mapping as a string. With a separator but an invalid key, strict mode errors and non-strict mode warns and skips just the item. Process a valid key by §3 and take the trimmed slice after its separator as the value for step 6. A mapping nested as a sequence item has its own recovery scope. Earlier emitted warnings stand even if a later item causes a whole-mapping fallback.
 6. Check nesting only on a value reached from step 5. If it begins with a matched collection, first check whether anything follows its closing delimiter in the trimmed value. Trailing text is a strict `INVALID_FLOW_SYNTAX` error. On recovery use the entire item value or member value as a string and continue with the next sibling. If the collection fills the value, the only permitted child is a mapping directly inside an outermost flow sequence. Read that mapping by this procedure. Every other complete collection in child position is forbidden nesting in both modes. For other values use §4.1 step 4. A flow collection in a *block* sequence item follows §5.2.
 
 | Document (JSON string) | Result |
@@ -153,7 +155,7 @@ The matching procedure is shared with the comment scanner. Delimiter matching co
 | `"x: {k: }"` | `{"x":{"k":null}}` |
 | `"x: {k:}"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"{k:}"}` |
 | `"x: {a: \"x, y\"}"` | `{"x":{"a":"x, y"}}` |
-| `"x: [a: \"x, y\"]"` | `{"x":["a: \"x","y\""]}` |
+| `"x: [a: \"x, y\"]"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":["a: \"x","y\""]}`<br>Warning `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
 
 ### 4.3 Flow grammar
 
@@ -167,7 +169,7 @@ inline        = inline-scalar | flow-seq | flow-map ;
 plain         = ? nonempty trimmed plain scalar slice delimited by §§4.1–4.2 ? ;
 ```
 
-The `plain` terminal excludes a leading quote or flow opener and the strict errors of §6. At flow level it may contain balanced delimiters embedded in text. Padding around members and commas is distinct from the physical space or tab required by `sep`.
+The `plain` terminal excludes a leading quote or flow opener and the strict errors of §4.1 step 1, §4.2 step 5, §5.2 step 4 and §6. At flow level it may contain balanced delimiters embedded in text. Padding around members and commas is distinct from the physical space or tab required by `sep`.
 
 ## 5. Block ownership
 
@@ -290,7 +292,7 @@ yaml-header   = ">" [ indicator ] | "|+" | ( "|" | ">" ) ( [ indicator ] nonzero
 
 Apply these steps to a trimmed unquoted scalar, including a member of a flow collection. A match in this section consumes the whole slice unless a rule explicitly tests its first character.
 
-1. If the first character is `&`, `*` or `!`, or the slice matches `yaml-header`, this is unsupported YAML. Strict mode reports the header or prefix at the value's line (§10). Non-strict mode reads the string unchanged. The spellings `|` and `|-` take the context-specific rules of §§4–5. In flow collections both are strings.
+1. If the first character is `&`, `*` or `!`, or the slice matches `yaml-header`, this is unsupported YAML. Strict mode reports the header or prefix at the value's line (§10). Non-strict mode reads the string unchanged. The spellings `|` and `|-` take the context-specific rules of §§4–5. As whole flow items or member values both are unsupported. On recovery warn and keep the header as a string.
 2. Read `null-word` as null and `boolean` as its boolean value.
 3. For `number` without fraction or exponent, return an integer exactly in the range −(2⁵³−1) through 2⁵³−1. Outside it report `INVALID_NUMBER` with a hint to quote the value. Non-strict mode warns and returns its spelling. With a fraction or exponent convert the exact decimal value to IEEE 754 binary64, round to nearest, ties to even. Overflow to infinity or rounding a mathematically nonzero value to zero is a number error. Subnormal nonzero results are allowed. Normalise either numeric kind's zero to positive zero.
 4. For `date` validate the year 0001–9999, month 01–12 and day against the proleptic Gregorian calendar. February has 29 days in years divisible by four except century years indivisible by 400. A day alone represents that calendar day at 00:00:00 UTC. Read its year, month and day through the instant's UTC fields. For a date-time, hours are 00–23 and minutes and seconds 00–59. A date-time requires both seconds and a zone. Offset hours are 00–14 and minutes 00–59, with zero minutes required at hour 14. Subtract the signed offset to obtain UTC. `Z`, `+00:00` and `-00:00` each have offset zero. An invalid component or resulting UTC year outside 0001–9999 takes the component/range row of §10 (`INVALID_DATE`). Otherwise return the UTC Instant.
@@ -494,6 +496,9 @@ A diagnostic's `line` is the physical line of the occurrence identified in the t
 | Integer outside the safe range | `INVALID_NUMBER` | `line`, number | **Warn**, string | §6 step 3 |
 | YAML core scalar spelling outside Lima’s grammar | `UNSUPPORTED_YAML` | `line`, scalar | **Warn**, string | §6 step 6 |
 | Comment after keyed block scalar marker (`\|` or `\|-`) | `UNSUPPORTED_YAML` | `line`, header | **Warn**, string | §4.1 step 1 |
+| Implicit mapping in flow sequence | `INVALID_FLOW_SYNTAX` | `line`, item | **Warn**, string | §4.2 step 5 |
+| Explicit YAML key indicator | `UNSUPPORTED_YAML` | `line`, indicator | **Warn**, recover by position | §3 |
+| Literal header in flow position | `UNSUPPORTED_YAML` | `line`, header | **Warn**, string | §6 step 1 |
 
 For the other-line rows a malformed key candidate is a line beginning at the content offset with a quote, or containing a block separator before a comment without a valid key. A remaining unrecognised line at a non-root **sequence** base is a wrong-kind/other line (invalid indentation), since no mapping key is expected there. A block awaiting its first member can accept a key. At a wrong indentation the indentation row applies first.
 
@@ -528,6 +533,7 @@ Implementations SHOULD include the applicable hint in errors and warnings for th
 | Surrogate escape, including a pair of `\u` escapes | Write the scalar literally or with one eight-digit `\U` escape. | §3.1 |
 | `\0` | Use `\u0000` for U+0000. | §3.1 |
 | Date-time spelling rejected by §6 step 5 | Use `T` and a zone such as `Z` or `+01:00`. Add seconds (`:00`) if omitted, or quote the value for text. | §6 step 5 |
+| Implicit mapping in flow sequence | Quote the item or write an explicit flow mapping in braces. | §4.2 |
 
 ## 11. Versions and the YAML boundary
 
@@ -611,6 +617,9 @@ Correcting an implementation that deviated from the earlier specifications does 
 | Preserve trailing spaces and clip the literal body (§2, §5.3) | `"k: \u007c\n  text  \n"` | `{"k":"text"}` | `{"k":"text  \n"}` |
 | Strip the literal body (§5.3) | `"k: \u007c-\n  text\n"` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"k":"\u007c-"}` | `{"k":"text"}` |
 | A zoned date-time without seconds (§6) | `"d: 2024-03-01T09:00Z"` | `{"d":{"$instant":"2024-03-01T09:00:00Z"}}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01T09:00Z"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
+| Implicit mapping in a flow sequence (§4.2) | `"tags: [lake, depth:]"` | `{"tags":["lake","depth:"]}` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"tags":["lake","depth:"]}`<br>Warning `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
+| Explicit key in a sequence (§3) | `"items:\n  - ? site"` | `{"items":["? site"]}` | Strict error `{"code":"UNSUPPORTED_YAML","line":2}`<br>Non-strict `{"items":["? site"]}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":2}` |
+| Literal header in a flow value (§6) | `"meta: {body: \u007c}"` | `{"meta":{"body":"\u007c"}}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"meta":{"body":"\u007c"}}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
 
 ### 12.1 Calls and diagnostics
 

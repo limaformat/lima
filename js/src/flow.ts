@@ -1,10 +1,10 @@
 import { commentStart, lookAhead, nextCodePoint, skipSpace, startsComment, trimEnd, white } from './chars.ts'
 import type { Line } from './document.ts'
 import { LimaError, lineMessage, quotePreview, recover } from './errors.ts'
-import { decode, keyAt, keyHint, memberName, quote, quoteEnd, separator } from './keys.ts'
+import { decode, explicitKey, keyAt, keyHint, memberName, quote, quoteEnd, separator } from './keys.ts'
 import { tooLong, limit, STRING_LENGTH } from './limits.ts'
 import { plain, type Reader } from './reader.ts'
-import { convert } from './scalars.ts'
+import { blockScalarHint, convert } from './scalars.ts'
 import { mapping, nil, sequence, type Value } from './value.ts'
 
 type Item = { start: number; end: number; colon: number }
@@ -71,9 +71,11 @@ function matchCollection(text: string, start: number) {
 			top.itemStart = i + 1
 			top.colon = -1
 			top.atStart = true
-		} else if (top.collection && top.closer === '}' && top.colon < 0 && separator(text, i)) {
-			top.colon = i
-			top.atStart = true
+		} else if (top.collection && c === ':' && top.colon < 0) {
+			if (separator(text, i)) {
+				top.colon = i
+				top.atStart = top.closer === '}'
+			} else if (top.closer === ']' && /[,[\]{}]/.test(lookAhead(text, i + 1))) top.colon = i
 		}
 	}
 	return { tail: i, frames }
@@ -104,6 +106,10 @@ function read(state: FlowReader, start: number, end: number, level: number, mapp
 	const frame = scan.flow?.frames.get(start)
 	if (!frame) {
 		const spelling = text.slice(start, end)
+		if (explicitKey(text, start, end, ctx, line.number)) return plain(ctx, line, start, end)
+		if (level > 0 && (spelling === '|' || spelling === '|-'))
+			recover(ctx, 'UNSUPPORTED_YAML', line.number, 'block scalar header in flow collection',
+				{ warn: true, hint: blockScalarHint })
 		return convert(spelling, ctx, line.number) ?? plain(ctx, line, start, end, spelling)
 	}
 	if (frame.close !== end - 1) {
@@ -144,11 +150,13 @@ function readCollection(state: FlowReader, frame: Frame, start: number, end: num
 			continue
 		}
 		if (parent.kind === 'mapping') {
+			const explicit = explicitKey(text, first, last, ctx, line.number)
 			if (item.colon < 0) {
 				if (mark !== undefined) ctx.editor!.rewind(mark)
-				recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `missing flow mapping separator: ${quotePreview(text.slice(first, last))}`)
+				if (!explicit) recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `missing flow mapping separator: ${quotePreview(text.slice(first, last))}`)
 				return plain(ctx, line, start, end)
 			}
+			if (explicit) continue
 			const key = keyAt(text, first, item.colon)
 			if (!key.valid) {
 				recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `invalid flow mapping key: ${quotePreview(key.spelling)}`,
@@ -165,7 +173,13 @@ function readCollection(state: FlowReader, frame: Frame, start: number, end: num
 			recordDefinition?.(child)
 		} else {
 			ctx.editor?.path.push(String(parent.items.length))
-			const child = read(state, first, last, level + 1, true)
+			let child
+			if (item.colon >= 0) {
+				if (!explicitKey(text, first, last, ctx, line.number))
+					recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, 'implicit mapping in flow sequence',
+						{ warn: true, hint: 'Quote the item or write {key: value}' })
+				child = plain(ctx, line, first, last)
+			} else child = read(state, first, last, level + 1, true)
 			if (!child) return undefined
 			parent.items.push(child)
 		}

@@ -3,7 +3,7 @@ import { lookAhead, skipSpace, white } from './chars.ts'
 import { documentLines, type Line } from './document.ts'
 import { LimaError, lineMessage, quotePreview, recover } from './errors.ts'
 import { readInline, scanInline } from './flow.ts'
-import { blockKey, keyHint, memberName, quote, type Key } from './keys.ts'
+import { blockKey, explicitKey, keyHint, memberName, quote, type Key } from './keys.ts'
 import { DEPTH, codePointCount, limit } from './limits.ts'
 import { plain, type Reader } from './reader.ts'
 import { mapping, nil, sequence, type Mapping, type Sequence, type Value } from './value.ts'
@@ -106,6 +106,7 @@ function skipped(state: BlockReader, line: Line, unrecognised = false, key?: Key
 // non-member have distinct diagnostics. Neither fixes an undecided kind.
 function mappingMember(state: BlockReader, line: Line, parent?: Mapping): Mapping | undefined {
 	const { ctx } = state
+	if (explicitKey(line.text, line.indent, line.text.length, ctx, line.number)) return parent
 	const key = line.indent === 0 ? line.topKey : blockKey(line.text, line.indent)
 	if (!key?.valid) {
 		skipped(state, line, line.indent === 0 || key !== undefined || quote(line.text[line.indent]), key)
@@ -155,8 +156,9 @@ function item(state: BlockReader, line: Line): Value | undefined {
 	const key = blockKey(text, start)
 	if (key?.valid) return objectItem(state, line, key)
 	if (key) {
-		recover(ctx, 'UNRECOGNIZED_LINE', line.number, `invalid key in sequence item: ${quotePreview(text.trim())}`,
-			{ warn: true, hint: keyHint(key.spelling) })
+		if (!explicitKey(text, start, text.length, ctx, line.number))
+			recover(ctx, 'UNRECOGNIZED_LINE', line.number, `invalid key in sequence item: ${quotePreview(text.trim())}`,
+				{ warn: true, hint: keyHint(key.spelling) })
 		const scan = scanInline(line, start, ctx)
 		return plain(ctx, line, scan.start, scan.end)
 	}

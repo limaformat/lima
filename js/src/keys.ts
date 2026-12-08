@@ -64,6 +64,13 @@ export function separator(text: string, i: number): boolean {
 	return afterColon === ' ' || afterColon === '\t'
 }
 
+// A leading question mark is the YAML explicit-key indicator only at a boundary.
+export function explicitKey(text: string, start: number, end: number, ctx: Context, line: number): boolean {
+	if (text[start] !== '?' || start + 1 !== end && !white(text, start + 1)) return false
+	recover(ctx, 'UNSUPPORTED_YAML', line, 'explicit YAML key', { warn: true, hint: 'Use an ordinary mapping entry, or quote the text' })
+	return true
+}
+
 export interface Key {
 	start: number
 	end: number

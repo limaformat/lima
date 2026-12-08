@@ -1,0 +1,9 @@
+{
+  "id": "explicit-sequence-key",
+  "rules": [
+    "10/core-36/explicit-yaml-key-indicator"
+  ],
+  "examples": [
+    "12/example-58"
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "id": "explicit-key-contexts",
+  "rules": [
+    "10/core-36/explicit-yaml-key-indicator"
+  ],
+  "specVersion": "2.0",
+  "input": "? map: x\nitems:\n  - ? k: v\n  - ?\n  - ?word\nflow: [? k: v, ?, ?word, \"? key\", \"a: b\", a[b: c]]\nmap: {? k: v, a: ? b}\nmissing: {? k}",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNSUPPORTED_YAML",
+        "line": 1
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "items": [
+          "? k: v",
+          "?",
+          "?word"
+        ],
+        "flow": [
+          "? k: v",
+          "?",
+          "?word",
+          "? key",
+          "a: b",
+          "a[b: c]"
+        ],
+        "map": {
+          "a": "? b"
+        },
+        "missing": "{? k}"
+      },
+      "warnings": [
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 3
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 4
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 6
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 6
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 7
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 7
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 8
+        }
+      ]
+    }
+  }
+}

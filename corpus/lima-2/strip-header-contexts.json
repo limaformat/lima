@@ -4,10 +4,10 @@
   "rules": ["4.1/step-1/at-a-block-mapping", "5.2/step-4/without-a-separator-read", "6/yaml-header"],
   "input": "flow: [|, |-, {value: |-}]\nitems:\n  - body: |-\t\n      one\n      ^^two\n\n    next: ok\n  - |- # note\n    ignored\n  - end",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 8}},
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
     "nonStrict": {
       "result": {"flow": ["|", "|-", {"value": "|-"}], "items": [{"body": "one two", "next": "ok"}, "|-", "end"]},
-      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 8}]
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 8}]
     }
   }
 }
