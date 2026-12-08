@@ -1,0 +1,80 @@
+# The release of the Go module in go/, started by pushing its tag go/v<version>. A Go module states no version: the
+# tag supplies it, and go/go.mod names the module path of the tag's major version.
+#
+# Each registry has a workflow file of its own, the only one its trusted publisher accepts: release.yml for npm,
+# release-python.yml for PyPI and release-rust.yml for crates.io. release-go.yml releases the Go module, which has no
+# registry. An approval in one of them so gives no authority over the registry of another.
+#
+# scripts/release-tag.ts holds the rules of the tags, and the gate tests them. A tag that this file does not release
+# stops the run in its first job. The gate runs on three systems (ci.yml). A Go module has no archive and no
+# registry: the module proxy serves it from the tag, from the moment the tag is pushed. So this workflow builds,
+# attests and uploads nothing. Its one job after the gate, in the environment release, which waits for the
+# maintainer's approval, creates the GitHub release of the tag. A version with a pre-release part is a prerelease on
+# GitHub. No job outside the gate takes its tools from a cache. Every action is pinned to a commit.
+name: release-go
+
+on:
+  push:
+    tags: ['go/v*']
+
+permissions: {}
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      directory: ${{ steps.version.outputs.directory }}
+      name: ${{ steps.version.outputs.name }}
+      title: ${{ steps.version.outputs.title }}
+      latest: ${{ steps.version.outputs.latest }}
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+        timeout-minutes: 10
+        with:
+          cache: false
+      # The script prints the outputs, or the reason why this workflow releases nothing for the tag.
+      - id: version
+        run: bun scripts/release-tag.ts "$GITHUB_REF_NAME" release-go.yml >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  # The module proxy serves a Go module from its tag, so the release publishes nothing: it is the page of the tag.
+  github:
+    needs: [version, check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - run: |
+          flags=()
+          if [[ "$PRERELEASE" == true ]]; then flags+=(--prerelease); fi
+          # The repository's latest release is one of the Lima package, never one of another package.
+          if [[ "$LATEST" == false ]]; then flags+=(--latest=false); fi
+          notes="The changes are in [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/$DIRECTORY/CHANGELOG.md).
+          The Go module proxy reads the module from this tag: add it with \`go get $NAME@v$VERSION\` and
+          \`import \"$NAME\"\`."
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$TITLE $VERSION" --notes "$notes" "${flags[@]}"
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIRECTORY: ${{ needs.version.outputs.directory }}
+          NAME: ${{ needs.version.outputs.name }}
+          TITLE: ${{ needs.version.outputs.title }}
+          LATEST: ${{ needs.version.outputs.latest }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}

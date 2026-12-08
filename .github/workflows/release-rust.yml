@@ -1,0 +1,246 @@
+# The release of the Rust crate lima in rust/, started by pushing its tag rust/v<version>, the version that
+# rust/Cargo.toml states.
+#
+# Each registry has a workflow file of its own, the only one its trusted publisher accepts: release.yml for npm,
+# release-python.yml for PyPI and release-rust.yml for crates.io. release-go.yml releases the Go module, which has no
+# registry. An approval in one of them so gives no authority over the registry of another.
+#
+# scripts/release-tag.ts holds the rules of the tags, and the gate tests them. A tag that this file does not release
+# stops the run in its first job. The gate runs on three systems (ci.yml); then one Linux job packages the crate
+# without any write permission, which builds it too, and checks that it holds the tag's package and version. A job
+# outside the environment release attests the build provenance of the crate. Two jobs then publish, each in the
+# environment release, which waits for the maintainer's approval: the GitHub release of the tag, with the crate and
+# its SHA256SUMS; and the crate on crates.io by trusted publishing (OIDC), which no stored token takes part in. Only
+# the crates.io job can ask for an OIDC token of that environment, the one the trusted publisher accepts.
+#
+# Cargo takes no archive to publish: it packages the checkout again and uploads what that gives. Before it uploads,
+# it asks its credential provider for the token and says which archive the token is for: the name, the version and
+# the SHA-256. The provider of the crates.io job (python/scripts/crate_token.py) hands out the token for the attested
+# crate alone, so Cargo uploads that crate or nothing. A version with a pre-release part is a prerelease on GitHub.
+#
+# The build job hands on the ID of the artifact it uploaded, and every later job downloads that ID: an artifact that
+# was deleted, or replaced by another of its name, stops the release. No job that builds or publishes takes its tools
+# from a cache. Every action is pinned to a commit.
+name: release-rust
+
+on:
+  push:
+    tags: ['rust/v*']
+
+permissions: {}
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      directory: ${{ steps.version.outputs.directory }}
+      name: ${{ steps.version.outputs.name }}
+      title: ${{ steps.version.outputs.title }}
+      latest: ${{ steps.version.outputs.latest }}
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+        timeout-minutes: 10
+        with:
+          cache: false
+      # The script prints the outputs, or the reason why this workflow releases nothing for the tag.
+      - id: version
+        run: bun scripts/release-tag.ts "$GITHUB_REF_NAME" release-rust.yml >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: [version, check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      toolchain: ${{ steps.crate.outputs.toolchain }}
+    env:
+      NAME: ${{ needs.version.outputs.name }}
+      VERSION: ${{ needs.version.outputs.version }}
+      # As in ci.yml.
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: mkdir package
+
+      # The crates.io job packages once more, with the same release of the toolchain: only then can the two crates
+      # be the same bytes.
+      - name: Package the crate
+        id: crate
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          toolchain=$(rustc --version | cut -d ' ' -f 2)
+          if [[ ! "$toolchain" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            printf 'expected rustc <major>.<minor>.<patch> as the stable toolchain, found %s\n' "$(rustc --version)" >&2
+            exit 1
+          fi
+          echo "toolchain=$toolchain" >> "$GITHUB_OUTPUT"
+          cargo package --locked
+          cp target/package/*.crate "$GITHUB_WORKSPACE/package"
+        working-directory: rust
+        timeout-minutes: 5
+      # cargo publishes the manifest inside the crate, so that is the one to compare, as cargo reads it.
+      - name: Check that the crate holds the tag's package and version
+        run: |
+          crate=(package/*.crate)
+          unpacked=$(mktemp -d)
+          tar -xzf "${crate[0]}" -C "$unpacked"
+          manifest=("$unpacked"/*/Cargo.toml)
+          metadata=$(cargo metadata --no-deps --format-version 1 --manifest-path "${manifest[0]}")
+          # As JSON, so that the comparison is exact.
+          packed=$(jq --compact-output '.packages | map([.name, .version])' <<< "$metadata")
+          expected=$(jq --compact-output --null-input --arg name "$NAME" --arg version "$VERSION" '[[$name, $version]]')
+          if [[ "$packed" != "$expected" ]]; then
+            printf 'the crate holds %s, but the tag %s releases %s\n' "$packed" "$GITHUB_REF_NAME" "$expected" >&2
+            exit 1
+          fi
+
+      # The checksums of every archive, written beside them once all are there.
+      - run: |
+          sha256sum -- * > "$RUNNER_TEMP/SHA256SUMS"
+          mv "$RUNNER_TEMP/SHA256SUMS" .
+        working-directory: package
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 5
+        with:
+          name: package
+          path: package
+          if-no-files-found: error
+      # Every later job downloads the artifact by this ID. A name can pass to another upload; an ID never does.
+      - name: Check that the upload has an ID
+        env:
+          ARTIFACT: ${{ steps.upload.outputs.artifact-id }}
+        run: |
+          if [[ ! "$ARTIFACT" =~ ^[0-9]+$ ]]; then
+            printf 'expected the ID of the uploaded artifact, found "%s"\n' "$ARTIFACT" >&2
+            exit 1
+          fi
+
+  # Outside the environment release: an OIDC token of this job does not name that environment, so the trusted
+  # publisher refuses it.
+  attest:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 5
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          path: package
+          # One artifact, whose files go into the path itself.
+          merge-multiple: true
+      # The archives are the subjects of the attestation, so the checksums go once they have been checked.
+      - run: |
+          sha256sum --check --strict SHA256SUMS
+          rm SHA256SUMS
+        working-directory: package
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        timeout-minutes: 5
+        with:
+          subject-path: package/*
+
+  github:
+    needs: [version, build, attest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 5
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          path: package
+          # One artifact, whose files go into the path itself.
+          merge-multiple: true
+      - run: (cd package && sha256sum --check --strict SHA256SUMS)
+      - run: |
+          flags=()
+          if [[ "$PRERELEASE" == true ]]; then flags+=(--prerelease); fi
+          # The repository's latest release is one of the Lima package, never one of another package.
+          if [[ "$LATEST" == false ]]; then flags+=(--latest=false); fi
+          notes="The changes are in [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/$DIRECTORY/CHANGELOG.md).
+          An archive is checked with \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`."
+          gh release create "$GITHUB_REF_NAME" package/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$TITLE $VERSION" --notes "$notes" "${flags[@]}"
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIRECTORY: ${{ needs.version.outputs.directory }}
+          TITLE: ${{ needs.version.outputs.title }}
+          LATEST: ${{ needs.version.outputs.latest }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+
+  crates:
+    needs: [version, build, attest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      # The release of the toolchain that packaged the attested crate.
+      RUSTUP_TOOLCHAIN: ${{ needs.build.outputs.toolchain }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 5
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          path: package
+          # One artifact, whose files go into the path itself.
+          merge-multiple: true
+      - run: |
+          (cd package && sha256sum --check --strict SHA256SUMS)
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+        timeout-minutes: 5
+      # A token of crates.io for this job alone, in exchange for the job's OIDC token. The action revokes it at the
+      # end of the job.
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+        timeout-minutes: 5
+      # Cargo gets the token from the credential provider and from nowhere else: CRATES_IO_TOKEN is no variable that
+      # Cargo reads. The provider compares the archive Cargo is about to upload with the attested crate, by name,
+      # version and SHA-256, and gives the token only for that one. Cargo runs the provider as a program, and the
+      # runner's own Python runs it: the job installs no tool. The build job has built the crate, so nothing is
+      # built again here.
+      - name: Publish the crate, which Cargo can upload only if it packages the attested one again
+        run: |
+          install -m 755 python/scripts/crate_token.py "$RUNNER_TEMP/crate-token"
+          provider=$(jq --compact-output --null-input --arg program "$RUNNER_TEMP/crate-token" --arg name "$NAME" \
+            --arg version "$VERSION" --arg crate "$GITHUB_WORKSPACE/package/$NAME-$VERSION.crate" \
+            '[$program, $name, $version, $crate]')
+          cargo publish --locked --no-verify --manifest-path rust/Cargo.toml \
+            --config "registry.credential-provider=$provider"
+        timeout-minutes: 5
+        env:
+          NAME: ${{ needs.version.outputs.name }}
+          VERSION: ${{ needs.version.outputs.version }}
+          CRATES_IO_TOKEN: ${{ steps.auth.outputs.token }}

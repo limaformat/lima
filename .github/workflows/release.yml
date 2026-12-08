@@ -1,30 +1,33 @@
-# A release of one package, started by pushing its tag: the prefix of the package and the version its manifest states.
+# The release of an npm package, started by pushing its tag: the prefix of the package and the version its manifest
+# states.
 #
-#   v<version>          @limaformat/lima in js/                             npm
-#   lsp/v<version>      @limaformat/lima-language-server in editors/lsp/    npm
-#   python/v<version>   limaformat in python/                               PyPI
-#   rust/v<version>     lima in rust/                                       crates.io
-#   go/v<version>       github.com/limaformat/lima/go/v<major> in go/       the module proxy, which reads the tag
+#   v<version>       @limaformat/lima in js/
+#   lsp/v<version>   @limaformat/lima-language-server in editors/lsp/
 #
-# scripts/release-tag.ts holds these rules, and the gate tests them. Any other tag stops the run in its first job.
-# The gate runs on three systems (ci.yml); then one Linux job builds the package without any write permission and
-# checks that every archive holds the tag's package and version: the npm archive, the Python sdist and wheel, or the
-# crate. The language server bundles the Lima source of the same checkout, the tagged commit. A job outside the
-# environment release attests the build provenance of the archives. Two jobs then publish the package, each in the
-# environment release, which waits for the maintainer's approval: the GitHub release of the tag, with the archives and
-# their SHA256SUMS; and the package on its registry by trusted publishing (OIDC), which no stored token takes part in.
-# Only the registry job can ask for an OIDC token of that environment, the one the trusted publishers accept.
-# The npm job stages the package, which needs npm 11.15 and Node.js 22.14.0 or later. npm adds its own provenance and
-# publishes the package when a maintainer approves it with 2FA. PyPI and crates.io publish at once. cargo packages
-# the crate again to publish it, so the crates.io job first checks that this gives the attested crate, byte for byte.
-# A Go module has no archive and no registry: its one job, in the environment release, creates the GitHub release.
+# Each registry has a workflow file of its own, the only one its trusted publisher accepts: release.yml for npm,
+# release-python.yml for PyPI and release-rust.yml for crates.io. release-go.yml releases the Go module, which has no
+# registry. An approval in one of them so gives no authority over the registry of another.
+#
+# scripts/release-tag.ts holds the rules of the tags, and the gate tests them. A tag that this file does not release
+# stops the run in its first job. The gate runs on three systems (ci.yml); then one Linux job builds the package
+# without any write permission and checks that the archive holds the tag's package and version. The language server
+# bundles the Lima source of the same checkout, the tagged commit. A job outside the environment release attests the
+# build provenance of the archive. Two jobs then publish, each in the environment release, which waits for the
+# maintainer's approval: the GitHub release of the tag, with the archive and its SHA256SUMS; and the package on npm
+# by trusted publishing (OIDC), which no stored token takes part in. Only the npm job can ask for an OIDC token of
+# that environment, the one the trusted publishers accept. It stages the package, which needs npm 11.15 and Node.js
+# 22.14.0 or later. npm adds its own provenance and publishes the package when a maintainer approves it with 2FA.
 # A version with a pre-release part is a prerelease on GitHub and goes to npm under the dist-tag next, which staging
-# fixes. Every action is pinned to a commit.
+# fixes.
+#
+# The build job hands on the ID of the artifact it uploaded, and every later job downloads that ID: an artifact that
+# was deleted, or replaced by another of its name, stops the release. No job that builds or publishes takes its tools
+# from a cache. Every action is pinned to a commit.
 name: release
 
 on:
   push:
-    tags: ['v*', 'lsp/v*', 'python/v*', 'rust/v*', 'go/v*']
+    tags: ['v*', 'lsp/v*']
 
 permissions: {}
 
@@ -35,7 +38,6 @@ jobs:
     permissions:
       contents: read
     outputs:
-      kind: ${{ steps.version.outputs.kind }}
       directory: ${{ steps.version.outputs.directory }}
       name: ${{ steps.version.outputs.name }}
       title: ${{ steps.version.outputs.title }}
@@ -48,9 +50,11 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/tools
         timeout-minutes: 10
-      # The script prints the outputs, or the reason why the tag releases nothing.
+        with:
+          cache: false
+      # The script prints the outputs, or the reason why this workflow releases nothing for the tag.
       - id: version
-        run: bun scripts/release-tag.ts "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+        run: bun scripts/release-tag.ts "$GITHUB_REF_NAME" release.yml >> "$GITHUB_OUTPUT"
 
   check:
     needs: version
@@ -58,48 +62,42 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci.yml
 
-  # Of the steps that build and check, those of the tag's kind of package run. A Go module has no archive to build.
   build:
     needs: [version, check]
-    if: needs.version.outputs.kind != 'go'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
     outputs:
-      toolchain: ${{ steps.crate.outputs.toolchain }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     env:
       NAME: ${{ needs.version.outputs.name }}
       VERSION: ${{ needs.version.outputs.version }}
-      # For the crate, as in ci.yml.
-      RUSTUP_TOOLCHAIN: stable
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/tools
         timeout-minutes: 10
+        with:
+          cache: false
       - run: mkdir package
 
       # The npm job stages the archive with these tools. An npm without the command stops the release here, before
       # anything is published.
       - name: Check that the pinned npm can stage a package
-        if: needs.version.outputs.kind == 'npm'
         run: npm stage publish --help > /dev/null
-      - if: needs.version.outputs.kind == 'npm'
-        run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun install --frozen-lockfile --ignore-scripts
         working-directory: ${{ needs.version.outputs.directory }}
         timeout-minutes: 5
       # The package is dist/ as its build script writes it; npm pack runs no package script.
-      - if: needs.version.outputs.kind == 'npm'
-        run: |
+      - run: |
           npm --ignore-scripts run build
           npm pack --ignore-scripts --pack-destination "$GITHUB_WORKSPACE/package"
         working-directory: ${{ needs.version.outputs.directory }}
         timeout-minutes: 5
       # npm publishes the manifest inside the archive, so that is the one to compare.
       - name: Check that the npm archive holds the tag's package and version
-        if: needs.version.outputs.kind == 'npm'
         run: |
           archive=(package/*.tgz)
           manifest=$(tar -xzOf "${archive[0]}" package/package.json)
@@ -111,68 +109,30 @@ jobs:
             exit 1
           fi
 
-      # The wheel is built from the sdist, so the sdist holds all that a build needs. CI builds both with the same
-      # script, which names the tools.
-      - name: Build the Python sdist and, from it, the wheel
-        if: needs.version.outputs.kind == 'python'
-        run: sh scripts/build-python.sh python3 package
-        timeout-minutes: 5
-      # PyPI reads the metadata inside each archive, so those are compared, and the file names. The wheel is then
-      # installed and used.
-      - name: Check that the sdist and the wheel hold the tag's package and version
-        if: needs.version.outputs.kind == 'python'
-        run: |
-          python3 python/scripts/check_archives.py package "$NAME" "$VERSION"
-          python3 python/scripts/check_wheel.py package/*.whl
-        timeout-minutes: 5
-
-      # The crates.io job packages once more, with the same release of the toolchain, and compares the two crates.
-      - name: Package the crate
-        id: crate
-        if: needs.version.outputs.kind == 'rust'
-        run: |
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
-          toolchain=$(rustc --version | cut -d ' ' -f 2)
-          if [[ ! "$toolchain" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            printf 'expected rustc <major>.<minor>.<patch> as the stable toolchain, found %s\n' "$(rustc --version)" >&2
-            exit 1
-          fi
-          echo "toolchain=$toolchain" >> "$GITHUB_OUTPUT"
-          cargo package --locked
-          cp target/package/*.crate "$GITHUB_WORKSPACE/package"
-        working-directory: rust
-        timeout-minutes: 5
-      # cargo publishes the manifest inside the crate, so that is the one to compare, as cargo reads it.
-      - name: Check that the crate holds the tag's package and version
-        if: needs.version.outputs.kind == 'rust'
-        run: |
-          crate=(package/*.crate)
-          unpacked=$(mktemp -d)
-          tar -xzf "${crate[0]}" -C "$unpacked"
-          manifest=("$unpacked"/*/Cargo.toml)
-          metadata=$(cargo metadata --no-deps --format-version 1 --manifest-path "${manifest[0]}")
-          # As JSON, so that the comparison is exact.
-          packed=$(jq --compact-output '.packages | map([.name, .version])' <<< "$metadata")
-          expected=$(jq --compact-output --null-input --arg name "$NAME" --arg version "$VERSION" '[[$name, $version]]')
-          if [[ "$packed" != "$expected" ]]; then
-            printf 'the crate holds %s, but the tag %s releases %s\n' "$packed" "$GITHUB_REF_NAME" "$expected" >&2
-            exit 1
-          fi
-
       # The checksums of every archive, written beside them once all are there.
       - run: |
           sha256sum -- * > "$RUNNER_TEMP/SHA256SUMS"
           mv "$RUNNER_TEMP/SHA256SUMS" .
         working-directory: package
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         timeout-minutes: 5
         with:
           name: package
           path: package
           if-no-files-found: error
+      # Every later job downloads the artifact by this ID. A name can pass to another upload; an ID never does.
+      - name: Check that the upload has an ID
+        env:
+          ARTIFACT: ${{ steps.upload.outputs.artifact-id }}
+        run: |
+          if [[ ! "$ARTIFACT" =~ ^[0-9]+$ ]]; then
+            printf 'expected the ID of the uploaded artifact, found "%s"\n' "$ARTIFACT" >&2
+            exit 1
+          fi
 
   # Outside the environment release: an OIDC token of this job does not name that environment, so the trusted
-  # publishers refuse it.
+  # publisher refuses it.
   attest:
     needs: build
     runs-on: ubuntu-24.04
@@ -184,8 +144,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         timeout-minutes: 5
         with:
-          name: package
+          artifact-ids: ${{ needs.build.outputs.artifact }}
           path: package
+          # One artifact, whose files go into the path itself.
+          merge-multiple: true
       # The archives are the subjects of the attestation, so the checksums go once they have been checked.
       - run: |
           sha256sum --check --strict SHA256SUMS
@@ -197,7 +159,7 @@ jobs:
           subject-path: package/*
 
   github:
-    needs: [version, attest]
+    needs: [version, build, attest]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: release
@@ -207,8 +169,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         timeout-minutes: 5
         with:
-          name: package
+          artifact-ids: ${{ needs.build.outputs.artifact }}
           path: package
+          # One artifact, whose files go into the path itself.
+          merge-multiple: true
       - run: (cd package && sha256sum --check --strict SHA256SUMS)
       - run: |
           flags=()
@@ -229,8 +193,7 @@ jobs:
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
 
   npm:
-    needs: [version, attest]
-    if: needs.version.outputs.kind == 'npm'
+    needs: [version, build, attest]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: release
@@ -244,11 +207,15 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/tools
         timeout-minutes: 10
+        with:
+          cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         timeout-minutes: 5
         with:
-          name: package
+          artifact-ids: ${{ needs.build.outputs.artifact }}
           path: package
+          # One artifact, whose files go into the path itself.
+          merge-multiple: true
       - run: |
           (cd package && sha256sum --check --strict SHA256SUMS)
           # A path without ./ is read by npm as a GitHub shorthand (user/repo).
@@ -260,104 +227,4 @@ jobs:
           fi
         timeout-minutes: 5
         env:
-          PRERELEASE: ${{ needs.version.outputs.prerelease }}
-
-  pypi:
-    needs: [version, attest]
-    if: needs.version.outputs.kind == 'python'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    environment: release
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        timeout-minutes: 5
-        with:
-          name: package
-          path: package
-      # The action uploads every file of the directory, so the checksums go once they have been checked.
-      - run: |
-          sha256sum --check --strict SHA256SUMS
-          rm SHA256SUMS
-        working-directory: package
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
-        timeout-minutes: 5
-        with:
-          packages-dir: package
-
-  crates:
-    needs: [version, build, attest]
-    if: needs.version.outputs.kind == 'rust'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    environment: release
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      # The release of the toolchain that packaged the attested crate.
-      RUSTUP_TOOLCHAIN: ${{ needs.build.outputs.toolchain }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        timeout-minutes: 5
-        with:
-          name: package
-          path: package
-      # cargo publish packages the checkout itself and takes no archive. The crate it uploads is the attested one
-      # only if packaging here gives the same bytes, so that is checked before anything is published.
-      - name: Check that the crate packaged here is the attested one
-        run: |
-          (cd package && sha256sum --check --strict SHA256SUMS)
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
-          cargo package --locked --manifest-path rust/Cargo.toml
-          crate="$NAME-$VERSION.crate"
-          if ! cmp "rust/target/package/$crate" "package/$crate"; then
-            printf 'the crate packaged in this job is not the attested %s, so nothing is published\n' "$crate" >&2
-            exit 1
-          fi
-        timeout-minutes: 5
-        env:
-          NAME: ${{ needs.version.outputs.name }}
-          VERSION: ${{ needs.version.outputs.version }}
-      # A token of crates.io for this job alone, in exchange for the job's OIDC token. The action revokes it at the
-      # end of the job.
-      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
-        id: auth
-        timeout-minutes: 5
-      - run: cargo publish --locked --manifest-path rust/Cargo.toml
-        timeout-minutes: 5
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
-
-  # The module proxy serves a Go module from its tag, so the release publishes nothing: it is the page of the tag.
-  go:
-    needs: [version, check]
-    if: needs.version.outputs.kind == 'go'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    environment: release
-    permissions:
-      contents: write
-    steps:
-      - run: |
-          flags=()
-          if [[ "$PRERELEASE" == true ]]; then flags+=(--prerelease); fi
-          if [[ "$LATEST" == false ]]; then flags+=(--latest=false); fi
-          notes="The changes are in [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/$DIRECTORY/CHANGELOG.md).
-          The Go module proxy reads the module from this tag: add it with \`go get $NAME@v$VERSION\` and
-          \`import \"$NAME\"\`."
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "$TITLE $VERSION" --notes "$notes" "${flags[@]}"
-        timeout-minutes: 5
-        env:
-          GH_TOKEN: ${{ github.token }}
-          DIRECTORY: ${{ needs.version.outputs.directory }}
-          NAME: ${{ needs.version.outputs.name }}
-          TITLE: ${{ needs.version.outputs.title }}
-          LATEST: ${{ needs.version.outputs.latest }}
-          VERSION: ${{ needs.version.outputs.version }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}

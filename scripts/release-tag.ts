@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
 /**
- * What a release tag releases. The version job of .github/workflows/release.yml runs this before anything else, and
- * every later job goes by what it prints.
+ * What a release tag releases. The version job of every release workflow (.github/workflows/release*.yml) runs this
+ * before anything else, and every later job goes by what it prints.
  *
- *   bun scripts/release-tag.ts <tag>
+ *   bun scripts/release-tag.ts <tag> [<workflow file>]
  *
  * A tag is the prefix of one package followed by that package's version, as its manifest states it: v<version>,
  * lsp/v<version>, python/v<version>, rust/v<version> or go/v<version>. A Go module states no version, so the tag
@@ -11,6 +11,8 @@
  *
  * Prints the outputs of the version job, one name=value line each. Any other tag, a version that is not written in
  * its canonical form and a tag that differs from its manifest end with exit status 1 and the reason on standard error.
+ * So does a tag of a package that the named workflow file does not release: each registry accepts one workflow file,
+ * and a workflow publishes to its own registry alone.
  */
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -23,6 +25,8 @@ export interface Package {
 	/** The tag without its version. */
 	prefix: string
 	kind: Kind
+	/** The file in .github/workflows that releases the package. A registry has one, which its trusted publisher names. */
+	workflow: string
 	directory: string
 	/** The name its registry knows the package by. For Go, the module path before the suffix of a major version. */
 	name: string
@@ -33,16 +37,15 @@ export interface Package {
 }
 
 export const PACKAGES: readonly Package[] = [
-	{ prefix: 'v', kind: 'npm', directory: 'js', name: '@limaformat/lima', title: 'Lima', latest: true },
-	{ prefix: 'lsp/v', kind: 'npm', directory: 'editors/lsp', name: '@limaformat/lima-language-server', title: 'Lima language server', latest: false },
-	{ prefix: 'python/v', kind: 'python', directory: 'python', name: 'limaformat', title: 'Lima for Python', latest: false },
-	{ prefix: 'rust/v', kind: 'rust', directory: 'rust', name: 'lima', title: 'Lima for Rust', latest: false },
-	{ prefix: 'go/v', kind: 'go', directory: 'go', name: 'github.com/limaformat/lima/go', title: 'Lima for Go', latest: false },
+	{ prefix: 'v', kind: 'npm', workflow: 'release.yml', directory: 'js', name: '@limaformat/lima', title: 'Lima', latest: true },
+	{ prefix: 'lsp/v', kind: 'npm', workflow: 'release.yml', directory: 'editors/lsp', name: '@limaformat/lima-language-server', title: 'Lima language server', latest: false },
+	{ prefix: 'python/v', kind: 'python', workflow: 'release-python.yml', directory: 'python', name: 'limaformat', title: 'Lima for Python', latest: false },
+	{ prefix: 'rust/v', kind: 'rust', workflow: 'release-rust.yml', directory: 'rust', name: 'lima', title: 'Lima for Rust', latest: false },
+	{ prefix: 'go/v', kind: 'go', workflow: 'release-go.yml', directory: 'go', name: 'github.com/limaformat/lima/go', title: 'Lima for Go', latest: false },
 ]
 
 /** The outputs of the version job. */
 export interface Release {
-	kind: Kind
 	directory: string
 	name: string
 	title: string
@@ -137,10 +140,16 @@ function packageOf(tag: string): Package {
 	return released
 }
 
-/** What the tag releases, or an error whose message says why it releases nothing. */
-export function releaseOf(tag: string, read: ReadFile): Release {
+/**
+ * What the tag releases, or an error whose message says why it releases nothing. With a workflow file, nothing either
+ * unless that file is the one that releases the tag's package.
+ */
+export function releaseOf(tag: string, read: ReadFile, workflow?: string): Release {
 	const released = packageOf(tag)
 	const { prefix, kind, directory, title, latest } = released
+	if (workflow !== undefined && workflow !== released.workflow) {
+		throw new Error(`the tag ${tag} is released by ${released.workflow}, not by ${workflow}`)
+	}
 	const form = VERSION_FORMS[kind]
 
 	if (kind === 'go') {
@@ -153,7 +162,7 @@ export function releaseOf(tag: string, read: ReadFile): Release {
 		const manifest = `${directory}/go.mod`
 		const module = goModulePath(read(manifest), manifest)
 		if (module !== expected) throw new Error(`${manifest} names the module ${module}, but the tag ${tag} releases ${expected}`)
-		return { kind, directory, name: module, title, latest, version, prerelease: parts[2] !== undefined }
+		return { directory, name: module, title, latest, version, prerelease: parts[2] !== undefined }
 	}
 
 	const manifest = `${directory}/${MANIFESTS[kind].file}`
@@ -161,7 +170,7 @@ export function releaseOf(tag: string, read: ReadFile): Release {
 	const parts = form.pattern.exec(version)
 	if (!parts) throw new Error(`the version ${version} of ${manifest} is not ${form.description}`)
 	if (tag !== prefix + version) throw new Error(`the tag ${tag} is not ${prefix}${version}, the version of ${manifest}`)
-	return { kind, directory, name: released.name, title, latest, version, prerelease: parts[2] !== undefined }
+	return { directory, name: released.name, title, latest, version, prerelease: parts[2] !== undefined }
 }
 
 /** The release as the lines a job writes to its outputs. No value holds a line break: each has a checked form. */
@@ -169,14 +178,14 @@ export const outputLines = (release: Release): string[] =>
 	Object.entries(release).map(([name, value]) => `${name}=${value}`)
 
 if (import.meta.main) {
-	const tags = process.argv.slice(2)
-	if (tags.length !== 1) {
-		console.error('usage: bun scripts/release-tag.ts <tag>')
+	const [tag, workflow, ...more] = process.argv.slice(2)
+	if (tag === undefined || more.length > 0) {
+		console.error('usage: bun scripts/release-tag.ts <tag> [<workflow file>]')
 		process.exit(2)
 	}
 	const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 	try {
-		console.log(outputLines(releaseOf(tags[0]!, (path) => readFileSync(join(root, path), 'utf8'))).join('\n'))
+		console.log(outputLines(releaseOf(tag, (path) => readFileSync(join(root, path), 'utf8'), workflow)).join('\n'))
 	} catch (error) {
 		console.error(error instanceof Error ? error.message : error)
 		process.exitCode = 1
