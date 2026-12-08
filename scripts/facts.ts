@@ -5,10 +5,11 @@ import { fileURLToPath } from 'node:url'
 // The existing word-count tool uses this same classic compiler API.
 // @ts-ignore — typescript-classic has no bundled declarations under this alias
 import * as ts from '../js/node_modules/typescript-classic/lib/typescript.js'
+import { EXAMPLES_BEGIN, EXAMPLES_END } from '../corpus/runner/src/lima-2/spec.ts'
 import { loadSuite } from '../corpus/runner/src/lima-2/suite.ts'
 import { parseCore } from '../js/src/api'
 import { DOCUMENT_BYTES, EDGES } from '../js/src/limits'
-import { formatFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes, type FactTree, type TarballByteCounts } from './facts-lib'
+import { countSpecificationWords, countWords, formatFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes, type FactTree, type TarballByteCounts } from './facts-lib'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const check = process.argv.includes('--check')
@@ -109,8 +110,6 @@ const wordCountBucket = async (bucket: string): Promise<WordCount> => {
 	if (!match) throw new Error(`wordcount output for ${bucket} had no TOTAL line`)
 	return { code: Number(match[1]), comments: Number(match[2]) }
 }
-
-const countWords = (text: string): number => text.trim() === '' ? 0 : text.trim().split(/\s+/).length
 
 const languageDesignFacts = () => {
 	const spec = read('docs/lima-core-1.0-spec.md')
@@ -291,7 +290,7 @@ const measure = async (): Promise<Measurements> => {
 		suite: { cases: suite.cases.length, rules: suite.spec.rules.size, examples: suite.examples.size },
 		packages: packageFacts(languageVersion),
 		languageVersion,
-		specWords: countWords(spec),
+		specWords: countSpecificationWords(spec, [EXAMPLES_BEGIN, EXAMPLES_END]),
 		runtimeDependencies: runtimeDependencies(),
 		coreVersion: specVersion('docs/lima-core-1.0-spec.md', 'Core'),
 		referencesVersion: specVersion('docs/lima-references-2.0-spec.md', 'References'),
