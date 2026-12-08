@@ -15,7 +15,7 @@ packages:
 editors:
   node_minimum_version: "22"
 language:
-  version: "2.0.1"
+  version: "2.1.0"
   core_version: "1.3"
   references_version: "2.1"
   unicode_version: "18.0"
@@ -57,7 +57,7 @@ corpus:
     references_cases: 156
 word_counts:
   specifications:
-    lima_2: 17365
+    lima_2: 19540
     lima_core: 12312
     lima_references: 3293
     json_rfc_8259: 3998
@@ -95,29 +95,29 @@ compatibility_samples:
   diverging: 2
 typescript_2:
   corpus:
-    cases: 953
-    rules: 206
-    examples: 199
+    cases: 993
+    rules: 211
+    examples: 215
   limits:
     document_bytes: 65536
     reference_edges: 8
   implementation_words:
-    code: 9844
-    comments: 1368
+    code: 10215
+    comments: 1690
   reader_words:
     lima_core:
-      code: 6342
-      comments: 909
+      code: 6670
+      comments: 1213
     js_yaml_load:
       code: 11787
       comments: 2144
   package_sizes:
-    lima_npm_tarball_bytes: 46659
-    lima_npm_tarball_kilobytes_decimal: 46.7
+    lima_npm_tarball_bytes: 48742
+    lima_npm_tarball_kilobytes_decimal: 48.7
     js_yaml_npm_tarball_bytes: 338050
     js_yaml_npm_tarball_kilobytes_decimal: 338
-    js_yaml_ratio_to_lima: 7.2
+    js_yaml_ratio_to_lima: 6.9
   compatibility_samples:
     samples: 16
-    matching: 16
-    diverging: 0
+    matching: 15
+    diverging: 1

@@ -13,7 +13,7 @@ The baseline is the YAML 1.2 core schema with the YAML 1.1 timestamp type. [YAML
 
 Lima bounds the input, nesting, strings and reference expansion. It reads a mapping of data with no
 aliases or tags. When a document has several faults, conforming readers select the same error at the
-same source position. One conformance corpus checks values and structured diagnostics across <!-- facts:typescript_2.corpus.cases -->953<!-- /facts --> cases. [Lima conformance corpus](corpus/lima-2/)
+same source position. One conformance corpus checks values and structured diagnostics across <!-- facts:typescript_2.corpus.cases -->993<!-- /facts --> cases. [Lima conformance corpus](corpus/lima-2/)
 
 The [differential test](compat/test/frontmatter.test.ts) compares strict Core with the reference YAML.
 The dated front matter survey records which documents both readers accepted and why others were refused. [Method, refusals and migration examples](docs/migrating-from-yaml.md#measured-front-matter)
@@ -22,10 +22,10 @@ The dated front matter survey records which documents both readers accepted and 
 
 | Measurement | Lima | YAML comparison |
 | --- | ---: | ---: |
-| Reader code, in words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->6,342<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
-| Complete implementation, in code words | <!-- facts:typescript_2.implementation_words.code -->9,844<!-- /facts --> including References and editor outline | |
-| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->46.7<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
-| Specification, in words | Lima <!-- facts:word_counts.specifications.lima_2 -->17,365<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
+| Reader code, in words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->6,670<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
+| Complete implementation, in code words | <!-- facts:typescript_2.implementation_words.code -->10,215<!-- /facts --> including References and editor outline | |
+| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->48.7<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
+| Specification, in words | Lima <!-- facts:word_counts.specifications.lima_2 -->19,540<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 The reader comparison counts source code separately from comments and excludes generated Unicode data.
 The tarballs include everything shipped. [Counting method](js/scripts/wordcount.md) · [Generated facts](docs/facts.lima)
@@ -47,7 +47,7 @@ const page = parse('country: NO\npublished: 2026-12-07\ntitle: Notes from ${coun
 
 ## Implementations and editors
 
-The TypeScript package implements Lima <!-- facts:language.version -->2.0.1<!-- /facts -->. [Package](js/) · [Specification](docs/lima-spec.md)
+The TypeScript package implements Lima <!-- facts:language.version -->2.1.0<!-- /facts -->. [Package](js/) · [Specification](docs/lima-spec.md)
 The Python package `limaformat` implements it too. [Package](python/)
 [Rust](rust/) and [Go](go/) implement Core <!-- facts:language.core_version -->1.3<!-- /facts --> and References <!-- facts:language.references_version -->2.1<!-- /facts -->. Their Lima 2.0 ports follow.
 Editor support ships as a [VS Code extension](editors/vscode/) and a [Language Server Protocol server](editors/lsp/).

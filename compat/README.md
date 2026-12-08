@@ -20,6 +20,11 @@ reads with whitespace warnings only, their values must agree. It counts the docu
 recovery and the reasons js-yaml refuses. Set `LIMA_WHITESPACE_DOCUMENTS_PER_SEED` for a longer run.
 [Test](test/whitespace.test.ts) · [Whitespace](../docs/lima-spec.md#1-values-and-source-coordinates)
 
+A fourth test needs no YAML reader. Over the documents of the cross-reader differential, with references and
+partials, a non-strict call that reports no warning returns what strict mode returns, and one that returns where
+strict mode refuses has reported a warning. Set `LIMA_RECOVERY_DOCUMENTS_PER_SEED` for a longer run.
+[Test](test/recovery.test.ts) · [Diagnostics](../docs/lima-spec.md#10-diagnostics)
+
 From `compat/` run `bun run test` or `bun run test:node`.
 
 ## Reports

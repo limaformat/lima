@@ -74,9 +74,9 @@ export function lineMessage(line: number, detail: string, hint?: string): string
 
 // §10. Strict mode refuses the condition. Non-strict mode warns and the caller applies the recovery.
 export function recover(ctx: Context, code: LimaDiagnosticCode, line: number, detail: string,
-	context?: { key?: string; hint?: string }) {
-	const diagnostic: Diagnostic = { code, line, message: lineMessage(line, detail, context?.hint) }
-	if (context?.key !== undefined) diagnostic.key = context.key
+	extra?: { key?: string; hint?: string }) {
+	const diagnostic: Diagnostic = { code, line, message: lineMessage(line, detail, extra?.hint) }
+	if (extra?.key !== undefined) diagnostic.key = extra.key
 	if (ctx.strict) throw new LimaError(diagnostic)
 	ctx.onWarning?.(diagnostic)
 }

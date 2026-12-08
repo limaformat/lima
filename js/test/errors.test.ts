@@ -152,6 +152,31 @@ describe('diagnostic messages', () => {
 	})
 })
 
+// §6 step 5 and §10.1. A loose date-time names Lima's spelling of the same instant, in both modes, and says when its
+// fraction is dropped. Another timestamp shape, or a loose one with an invalid component, has no such spelling.
+it('a loose date-time is reported with its date spelling', () => {
+	const messages = (value: string) => {
+		const warnings: string[] = []
+		const result = parse<{ d: unknown }>('d: ' + value, { strict: false, onWarning: w => warnings.push(w.message) })
+		assert.throws(() => parse('d: ' + value), { code: 'INVALID_DATE', message: warnings[0] })
+		assert.equal(warnings.length, 1)
+		return [result.d instanceof Date, warnings[0]] as const
+	}
+	const spelling = "Lima's spelling is 2024-01-01T10:00:00+01:00"
+	for (const value of ['2024-01-01 10:00:00 +0100', '2024-01-01T10:00:00 +01:00', '2024-01-01 10:00:00+01:00']) {
+		const [instant, message] = messages(value)
+		assert.ok(instant && message.endsWith(`: ${JSON.stringify(value)} at line 1. ${spelling}`), message)
+	}
+	for (const value of ['2024-01-01 10:00:00.75 +0100', '2024-01-01T10:00:00.+01:00']) {
+		const [instant, message] = messages(value)
+		assert.ok(instant && message.endsWith(`. ${spelling}, in whole seconds: the fraction is dropped`), message)
+	}
+	for (const value of ['2024-02-30 10:00:00 +0100', '2024-01-01 10:00:00 +1500', '2024-01-01 10:00:00', '2024-01-01t10:00:00Z']) {
+		const [instant, message] = messages(value)
+		assert.ok(!instant && message.endsWith('. Use T and a zone such as Z or +01:00. Add seconds (:00) if omitted, or quote the value'), message)
+	}
+})
+
 it('only a call-contract check produces a binding argument error', () => {
 	const invalidInput = () => parse(0 as unknown as string)
 	assert.throws(invalidInput, error => {
