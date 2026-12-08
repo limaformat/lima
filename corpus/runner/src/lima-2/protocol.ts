@@ -137,11 +137,17 @@ export function fields(d: WireDiagnostic): Partial<Diagnostic> {
 
 const TEXT_FIELDS = ['code', 'message', 'token', 'key', 'partial', 'path']
 
-/** A diagnostic on the wire: its message and fields of text as tagged strings, its line and column as tagged integers. */
+/**
+ * A diagnostic on the wire: its message and fields of text as tagged strings, its line and column as tagged integers.
+ * A field of another native type is a fault of the binding, so the probe fails rather than convert it.
+ */
 export const tagDiagnostic = (d: WireDiagnostic): Record<string, Tagged> => Object.fromEntries(['message', ...FIELDS]
 	.filter(name => d[name as keyof WireDiagnostic] !== undefined).map(name => {
-		const value = d[name as keyof WireDiagnostic]!
-		return [name, typeof value === 'number' ? intTag(value) : wireString(value)]
+		const value: unknown = d[name as keyof WireDiagnostic]
+		const position = name === 'line' || name === 'column'
+		if (position ? !Number.isSafeInteger(value) : typeof value !== 'string')
+			throw new Error(`diagnostic ${name} is not ${position ? 'an integer' : 'text'}: ${String(value)}`)
+		return [name, position ? intTag(value as number) : wireString(value as string)]
 	}))
 
 function readDiagnostic(value: unknown, where: string): WireDiagnostic {

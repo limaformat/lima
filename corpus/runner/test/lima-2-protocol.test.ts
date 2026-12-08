@@ -8,7 +8,7 @@ import {
 } from '../src/lima-2/protocol.ts'
 import type { CorpusValue } from '../src/corpus-values.ts'
 import { loadFixture, loadSuite } from '../src/lima-2/suite.ts'
-import { typedResult } from '../src/lima-2/typescript.ts'
+import { encode, typedResult } from '../src/lima-2/typescript.ts'
 import { hostValue, intTag, readTagged, WIRE_DEPTH, type Tagged } from '../src/lima-2/wire.ts'
 
 const corpus = join(import.meta.dirname, '..', '..')
@@ -310,6 +310,28 @@ test('a failure after the public call fails the probe instead of passing as its 
 	assert.deepEqual(failures.map(failure => /^(\w+) \(.*\): exception: \S+: (Lima: unclosed|the public result disagrees)/.exec(failure)?.slice(1)),
 		[['unclosed', 'Lima: unclosed'], ['unclosed', 'the public result disagrees'], ['unclosed', 'Lima: unclosed'],
 			...Array(3).fill(['one', 'the public result disagrees'])])
+})
+
+test('a call error with a Lima field fails the probe', () => {
+	const cases = [fixture({ both: { callError: true } }, { id: 'extra', input: '', options: { extra: 1 } })]
+	assert.deepEqual(runCorpus(cases, TYPESCRIPT_PROBE).failures, [])
+	const { failures } = runCorpus(cases, altered('coded-call-error'))
+	assert.equal(failures.length, 3)
+	assert.ok(failures.every(failure => /exception: Error: call error with the Lima field code/.test(failure)), failures.join('\n'))
+})
+
+test('a diagnostic field of the wrong native type fails the probe instead of being converted', () => {
+	const diagnostic = { code: 'C', message: 'm at line 1', line: 1 }
+	assert.deepEqual(tagDiagnostic(diagnostic), { code: s('C'), message: s('m at line 1'), line: int(1) })
+	for (const wrong of [{ line: '1' }, { line: 1.5 }, { column: '2' }, { token: 1 }, { message: 7 }])
+		assert.throws(() => tagDiagnostic({ ...diagnostic, ...wrong } as never), /^Error: diagnostic \w+ is not/, JSON.stringify(wrong))
+})
+
+test('a negative zero in the public result fails the probe before a conversion can hide it', () => {
+	for (const kind of ['int', 'float'] as const)
+		assert.throws(() => encode(-0, { id: 0, kind, value: -0, spelling: '-0' }, undefined, 'the result["i"]'),
+			/negative zero in the public result at the result\["i"\]/)
+	assert.deepEqual(encode(0, { id: 0, kind: 'int', value: 0, spelling: '0' }, undefined, 'x'), int(0))
 })
 
 test('the reference fails when its public result disagrees with the abstract tree', () => {

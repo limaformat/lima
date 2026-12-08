@@ -67,7 +67,12 @@ function respond(request: Record<string, unknown>, entries: Entries): Answer {
 	} catch (error) {
 		if (getterRead) return { id, exception: 'option getter invoked' }
 		if (error instanceof LimaError) return { id, error: tagDiagnostic(error as WireDiagnostic), warnings }
-		if (isCallError(error)) return { id, callError: wireString((error as Error).message), warnings }
+		if (isCallError(error)) {
+			// §2. A call error has no Lima code or subject. Its line and column can be the host's throw site.
+			const field = ['code', 'token', 'key', 'partial', 'path'].find(name => Object.hasOwn(error as object, name))
+			if (field) throw new Error(`call error with the Lima field ${field}: ${(error as Error).message}`)
+			return { id, callError: wireString((error as Error).message), warnings }
+		}
 		throw error
 	} finally {
 		if (inheritedMode) {

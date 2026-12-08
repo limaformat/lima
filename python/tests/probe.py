@@ -161,11 +161,21 @@ def document(request):
     return host_value(request['text'])
 
 
+LIMA_FIELDS = ('code', 'line', 'column', 'token', 'key', 'partial', 'path')
+
+
 def diagnostic(d):
-    """A diagnostic with tagged members: text as tagged strings, line and column as tagged integers."""
-    fields = ('code', 'message', 'line', 'column', 'token', 'key', 'partial', 'path')
-    return {name: tagged_int(getattr(d, name)) if name in ('line', 'column') else tagged_string(getattr(d, name))
-            for name in fields if getattr(d, name) is not None}
+    """A native diagnostic with tagged members. Each field must have its §10 type, or the probe fails."""
+    members = {}
+    for name in ('message', *LIMA_FIELDS):
+        value = getattr(d, name)
+        if value is None:
+            continue
+        expected = int if name in ('line', 'column') else str
+        if type(value) is not expected:
+            raise TypeError(f'diagnostic {name} is {type(value).__name__}, not {expected.__name__}: {value!r}')
+        members[name] = tagged_int(value) if expected is int else tagged_string(value)
+    return members
 
 
 def tagged_int(value):
@@ -206,14 +216,23 @@ def typed(value):
     raise TypeError(f'unexpected {kind.__name__} in a result')
 
 
+def invoke(function, text, positional, keywords):
+    """The public call. Python binds its arguments here, so a binding error's innermost frame is this one."""
+    return function(text, *positional, **keywords)
+
+
 def call_error(error):
-    """A TypeError or ValueError raised while binding the call or by the API's argument checks."""
-    if not isinstance(error, (TypeError, ValueError)):
+    """The host's argument error: a TypeError or ValueError from binding the call or from the API's argument checks,
+    without any Lima diagnostic field."""
+    if not isinstance(error, (TypeError, ValueError)) or any(hasattr(error, name) for name in LIMA_FIELDS):
         return False
     innermost = traceback.extract_tb(error.__traceback__)[-1]
-    return Path(innermost.filename).resolve() in (Path(__file__).resolve(), API)
+    where = Path(innermost.filename).resolve()
+    return where == API or where == Path(__file__).resolve() and innermost.name == 'invoke'
 
 
+# Only the public call's own exception is a Lima error or a call error. Encoding its outcome is the probe's work, so
+# warnings are collected as native diagnostics and encoded after the call, where a failure fails the probe.
 def respond(request):
     if request.get('capabilities') is True:
         return {'capabilities': CAPABILITIES}
@@ -222,30 +241,34 @@ def respond(request):
     function = parse_core if request['entry'] == 'parseCore' else parse
     text = document(request)
     positional, keywords = call_arguments(request)
-    warnings = []
+    natives = []
     if 'strict' in request:
         keywords['strict'] = request['strict']
-        keywords['on_warning'] = lambda d: warnings.append(diagnostic(d))
+        keywords['on_warning'] = natives.append
     try:
-        result = function(text, *positional, **keywords)
+        result = invoke(function, text, positional, keywords)
     except LimaError as error:
-        return {'error': diagnostic(error), 'warnings': warnings}
-    except Exception as error:
-        if call_error(error):
-            return {'callError': tagged_string(str(error)), 'warnings': warnings}
-        raise
-    return {'result': typed(result), 'warnings': warnings}
+        return {'error': diagnostic(error), 'warnings': [diagnostic(d) for d in natives]}
+    except (TypeError, ValueError) as error:
+        if not call_error(error):
+            raise
+        return {'callError': tagged_string(str(error)), 'warnings': [diagnostic(d) for d in natives]}
+    return {'result': typed(result), 'warnings': [diagnostic(d) for d in natives]}
+
+
+def answer(request):
+    """The response to one request line. A failure of the probe itself is an exception."""
+    try:
+        response = respond(request)
+    except Exception:
+        response = {'exception': traceback.format_exc()}
+    return {'id': request['id'], **response}
 
 
 def main():
     output = sys.stdout.buffer
     for line in sys.stdin.buffer:
-        request = json.loads(line)
-        try:
-            response = respond(request)
-        except Exception:
-            response = {'exception': traceback.format_exc()}
-        response = {'id': request['id'], **response}
+        response = answer(json.loads(line))
         output.write(json.dumps(response, ensure_ascii=True, allow_nan=False).encode('ascii') + b'\n')
         output.flush()
 

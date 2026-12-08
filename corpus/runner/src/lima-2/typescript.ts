@@ -35,7 +35,8 @@ function integerPartialProbe(input: string, partials: Tagged | undefined, option
 const at = (path: string, key: string | number) => `${path}[${JSON.stringify(key)}]`
 
 // The public value at path, checked against its abstract node. The probe node marks a copied supplied integer.
-function encode(value: unknown, node: Value, probe: Value | undefined, path: string): Tagged {
+// Exported for its tests, which give it nodes no reader produces.
+export function encode(value: unknown, node: Value, probe: Value | undefined, path: string): Tagged {
 	const disagree = (): never => {
 		const shown = typeof value === 'object' && value !== null ? Object.prototype.toString.call(value) : String(value)
 		throw new Error(`the public result disagrees with the abstract ${node.kind} at ${path}: ${shown}`)
@@ -57,6 +58,8 @@ function encode(value: unknown, node: Value, probe: Value | undefined, path: str
 			if (!(value instanceof Date) || value.getTime() !== node.epochSeconds * 1000) return disagree()
 			return { type: 'instant', value: value.toISOString().replace(/\.000Z$/, 'Z') }
 		case 'int': case 'float':
+			// Lima reads no negative zero (§6), and both conversions below would hide one.
+			if (Object.is(value, -0)) throw new Error(`negative zero in the public result at ${path}`)
 			if (typeof value !== 'number' || !Object.is(value, node.value)) return disagree()
 			// A float leaf that reads as text when the supplied integers do copies one of them.
 			return node.kind === 'int' || probe?.kind === 'string' ? intTag(value) : { type: 'float', value }
