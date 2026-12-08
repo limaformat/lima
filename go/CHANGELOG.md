@@ -1,17 +1,71 @@
 # Changelog
 
-All notable changes to `github.com/limaformat/lima/go` are documented in
-this file.
+All notable changes to `github.com/limaformat/lima/go/v2` are documented in
+this file, and those to `github.com/limaformat/lima/go`, the module's path
+through 0.9.0.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-This module's version number tracks its own release history and is
-independent of the Lima specification versions — [Lima Core
+The module's major version follows the Lima language's major version. The
+releases through 0.9.0 counted on their own, beside [Lima Core
 1.3](https://github.com/limaformat/lima/blob/main/docs/lima-core-1.0-spec.md)
 and [Lima References
-2.1](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md)
-carry their own.
+2.1](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md).
 
 ## [Unreleased]
+
+The module is now `github.com/limaformat/lima/go/v2` and implements Lima 2.1,
+Core and References, as
+[specified](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md).
+It is a new implementation, ported file by file from the TypeScript
+reference. Nothing of the Core 1.3 and References 2.1 readers remains.
+
+### Changed
+
+- The import path is `github.com/limaformat/lima/go/v2`. The package name
+  stays `lima`.
+- Strict mode is the default. The option `Strict` is gone and `Lenient: true`
+  selects non-strict mode, so the zero value of an options struct gives every
+  default of the specification. In non-strict mode every recovery warns: a
+  call that reports no warning returns what strict mode returns.
+- `Parse` and `ParseCore` return the root mapping as `map[string]any`, and
+  the values are Go's own: `map[string]any`, `[]any`, `string`, `int64`,
+  `float64`, `bool`, `nil` and `time.Time` in UTC. The interface `Value` and
+  its types `Map`, `Entry`, `Array`, `String`, `Int64`, `Float64`, `Bool`,
+  `Null` and `Instant` are gone, and with `Map` the order of a mapping's
+  entries, which Lima gives no meaning. `Instant.EpochSeconds` is
+  `time.Time.Unix()`.
+- `ParseCore(input, CoreOptions{…})` replaces `ParseCore(input, strict)` and
+  `ParseCoreWithOptions`.
+- `Partials` is a `map[string]any` of host values, read by their kind: `nil`,
+  strings, booleans, integers of every size, floats, `time.Time`, slices,
+  arrays and maps with a string key type. A result of an earlier call is a
+  partial as it is. Any other value is `INVALID_PARTIAL` at its path.
+- `ParseMode` is an integer whose zero value is `ModeReferences`. It was a
+  string, and its empty value selected References too.
+- `Diagnostic`, the value a warning callback receives, has the fields of an
+  error: `Code`, `Message`, `Line`, `Column`, `Token`, `Key`, `Partial` and
+  `Path`. It had `Message` and `Line`. `LimaError` embeds it, so
+  `err.Code` and the other fields read as before.
+- A call that breaks the call contract returns a `*CallError`, which has no
+  Lima code: a `Mode` that is neither constant, or a `Partials` map together
+  with `ModeCore`. The code `InvalidOption` is gone.
+- The codes, the messages and the conditions behind them are those of Lima
+  2.1. [Changes from Core 1.3 and References
+  2.1](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#12-changes-from-core-13-and-references-21)
+
+### Added
+
+- `Parse`, `ParseCore` and `ParseReferences` read a `[]byte` as well as a
+  `string`. Bytes that are not UTF-8 are `INVALID_DOCUMENT` at their line in
+  either.
+- The fields `HasKey` and `HasPartial` of a `Diagnostic` say whether `Key`
+  and `Partial` are there, since both can be the empty string.
+- The code `InvalidReferenceSyntax` (`INVALID_REFERENCE_SYNTAX`).
+
+### Deprecated
+
+- `ReferencesOptions`. Use `ParseOptions`. `ParseReferences` stays
+  deprecated in favour of `Parse`.
 
 ## [0.9.0] — 2026-11-16
 
