@@ -95,28 +95,28 @@ compatibility_samples:
   diverging: 2
 typescript_2:
   corpus:
-    cases: 935
+    cases: 938
     rules: 206
     examples: 199
   limits:
     document_bytes: 65536
     reference_edges: 8
   implementation_words:
-    code: 9822
-    comments: 1164
+    code: 9838
+    comments: 1204
   reader_words:
     lima_core:
-      code: 6325
-      comments: 722
+      code: 6341
+      comments: 762
     js_yaml_load:
       code: 11787
       comments: 2144
   package_sizes:
-    lima_npm_tarball_bytes: 45739
-    lima_npm_tarball_kilobytes_decimal: 45.7
+    lima_npm_tarball_bytes: 46026
+    lima_npm_tarball_kilobytes_decimal: 46
     js_yaml_npm_tarball_bytes: 338050
     js_yaml_npm_tarball_kilobytes_decimal: 338
-    js_yaml_ratio_to_lima: 7.4
+    js_yaml_ratio_to_lima: 7.3
   compatibility_samples:
     samples: 16
     matching: 16

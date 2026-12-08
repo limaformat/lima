@@ -5,4 +5,4 @@ node = "24.18.0"
 go = "1.22.12"
 gitleaks = "8.30.1"
 # An exact patch of the minimum in python/pyproject.toml's requires-python.
-python = "3.11.14"
+python = "3.11.18"
