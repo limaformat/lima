@@ -7,7 +7,26 @@ import { exampleOptions } from './options.ts'
 
 type Entry = (input: string, options?: any) => unknown
 export type Binding = Record<'parse' | 'parseCore' | 'parseReferences', Entry> & { isCallError(error: unknown): boolean
-	checkKinds?(c: Case, options: unknown, result: Record<string, unknown>): void
+	checkKinds?(c: Case, options: unknown, expected: Record<string, CorpusValue>, result: unknown): void
+}
+
+/** The options each entry point declares (§2). */
+export const declaredOptions: Record<'parse' | 'parseCore' | 'parseReferences', readonly string[]> = {
+	parse: ['strict', 'onWarning', 'mode', 'partials'],
+	parseReferences: ['strict', 'onWarning', 'mode', 'partials'],
+	parseCore: ['strict', 'onWarning'],
+}
+
+export function unknownOptions(entry: keyof typeof declaredOptions, options: object | undefined): string[] {
+	return Object.keys(options ?? {}).filter(name => !declaredOptions[entry].includes(name))
+}
+
+// A call error describes itself. One for an unknown option names it (§2 step 1), which a call with a string or byte
+// input reaches before any other option check.
+export function callErrorProblem(message: unknown, unknown: string[]): string | undefined {
+	if (typeof message !== 'string' || !message.trim()) return 'call error has no descriptive message'
+	if (unknown.length && !unknown.some(name => message.includes(name)))
+		return `call error omits the unknown option ${unknown.map(name => JSON.stringify(name)).join(' or ')}`
 }
 
 function diagnostic(value: unknown): Partial<Diagnostic> {
@@ -79,13 +98,14 @@ function runCall(c: Case, binding: Binding, strict: boolean | undefined, expecte
 			? binding.isCallError(failure) && Object.keys(actual).length === 0
 			: isDeepStrictEqual(actual, expected.error)
 		if (failure instanceof Error && matches) return invalidMessage
+			?? (expected.callError ? callErrorProblem(failure.message, c.input === null ? [] : unknownOptions(c.api ?? 'parse', c.options)) : undefined)
 		return `threw ${JSON.stringify(actual)}; expected ${expected.error ? JSON.stringify(expected.error) : expected.callError ? 'call error' : 'a mapping'}`
 	}
 	if (invalidMessage) return invalidMessage
 	if (!expected.result) return `returned a value; expected ${JSON.stringify(expected.error ?? 'call error')}`
 	if (!hasOnlySafeOwnDataProperties(result)) return 'result has unsafe mapping properties'
 	if (!isDeepStrictEqual(result, materializeMapping(expected.result as Record<string, CorpusValue>), { skipPrototype: true })) return 'returned a different value'
-	binding.checkKinds?.(c, args, expected.result)
+	binding.checkKinds?.(c, args, expected.result as Record<string, CorpusValue>, result)
 }
 
 // Each case runs with explicit strictness and as called. Undefined strictness passes the options as supplied.

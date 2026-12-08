@@ -341,6 +341,17 @@ test('a different host exception cannot satisfy a call-error case', () => {
 	assert.deepEqual(runModes(c, binding), [])
 })
 
+test('a call error describes itself and names the unknown option of a call with a string input', () => {
+	const c = loadFixture('.', { ...fixture, options: { Strict: false }, expect: { asCalled: { callError: true } } })
+	const binding = (message: string): Binding => ({
+		parse() { throw new TypeError(message) }, parseCore: assert.fail, parseReferences: assert.fail, isCallError: () => true,
+	})
+	assert.deepEqual(runModes(c, binding('unknown option Strict')), [])
+	assert.match(runModes(c, binding('')).join(), /no descriptive message/)
+	assert.match(runModes(c, binding('unknown option')).join(), /omits the unknown option "Strict"/)
+	assert.deepEqual(runModes({ ...c, input: null }, binding('input must be a string')), [])
+})
+
 test('repeated result text and number spellings are scanned outside quoted strings', () => {
 	const row = (cell: string) => readFixtureSpec(markdown.replace('{"k":"x"}', () => cell)).examples.get('3/example-1')!
 	assert.deepEqual(row('{"x":"🌱".repeat(3),"y":"1e5","z":[1e0,1]}').expect, {
@@ -361,7 +372,7 @@ test('the reference binding distinguishes numeric kinds through pure copies', as
 	const options = { partials: { p: { $type: 'int', value: 1 }, q: { $type: 'float', value: 1 } } }
 	for (const [source, expected] of [['1.0', 1], ['1', { $type: 'float', value: 1 }], ['$(p)', { $type: 'float', value: 1 }], ['$(q)', { $type: 'int', value: 1 }]]) {
 		const c = loadFixture('.', { ...fixture, input: 'k: ' + source, options, expect: { both: { result: { k: expected } } } })
-		assert.throws(() => runModes(c, binding), /expected (int|float), read (int|float)/)
+		assert.throws(() => runModes(c, binding), /read .*"(int|float)".*expected .*"(int|float)"/)
 	}
 })
 

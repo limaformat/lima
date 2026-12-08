@@ -30,7 +30,7 @@ interface NumberKindMarker {
 	value: number
 }
 
-type HostNumberLiteral = 'nan' | 'infinity' | '-infinity' | '-0'
+export type HostNumberLiteral = 'nan' | 'infinity' | '-infinity' | '-0'
 
 interface HostNumberMarker {
 	$type: 'host-number'
@@ -38,7 +38,7 @@ interface HostNumberMarker {
 }
 
 export const HOST_DATE_SENTINELS = ['invalid', 'year-underflow', 'year-overflow'] as const
-type HostDateSentinel = typeof HOST_DATE_SENTINELS[number]
+export type HostDateSentinel = typeof HOST_DATE_SENTINELS[number]
 
 interface HostDateMarker {
 	$type: 'host-date'
@@ -102,31 +102,33 @@ export function materialize(value: CorpusValue): unknown {
 				}
 				return HOST_NUMBERS[literal]
 			}
-			case 'host-date': {
-				const sentinel = value.value as HostDateSentinel
-				switch (sentinel) {
-					case 'invalid':
-						return new Date(NaN)
-					case 'year-underflow': {
-						// Date.UTC(0, ...) would map year 0 to 1900 (the classic
-						// two-digit-year quirk) — setUTCFullYear bypasses that.
-						const date = new Date(0)
-						date.setUTCFullYear(0, 0, 1)
-						date.setUTCHours(0, 0, 0, 0)
-						return date
-					}
-					case 'year-overflow':
-						return new Date(Date.UTC(10000, 0, 1, 0, 0, 0))
-					default:
-						throw new Error(`materialize: unknown host-date sentinel "${sentinel}"`)
-				}
-			}
+			case 'host-date':
+				return hostDate(value.value as HostDateSentinel)
 			default:
 				throw new Error(`materialize: unknown $type "${(value as { $type: string }).$type}"`)
 		}
 	}
 
 	return materializeMapping(value as CorpusMapping)
+}
+
+export function hostDate(sentinel: HostDateSentinel): Date {
+	switch (sentinel) {
+		case 'invalid':
+			return new Date(NaN)
+		case 'year-underflow': {
+			// Date.UTC(0, ...) would map year 0 to 1900 (the classic
+			// two-digit-year quirk) — setUTCFullYear bypasses that.
+			const date = new Date(0)
+			date.setUTCFullYear(0, 0, 1)
+			date.setUTCHours(0, 0, 0, 0)
+			return date
+		}
+		case 'year-overflow':
+			return new Date(Date.UTC(10000, 0, 1, 0, 0, 0))
+		default:
+			throw new Error(`materialize: unknown host-date sentinel "${sentinel}"`)
+	}
 }
 
 export function materializeMapping(value: CorpusMapping): Record<string, unknown> {

@@ -99,53 +99,53 @@ CAPABILITIES = {
 
 
 def host_string(value):
-    """A request string: plain, or UTF-16 code units for text that is not well-formed."""
-    if isinstance(value, dict) and value.get('$type') == 'code-units':
+    """A tagged string of a request as a str. Text that is not well-formed arrives as UTF-16 code units."""
+    if value['type'] == 'string':
+        return value['value']
+    if value['type'] == 'code-units':
         return bytes.fromhex(value['value']).decode('utf-16-be', 'surrogatepass')
-    return value
+    raise ValueError(f"expected a string, found {value['type']}")
 
 
 def host_value(value):
-    """A partial in the corpus's typed JSON as a Python value. An unmarked JSON number supplies a float."""
-    if isinstance(value, list):
-        return [host_value(item) for item in value]
-    if isinstance(value, dict):
-        kind = value.get('$type')
-        if kind is None:
-            return {k: host_value(v) for k, v in value.items()}
-        if kind == 'code-units':
-            return host_string(value)
-        if kind == 'entries':
-            return {host_string(k): host_value(v) for k, v in value['value']}
-        if kind == 'int':
-            return int(value['value'])
-        if kind == 'float':
-            return float(value['value'])
-        if kind == 'instant':
-            return datetime.fromisoformat(value['value'].replace('Z', '+00:00'))
-        if kind == 'mapping':
-            return {k: host_value(v) for k, v in value['value'].items()}
-        if kind == 'host-number':
-            return HOST_NUMBERS[value['value']]
-        if kind == 'host-date':
-            return HOST_DATES[value['value']]
-        raise ValueError(f'unknown marker {kind}')
-    if type(value) is int:
-        return float(value)
-    return value
+    """A tagged value of a request as a Python value."""
+    kind = value['type']
+    if kind == 'mapping':
+        return {host_string(key): host_value(member) for key, member in value['value']}
+    if kind == 'sequence':
+        return [host_value(item) for item in value['value']]
+    if kind in ('string', 'code-units'):
+        return host_string(value)
+    if kind == 'int':
+        if type(value['value']) is not int:
+            raise ValueError(f'malformed int {value!r}')
+        return value['value']
+    if kind == 'float':
+        return float(value['value'])
+    if kind == 'instant':
+        return datetime.fromisoformat(value['value'].replace('Z', '+00:00'))
+    if kind == 'bool':
+        return value['value']
+    if kind == 'null':
+        return None
+    if kind == 'host-number':
+        return HOST_NUMBERS[value['value']]
+    if kind == 'host-date':
+        return HOST_DATES[value['value']]
+    raise ValueError(f'unknown type {kind}')
 
 
 def call_arguments(request):
     if 'hostOptions' in request:
         return HOST_OPTIONS[request['hostOptions']]()
-    return (), {OPTION_NAMES.get(name, name): host_value(value) if name == 'partials' else value
-                for name, value in request.get('options', {}).items()}
+    options = host_value(request.get('options', {'type': 'mapping', 'value': []}))
+    return (), {OPTION_NAMES.get(name, name): value for name, value in options.items()}
 
 
 def document(request):
     if 'bytes' in request:
         return bytes.fromhex(request['bytes'])
-    return host_string(request['text'])
+    return host_value(request['text'])
 
 
 def diagnostic(d):
@@ -153,22 +153,36 @@ def diagnostic(d):
     return {name: getattr(d, name) for name in fields if getattr(d, name) is not None}
 
 
-def typed(value, root=False):
-    """A result in the corpus's typed JSON, checking that it uses only the binding's representation."""
+def tagged_string(text):
+    """A str as a tagged string: plain when it is well-formed, otherwise its UTF-16 code units."""
+    if any('\ud800' <= c <= '\udfff' for c in text):
+        return {'type': 'code-units', 'value': text.encode('utf-16-be', 'surrogatepass').hex()}
+    return {'type': 'string', 'value': text}
+
+
+def typed(value):
+    """A result as a tagged value, checking that it uses only the binding's representation."""
     kind = type(value)
-    if value is None or kind in (bool, str, int):
-        return value
+    if value is None:
+        return {'type': 'null'}
+    if kind is bool:
+        return {'type': 'bool', 'value': value}
+    if kind is str:
+        return tagged_string(value)
+    if kind is int:
+        return {'type': 'int', 'value': value}
     if kind is float:
-        return {'$type': 'float', 'value': value}
+        return {'type': 'float', 'value': value}
     if kind is datetime:
         if value.tzinfo is not UTC or value.microsecond != 0:
             raise TypeError(f'instant is not a whole-second UTC datetime: {value!r}')
-        return {'$type': 'instant', 'value': value.isoformat().replace('+00:00', 'Z')}
+        return {'type': 'instant', 'value': value.isoformat().replace('+00:00', 'Z')}
     if kind is list:
-        return [typed(item) for item in value]
+        return {'type': 'sequence', 'value': [typed(item) for item in value]}
     if kind is dict:
-        members = {k: typed(v) for k, v in value.items()}
-        return members if root or '$type' not in members else {'$type': 'mapping', 'value': members}
+        if not all(type(key) is str for key in value):
+            raise TypeError('a mapping key is not a str')
+        return {'type': 'mapping', 'value': [[tagged_string(key), typed(member)] for key, member in value.items()]}
     raise TypeError(f'unexpected {kind.__name__} in a result')
 
 
@@ -200,7 +214,7 @@ def respond(request):
         if call_error(error):
             return {'callError': str(error), 'warnings': warnings}
         raise
-    return {'result': typed(result, root=True), 'warnings': warnings}
+    return {'result': typed(result), 'warnings': warnings}
 
 
 def main():

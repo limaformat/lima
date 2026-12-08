@@ -20,7 +20,7 @@ their reasons. A call needing a feature the probe does not declare stops the run
 | Feature | A call needs it when |
 | --- | --- |
 | `bytes` | The document is given as bytes. |
-| `lone-surrogate` | The document, a partial name, a key or a string value holds a lone surrogate. |
+| `lone-surrogate` | The document, an option name or value, a partial name, a key or a string holds a lone surrogate: the request has a `code-units` value. |
 | `null-text` | The document is the host's null value, a call error. |
 | `parseReferences` | The entry point is the deprecated alias. |
 | `host:<expression>` | The options are a named host fixture or printed expression from the [corpus README](README.md). |
@@ -29,7 +29,32 @@ their reasons. A call needing a feature the probe does not declare stops the run
 | `null:<option>` | A declared option is `null`. |
 | `mistyped:<option>` | A declared option has another type: `onWarning` always, as JSON holds no function. |
 | `invalid-mode` | The mode is a string other than `references` and `core`. |
-| `host-number:<value>`, `host-date:<value>` | A partial holds that host marker. |
+| `host-number:<value>`, `host-date:<value>` | A partial holds that host value. |
+
+The features describe the call the binding makes. With `strict` in the request, the binding supplies that
+strictness and a warning callback, so the request leaves out any `strict` and `onWarning` options the case gives.
+
+## Values
+
+Every value in a request or a result names its type, at every level, as
+[toml-test](https://github.com/toml-lang/toml-test)'s tagged JSON does. No member name has a meaning of its own, so
+nothing needs escaping.
+
+| Value | Wire form |
+| --- | --- |
+| Mapping | `{"type": "mapping", "value": [[key, value], ...]}`. Each key is a `string` or `code-units` value. Keys are distinct and their order has no meaning. |
+| Sequence | `{"type": "sequence", "value": [value, ...]}` |
+| String | `{"type": "string", "value": "…"}`, for well-formed text |
+| Text that is not well-formed | `{"type": "code-units", "value": "<hex>"}`, four lowercase hexadecimal digits per UTF-16 code unit |
+| Integer | `{"type": "int", "value": n}`, a safe integer |
+| Float | `{"type": "float", "value": n}`, a finite number |
+| Instant | `{"type": "instant", "value": "YYYY-MM-DDTHH:MM:SSZ"}`, whole seconds in UTC, years 0001 to 9999 |
+| Boolean | `{"type": "bool", "value": true}` |
+| Null | `{"type": "null"}` |
+| Exceptional host value, in a call only | `{"type": "host-number", "value": "nan"}` for `nan`, `infinity`, `-infinity` or `-0`, and `{"type": "host-date", "value": "invalid"}` for `invalid`, `year-underflow` or `year-overflow`, as the [corpus README](README.md) describes them |
+
+A string is `code-units` exactly when it is not well-formed, so every JSON decoder reads every request intact. A
+number in a case's options or partials without a marker supplies a float.
 
 ## Requests
 
@@ -40,17 +65,12 @@ also reads each well-formed document as its UTF-8 bytes, and a case's `rawBytes`
 | --- | --- |
 | `id` | Unique in a run. The response repeats it. |
 | `entry` | `parse`, `parseCore` or `parseReferences`. |
-| `text` | The document as a host string, or `null`. |
+| `text` | The document: a `string`, a `code-units` or a `null` value. |
 | `bytes` | Instead of `text`: the document as hexadecimal bytes, possibly ill-formed UTF-8. |
-| `options` | The case's options in the typed JSON of the [corpus README](README.md), with JavaScript option names. Absent: the call has no options argument. |
+| `options` | The options, a mapping from option names, with JavaScript spellings, to their values. Absent: the call has no options argument. |
 | `hostOptions` | Instead of `options`: the named host fixture or printed expression. |
-| `inheritedMode` | A `mode` member the options object inherits during the call. |
+| `inheritedMode` | A `mode` member the options object inherits during the call, a string value. |
 | `strict` | `true` or `false`: supply this strictness and a warning callback in addition to the options. Absent: call with the options as supplied and no callback. |
-
-In partials, the `int` and `float` markers give the numeric kind, and an unmarked JSON number supplies a float.
-Every JSON string in a request is well-formed. A string that is not is sent as
-`{"$type": "code-units", "value": "<hex>"}`, four lowercase hexadecimal digits per UTF-16 code unit, as `text`,
-as a partial string or as a key. A mapping with such a key becomes `{"$type": "entries", "value": [[key, value], ...]}`.
 
 ## Responses
 
@@ -61,27 +81,26 @@ as a partial string or as a key. A mapping with such a key becomes `{"$type": "e
 | `{"id", "callError", "warnings"}` | The call raised the host's argument error. `callError` is its message. |
 | `{"id", "exception"}` | Anything else, such as an unexpected exception or a result outside the binding's representation. Always a failure. |
 
-`result` is the returned mapping in the corpus's typed JSON. A JSON number is a safe integer. A float is
-`{"$type": "float", "value": n}` and an instant `{"$type": "instant", "value": "YYYY-MM-DDTHH:MM:SSZ"}`.
-A nested mapping with a `$type` member is wrapped as `{"$type": "mapping", "value": {…}}`. The root lists its
-members directly. `error` and each warning are objects with `code`, `message` and every §10 field that applies:
-`line`, `column`, `token`, `key`, `partial` and `path`. An absent field is omitted. Warnings are listed in delivery
-order, and as called no callback receives them. A response string holds a lone surrogate only as a JSON escape and
-only for a call that supplied one.
+`result` is the returned mapping as a tagged value. `error` and each warning are objects with `code`, `message` and
+every §10 field that applies: `line`, `column`, `token`, `key`, `partial` and `path`. An absent field is omitted.
+Warnings are listed in delivery order, and as called no callback receives them. A diagnostic string holds a lone
+surrogate only as a JSON escape and only for a call that supplied one.
 
 ## Comparison
 
-The runner decodes the output as strict UTF-8 and requires each response to repeat its request's `id` and to have
-exactly one of the forms above. It compares the fields of each diagnostic and the warning list exactly, and a
-result by value: mappings without order and apart from sequences, numbers with their kind, and instants by an exact
-whole-second UTC spelling that names a real date. It checks that each message describes its subject, as the corpus
-README specifies.
+The runner decodes the output as strict UTF-8 and checks each response on its own before comparing anything: it
+must repeat its request's `id`, have exactly one of the forms above, and give a result that is a tagged mapping
+valid at every level. A malformed response fails the run. The runner compares the fields of each diagnostic and the
+warning list exactly, and a result by value: mapping entries in any order, strings by their code units, and numbers
+with their kind. It checks that each message describes its subject, as the corpus README specifies, and that a call
+error has a message, naming the option when the call had an unknown one.
 
 ## Differential run
 
 `bun src/lima-2/differential.ts [--seeds 13,37] [--documents N] --probe <command> [arguments...]` sends the same
 generated documents to the TypeScript probe and the given one and compares value, selected error and warnings,
-leaving out messages. An exception on either side is a failure. The documents come from the YAML claim test's
+leaving out messages. Each side's responses are checked as in the corpus run, and a malformed one fails the run. An
+exception on either side is a failure. The documents come from the YAML claim test's
 generator, followed by entries with references and a set of typed partials, and need no feature above. Each
 document is read by `parse` and `parseCore`, strict and non-strict. The gate runs 2,000 documents for each of four
 seeds.

@@ -13,7 +13,8 @@ import { isDeepStrictEqual } from 'node:util'
 import { generatedDocuments } from '../../../../compat/test/frontmatter-generator.ts'
 import type { CorpusValue } from '../corpus-values.ts'
 import { seededRng, type Rng } from '../differential.ts'
-import { canonicalMapping, requirements, runProbe, type Request, type Response, type WireDiagnostic } from './protocol.ts'
+import { requirements, runProbe, type Request, type Response, type WireDiagnostic } from './protocol.ts'
+import { canonical } from './wire.ts'
 
 export const TYPESCRIPT_PROBE = [process.execPath, join(import.meta.dirname, 'typescript-probe.ts')] as const
 
@@ -90,17 +91,11 @@ export function requests(generated: Generated, name: string): Request[] {
 }
 
 // The observable outcome without binding prose: a result in canonical form, the error's fields or a call error, and
-// the warnings. An exception has no comparable outcome.
+// the warnings. An exception has no comparable outcome. runProbe has already rejected a malformed response.
 export function comparable(response: Response): unknown {
 	const fields = ({ message: _, ...rest }: WireDiagnostic) => rest
 	if ('exception' in response) return undefined
-	if ('result' in response) {
-		try {
-			return { result: canonicalMapping(response.result), warnings: response.warnings.map(fields) }
-		} catch (error) {
-			return { malformed: (error as Error).message }
-		}
-	}
+	if ('result' in response) return { result: canonical(response.result), warnings: response.warnings.map(fields) }
 	if ('error' in response) return { error: fields(response.error), warnings: response.warnings.map(fields) }
 	return { callError: true, warnings: response.warnings.map(fields) }
 }

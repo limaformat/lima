@@ -5,11 +5,12 @@
 import { readFileSync } from 'node:fs'
 import { isCallError } from '../../../../js/src/api.ts'
 import { LimaError, parse, parseCore, parseReferences } from '../../../../js/src/index.ts'
-import { HOST_DATE_SENTINELS, HOST_NUMBERS, materializeMapping, type CorpusValue } from '../corpus-values.ts'
+import { HOST_DATE_SENTINELS, HOST_NUMBERS } from '../corpus-values.ts'
 import { hasOnlySafeOwnDataProperties } from '../normalize.ts'
 import { hostExpressions, exampleOptions } from './options.ts'
-import { fromWire, type Capabilities, type Request, type Response, type WireDiagnostic } from './protocol.ts'
+import type { Capabilities, Response, WireDiagnostic } from './protocol.ts'
 import { typedResult } from './typescript.ts'
+import { hostValue, readTagged, stringOf, type Tagged } from './wire.ts'
 
 const entries = { parse, parseCore, parseReferences }
 
@@ -27,35 +28,41 @@ function wire(d: WireDiagnostic): WireDiagnostic {
 	return JSON.parse(JSON.stringify({ code, message, line, column, token, key, partial, path }))
 }
 
-function respond(wireRequest: Record<string, unknown>): Response {
-	const request = {
-		...wireRequest,
-		...(typeof wireRequest.text === 'object' && wireRequest.text !== null ? { text: fromWire(wireRequest.text) } : {}),
-		...(wireRequest.options === undefined ? {} : { options: fromWire(wireRequest.options) }),
-	} as Request
-	const { id, strict } = request
+// A tagged value of a request that must be one of the given types.
+function member(request: Record<string, unknown>, name: string, ...types: Tagged['type'][]): Tagged | undefined {
+	if (request[name] === undefined) return
+	const value = readTagged(request[name], name, true)
+	if (!types.includes(value.type)) throw new Error(`${name} must be ${types.join(' or ')}`)
+	return value
+}
+
+function respond(request: Record<string, unknown>): Response {
+	const id = request.id as string
+	const entry = request.entry as keyof typeof entries
+	const strict = request.strict as boolean | undefined
 	if (request.bytes !== undefined) return { id, exception: 'bytes are not declared' }
+	const text = hostValue(member(request, 'text', 'string', 'code-units', 'null')!)
+	const options = member(request, 'options', 'mapping')
+	const partials = options?.type === 'mapping' ? options.value.find(([key]) => stringOf(key) === 'partials')?.[1] : undefined
+	const inheritedMode = member(request, 'inheritedMode', 'string', 'code-units')
 	let getterRead = false
-	const options = request.hostOptions !== undefined
-		? exampleOptions(request.hostOptions, () => { getterRead = true }) as Record<string, unknown> | null | undefined
-		: request.options !== undefined ? materializeMapping(request.options as Record<string, CorpusValue>) : undefined
+	const supplied = request.hostOptions !== undefined
+		? exampleOptions(request.hostOptions as string, () => { getterRead = true }) as Record<string, unknown> | null | undefined
+		: options && hostValue(options) as Record<string, unknown>
 	const warnings: WireDiagnostic[] = []
-	let collecting = true
-	const onWarning = (d: WireDiagnostic) => { if (collecting) warnings.push(wire(d)) }
+	const onWarning = (d: WireDiagnostic) => { warnings.push(wire(d)) }
 	// Each call owns fresh options. Adding these fields in place preserves accessors.
-	const args = strict === undefined ? options : Object.assign(options ?? {}, { strict, onWarning })
-	const omitOptions = strict === undefined && request.options === undefined && request.hostOptions === undefined
+	const args = strict === undefined ? supplied : Object.assign(supplied ?? {}, { strict, onWarning })
+	const omitOptions = strict === undefined && supplied === undefined && request.hostOptions === undefined
 	const previous = Object.getOwnPropertyDescriptor(Object.prototype, 'mode')
-	if (request.inheritedMode !== undefined) Object.defineProperty(Object.prototype, 'mode', {
-		value: request.inheritedMode, configurable: true, writable: true, enumerable: true,
+	if (inheritedMode) Object.defineProperty(Object.prototype, 'mode', {
+		value: hostValue(inheritedMode), configurable: true, writable: true, enumerable: true,
 	})
 	try {
-		const result = Reflect.apply(entries[request.entry], undefined, omitOptions ? [request.text] : [request.text, args])
+		const result = Reflect.apply(entries[entry], undefined, omitOptions ? [text] : [text, args])
 		if (getterRead) return { id, exception: 'option getter invoked' }
 		if (!hasOnlySafeOwnDataProperties(result)) return { id, exception: 'result has unsafe mapping properties' }
-		collecting = false
-		const typed = typedResult(request.text as string, request.entry !== 'parseCore', request.options?.partials,
-			args as Parameters<typeof typedResult>[3], result)
+		const typed = typedResult(text as string, entry !== 'parseCore', partials, args as Parameters<typeof typedResult>[3], result)
 		return { id, result: typed, warnings }
 	} catch (error) {
 		if (getterRead) return { id, exception: 'option getter invoked' }
@@ -63,7 +70,7 @@ function respond(wireRequest: Record<string, unknown>): Response {
 		if (isCallError(error)) return { id, callError: (error as Error).message, warnings }
 		return { id, exception: error instanceof Error ? error.stack ?? error.message : String(error) }
 	} finally {
-		if (request.inheritedMode !== undefined) {
+		if (inheritedMode) {
 			if (previous) Object.defineProperty(Object.prototype, 'mode', previous)
 			else Reflect.deleteProperty(Object.prototype, 'mode')
 		}

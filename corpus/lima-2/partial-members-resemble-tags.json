@@ -1,0 +1,15 @@
+{
+  "id": "partial-members-resemble-tags",
+  "specVersion": "2.0",
+  "rules": ["8.1/step-5/copy-every-accepted-value", "9.2/step-4/a-successful-pure-reference"],
+  "notes": "Members named like the probe protocol's tags are ordinary members, copied intact.",
+  "input": "x: $(p)\ny: $(q)",
+  "options": {"partials": {
+    "p": {"type": "int", "value": 1},
+    "q": {"type": "mapping", "value": {"type": "null"}}
+  }},
+  "expect": {"both": {"result": {
+    "x": {"type": "int", "value": {"$type": "float", "value": 1}},
+    "y": {"type": "mapping", "value": {"type": "null"}}
+  }}}
+}

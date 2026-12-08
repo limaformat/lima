@@ -3,79 +3,93 @@
 export { parse, parseCore, parseReferences } from '../../../../js/src/index.ts'
 export { isCallError } from '../../../../js/src/api.ts'
 
+import { isDeepStrictEqual } from 'node:util'
 import { parseValue, type ParseOptions } from '../../../../js/src/api.ts'
 import type { Value } from '../../../../js/src/value.ts'
+import type { CorpusValue } from '../corpus-values.ts'
 import type { Case } from './suite.ts'
-import { materialize, type CorpusValue } from '../corpus-values.ts'
+import { canonical, hostValue, tag, tagMapping, wireString, type Tagged } from './wire.ts'
 
-// A safe integer partial and its decimal string interpolate identically.
-// Reading that partial as text in a second pass identifies exactly the leaves
-// where JavaScript erased a supplied integer kind, even through pure copies.
-function integerPartialProbe(input: string, partials: CorpusValue | undefined, options: ParseOptions): Value | undefined {
+// JavaScript supplies every partial number as a float. A safe integer partial and its decimal string interpolate
+// identically, so reading the call again with each supplied integer as text identifies exactly the leaves that
+// copy one, even through pure copies.
+function integerPartialProbe(input: string, partials: Tagged | undefined, options: ParseOptions): Value | undefined {
 	let hasInteger = false
-	function asText(value: CorpusValue): CorpusValue {
-		if (!value || typeof value !== 'object') return value
-		if (Array.isArray(value)) return value.map(asText)
-		if (value.$type === 'int') {
-			hasInteger = true
-			return String(value.value)
-		}
-		// A wrapped mapping keeps its wrapper and any literal $type member.
-		if (value.$type === 'mapping') return { $type: 'mapping', value: members(value.value as Record<string, CorpusValue>) }
-		if (typeof value.$type === 'string') return value
-		return members(value as Record<string, CorpusValue>)
-	}
-	const members = (mapping: Record<string, CorpusValue>) =>
-		Object.fromEntries(Object.entries(mapping).map(([k, v]) => [k, asText(v)]))
-	if (!partials) return
-	const replaced = asText(partials)
-	if (hasInteger) return parseValue(input, {
-		...options, partials: materialize(replaced) as ParseOptions['partials'],
-	}, true)
-}
-
-export function checkKinds(c: Case, options: ParseOptions, result: Record<string, unknown>) {
-	const tree = parseValue(c.input as string, options, c.api !== 'parseCore')
-	const probe = integerPartialProbe(c.input as string, c.options?.partials, options)
-	function visit(value: Value, expected: unknown, probe?: Value) {
-		if (value.kind === 'int' || value.kind === 'float') {
-			const kind = typeof expected === 'number' ? 'int' : (expected as { $type: string }).$type
-			const actual = probe?.kind === 'string' && value.kind === 'float' ? 'int' : value.kind
-			if (actual !== kind) throw new Error(`${c.id}: expected ${kind}, read ${actual}`)
-		} else if (value.kind === 'array') {
-			value.items.forEach((v, i) => visit(v, (expected as unknown[])[i], probe?.kind === 'array' ? probe.items[i] : undefined))
-		} else if (value.kind === 'mapping') {
-			const record = expected as Record<string, unknown>
-			const members = record.$type === 'mapping' ? record.value as Record<string, unknown> : record
-			for (const [k, v] of Object.entries(value.entries)) visit(v, members[k], probe?.kind === 'mapping' ? probe.entries[k] : undefined)
-		}
-	}
-	for (const [k, v] of Object.entries(tree.entries)) visit(v, result[k], probe?.kind === 'mapping' ? probe.entries[k] : undefined)
-}
-
-// Encode a returned mapping in the corpus's typed JSON for the probe protocol. The public result supplies the values,
-// the abstract tree of the same call their numeric kinds.
-export function typedResult(input: string, references: boolean, partials: CorpusValue | undefined,
-	options: ParseOptions, result: Record<string, unknown>): Record<string, CorpusValue> {
-	const tree = parseValue(input, options, references)
-	const probe = references ? integerPartialProbe(input, partials, options) : undefined
-	function encode(value: unknown, node: Value, probe: Value | undefined, root = false): CorpusValue {
-		switch (node.kind) {
-			case 'mapping': {
-				const record = value as Record<string, unknown>
-				const members = Object.fromEntries(Object.keys(record).map(k =>
-					[k, encode(record[k], node.entries[k], probe?.kind === 'mapping' ? probe.entries[k] : undefined)]))
-				return root || !Object.hasOwn(members, '$type') ? members : { $type: 'mapping', value: members }
-			}
-			case 'array':
-				return (value as unknown[]).map((v, i) => encode(v, node.items[i], probe?.kind === 'array' ? probe.items[i] : undefined))
-			case 'float':
-				return probe?.kind === 'string' ? value as number : { $type: 'float', value: value as number }
-			case 'instant':
-				return { $type: 'instant', value: (value as Date).toISOString().replace(/\.000Z$/, 'Z') }
+	function asText(value: Tagged): Tagged {
+		switch (value.type) {
+			case 'int':
+				hasInteger = true
+				return { type: 'string', value: String(value.value) }
+			case 'sequence':
+				return { type: 'sequence', value: value.value.map(asText) }
+			case 'mapping':
+				return { type: 'mapping', value: value.value.map(([key, member]) => [key, asText(member)]) }
 			default:
-				return value as CorpusValue
+				return value
 		}
 	}
-	return encode(result, tree, probe, true) as Record<string, CorpusValue>
+	const replaced = partials && asText(partials)
+	if (hasInteger) return parseValue(input, { ...options, partials: hostValue(replaced!) as ParseOptions['partials'] }, true)
+}
+
+const at = (path: string, key: string | number) => `${path}[${JSON.stringify(key)}]`
+
+// The public value at path, checked against its abstract node. The probe node marks a copied supplied integer.
+function encode(value: unknown, node: Value, probe: Value | undefined, path: string): Tagged {
+	const disagree = (): never => {
+		const shown = typeof value === 'object' && value !== null ? Object.prototype.toString.call(value) : String(value)
+		throw new Error(`the public result disagrees with the abstract ${node.kind} at ${path}: ${shown}`)
+	}
+	switch (node.kind) {
+		case 'mapping': {
+			if (value === null || typeof value !== 'object' || Object.getPrototypeOf(value) !== null) return disagree()
+			const record = value as Record<string, unknown>
+			const keys = Object.keys(record)
+			if (keys.length !== Object.keys(node.entries).length || !keys.every(key => Object.hasOwn(node.entries, key))) return disagree()
+			return { type: 'mapping', value: keys.map(key => [wireString(key),
+				encode(record[key], node.entries[key], probe?.kind === 'mapping' ? probe.entries[key] : undefined, at(path, key))]) }
+		}
+		case 'array':
+			if (!Array.isArray(value) || value.length !== node.items.length) return disagree()
+			return { type: 'sequence', value: value.map((item, i) =>
+				encode(item, node.items[i], probe?.kind === 'array' ? probe.items[i] : undefined, at(path, i))) }
+		case 'instant':
+			if (!(value instanceof Date) || value.getTime() !== node.epochSeconds * 1000) return disagree()
+			return { type: 'instant', value: value.toISOString().replace(/\.000Z$/, 'Z') }
+		case 'int': case 'float':
+			if (typeof value !== 'number' || !Object.is(value, node.value)) return disagree()
+			return { type: node.kind === 'float' && probe?.kind === 'string' ? 'int' : node.kind, value }
+		case 'string':
+			if (value !== node.value) return disagree()
+			return wireString(node.value)
+		case 'bool':
+			if (value !== node.value) return disagree()
+			return { type: 'bool', value: node.value }
+		case 'null':
+			if (value !== null) return disagree()
+			return { type: 'null' }
+	}
+}
+
+/**
+ * Encode a returned mapping as a tagged value for the probe protocol. The public result supplies the values and
+ * their shape, which must agree with the abstract tree of the same call. The tree supplies the numeric kind that
+ * JavaScript erases.
+ */
+export function typedResult(input: string, references: boolean, partials: Tagged | undefined,
+	options: ParseOptions | null | undefined, result: unknown): Tagged {
+	// Reading the call again reports no warnings.
+	const quiet = { ...options, onWarning: undefined }
+	const tree = parseValue(input, quiet, references)
+	const probe = references ? integerPartialProbe(input, partials, quiet) : undefined
+	return encode(result, tree, probe, 'the result')
+}
+
+// The direct runner compares values through the public API, which erases numeric kinds. Compare them encoded.
+export function checkKinds(c: Case, options: ParseOptions, expected: Record<string, CorpusValue>, result: unknown) {
+	const partials = c.options?.partials
+	const actual = canonical(typedResult(c.input as string, c.api !== 'parseCore',
+		partials === undefined ? undefined : tag(partials, 'float'), options, result))
+	const wanted = canonical(tagMapping(expected, 'int'))
+	if (!isDeepStrictEqual(actual, wanted)) throw new Error(`${c.id}: read ${JSON.stringify(actual)}, expected ${JSON.stringify(wanted)}`)
 }

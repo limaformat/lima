@@ -5,9 +5,10 @@
 import { spawnSync } from 'node:child_process'
 import { isDeepStrictEqual } from 'node:util'
 import type { CorpusValue } from '../corpus-values.ts'
-import { messageProblem, modeName, modes } from './execute.ts'
+import { callErrorProblem, declaredOptions, messageProblem, modeName, modes, unknownOptions } from './execute.ts'
 import type { Diagnostic, Outcome } from './spec.ts'
 import type { Case } from './suite.ts'
+import { canonical, readTagged, stringOf, tagMapping, wireString, type Tagged } from './wire.ts'
 
 export type Entry = 'parse' | 'parseCore' | 'parseReferences'
 
@@ -30,10 +31,17 @@ export interface Request {
 	strict?: boolean
 }
 
+/** A request as written: its values tagged, and its options those the call keeps. */
+export interface WireRequest extends Omit<Request, 'text' | 'options' | 'inheritedMode'> {
+	text?: Tagged
+	options?: Tagged
+	inheritedMode?: Tagged
+}
+
 export type WireDiagnostic = Partial<Diagnostic> & { message: string }
 
 export type Response = { id: string } & (
-	| { result: Record<string, unknown>; warnings: WireDiagnostic[] }
+	| { result: Tagged; warnings: WireDiagnostic[] }
 	| { error: WireDiagnostic; warnings: WireDiagnostic[] }
 	| { callError: string; warnings: WireDiagnostic[] }
 	| { exception: string }
@@ -62,137 +70,58 @@ export function caseCalls(c: Case): Call[] {
 	})))
 }
 
-const DECLARED: Record<Entry, readonly string[]> = {
-	parse: ['strict', 'onWarning', 'mode', 'partials'],
-	parseReferences: ['strict', 'onWarning', 'mode', 'partials'],
-	parseCore: ['strict', 'onWarning'],
+// The options of the effective call: an explicit strictness and its warning callback replace the supplied ones.
+function effectiveOptions(request: Request): Record<string, CorpusValue> | undefined {
+	if (request.options === undefined || request.strict === undefined) return request.options
+	const { strict: _, onWarning: __, ...kept } = request.options
+	return kept
 }
 
-const isMapping = (value: unknown): value is Record<string, CorpusValue> =>
-	value !== null && typeof value === 'object' && !Array.isArray(value)
-
-/** The features a call needs beyond well-formed strings, Lima values in typed JSON and well-typed declared options. */
-export function requirements(request: Request): string[] {
-	const needs = new Set<string>()
-	if (request.bytes !== undefined) needs.add('bytes')
-	if (request.text === null) needs.add('null-text')
-	if (typeof request.text === 'string' && !request.text.isWellFormed()) needs.add('lone-surrogate')
-	if (request.entry === 'parseReferences') needs.add('parseReferences')
-	if (request.hostOptions !== undefined) needs.add(`host:${request.hostOptions}`)
-	if (request.inheritedMode !== undefined) needs.add('inherited-option')
-	for (const [name, value] of Object.entries(request.options ?? {})) {
-		if (!DECLARED[request.entry].includes(name)) needs.add('unknown-option')
-		else if (value === null) needs.add(`null:${name}`)
-		else if (name === 'onWarning' || name === 'strict' && typeof value !== 'boolean' || name === 'mode' && typeof value !== 'string'
-			|| name === 'partials' && !(isMapping(value) && !Object.hasOwn(value, '$type'))) needs.add(`mistyped:${name}`)
-		else if (name === 'mode' && value !== 'core' && value !== 'references') needs.add('invalid-mode')
+export function wireRequest(request: Request): WireRequest {
+	const { text, options: _, inheritedMode, ...rest } = request
+	const options = effectiveOptions(request)
+	return {
+		...rest,
+		...(text === undefined ? {} : { text: text === null ? { type: 'null' } : wireString(text) }),
+		...(options === undefined ? {} : { options: tagMapping(options, 'float') }),
+		...(inheritedMode === undefined ? {} : { inheritedMode: wireString(inheritedMode) }),
 	}
-	function visit(value: CorpusValue) {
-		if (typeof value === 'string' && !value.isWellFormed()) needs.add('lone-surrogate')
-		if (Array.isArray(value)) value.forEach(visit)
-		else if (isMapping(value)) {
-			const marker = value.$type
-			if (marker === 'host-number' || marker === 'host-date') needs.add(`${marker}:${value.value}`)
-			else if (marker === 'mapping') visit(value.value)
-			else if (typeof marker !== 'string') for (const [key, member] of Object.entries(value)) {
-				if (!key.isWellFormed()) needs.add('lone-surrogate')
-				visit(member)
-			}
+}
+
+/** The features a call needs beyond well-formed strings, Lima values and well-typed declared options. */
+export function requirements(request: Request): string[] {
+	const wire = wireRequest(request)
+	const needs = new Set<string>()
+	if (wire.bytes !== undefined) needs.add('bytes')
+	if (wire.text?.type === 'null') needs.add('null-text')
+	if (wire.entry === 'parseReferences') needs.add('parseReferences')
+	if (wire.hostOptions !== undefined) needs.add(`host:${wire.hostOptions}`)
+	if (wire.inheritedMode !== undefined) needs.add('inherited-option')
+	if (wire.options?.type === 'mapping') for (const [key, value] of wire.options.value) {
+		const name = stringOf(key)
+		const text = value.type === 'string' || value.type === 'code-units'
+		if (!declaredOptions[wire.entry].includes(name)) needs.add('unknown-option')
+		else if (value.type === 'null') needs.add(`null:${name}`)
+		else if (name === 'onWarning' || name === 'strict' && value.type !== 'bool' || name === 'mode' && !text
+			|| name === 'partials' && value.type !== 'mapping') needs.add(`mistyped:${name}`)
+		else if (name === 'mode' && !(value.type === 'string' && (value.value === 'core' || value.value === 'references')))
+			needs.add('invalid-mode')
+	}
+	function visit(value: Tagged) {
+		if (value.type === 'code-units') needs.add('lone-surrogate')
+		else if (value.type === 'host-number' || value.type === 'host-date') needs.add(`${value.type}:${value.value}`)
+		else if (value.type === 'sequence') value.value.forEach(visit)
+		else if (value.type === 'mapping') for (const [key, member] of value.value) {
+			visit(key)
+			visit(member)
 		}
 	}
-	if (isMapping(request.options?.partials)) visit(request.options.partials)
+	for (const value of [wire.text, wire.options, wire.inheritedMode]) if (value) visit(value)
 	return [...needs]
 }
 
-// Ill-formed text travels as UTF-16 code units, which every JSON decoder reads intact. A mapping with an ill-formed
-// key becomes a list of entries.
-const wireString = (text: string): unknown => text.isWellFormed() ? text : {
-	$type: 'code-units', value: Array.from({ length: text.length }, (_, i) => text.charCodeAt(i).toString(16).padStart(4, '0')).join(''),
-}
-
-function wireValue(value: CorpusValue): unknown {
-	if (typeof value === 'string') return wireString(value)
-	if (Array.isArray(value)) return value.map(wireValue)
-	if (!isMapping(value) || typeof value.$type === 'string' && value.$type !== 'mapping') return value
-	const members = value.$type === 'mapping' ? value.value as Record<string, CorpusValue> : value
-	const entries = Object.entries(members)
-	if (entries.some(([key]) => !key.isWellFormed()))
-		return { $type: 'entries', value: entries.map(([key, member]) => [wireString(key), wireValue(member)]) }
-	const wire = Object.fromEntries(entries.map(([key, member]) => [key, wireValue(member)]))
-	return value.$type === 'mapping' ? { $type: 'mapping', value: wire } : wire
-}
-
-export function wireRequest(request: Request): unknown {
-	const { text, options, ...rest } = request
-	return {
-		...rest,
-		...(text === undefined ? {} : { text: text === null ? null : wireString(text) }),
-		...(options === undefined ? {} : { options: Object.fromEntries(Object.entries(options).map(([k, v]) => [k, wireValue(v)])) }),
-	}
-}
-
-function codeUnits(units: string): string {
-	let text = ''
-	for (let i = 0; i < units.length; i += 4) text += String.fromCharCode(parseInt(units.slice(i, i + 4), 16))
-	return text
-}
-
-/** Decode a request written by wireRequest, for the TypeScript probe. */
-export function fromWire(value: unknown): CorpusValue {
-	if (value === null || typeof value !== 'object') return value as CorpusValue
-	if (Array.isArray(value)) return value.map(fromWire)
-	const marker = value as { $type?: unknown; value?: unknown }
-	if (marker.$type === 'code-units') return codeUnits(marker.value as string)
-	if (marker.$type === 'entries') return {
-		$type: 'mapping', value: Object.fromEntries((marker.value as [unknown, unknown][]).map(([k, v]) => [fromWire(k), fromWire(v)])),
-	}
-	if (marker.$type === 'mapping') return { $type: 'mapping', value: fromWire(marker.value) as Record<string, CorpusValue> }
-	if (typeof marker.$type === 'string') return value as CorpusValue
-	return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fromWire(v)]))
-}
-
-const instantSpelling = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/
-
-// An instant is its exact whole-second UTC spelling, which the date it names must reproduce.
-function instant(spelling: unknown): string {
-	const time = typeof spelling === 'string' && instantSpelling.test(spelling) ? Date.parse(spelling) : NaN
-	if (Number.isNaN(time) || new Date(time).toISOString() !== (spelling as string).replace('Z', '.000Z'))
-		throw new Error(`malformed instant ${JSON.stringify(spelling)}`)
-	return spelling as string
-}
-
-/** A mapping in canonical form: its members sorted, since their order has no meaning. */
-export function canonicalMapping(value: unknown): unknown {
-	if (!isMapping(value)) throw new Error(`expected a mapping, found ${JSON.stringify(value)}`)
-	return ['mapping', Object.keys(value).sort().map(key => [key, canonical(value[key])])]
-}
-
-// A value in canonical form: mappings apart from sequences, numbers with their kind, instants by their spelling.
-function canonical(value: unknown): unknown {
-	if (value === null || typeof value === 'string' || typeof value === 'boolean') return value
-	if (typeof value === 'number') {
-		if (!Number.isSafeInteger(value)) throw new Error(`integer outside the safe range: ${value}`)
-		return ['int', value]
-	}
-	if (Array.isArray(value)) return ['array', value.map(canonical)]
-	if (!isMapping(value)) throw new Error(`unexpected ${typeof value}`)
-	if (!Object.hasOwn(value, '$type')) return canonicalMapping(value)
-	if (Object.keys(value).length !== 2 || !Object.hasOwn(value, 'value')) throw new Error(`malformed marker ${JSON.stringify(value)}`)
-	switch (value.$type) {
-		case 'int':
-			if (!Number.isSafeInteger(value.value)) throw new Error(`malformed integer ${JSON.stringify(value)}`)
-			return ['int', value.value]
-		case 'float':
-			if (typeof value.value !== 'number' || !Number.isFinite(value.value)) throw new Error(`malformed float ${JSON.stringify(value)}`)
-			return ['float', value.value]
-		case 'instant':
-			return ['instant', instant(value.value)]
-		case 'mapping':
-			return canonicalMapping(value.value)
-		default:
-			throw new Error(`unknown marker ${JSON.stringify(value)}`)
-	}
-}
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	value !== null && typeof value === 'object' && !Array.isArray(value)
 
 const FIELDS = ['code', 'line', 'column', 'token', 'key', 'partial', 'path'] as const
 
@@ -200,25 +129,41 @@ export function fields(d: WireDiagnostic): Partial<Diagnostic> {
 	return Object.fromEntries(FIELDS.filter(key => d[key] !== undefined).map(key => [key, d[key]]))
 }
 
-const isDiagnostic = (d: unknown): d is WireDiagnostic => isMapping(d)
+const position = (value: unknown) => value === undefined || Number.isSafeInteger(value) && (value as number) > 0
+
+const isDiagnostic = (d: unknown): d is WireDiagnostic => isRecord(d)
 	&& Object.keys(d).every(key => key === 'message' || (FIELDS as readonly string[]).includes(key))
-	&& typeof d.code === 'string' && typeof d.message === 'string'
-	&& ['line', 'column'].every(key => d[key] === undefined || Number.isSafeInteger(d[key]))
+	&& typeof d.code === 'string' && d.code !== '' && typeof d.message === 'string' && position(d.line) && position(d.column)
 	&& ['token', 'key', 'partial', 'path'].every(key => d[key] === undefined || typeof d[key] === 'string')
 
-/** Check that a response has the request's id and exactly one well-formed variant. */
+/** Check that a response has the request's id and exactly one well-formed variant, with a tagged mapping as a result. */
 export function validResponse(value: unknown, request: Request): Response {
-	if (!isMapping(value)) throw new Error(`response is not an object: ${JSON.stringify(value)}`)
+	if (!isRecord(value)) throw new Error(`response is not an object: ${JSON.stringify(value)}`)
 	if (value.id !== request.id) throw new Error(`response ${JSON.stringify(value.id)} for request ${JSON.stringify(request.id)}`)
-	const keys = Object.keys(value).filter(key => key !== 'id').sort().join(' ')
-	const r = value as Record<string, unknown>
-	const warnings = Array.isArray(r.warnings) && r.warnings.every(isDiagnostic)
-	const valid = keys === 'result warnings' ? isMapping(r.result) && warnings
-		: keys === 'error warnings' ? isDiagnostic(r.error) && warnings
-		: keys === 'callError warnings' ? typeof r.callError === 'string' && warnings
-		: keys === 'exception' && typeof r.exception === 'string'
-	if (!valid) throw new Error(`malformed response for ${JSON.stringify(request.id)}: ${JSON.stringify(value)}`)
-	return value as Response
+	const id = request.id
+	const malformed = () => new Error(`malformed response for ${JSON.stringify(id)}: ${JSON.stringify(value)}`)
+	const variant = Object.keys(value).filter(key => key !== 'id').sort().join(' ')
+	if (variant === 'exception') {
+		if (typeof value.exception !== 'string') throw malformed()
+		return { id, exception: value.exception }
+	}
+	const { warnings } = value
+	if (!Array.isArray(warnings) || !warnings.every(isDiagnostic)) throw malformed()
+	switch (variant) {
+		case 'result warnings': {
+			const result = readTagged(value.result, `result for ${JSON.stringify(id)}`)
+			if (result.type !== 'mapping') throw new Error(`result for ${JSON.stringify(id)} is not a mapping: ${JSON.stringify(value.result)}`)
+			return { id, result, warnings }
+		}
+		case 'error warnings':
+			if (!isDiagnostic(value.error)) throw malformed()
+			return { id, error: value.error, warnings }
+		case 'callError warnings':
+			if (typeof value.callError !== 'string') throw malformed()
+			return { id, callError: value.callError, warnings }
+		default:
+			throw malformed()
+	}
 }
 
 /** Compare one response with the case outcome. Returns a failure, or undefined. */
@@ -233,20 +178,19 @@ export function checkResponse(c: Case, call: Call, response: Response): string |
 	}
 	const warnings = response.warnings.map(fields)
 	if (!isDeepStrictEqual(warnings, expectedWarnings)) return `warnings ${JSON.stringify(warnings)}, expected ${JSON.stringify(expectedWarnings)}`
-	if ('callError' in response) return expected.callError ? undefined : `call error ${JSON.stringify(response.callError)}; expected ${JSON.stringify(expected.error ?? 'a mapping')}`
+	if ('callError' in response) {
+		if (!expected.callError) return `call error ${JSON.stringify(response.callError)}; expected ${JSON.stringify(expected.error ?? 'a mapping')}`
+		return callErrorProblem(response.callError, request.text === null ? [] : unknownOptions(request.entry, effectiveOptions(request)))
+	}
 	if ('error' in response) {
 		const actual = fields(response.error)
 		return isDeepStrictEqual(actual, expected.error) ? undefined
 			: `threw ${JSON.stringify(actual)}; expected ${expected.error ? JSON.stringify(expected.error) : expected.callError ? 'call error' : 'a mapping'}`
 	}
 	if (!expected.result) return `returned a value; expected ${JSON.stringify(expected.error ?? 'call error')}`
-	let actual: unknown
-	try {
-		actual = canonicalMapping(response.result)
-	} catch (error) {
-		return `malformed result: ${(error as Error).message}`
-	}
-	if (!isDeepStrictEqual(actual, canonicalMapping(expected.result))) return `returned ${JSON.stringify(response.result)}`
+	const actual = canonical(response.result)
+	const wanted = canonical(tagMapping(expected.result as Record<string, CorpusValue>, 'int'))
+	if (!isDeepStrictEqual(actual, wanted)) return `returned ${JSON.stringify(actual)}, expected ${JSON.stringify(wanted)}`
 }
 
 const strictUtf8 = new TextDecoder('utf-8', { fatal: true })
@@ -268,13 +212,13 @@ function spawnProbe(command: readonly string[], lines: unknown[]): unknown[] {
 /** Ask a probe which features its binding can express. */
 export function probeCapabilities(command: readonly string[]): Capabilities {
 	const [response] = spawnProbe(command, [{ id: 'capabilities', capabilities: true }])
-	const capabilities = isMapping(response) && response.id === 'capabilities' ? response.capabilities : undefined
-	if (!isMapping(capabilities) || !Object.values(capabilities).every(value => value === true || typeof value === 'string' && value.trim()))
+	const capabilities = isRecord(response) && response.id === 'capabilities' ? response.capabilities : undefined
+	if (!isRecord(capabilities) || !Object.values(capabilities).every(value => value === true || typeof value === 'string' && value.trim()))
 		throw new Error(`malformed capabilities: ${JSON.stringify(response)}`)
 	return capabilities as Capabilities
 }
 
-/** Run requests through a probe in one batch. Responses come back in request order. */
+/** Run requests through a probe in one batch. Responses come back in request order, each checked on its own. */
 export function runProbe(command: readonly string[], requests: Request[]): Response[] {
 	return spawnProbe(command, requests.map(wireRequest)).map((value, i) => validResponse(value, requests[i]))
 }
