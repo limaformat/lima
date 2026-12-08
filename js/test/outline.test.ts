@@ -6,6 +6,11 @@ import { loadSuite } from '../../corpus/runner/src/lima-2/suite.ts'
 
 const paths = (source: string) => outline(source).keys.map((key) => key.path)
 const buffer = (source: string) => source.startsWith('\uFEFF') ? source.slice(1) : source
+// Only quoted spellings need decoding. A recovered unquoted name can itself begin with whitespace.
+function keyFromSpan(spelling: string) {
+	if (/^['"]/.test(spelling)) return Object.keys(parseCore(spelling + ':', { strict: false }))[0]
+	return spelling
+}
 const written = (source: string) => outline(source).keys.map((key) => buffer(source).slice(key.span.start.offset, key.span.end.offset))
 
 describe('outline', () => {
@@ -308,7 +313,7 @@ for (const c of corpusInputs) {
 			if (target && target !== 'needs-partials') assert.ok(result.keys.includes(target.key))
 		}
 		for (const key of result.keys) {
-			assert.strictEqual(Object.keys(parseCore(physical.slice(key.span.start.offset, key.span.end.offset) + ':', { strict: false }))[0], key.key)
+			assert.strictEqual(keyFromSpan(physical.slice(key.span.start.offset, key.span.end.offset)), key.key)
 		}
 		const visit = (node: unknown, path: string[]) => {
 			if (Array.isArray(node)) { node.forEach((item, i) => visit(item, [...path, String(i)])); return }
@@ -356,7 +361,7 @@ test('seeded corpus edits never throw and retain valid physical spans', () => {
 			const result = outline(edited)
 			const physical = buffer(edited)
 			for (const key of result.keys) {
-				assert.strictEqual(Object.keys(parseCore(physical.slice(key.span.start.offset, key.span.end.offset) + ':', { strict: false }))[0], key.key, context)
+				assert.strictEqual(keyFromSpan(physical.slice(key.span.start.offset, key.span.end.offset)), key.key, context)
 			}
 			for (const span of [...result.keys.flatMap((key) => [key.span, key.separator]), ...result.comments]) {
 				assert.strictEqual(Number.isInteger(span.start.offset) && Number.isInteger(span.end.offset), true, context)

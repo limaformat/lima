@@ -63,10 +63,10 @@ function peek(state: BlockReader): Line | undefined {
 	}
 }
 
-function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column = line.indent, rawStart = key.start) {
+function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column = line.indent) {
 	const { ctx } = state
 	const text = line.text
-	const name = memberName(text, key, parent, ctx, line.number, rawStart)
+	const name = memberName(text, key, parent, ctx, line.number)
 	const recordDefinition = ctx.editor?.key(line, key, name)
 	ctx.editor?.path.push(name)
 	const start = skipPadding(text, key.colon + 1, text.length)
@@ -120,11 +120,11 @@ function mappingMember(state: BlockReader, line: Line, parent?: Mapping): Mappin
 
 // §5.1 step 3. The first key's physical offset owns object-item siblings,
 // including after that first key takes a child or compact sequence.
-function objectItem(state: BlockReader, line: Line, firstKey: Key, rawStart: number): Mapping {
+function objectItem(state: BlockReader, line: Line, firstKey: Key, keyStart: number): Mapping {
 	const { ctx } = state
 	const parent = mapping(ctx)
-	const column = codePointCount(line.text.slice(0, firstKey.start))
-	entry(state, parent, firstKey, line, column, rawStart)
+	const column = codePointCount(line.text.slice(0, keyStart))
+	entry(state, parent, firstKey, line, column)
 	for (let next; (next = peek(state)) && next.indent > line.indent;) {
 		state.lineIndex++
 		if (next.indent === column && !dash(next.text, next.indent)) mappingMember(state, next, parent)
@@ -158,9 +158,9 @@ function item(state: BlockReader, line: Line): Value | undefined {
 		return nil(ctx)
 	}
 	const keyStart = skipSpace(text, start, text.length)
-	const key = blockKey(text, keyStart)
+	const key = blockKey(text, keyStart, start)
 	if (key) checkPadding(text.slice(start, keyStart), ctx, line.number)
-	if (key?.valid) return objectItem(state, line, key, start)
+	if (key?.valid) return objectItem(state, line, key, keyStart)
 	if (key) {
 		if (!explicitKey(text, start, text.length, ctx, line.number))
 			recover(ctx, 'UNRECOGNIZED_LINE', line.number, `invalid key in sequence item: ${quotePreview(text.trim())}`,

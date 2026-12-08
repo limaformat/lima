@@ -76,22 +76,26 @@ export interface Key {
 	start: number
 	end: number
 	colon: number
+	paddingStart: number
 	typed: boolean
 	valid: boolean
 	spelling: string
 }
 
-export function keyAt(text: string, start: number, colon: number): Key {
+export function keyAt(text: string, start: number, colon: number, rawStart = start): Key {
 	const end = trimEnd(text, start, colon)
 	const spelling = text.slice(start, end)
 	const quoted = quote(lookAhead(text, start))
 	const typed = !quoted && keyRequiresQuotes(spelling)
 	const valid = quoted ? quoteEnd(text, start, end) === end - 1
 		: typed || isValidUnquotedKey(spelling)
-	return { start, end, colon, valid, spelling, typed }
+	const first = quoted ? start : rawStart
+	const last = quoted ? end : trimPadding(text, end, colon)
+	return { start: first, end: last, colon, valid, paddingStart: end,
+		spelling: text.slice(first, last), typed: typed && first === start && last === end }
 }
 
-export function blockKey(text: string, start: number): Key | undefined {
+export function blockKey(text: string, start: number, rawStart = start): Key | undefined {
 	let from = start
 	if (quote(lookAhead(text, start))) {
 		const close = quoteEnd(text, start, text.length)
@@ -100,18 +104,17 @@ export function blockKey(text: string, start: number): Key | undefined {
 	}
 	const end = commentStart(text, start, from)
 	for (let i = text.indexOf(':', from); i >= 0 && i < end; i = text.indexOf(':', i + 1)) {
-		if (i + 1 === text.length || separator(text, i)) return keyAt(text, start, i)
+		if (i + 1 === text.length || separator(text, i)) return keyAt(text, start, i, rawStart)
 	}
 }
 
 // §3 step 3. Called only after ownership, kind and lexical validity are established.
-export function memberName(text: string, key: Key, parent: Mapping, ctx: Context, line: number, rawStart = key.start): string {
-	const paddedEnd = trimPadding(text, key.end, key.colon)
-	checkPadding(text.slice(key.end, paddedEnd), ctx, line)
-	if (key.typed && rawStart === key.start && key.end === paddedEnd) recover(ctx, 'UNSUPPORTED_YAML', line, `typed YAML key: ${quotePreview(key.spelling)}`,
+export function memberName(text: string, key: Key, parent: Mapping, ctx: Context, line: number): string {
+	checkPadding(text.slice(key.paddingStart, key.colon), ctx, line)
+	if (key.typed) recover(ctx, 'UNSUPPORTED_YAML', line, `typed YAML key: ${quotePreview(key.spelling)}`,
 		{ warn: true, hint: 'Quote the key to keep its spelling' })
 	const name = quote(text[key.start]) ? decode(text, key.start, key.end - 1, ctx, line)
-		: text.slice(rawStart, paddedEnd)
+		: key.spelling
 	if (tooLong(name, KEY_LENGTH)) limit('key length', KEY_LENGTH, line, key.spelling)
 	if (parent.entries[name] !== undefined)
 		recover(ctx, 'DUPLICATE_KEY', line, `duplicate key: ${quoteText(name)}`, { warn: true, key: name })

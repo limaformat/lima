@@ -174,13 +174,13 @@ function readCollection(state: FlowReader, frame: Frame, start: number, end: num
 				return plain(ctx, line, start, end)
 			}
 			if (explicit) continue
-			const key = keyAt(text, keyStart, item.colon)
+			const key = keyAt(text, keyStart, item.colon, first)
 			if (!key.valid) {
 				recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `invalid flow mapping key: ${quotePreview(key.spelling)}`,
 					{ warn: true, hint: keyHint(key.spelling) })
 				continue
 			}
-			const name = memberName(text, key, parent, ctx, line.number, first)
+			const name = memberName(text, key, parent, ctx, line.number)
 			const recordDefinition = ctx.editor?.key(line, key, name)
 			ctx.editor?.path.push(name)
 			first = skipPadding(text, item.colon + 1, item.end)
