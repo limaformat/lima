@@ -1,5 +1,5 @@
-"""The archive check of a release reads the metadata that PyPI reads, so an sdist or a wheel of another name or version
-fails it, and so does a directory that holds anything but one of each."""
+"""The archive check of a release reads the metadata that PyPI reads and the file names, so an sdist or a wheel of
+another name or version fails it, in either place, and so does a directory that holds anything but one of each."""
 import importlib.util
 import io
 import subprocess
@@ -23,13 +23,13 @@ def metadata(name: str, version: str) -> bytes:
     return (fields + '\n# other\n\nName: other\nVersion: 9.9\n').encode()
 
 
-def sdist(directory: Path, name='limaformat', version='2.1.0', *, files=None) -> Path:
+def sdist(directory: Path, name='limaformat', version='2.1.0', *, files=None, file='limaformat-2.1.0.tar.gz') -> Path:
     """An sdist laid out as flit_core builds it: one directory <name>-<version> with PKG-INFO at its top."""
     top = f'{name}-{version}'
     if files is None:
         files = {f'{top}/PKG-INFO': metadata(name, version)}
     files = {**files, f'{top}/pyproject.toml': b'[project]\n', f'{top}/src/limaformat/__init__.py': b''}
-    path = directory / 'limaformat-2.1.0.tar.gz'
+    path = directory / file
     with tarfile.open(path, 'w:gz') as archive:
         for member, data in files.items():
             info = tarfile.TarInfo(member)
@@ -38,11 +38,12 @@ def sdist(directory: Path, name='limaformat', version='2.1.0', *, files=None) ->
     return path
 
 
-def wheel(directory: Path, name='limaformat', version='2.1.0', *, files=None) -> Path:
+def wheel(directory: Path, name='limaformat', version='2.1.0', *, files=None,
+          file='limaformat-2.1.0-py3-none-any.whl') -> Path:
     """A wheel laid out as flit_core builds it: the package beside <name>-<version>.dist-info with METADATA."""
     if files is None:
         files = {f'{name}-{version}.dist-info/METADATA': metadata(name, version)}
-    path = directory / 'limaformat-2.1.0-py3-none-any.whl'
+    path = directory / file
     with zipfile.ZipFile(path, 'w') as archive:
         for member, data in {**files, 'limaformat/__init__.py': b''}.items():
             archive.writestr(member, data)
@@ -68,6 +69,35 @@ def test_an_archive_of_another_name_or_version_fails(tmp_path, build, file, held
         other(tmp_path, *(held if other is build else ()))
     assert check_archives.problems(tmp_path, 'limaformat', '2.1.0') == [
         f'{file} holds {shown}, but the release is limaformat 2.1.0']
+
+
+@pytest.mark.parametrize('file', ['other-1.0.0.tar.gz', 'limaformat-2.1.1.tar.gz', 'limaformat-2.1.0rc1.tar.gz',
+                                  'Limaformat-2.1.0.tar.gz', 'limaformat-2.1.0-1.tar.gz', 'limaformat_2.1.0.tar.gz'])
+def test_a_valid_sdist_under_the_file_name_of_another_release_fails(tmp_path, file):
+    sdist(tmp_path, file=file)
+    wheel(tmp_path)
+    assert check_archives.problems(tmp_path, 'limaformat', '2.1.0') == [
+        f'the sdist is named {file}, but the release is limaformat-2.1.0.tar.gz']
+
+
+@pytest.mark.parametrize('file', ['other-1.0.0-py3-none-any.whl', 'limaformat-2.1.1-py3-none-any.whl',
+                                  'limaformat-2.1.0rc1-py3-none-any.whl', 'limaformat-2.1.0-1-py3-none-any.whl',
+                                  'limaformat-2.1.0-py3-none.whl', 'limaformat-2.1.0.whl'])
+def test_a_valid_wheel_under_the_file_name_of_another_release_fails(tmp_path, file):
+    sdist(tmp_path)
+    wheel(tmp_path, file=file)
+    assert check_archives.problems(tmp_path, 'limaformat', '2.1.0') == [
+        f'the wheel is named {file}, but the release is limaformat-2.1.0-<python>-<abi>-<platform>.whl']
+
+
+def test_a_file_name_writes_the_project_name_in_lower_case_with_underscores(tmp_path):
+    held = ('Lima.Format-x', '2.1.0')
+    sdist(tmp_path, *held, file='lima_format_x-2.1.0.tar.gz')
+    wheel(tmp_path, *held, file='lima_format_x-2.1.0-py2.py3-none-any.whl')
+    assert check_archives.problems(tmp_path, *held) == []
+    assert check_archives.problems(tmp_path, 'lima_format_x', '2.1.0') == [
+        f"{file} holds {{'Name': ['Lima.Format-x'], 'Version': ['2.1.0']}}, but the release is lima_format_x 2.1.0"
+        for file in ('lima_format_x-2.1.0.tar.gz', 'lima_format_x-2.1.0-py2.py3-none-any.whl')]
 
 
 def test_an_archive_without_the_one_metadata_file_fails(tmp_path):

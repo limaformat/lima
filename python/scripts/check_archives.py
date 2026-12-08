@@ -1,6 +1,7 @@
 """Check the archives of a release against the project name and the version that its tag releases. The directory holds
-one sdist and one wheel and nothing else. PyPI reads the metadata inside an archive, so that is what is compared: the
-Name and Version of PKG-INFO at the top of the sdist and of METADATA in the wheel's dist-info directory.
+one sdist and one wheel and nothing else. PyPI reads the metadata inside an archive, so that is compared: the Name and
+Version of PKG-INFO at the top of the sdist and of METADATA in the wheel's dist-info directory. The file names are
+compared too, since the GitHub release shows an archive under its file name, whatever it holds.
 
     python python/scripts/check_archives.py <directory> <name> <version>
 """
@@ -33,7 +34,13 @@ def problems(directory: Path, name: str, version: str) -> list[str]:
     if len(sdists) != 1 or len(wheels) != 1 or len(files) != 2:
         names = [path.name for path in files]
         return [f'expected one sdist (.tar.gz) and one wheel (.whl) and nothing else, found {names}']
+    # A file name writes the project name in lower case, with _ for every run of -, _ and . in it.
+    stem = re.sub(r'[-_.]+', '_', name).lower() + '-' + version
     found = []
+    if sdists[0].name != f'{stem}.tar.gz':
+        found.append(f'the sdist is named {sdists[0].name}, but the release is {stem}.tar.gz')
+    if not re.fullmatch(re.escape(stem) + r'(-[^-]+){3}\.whl', wheels[0].name):
+        found.append(f'the wheel is named {wheels[0].name}, but the release is {stem}-<python>-<abi>-<platform>.whl')
     for archive, metadata in ((sdists[0], sdist_metadata(sdists[0])), (wheels[0], wheel_metadata(wheels[0]))):
         if len(metadata) != 1:
             found.append(f'{archive.name} holds {len(metadata)} metadata files where PyPI reads one')
