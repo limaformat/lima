@@ -9,6 +9,18 @@ type reader struct {
 	strict     bool
 	onWarning  func(Diagnostic)
 	references bool
+	// Whether the caller's callback is running. A panic then is the caller's, and the entry point leaves it alone.
+	inCallback bool
+}
+
+// Hand a warning to the caller's callback. Without a callback the warning goes nowhere (§2).
+func (ctx *reader) warn(diagnostic Diagnostic) {
+	if ctx.onWarning == nil {
+		return
+	}
+	ctx.inCallback = true
+	ctx.onWarning(diagnostic)
+	ctx.inCallback = false
 }
 
 // Every plain spelling, including a recovery, retains precisely this slice.

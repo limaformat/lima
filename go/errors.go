@@ -74,7 +74,7 @@ type CallError struct {
 func (e *CallError) Error() string { return e.Message }
 
 // A refusal ends the call from any depth of the reader. The entry point recovers it and returns its error, so no
-// panic of this package leaves it, and a panic of the caller's warning callback passes through untouched.
+// panic of this package leaves it. It recovers nothing while the caller's warning callback runs.
 type refusal struct {
 	err error
 }
@@ -122,9 +122,7 @@ func report(ctx *reader, diagnostic Diagnostic) {
 	if ctx.strict {
 		refuse(diagnostic)
 	}
-	if ctx.onWarning != nil {
-		ctx.onWarning(diagnostic)
-	}
+	ctx.warn(diagnostic)
 }
 
 // The scanner has delimited a run of whitespace. Report its first non-padding character.

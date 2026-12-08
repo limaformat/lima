@@ -250,6 +250,41 @@ func TestTheCallbackPanicPassesThroughTheCall(t *testing.T) {
 	t.Fatal("the panic of the callback was swallowed")
 }
 
+func TestACallbackPanicNeverBecomesAReturn(t *testing.T) {
+	// With this setting a nil panic value stays nil, and recover reports it as it reports no panic at all.
+	t.Setenv("GODEBUG", "panicnil=1")
+	var none any
+	for _, payload := range []any{none, "the caller's own", errors.New("the caller's own")} {
+		callback := func(lima.Diagnostic) { panic(payload) }
+		options := lima.ParseOptions{Lenient: true, OnWarning: callback}
+		calls := map[string]func(){
+			"Parse, while the lines are read":   func() { lima.Parse("?", options) },
+			"Parse of bytes":                    func() { lima.Parse([]byte("?"), options) },
+			"Parse, at an invalid opener":       func() { lima.Parse("x: ${", options) },
+			"Parse, at an unresolved reference": func() { lima.Parse("x: ${missing}", options) },
+			"ParseReferences":                   func() { lima.ParseReferences("?", options) },
+			"ParseCore": func() {
+				lima.ParseCore("?", lima.CoreOptions{Lenient: true, OnWarning: callback})
+			},
+		}
+		for name, call := range calls {
+			returned := false
+			func() {
+				defer func() {
+					if cause := recover(); cause != payload {
+						t.Errorf("%s: the panic value is %#v, not the callback's %#v", name, cause, payload)
+					}
+				}()
+				call()
+				returned = true
+			}()
+			if returned {
+				t.Errorf("%s returned after its callback panicked with %#v", name, payload)
+			}
+		}
+	}
+}
+
 // Document types of a caller's own.
 type (
 	frontMatter      string

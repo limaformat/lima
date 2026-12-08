@@ -445,7 +445,7 @@ func evaluate(document, partials *value, ctx *reader) *value {
 		}
 		sort.SliceStable(kept, func(i, j int) bool { return compareSites(kept[i], kept[j]) < 0 })
 		for i, column := range withColumns(kept) {
-			ctx.onWarning(diagnosticOf(failUnresolved, kept[i], column))
+			ctx.warn(diagnosticOf(failUnresolved, kept[i], column))
 		}
 	}
 	return result.value
