@@ -100,7 +100,9 @@ fn member<'p>(
                 return Err(state.invalid(&format!("partial depth exceeds {DEPTH}")));
             }
             let id = state.nodes.next_id();
-            let mut copied = Vec::with_capacity(items.len());
+            // The copy grows as elements pass. A length the caller chose reserves nothing: the node budget ends a
+            // longer sequence, and the first invalid element any sequence.
+            let mut copied = Vec::new();
             let length = state.path.len();
             for (i, element) in items.iter().enumerate() {
                 state.path.push_str(&format!("[{i}]"));
