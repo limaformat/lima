@@ -30,8 +30,8 @@
   "limits.ts:27:21 > -> >= 16d79bb868": "At exactly the maximum UTF-16 length the code-point count cannot exceed the maximum.",
   "outline.ts:69:41 || -> && 7f2dec1316": "Re-reading a fatal source error reaches the same limit or invalid document, clears the spans and deduplicates the diagnostic.",
   "partials.ts:15:99 remove early return c3c0a6469f": "For an object without a Date internal slot the intrinsic getTime throws and the catch returns undefined.",
-  "result.ts:24:28 <= -> < c55236402e": "Tokens tied on physical line and offset denote the same source occurrence.",
-  "result.ts:66:3 omit call f70d80211d": "Recomputing an insertion summary reuses its immutable backing summary and combines the same two provenance sites.",
+  "result.ts:25:28 <= -> < c55236402e": "Tokens tied on physical line and offset denote the same source occurrence.",
+  "result.ts:67:3 omit call f70d80211d": "Recomputing an insertion summary reuses its immutable backing summary and combines the same two provenance sites.",
   "tokens.ts:27:33 < -> <= d6baf8d761": "An extra segment attempt at end of input cannot find a closer. Both scans retain the same two-character invalid opener.",
   "tokens.ts:30:13 < -> <= d6baf8d761": "Moving past the end of an unterminated segment cannot supply its closing delimiter or change the two-character diagnostic."
 }

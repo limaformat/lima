@@ -108,8 +108,8 @@ export function convert(text: string, ctx: Context & Nodes, line: number): Scala
 			const [, day, clock, fraction, zone] = loose
 			const spelling = `${day}T${clock}${zone.length === 5 ? `${zone.slice(0, 3)}:${zone.slice(3)}` : zone}`
 			seconds = epochSeconds(spelling)
-			if (seconds !== undefined)
-				hint = `Lima's spelling is ${spelling}${fraction === undefined ? '' : ', in whole seconds: the fraction is dropped'}`
+			hint = seconds === undefined ? 'A component of the date, time or offset is out of range. Correct it, or quote the value'
+				: `Lima's spelling is ${spelling}${fraction === undefined ? '' : ', in whole seconds: the fraction is dropped'}`
 		}
 		recover(ctx, 'INVALID_DATE', line, `timestamp outside Lima's date grammar: ${quotePreview(text)}`, { hint })
 		if (seconds !== undefined) return { id: ctx.nextId++, kind: 'instant', spelling: text, epochSeconds: seconds }

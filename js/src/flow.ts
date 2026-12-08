@@ -156,14 +156,14 @@ function readMember(state: FlowReader, parent: Mapping, key: Key, item: Item, le
 	return true
 }
 
-// §4.2 step 5. On recovery, a sequence item with a valid key and no collection as its value is the mapping YAML
-// reads: that one pair. Any other item stays text.
+// §4.2 step 5. On recovery, a sequence item with a valid key, Lima's separator and no collection as its value is the
+// mapping YAML reads: that one pair. Its key and value are read as any member's. Any other item stays text.
 function readPair(state: FlowReader, item: Item, first: number, keyStart: number, end: number, level: number): Value | undefined {
 	const { ctx, line } = state
 	const text = line.text
 	const key = keyAt(text, keyStart, item.colon, first)
 	const opener = lookAhead(text, skipPadding(text, item.colon + 1, end))
-	if (!key.valid || opener === '[' || opener === '{') return
+	if (!separator(text, item.colon) || !key.valid || opener === '[' || opener === '{') return
 	checkKey(text, key, ctx, line.number)
 	const pair = mapping(ctx)
 	readMember(state, pair, key, item, level, end)

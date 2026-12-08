@@ -107,11 +107,24 @@ describe('diagnostic messages', () => {
 		['UNSUPPORTED_YAML', 'a: >-', '">-" at line 1. Use a mapping key with | or |- for multiline text and ^^'],
 		['RESOURCE_LIMIT', 'a: ' + 'x'.repeat(16385), `string length exceeds 16384: "${'x'.repeat(120)}…"`],
 		['RESOURCE_LIMIT', 'k'.repeat(129) + ': 1', `key length exceeds 128: "${'k'.repeat(120)}…"`],
+		// A limit names its quantity and its maximum, and a date, number or escape its spelling and line.
+		['RESOURCE_LIMIT', Array.from({ length: 18 }, (_, level) => ' '.repeat(2 * level) + 'k:').join('\n') + ' 1', 'container depth exceeds 16 at line 1'],
+		['RESOURCE_LIMIT', '#' + 'x'.repeat(65536), 'document bytes exceeds 65536 at line 1'],
+		['RESOURCE_LIMIT', Array.from({ length: 129 }, (_, i) => `k${i}: 0`).join('\n'), 'top-level entries exceeds 128 at line 1'],
+		['INVALID_DATE', 'a: 1\nd: 2024-00-01', 'invalid date: "2024-00-01" at line 2'],
+		['INVALID_NUMBER', 'n: [1, -2e-324]', '"-2e-324" at line 1'],
+		['INVALID_NUMBER', 'n: 18446744073709551616', '"18446744073709551616" at line 1'],
+		['INVALID_NUMBER', 'n: ' + '9'.repeat(121), `"${'9'.repeat(120)}…" at line 1`],
+		['INVALID_ESCAPE', 'a: "ok\\n \\a"', '"\\\\a" at line 1'],
 	]
 	for (const [code, input, snippet] of variants) {
 		it(`quotes the subject of ${code} for ${JSON.stringify(input.slice(0, 30))}`,
 			() => throwsWithMessage(input, code, snippet))
 	}
+
+	it('names the quantity and the maximum of the partial node limit', () => {
+		throwsWithMessage('', 'INVALID_PARTIAL', 'partial nodes exceed 4096', { partials: { p: Array(4096).fill(0) } })
+	})
 
 	it('gives the eight-digit escape hint only for surrogate values', () => {
 		assert.throws(() => parse('v: "\\U000D800"'), { message: /^Lima: invalid escape: .* at line 1$/ })
@@ -171,10 +184,58 @@ it('a loose date-time is reported with its date spelling', () => {
 		const [instant, message] = messages(value)
 		assert.ok(instant && message.endsWith(`. ${spelling}, in whole seconds: the fraction is dropped`), message)
 	}
-	for (const value of ['2024-02-30 10:00:00 +0100', '2024-01-01 10:00:00 +1500', '2024-01-01 10:00:00', '2024-01-01t10:00:00Z']) {
+	// A loose date-time with a component out of range lacks nothing that the general hint asks for.
+	for (const value of ['2024-02-30 10:00:00 +0100', '2024-01-01 10:00:00 +1500', '2024-02-30 10:00:00.2 +0100', '0001-01-01 00:00:00 +00:01']) {
+		const [instant, message] = messages(value)
+		assert.ok(!instant && message.endsWith(`: ${JSON.stringify(value)} at line 1. A component of the date, time or offset is out of range. Correct it, or quote the value`), message)
+	}
+	for (const value of ['2024-01-01 10:00:00', '2024-01-01t10:00:00Z', '2024-01-01 10:00 +01:00']) {
 		const [instant, message] = messages(value)
 		assert.ok(!instant && message.endsWith('. Use T and a zone such as Z or +01:00. Add seconds (:00) if omitted, or quote the value'), message)
 	}
+})
+
+// §2. The callback is the caller's plain function: it gets the diagnostic and nothing of the reader, at a Core
+// recovery, at a malformed reference opener and at a kept unresolved reference alike.
+it('calls the warning callback with the diagnostic alone and no receiver', () => {
+	const received: unknown[][] = []
+	const result = parse('junk\nx: ${y}\ny: 1\nz: ${gone} ${', {
+		strict: false,
+		onWarning(this: unknown, ...delivered: unknown[]) {
+			received.push([this, delivered.length, (delivered[0] as LimaDiagnostic).code])
+		},
+	})
+	assert.deepEqual(received, [[undefined, 1, 'UNRECOGNIZED_LINE'], [undefined, 1, 'INVALID_REFERENCE_SYNTAX'], [undefined, 1, 'UNRESOLVED_REFERENCE']])
+	assert.deepEqual({ ...result }, { x: 1, y: 1, z: '${gone} ${' })
+})
+
+// §9.4 step 6. Kept tokens are reported in physical order, so the code points of a line are counted once along it,
+// however many tokens the line holds.
+it('reports the unresolved tokens of one line in linear work', () => {
+	const iterate = String.prototype[Symbol.iterator]
+	const steps = (tokens: number) => {
+		const source = 'x: [' + Array.from({ length: tokens }, () => '${gone}').join(', ') + ']'
+		let count = 0
+		let columns = 0
+		const counting = function* (this: string) {
+			for (const character of iterate.call(this)) {
+				count++
+				yield character
+			}
+		}
+		String.prototype[Symbol.iterator] = counting as unknown as typeof iterate
+		try {
+			parse(source, { strict: false, onWarning: warning => { columns += warning.column! } })
+		} finally {
+			String.prototype[Symbol.iterator] = iterate
+		}
+		// Token i starts at column 5 + 9i.
+		assert.equal(columns, tokens * 5 + 9 * tokens * (tokens - 1) / 2)
+		return count
+	}
+	const few = steps(250)
+	assert.ok(few > 0)
+	assert.ok(steps(1000) < few * 6, 'four times the tokens take about four times the steps')
 })
 
 it('only a call-contract check produces a binding argument error', () => {

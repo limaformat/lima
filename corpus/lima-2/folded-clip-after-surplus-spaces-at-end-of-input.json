@@ -1,0 +1,12 @@
+{
+  "id": "folded-clip-after-surplus-spaces-at-end-of-input",
+  "specVersion": "2.1",
+  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or"],
+  "notes": "The surplus spaces are the last retained string and their line is the last of the input.",
+  "api": "parseCore",
+  "input": "x: >\n  a\n    ",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"x": "a\n  "}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}
+  }
+}

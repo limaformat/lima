@@ -1,12 +1,12 @@
 {
   "id": "folded-empty-line-diagnostics",
   "specVersion": "2.1",
-  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or", "5.3/step-2/remove-the-body-indentation", "10/core-40/tab-on-an-empty"],
-  "notes": "The surplus spaces of the leading empty line are a more indented string, so the break after them stays.",
+  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or", "5.3/step-2/remove-the-body-indentation", "10/core-10/misaligned-content-including-a"],
+  "notes": "The surplus spaces of the leading empty line are a more indented string, so the break after them stays. The tab alone on line 4 is no empty line of a folded body: it ends the body, and the deeper line after it is skipped.",
   "api": "parseCore",
   "input": "k: >\n    \n  a\n\t\n  b\n",
   "expect": {
     "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {"result": {"k": "  \na\nb\n"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "INVALID_INDENTATION", "line": 2}, {"code": "INVALID_INDENTATION", "line": 4}]}
+    "nonStrict": {"result": {"k": "  \na\n"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "INVALID_INDENTATION", "line": 2}, {"code": "INVALID_INDENTATION", "line": 5}]}
   }
 }

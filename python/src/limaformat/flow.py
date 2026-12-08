@@ -196,14 +196,14 @@ def _read_member(state: _FlowReader, parent: Value, key: Key, item: Item, level:
     parent.entries[name] = _read(state, start, end, level + 1, False)
 
 
-# §4.2 step 5. On recovery, a sequence item with a valid key and no collection as its value is the mapping YAML
-# reads: that one pair. Any other item stays text.
+# §4.2 step 5. On recovery, a sequence item with a valid key, Lima's separator and no collection as its value is the
+# mapping YAML reads: that one pair. Its key and value are read as any member's. Any other item stays text.
 def _read_pair(state: _FlowReader, item: Item, first: int, key_start: int, end: int, level: int) -> Value | None:
     ctx, line = state.ctx, state.line
     text = line.text
     key = key_at(text, key_start, item.colon, first)
     opener = look_ahead(text, skip_padding(text, item.colon + 1, end))
-    if not key.valid or opener == '[' or opener == '{':
+    if not separator(text, item.colon) or not key.valid or opener == '[' or opener == '{':
         return None
     check_key(text, key, ctx, line.number)
     pair = mapping(ctx)

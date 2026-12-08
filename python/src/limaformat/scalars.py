@@ -158,7 +158,9 @@ def convert(text: str, ctx: Context, nodes: Nodes, line: int) -> Value | None:
             day, clock, fraction, zone = loose.groups()
             spelling = f'{day}T{clock}{f"{zone[:3]}:{zone[3:]}" if len(zone) == 5 else zone}'
             seconds = _epoch_seconds(spelling)
-            if seconds is not None:
+            if seconds is None:
+                hint = 'A component of the date, time or offset is out of range. Correct it, or quote the value'
+            else:
                 dropped = '' if fraction is None else ', in whole seconds: the fraction is dropped'
                 hint = f"Lima's spelling is {spelling}{dropped}"
         recover(ctx, 'INVALID_DATE', line, f"timestamp outside Lima's date grammar: {quote_preview(text)}", hint=hint)

@@ -143,6 +143,62 @@ def test_the_three_yaml_forms_read_as_yaml_reads_them_and_each_warns():
     assert raised.value.code == 'INVALID_DATE' and "Lima's spelling is 2024-01-01T10:00:00+01:00" in str(raised.value)
 
 
+def test_a_folded_body_is_read_as_yaml_reads_it():
+    read = lambda source: parse(source, strict=False)['x']  # noqa: E731
+    # Clip keeps the break that ends the last content line and supplies none at the end of input.
+    assert [read('x: >\n  a'), read('x: >\n  a\n'), read('x: >-\n  a\n')] == ['a', 'a\n', 'a']
+    assert parse('n: 2\nx: >\n  ${n}', strict=False) == {'n': 2, 'x': 2}
+    # Only a line of spaces is empty: a tab is text, and the two spaces before it fix the indentation.
+    assert [read('x: >-\n  \t\n    a\n'), read('x: >-\n  \t\n')] == ['\t\n  a', '\t']
+    assert read('x: >\n  ' + 'a' * 16384) == 'a' * 16384
+    with pytest.raises(LimaError) as raised:
+        read('x: >\n  ' + 'a' * 16384 + '\n')
+    assert (raised.value.code, raised.value.line) == ('RESOURCE_LIMIT', 1)
+
+
+def test_body_diagnostics_precede_the_string_bound():
+    source = 'x: |-\n  ' + 'a' * 16385 + '\n\t\n'
+    with pytest.raises(LimaError) as raised:
+        parse_core(source)
+    assert (raised.value.code, raised.value.line) == ('INVALID_INDENTATION', 3)
+    warnings = []
+    with pytest.raises(LimaError) as raised:
+        parse_core(source, strict=False, on_warning=warnings.append)
+    assert (raised.value.code, raised.value.line) == ('RESOURCE_LIMIT', 1)
+    assert [(w.code, w.line) for w in warnings] == [('INVALID_INDENTATION', 3)]
+
+
+def test_a_pair_needs_the_separator_and_keeps_limas_conversion():
+    warnings = []
+    result = parse_core('x: [a:, "q":1, b: True, 0x10: 1]', strict=False, on_warning=warnings.append)
+    assert result == {'x': ['a:', '"q":1', {'b': 'True'}, {'0x10': 1}]}
+    assert [w.code for w in warnings] == [
+        'INVALID_FLOW_SYNTAX', 'INVALID_QUOTE', 'INVALID_FLOW_SYNTAX', 'UNSUPPORTED_YAML', 'INVALID_FLOW_SYNTAX',
+        'UNSUPPORTED_YAML']
+
+
+def test_a_loose_date_time_out_of_range_says_so():
+    warnings = []
+    assert parse('at: 2024-02-30 10:00:00.2 +0100', strict=False, on_warning=warnings.append) == {
+        'at': '2024-02-30 10:00:00.2 +0100'}
+    assert warnings[0].message.endswith(
+        'A component of the date, time or offset is out of range. Correct it, or quote the value')
+    parse('at: 2024-01-01 10:00', strict=False, on_warning=warnings.append)
+    assert 'Add seconds' in warnings[1].message
+
+
+def test_the_callback_receives_the_diagnostic_alone():
+    received = []
+
+    def callback(*arguments, **named):
+        received.append((len(arguments), named, arguments[0].code))
+
+    assert parse('junk\nx: ${y}\ny: 1\nz: ${gone} ${', strict=False, on_warning=callback) == {
+        'x': 1, 'y': 1, 'z': '${gone} ${'}
+    assert received == [
+        (1, {}, 'UNRECOGNIZED_LINE'), (1, {}, 'INVALID_REFERENCE_SYNTAX'), (1, {}, 'UNRESOLVED_REFERENCE')]
+
+
 def test_an_exception_in_the_callback_propagates():
     def stop(diagnostic):
         raise RuntimeError(diagnostic.code)

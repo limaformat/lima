@@ -1,0 +1,12 @@
+{
+  "id": "folded-clip-at-end-of-input",
+  "specVersion": "2.1",
+  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or"],
+  "notes": "Clip keeps the break that ends the last retained line and supplies none: YAML 1.2.2 reads these four values. A line of surplus spaces is a retained line.",
+  "api": "parseCore",
+  "input": "a: >\n  one\nb: >\n  two\n\nc: >\n  three\n   \nd: >\n  four",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"a": "one\n", "b": "two\n", "c": "three\n \n", "d": "four"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 3}, {"code": "UNSUPPORTED_YAML", "line": 6}, {"code": "UNSUPPORTED_YAML", "line": 9}]}
+  }
+}

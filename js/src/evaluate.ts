@@ -1,6 +1,6 @@
 import { LimaError, type Context } from './errors.ts'
 import { EDGES, STRING_LENGTH, codePointCount } from './limits.ts'
-import { checkResult, compareSites, diagnosticOf, earlier, earliestSite, type Failure, type Insertion } from './result.ts'
+import { checkResult, compareSites, diagnosticOf, earlier, earliestSite, withColumns, type Failure, type Insertion } from './result.ts'
 import { scalarText } from './scalars.ts'
 import type { Token } from './tokens.ts'
 import { mapping, nil, sequence, type Mapping, type Nodes, type Scalar, type Value } from './value.ts'
@@ -281,7 +281,7 @@ export function evaluate(document: Mapping, partials: Mapping, ctx: Nodes & Cont
 	// §9.4 step 6. The returned value keeps the spelling of each unresolved token. Each such recovery warns.
 	if (ctx.onWarning) {
 		const kept = [...state.demands.values()].flatMap(demand => demand.missing.map(({ site }) => site))
-		for (const site of kept.sort(compareSites)) ctx.onWarning(diagnosticOf({ kind: 'unresolved', site }))
+		for (const located of withColumns(kept.sort(compareSites))) ctx.onWarning(diagnosticOf('unresolved', located))
 	}
 	return value
 }

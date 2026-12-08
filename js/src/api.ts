@@ -44,7 +44,10 @@ function readOptions(input: string, options: ParseOptions | null | undefined, re
 function shared({ strict, onWarning }: CoreOptions, references: boolean): Reader {
 	if (strict !== undefined && typeof strict !== 'boolean') throw argumentError('strict must be boolean')
 	if (onWarning !== undefined && typeof onWarning !== 'function') throw argumentError('onWarning must be a function')
-	return { nextId: 0, references, strict: strict ?? true, onWarning: onWarning as Context['onWarning'] }
+	// §2. The callback is the caller's function, called with the diagnostic alone. Called as a member of the reader's
+	// state it would receive that state as its receiver.
+	const deliver: Context['onWarning'] = onWarning && (diagnostic => { onWarning(diagnostic) })
+	return { nextId: 0, references, strict: strict ?? true, onWarning: deliver }
 }
 
 // Keep the abstract kinds until the binding materialises the returned tree.

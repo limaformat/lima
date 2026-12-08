@@ -1,5 +1,6 @@
 import { LimaError, lineMessage, quoteText, type Diagnostic, type LimaDiagnosticCode } from './errors.ts'
 import { DEPTH, codePointCount, RESULT_NODES, STRING_LENGTH } from './limits.ts'
+import type { Line } from './document.ts'
 import type { Token } from './tokens.ts'
 import type { Value } from './value.ts'
 
@@ -91,12 +92,26 @@ export function checkResult(root: Value, insertions: Map<number, Insertion>, ini
 	let failure = state.failure
 	if (total.depth > DEPTH + 1) failure = earlier(failure, { kind: 'depth', site: total.deepest! })
 	if (total.nodes > RESULT_NODES) failure = earlier(failure, { kind: 'nodes', site: total.any! })
-	if (failure) throw new LimaError(diagnosticOf(failure))
+	if (failure) for (const located of withColumns([failure.site])) throw new LimaError(diagnosticOf(failure.kind, located))
 }
 
-export function diagnosticOf(failure: Failure): Diagnostic {
-	const { code, message } = conditions[failure.kind]
-	const { line, physical, token } = failure.site
-	const column = 1 + codePointCount(line.text.slice(0, physical))
-	return { code, line: line.number, column, token, message: lineMessage(line.number, `${message}: ${quoteText(token)}`) }
+/** Each site with its column, for sites in physical order. Code points are counted once along a line (§1). */
+export function* withColumns(sites: Token[]): Generator<[Token, number]> {
+	let line: Line | undefined, offset = 0, column = 1
+	for (const site of sites) {
+		if (site.line !== line) {
+			line = site.line
+			offset = 0
+			column = 1
+		}
+		column += codePointCount(line.text.slice(offset, site.physical))
+		offset = site.physical
+		yield [site, column]
+	}
+}
+
+export function diagnosticOf(kind: Failure['kind'], [site, column]: [Token, number]): Diagnostic {
+	const { code, message } = conditions[kind]
+	const line = site.line.number
+	return { code, line, column, token: site.token, message: lineMessage(line, `${message}: ${quoteText(site.token)}`) }
 }

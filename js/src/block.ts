@@ -6,6 +6,7 @@ import { readInline, scanInline } from './flow.ts'
 import { blockKey, checkKey, explicitKey, keyHint, memberName, quote, type Key } from './keys.ts'
 import { DEPTH, codePointCount, limit } from './limits.ts'
 import { plain, type Reader } from './reader.ts'
+import { compareSites, withColumns } from './result.ts'
 import { mapping, nil, sequence, type Mapping, type Sequence, type Value } from './value.ts'
 
 import { blockScalarHint } from './scalars.ts'
@@ -29,12 +30,7 @@ export function readDocument(input: string, ctx: Reader) {
 	const hasTokens = checkDepth(root, 0, invalid)
 	// Only surviving strings participate. Numeric mapping keys need not iterate in source order.
 	if (invalid.length && (ctx.strict || ctx.onWarning)) {
-		invalid.sort((a, b) => a.line.number - b.line.number || a.physical - b.physical)
-		let previousLine = 0, offset = 0, column = 1
-		for (const { line, physical, token } of invalid) {
-			if (line.number !== previousLine) { offset = 0; column = 1; previousLine = line.number }
-			column += codePointCount(line.text.slice(offset, physical))
-			offset = physical
+		for (const [{ line, token }, column] of withColumns(invalid.sort(compareSites))) {
 			const message = lineMessage(line.number, `invalid reference opener: ${token}`, 'Use $$ for a literal dollar')
 			const diagnostic = { code: 'INVALID_REFERENCE_SYNTAX' as const, line: line.number, column, token, message }
 			if (ctx.strict) throw new LimaError(diagnostic)
