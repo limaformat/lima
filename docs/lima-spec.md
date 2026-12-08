@@ -207,9 +207,9 @@ The indentation increment may be any positive number of spaces.
 
 The header's key offset *k* applies also to the first key of an object item. Contents are literal: a hash, quote, bracket or apparent entry in the body is text.
 
-1. Starting on the line after the header, take consecutive empty lines and lines whose indentation exceeds *k*. Also take a nonempty line with exactly *k* leading spaces whose next character is a tab. That tab starts the text. Stop before any other line, even a comment. This admits a tab at the start of the body of a top-level key. On a nonempty line a tab following fewer than *k* spaces belongs to the enclosing reader. A tab before text in a body line survives dedenting.
-2. Find the minimum indentation among collected nonempty lines and lines containing a tab after more than *k* leading spaces. This is the body indentation. A line with fewer leading spaces supplies the empty string. If no line determines the indentation, every line supplies the empty string. Otherwise remove the body indentation from each line that reaches it and keep the entire remainder, including spaces and tabs on an otherwise empty line.
-3. Start an empty list of output strings. Visit the dedented strings in order. If a string does not start with the two characters `^^`, append it to the list, including when its length is zero. Otherwise remove the two characters. Discard a zero-length remainder. For a positive-length remainder, if the last output string exists and has positive length, append one space and the remainder to it. Otherwise append the remainder as a new output string. Do not trim again.
+1. Starting on the line after the header, take empty lines (spaces and tabs only). If the first nonempty line has more than *k* leading spaces, its indentation fixes the body indentation. Take that line and each following empty line or line with at least the body indentation. Stop before any other line. Retry it under §5.1, including a less-indented comment.
+2. Remove the body indentation from each line that reaches it. Keep the entire remainder, including surplus spaces and any tab after the body indentation. A shorter empty line supplies the empty string. If no line fixes the indentation, every line supplies the empty string. Before the first nonempty line, a tab after more than *k* spaces that this rule would discard can be literal YAML content. Report `INVALID_INDENTATION` at that line. On recovery warn and supply the empty line.
+3. Start an empty list of output strings. Visit the dedented strings in order. If a string does not start with the two characters `^^`, append it to the list, including when its length is zero. Otherwise remove the two characters. Discard a zero-length remainder. For a positive-length remainder, if the last output string exists and has positive length, append one space and the remainder to it. Otherwise append the remainder as a new output string. A line of surplus spaces has positive length and can receive a join. Do not trim again.
 4. Remove trailing zero-length output strings. If the list is empty, return the empty string for either header. Otherwise join the lines with one LF between adjacent lines. For `|` (clip), append one final LF, including at end of input without a physical line break. If the last line was joined with `^^`, the LF follows the joined text. For `|-` (strip), append nothing. Preserve each retained source character's physical position for §9.1.
 
 | Document (JSON string) | Result |
@@ -218,13 +218,13 @@ The header's key offset *k* applies also to the first key of an object item. Con
 | `"d: \u007c\n\n  ^^first"` | `{"d":"\nfirst\n"}` |
 | `"d: \u007c\n  first\n\n  ^^second"` | `{"d":"first\n\nsecond\n"}` |
 | `"d: \u007c\n  first\n  ^^\n  ^^\t"` | `{"d":"first \t\n"}` |
-| `"d: \u007c\n    ^^literal\n  end\n"` | `{"d":"  ^^literal\nend\n"}` |
-| `"d: \u007c\n  first\n\tsecond"` | `{"d":"  first\n\tsecond\n"}` |
+| `"d: \u007c\n    ^^literal\n  end\n"` | Strict error `{"code":"INVALID_INDENTATION","line":3}`<br>Non-strict `{"d":"literal\n"}` |
+| `"d: \u007c\n  first\n\tsecond"` | Strict error `{"code":"INVALID_INDENTATION","line":3}`<br>Non-strict `{"d":"first\n"}`<br>Warning `{"code":"INVALID_INDENTATION","line":3}` |
 | `"d: \u007c\n  first\n\t"` | `{"d":"first\n"}` |
 | `"a:\n  d: \u007c\n    one\n\t\n    two"` | `{"a":{"d":"one\n\ntwo\n"}}` |
 | `"k: \u007c\n  one\n  \u00a0\n  two"` | `{"k":"one\n\u00a0\ntwo\n"}` |
 | `"k: \u007c\n  one\n  \u3000"` | `{"k":"one\n\u3000\n"}` |
-| `"k: \u007c\n    \u00a0\n  one"` | `{"k":"  \u00a0\none\n"}` |
+| `"k: \u007c\n    \u00a0\n  one"` | Strict error `{"code":"INVALID_INDENTATION","line":3}`<br>Non-strict `{"k":"\u00a0\n"}` |
 | `"k: \u007c\n  one\n\u00a0\n  two"` | Strict error `{"code":"UNSUPPORTED_YAML","line":3}`<br>Non-strict `{"k":"one\n"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":3}` |
 | `"clip: \u007c\n  one  \n  ^^two\t \n\nstrip: \u007c-\n  one\n    \n  ^^two  \n\n"` | `{"clip":"one   two\t \n","strip":"one\n   two  "}` |
 | `"clip: \u007c\n\n  ^^\nstrip: \u007c-\n  ^^\n\n"` | `{"clip":"","strip":""}` |
@@ -501,6 +501,7 @@ A diagnostic's `line` is the physical line of the occurrence identified in the t
 | Literal header in flow position | `UNSUPPORTED_YAML` | `line`, header | **Warn**, string | §6 step 1 |
 | Typed unquoted key requiring quotes | `UNSUPPORTED_YAML` | `line`, key | **Warn**, use the spelling | §3 step 3 |
 | Whitespace other than padding at a structural boundary | `UNSUPPORTED_YAML` | `line`, offending character identified by U+ number | **Warn**, retain plain text or apply the structural recovery | §§1, 3–5 |
+| Ambiguous leading tab in a literal body | `INVALID_INDENTATION` | `line`, leading empty line | **Warn**, empty line | §5.3 step 2 |
 
 For the other-line rows a malformed key candidate is a line beginning at the content offset with a quote, or containing a block separator before a comment without a valid key. A remaining unrecognised line at a non-root **sequence** base is a wrong-kind/other line (invalid indentation), since no mapping key is expected there. A block awaiting its first member can accept a key. At a wrong indentation the indentation row applies first.
 
@@ -555,6 +556,7 @@ For strict Core reading, the baseline is the YAML 1.2 core schema with the YAML 
 | Single document mapping, bounded keys, explicit indentation and restricted flow nesting | A small metadata tree with predictable ownership and finite resource bounds |
 | Literal block scalars (`\|`, `\|-`) with opt-in `^^` joins | Authors choose which lines to join and whether the value ends with a line break |
 | Fixed scalar grammar, calendar days at UTC midnight and date-times with explicit zones | Portable values independent of locale and local time zone. YAML 1.2 core scalar spellings outside Lima’s grammar are diagnosed. In strict mode a YAML 1.1 timestamp gives the same instant or a date error. |
+| Clip supplies a final LF for a nonempty `\|` body at end of input | The value is independent of whether the caller retained the last physical line break |
 | Keys are text. A scalar key that requires conversion must be quoted (§3). | Portable member names and exact lookup by their spelling |
 | No tags, anchors, merge keys, sequence spreading or general expression evaluation | Values can be read without constructing host objects, executing code or retaining aliases |
 | Optional document and partial lookup with bounded chains and a literal dollar escape | Authors can reuse metadata with forward lookup and predictable copy and interpolation rules |
@@ -579,7 +581,7 @@ Correcting an implementation that deviated from the earlier specifications does 
 | A final backslash in a single-quoted value (§3.1) | `"x: 'end\\'"` | Strict error `{"code":"INVALID_QUOTE","line":1}`<br>Non-strict `{"x":"'end\\'"}` | `{"x":"end\\"}` |
 | Unquoted backslash before a hash (§4.1) | `"a: part\\#one"` | `{"a":"part#one"}` | `{"a":"part\\#one"}` |
 | Tab in structural indentation (§5.1) | `"a:\n\tk: 1"` | `{"a":{"k":1}}` | Strict error `{"code":"INVALID_INDENTATION","line":2}`<br>Non-strict `{"a":null}`<br>Warning `{"code":"INVALID_INDENTATION","line":2}` |
-| Tab before text in a scalar body (§5.3) | `"d: \u007c\n  first\n\tsecond"` | `{"d":"first\nsecond"}` | `{"d":"  first\n\tsecond\n"}` |
+| Tab before text in a scalar body (§5.3) | `"d: \u007c\n  first\n\tsecond"` | `{"d":"first\nsecond"}` | Strict error `{"code":"INVALID_INDENTATION","line":3}`<br>Non-strict `{"d":"first\n"}`<br>Warning `{"code":"INVALID_INDENTATION","line":3}` |
 | German dates and times (§6) | `"x: [01.02.2024, 1.2.2024, 01.02.2024 03:04:05]"` | `{"x":[{"$instant":"2024-02-01T00:00:00Z"},{"$instant":"2024-02-01T00:00:00Z"},{"$instant":"2024-02-01T03:04:05Z"}]}` | `{"x":["01.02.2024","1.2.2024","01.02.2024 03:04:05"]}` |
 | Slash dates and times (§6) | `"x: [2024/03/01, 2024/03/01 03:04]"` | `{"x":[{"$instant":"2024-03-01T00:00:00Z"},{"$instant":"2024-03-01T03:04:00Z"}]}` | `{"x":["2024/03/01","2024/03/01 03:04"]}` |
 | A date-time without a zone (§6) | `"d: 2024-03-01T09:00:00"` | `{"d":{"$instant":"2024-03-01T09:00:00Z"}}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01T09:00:00"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
@@ -630,6 +632,8 @@ Correcting an implementation that deviated from the earlier specifications does 
 | Whitespace before a key separator (§3) | `"name\u00a0: hill"` | Strict error `{"code":"UNRECOGNIZED_LINE","line":1}`<br>Non-strict `{}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"name\u00a0":"hill"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
 | Whitespace after an item dash (§5.2) | `"tags:\n  -\u00a0east"` | `{"tags":["east"]}` | Strict error `{"code":"UNSUPPORTED_YAML","line":2}`<br>Non-strict `{"tags":["east"]}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":2}` |
 | Whitespace on a comment line (§5.1) | `"\u3000# note\na: 1"` | `{"a":1}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"a":1}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
+| First text line sets literal indentation (§5.3) | `"note: \u007c\n    north\n  # detail\nend: yes"` | `{"note":"  north\n# detail","end":"yes"}` | `{"note":"north\n","end":"yes"}` |
+| Ambiguous leading tab before literal text (§5.3) | `"note: \u007c\n  \t\n    north"` | `{"note":"\nnorth"}` | Strict error `{"code":"INVALID_INDENTATION","line":2}`<br>Non-strict `{"note":"\nnorth\n"}`<br>Warning `{"code":"INVALID_INDENTATION","line":2}` |
 
 ### 12.1 Calls and diagnostics
 

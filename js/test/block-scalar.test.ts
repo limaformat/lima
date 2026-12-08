@@ -6,11 +6,25 @@ import { parseCore } from '../src/api.ts'
 test('literal block whitespace and chomping agree with js-yaml', () => {
 	for (const header of ['|', '|-']) {
 		assert.deepEqual({ ...parseCore('value: ' + header + '\n   ') }, load('value: ' + header + '\n   '))
-		for (const body of ['', '\n', '  \t  ', '  a  ', '\n  a\t \n\n    b',
-			'  a\n    ', '  a\n \n  \t\n    \n  b  ', '  \t \n    b']) {
+		for (const body of ['', '\n', '  a  ', '\n  a\t \n\n    b',
+			'  a\n    ', '  a\n \n  \t\n    \n  b  ', '  \t \n  b', '    a\n  # detail', '  a\n\t# detail', '    a\n  \t']) {
 			for (const ending of ['', '\n', '\n\n\n', '\nnext: field']) {
 				const source = 'value: ' + header + '\n' + body + ending
 				assert.deepEqual({ ...parseCore(source) }, load(source), source)
+			}
+		}
+	}
+})
+
+test('a shorter leading tab that YAML reads as content needs explicit indentation', () => {
+	for (const marker of ['|', '|-']) {
+		for (const body of ['  \t  ', '  \t \n    b']) {
+			for (const ending of ['', '\n', '\n\n\n', '\nnext: field']) {
+				const source = 'value: ' + marker + '\n' + body + ending
+				assert.match((load(source) as { value: string }).value, /^\t/)
+				assert.throws(() => parseCore(source), { code: 'INVALID_INDENTATION', line: 2 })
+				assert.equal(parseCore(source, { strict: false }).value,
+					body.includes('b') ? '\nb' + (marker === '|' ? '\n' : '') : '')
 			}
 		}
 	}

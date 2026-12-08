@@ -1,4 +1,5 @@
 import type { Line } from './document.ts'
+import { recover } from './errors.ts'
 import { codePointCount, limit, STRING_LENGTH } from './limits.ts'
 import type { Reader } from './reader.ts'
 import { scanTokens, type Token } from './tokens.ts'
@@ -13,13 +14,15 @@ export interface Cursor {
 // appended. An inserted space or newline is outside every scanned span.
 export function blockScalar(cursor: Cursor, k: number, header: Line, ctx: Reader, marker: '|' | '|-'): Scalar {
 	const first = cursor.lineIndex
-	let margin = Infinity
+	// Locate the first nonempty line before assigning any indentation to blank lines.
+	while (cursor.lineIndex < cursor.lines.length && /^[ \t]*$/.test(cursor.lines[cursor.lineIndex].text))
+		cursor.lineIndex++
+	const firstText = cursor.lineIndex
+	const indent = cursor.lines[firstText]?.indent
+	const margin = indent !== undefined && indent > k ? indent : Infinity
 	while (cursor.lineIndex < cursor.lines.length) {
 		const line = cursor.lines[cursor.lineIndex]
-		const empty = /^[ \t]*$/.test(line.text)
-		if (!empty && (line.indent < k || line.indent === k && line.text[k] !== '\t')) break
-		if (!empty || line.indent > k && line.text[line.indent] === '\t')
-			margin = Math.min(margin, line.indent)
+		if (line.indent < margin && !/^[ \t]*$/.test(line.text)) break
 		cursor.lineIndex++
 	}
 	const output: string[] = []
@@ -31,6 +34,10 @@ export function blockScalar(cursor: Cursor, k: number, header: Line, ctx: Reader
 	let pendingBreaks = 0
 	for (let i = first; i < cursor.lineIndex; i++) {
 		const line = cursor.lines[i]
+		// In the leading run, YAML can read a discarded indented tab as literal content.
+		if (i < firstText && line.indent < margin && line.indent > k && line.text[line.indent] === '\t')
+			recover(ctx, 'INVALID_INDENTATION', line.number, 'ambiguous leading tab in block scalar',
+				{ warn: true, hint: 'Use an empty line or align the tab with the body text' })
 		const content = line.indent < margin ? '' : line.text.slice(margin)
 		if (content.length === 0) {
 			pendingBreaks++

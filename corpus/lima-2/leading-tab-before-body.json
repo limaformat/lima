@@ -1,0 +1,9 @@
+{
+  "id": "leading-tab-before-body",
+  "rules": [
+    "10/core-40/ambiguous-leading-tab-in"
+  ],
+  "examples": [
+    "12/example-67"
+  ]
+}

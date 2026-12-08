@@ -1,5 +1,5 @@
 {
   "id": "example-trailing-ideographic-space",
   "examples": ["5.3/example-10"],
-  "rules": ["5.3/step-2/find-the-minimum-indentation"]
+  "rules": ["5.3/step-2/remove-the-body-indentation"]
 }
