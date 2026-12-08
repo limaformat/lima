@@ -50,6 +50,9 @@ class _Evaluation:
         self.unfinished_values: set[int] = set()
         self.completed: list[dict[int, _Completion]] = [{} for _ in range(EDGES + 1)]
         self.demands: dict[int, _Demand] = {}
+        # Repeated interpolation of one value reuses its shape and text instead of visiting its elements again.
+        self.shapes: dict[tuple[int, int], bool] = {}
+        self.texts: dict[int, tuple[str, int]] = {}
 
 
 def _pure(v: Value) -> Token | None:
@@ -95,8 +98,17 @@ def _expose(state: _Evaluation, selection: _Selection) -> _Selection | None:
     return None
 
 
-# §9.3 steps 1–2. A later element can decide shape after an unresolved one.
+# §9.3 steps 1–2. A later element can decide shape after an unresolved one. The tree is immutable and no alias is
+# being exposed when a substitution asks, so the answer depends only on the selected value and its budget.
 def _invalid_shape(state: _Evaluation, selection: _Selection) -> bool:
+    key = (selection.value.id, selection.budget)
+    known = state.shapes.get(key)
+    if known is None:
+        known = state.shapes[key] = _check_shape(state, selection)
+    return known
+
+
+def _check_shape(state: _Evaluation, selection: _Selection) -> bool:
     outer = _expose(state, selection)
     if outer is None:
         return False
@@ -111,9 +123,17 @@ def _invalid_shape(state: _Evaluation, selection: _Selection) -> bool:
     return any(collection(item) for item in value.items)
 
 
-# §9.3 step 3. Shape and completeness have established a scalar or an array of scalars. Stop before joining an
-# oversized replacement.
-def _as_text(value: Value) -> tuple[str, int]:
+# §9.3 step 3. Shape and completeness have established a scalar or an array of scalars. A completed value never
+# changes, so its text is rendered once.
+def _as_text(state: _Evaluation, value: Value) -> tuple[str, int]:
+    known = state.texts.get(value.id)
+    if known is None:
+        known = state.texts[value.id] = _render(value)
+    return known
+
+
+# Stop before joining an oversized replacement.
+def _render(value: Value) -> tuple[str, int]:
     if value.kind != 'array':
         text = scalar_text(value)
         return text, len(text)
@@ -164,7 +184,7 @@ def _substitute(state: _Evaluation, source: Value, budget: int) -> _Completion:
                 state.insertions[copy.id] = Insertion(prior.source if prior else result.value, token, participant)
             return _Completion(copy, True)
         else:
-            text, replacement_size = _as_text(result.value)
+            text, replacement_size = _as_text(state, result.value)
             if success is None:
                 success = token
             size += replacement_size

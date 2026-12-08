@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 
-from limaformat import LimaError, parse
+from limaformat import LimaError, evaluate, parse
 from limaformat.scalars import float_text
 
 UTC = timezone.utc
@@ -124,6 +124,21 @@ class Key:
         raise AssertionError('the reader ran caller code')
 
     __str__ = __repr__
+
+
+def test_repeated_interpolation_renders_and_checks_a_value_once(monkeypatch):
+    calls = {'scalar_text': 0, '_expose': 0}
+    for name in calls:
+        def counted(*args, original=getattr(evaluate, name), name=name):
+            calls[name] += 1
+            return original(*args)
+        monkeypatch.setattr(evaluate, name, counted)
+    document = 'a: [' + ', '.join(['1'] * 256) + ']\ns: ' + ' '.join(['${a}'] * 256)
+    with pytest.raises(LimaError) as raised:
+        parse(document)
+    assert (raised.value.code, raised.value.line, raised.value.column) == ('RESOURCE_LIMIT', 2, 4)
+    # One rendering and one shape check of the 256 elements, not one per token.
+    assert calls['scalar_text'] <= 256 and calls['_expose'] <= 2 * 256 + 1
 
 
 def test_a_non_string_key_is_refused_at_its_collection():
