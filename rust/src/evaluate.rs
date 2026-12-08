@@ -158,6 +158,46 @@ fn as_text<'n>(value: &'n Node<'_>) -> (Cow<'n, str>, usize) {
     (Cow::Owned(text), size)
 }
 
+/// An interpolated string while it is put together. §9.4 step 1 checks the length before the string grows: every
+/// part is counted, and a part is appended only while the whole is within the string bound. Past the bound the
+/// string is still measured, as step 2 selects its error by what it would hold, and no longer built.
+#[derive(Default)]
+struct Draft {
+    text: String,
+    /// The code points of the literal text and of the replacements.
+    size: usize,
+    /// The code points of the unresolved spellings that recovery keeps.
+    retained: usize,
+}
+
+impl Draft {
+    fn is_over(&self) -> bool {
+        self.size + self.retained > STRING_LENGTH
+    }
+
+    /// Append a part that has been counted.
+    fn append(&mut self, part: &str) {
+        if !self.is_over() {
+            self.text.push_str(part);
+        }
+    }
+
+    fn literal(&mut self, part: &str) {
+        self.size += code_point_count(part);
+        self.append(part);
+    }
+
+    fn replacement(&mut self, part: &str, size: usize) {
+        self.size += size;
+        self.append(part);
+    }
+
+    fn unresolved(&mut self, spelling: &str) {
+        self.retained += code_point_count(spelling);
+        self.append(spelling);
+    }
+}
+
 fn substitute<'a>(
     state: &mut Evaluation<'a, '_>,
     source: &Node<'a>,
@@ -167,21 +207,17 @@ fn substitute<'a>(
 ) -> Completion<'a> {
     let own_site = budget == EDGES;
     let is_pure = pure(source).is_some();
-    let mut text = String::new();
+    let mut draft = Draft::default();
     let mut missing = Vec::new();
-    let (mut end, mut size, mut retained) = (0, 0, 0);
+    let mut end = 0;
     let mut success = None;
     let mut hard = None;
     for token in tokens {
-        let literal = &value[end..token.start];
-        size += code_point_count(literal);
-        text.push_str(literal);
+        draft.literal(&value[end..token.start]);
         end = token.end;
         if !token.is_reference() {
             // An escape is one dollar. A malformed opener stays as its two characters.
-            let kept = if token.kind == TokenKind::Escape { "$" } else { token.site.token };
-            text.push_str(kept);
-            size += kept.len();
+            draft.literal(if token.kind == TokenKind::Escape { "$" } else { token.site.token });
             continue;
         }
         let target = select(state, token, budget);
@@ -207,39 +243,32 @@ fn substitute<'a>(
                 return Completion { value: copy, resolved: true };
             }
             (Some(result), _) => {
-                let (replacement, replacement_size) = as_text(&result.value);
+                let (replacement, size) = as_text(&result.value);
                 success.get_or_insert(token.site);
-                size += replacement_size;
-                if size + retained <= STRING_LENGTH {
-                    text.push_str(&replacement);
-                }
+                draft.replacement(&replacement, size);
             }
             (None, target) => {
                 missing.push(Missing { site: token.site, target: target.map(|target| target.value.id) });
                 if own_site && !state.strict {
-                    retained += code_point_count(token.site.token);
-                    text.push_str(token.site.token);
+                    draft.unresolved(token.site.token);
                 }
             }
         }
     }
-    let tail = &value[end..];
-    size += code_point_count(tail);
+    draft.literal(&value[end..]);
     // Without a successful substitution the string is no longer than its source, which is within the bound.
-    if let Some(site) = success.filter(|_| size > STRING_LENGTH) {
+    if let Some(site) = success.filter(|_| draft.size > STRING_LENGTH) {
         hard = earlier(hard, Some(Failure { kind: FailureKind::Length, site }));
     }
     let resolved = hard.is_none() && missing.is_empty();
-    let over = hard.is_some() || size + retained > STRING_LENGTH;
     if own_site && !resolved {
         let requires = missing.iter().filter_map(|missing| missing.target).collect();
-        state.demands.set(source.id, Demand { requires, missing, hard, size, success });
+        state.demands.set(source.id, Demand { requires, missing, hard, size: draft.size, success });
     }
-    if over {
+    if hard.is_some() || draft.is_over() {
         return Completion { value: state.nodes.nil(), resolved: false };
     }
-    text.push_str(tail);
-    Completion { value: state.nodes.node(Kind::String { value: text.into(), tokens: Vec::new() }), resolved }
+    Completion { value: state.nodes.node(Kind::String { value: draft.text.into(), tokens: Vec::new() }), resolved }
 }
 
 fn complete_child<'a>(

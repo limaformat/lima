@@ -1,5 +1,6 @@
-//! What a call asks the allocator for. A bound of §7 holds before memory is taken, which no value or diagnostic
-//! shows: a supplied sequence is copied element by element as each passes (§8.1).
+//! What a call asks the allocator for. Two bounds of §7 hold before memory is taken, which no value or diagnostic
+//! shows: a supplied sequence is copied element by element as each passes (§8.1), and an interpolated string is
+//! measured past its bound but not built past it (§9.4 step 1).
 //!
 //! The recorder replaces the allocator of this test program and sees the requests of every thread, so the program
 //! has one test, which runs alone. Implementing an allocator is the one use of `unsafe` in the crate's tests; the
@@ -70,7 +71,39 @@ fn a_refused_sequence_is_given_no_room_for_its_length() {
     assert_eq!((error.partial.as_deref(), error.path.as_deref()), (Some("p"), Some("p[3999]")));
 }
 
+/// A string at its bound of 16,384 characters is built, here from one replacement of that length. A string that
+/// continues past it is refused at the same token in every case, and asks for no larger buffer than the string at
+/// the bound did, whatever comes next: a literal, an escaped dollar, the two characters of a malformed opener, a
+/// spelling that recovery keeps, or another replacement.
+fn an_interpolated_string_is_not_built_past_its_bound() {
+    let partials = Mapping::from([
+        ("p".to_owned(), Value::String("z".repeat(16_384))),
+        ("e".to_owned(), Value::String(String::new())),
+    ]);
+    let (outcome, at_the_bound) = largest_request(|| read("x: $(p)$(e)", &partials, true));
+    assert_eq!(outcome.unwrap().get("x").and_then(Value::as_str).map(str::len), Some(16_384));
+
+    let longer = [
+        ("x: $(p)a$(p)", true),
+        ("x: $(p)a$(p)", false),
+        ("x: $(p)$$", true),
+        ("x: $(p)$$$$$$$$a$(e)b", false),
+        ("x: $(p)$(", false),
+        ("x: $(p)${missing}", false),
+        ("x: $(p)$(p)", true),
+        ("x: $(p)a", true),
+    ];
+    for (document, strict) in longer {
+        let (outcome, largest) = largest_request(|| read(document, &partials, strict));
+        let error = outcome.unwrap_err();
+        assert_eq!(error.code, LimaDiagnosticCode::ResourceLimit, "{document}");
+        assert_eq!((error.line, error.column, error.token.as_deref()), (Some(1), Some(4), Some("$(p)")), "{document}");
+        assert!(largest <= at_the_bound, "{document}: a request of {largest} bytes, {at_the_bound} at the bound");
+    }
+}
+
 #[test]
 fn a_call_takes_no_memory_for_what_it_refuses() {
     a_refused_sequence_is_given_no_room_for_its_length();
+    an_interpolated_string_is_not_built_past_its_bound();
 }
