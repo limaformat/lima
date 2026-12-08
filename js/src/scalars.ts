@@ -52,6 +52,9 @@ function epochSeconds(text: string): number | undefined {
 	if (seconds >= -epoch * 86400 && seconds < (daysBeforeYear(10000) - epoch) * 86400) return seconds
 }
 
+// Prefix test for §6, including the three words true, false and null.
+export const typedPrefix = /^(?:[0-9+.~-]|tr|fa|nu)/i
+
 // The same scalar productions apply to values and unquoted key candidates.
 function scalarForm(text: string) {
 	if (text === 'null' || text === '~') return 'null'
@@ -73,7 +76,7 @@ export function keyRequiresQuotes(text: string): boolean {
 
 // An unconverted spelling remains a source string under §4.1.
 export function convert(text: string, ctx: Context & Nodes, line: number): Scalar | undefined {
-	const form = scalarForm(text)
+	const form = typedPrefix.test(text) ? scalarForm(text) : undefined
 	if (unsupported.test(text)) {
 		const hint = text[0] === '|' || text[0] === '>'
 			? blockScalarHint

@@ -25,6 +25,8 @@ export const isKeyCharacterCodePoint = (c: number): boolean => {
 }
 
 export function isValidUnquotedKey(name: string, allowSlash = false): boolean {
+	// Each ASCII letter, digit or underscore is valid at every key position.
+	if (/^[A-Za-z0-9_]+$/.test(name)) return true
 	if (name.length === 0) return false
 	for (let offset = 0; offset < name.length;) {
 		const cp = name.codePointAt(offset)!

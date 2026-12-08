@@ -1,7 +1,7 @@
 import { commentStart, lookAhead, nextCodePoint, trimEnd, trimPadding, white } from './chars.ts'
 import { checkPadding, quotePreview, quoteText, recover, type Context } from './errors.ts'
 import { isValidUnquotedKey } from './key-grammar.ts'
-import { keyRequiresQuotes } from './scalars.ts'
+import { keyRequiresQuotes, typedPrefix } from './scalars.ts'
 import { KEY_LENGTH, tooLong, limit } from './limits.ts'
 import type { Mapping } from './value.ts'
 
@@ -84,15 +84,14 @@ export interface Key {
 
 export function keyAt(text: string, start: number, colon: number, rawStart = start): Key {
 	const end = trimEnd(text, start, colon)
-	const spelling = text.slice(start, end)
 	const quoted = quote(lookAhead(text, start))
-	const typed = keyRequiresQuotes(spelling)
 	const last = quoted && start === rawStart ? end : trimPadding(text, end, colon)
+	const spelling = text.slice(rawStart, last)
+	const typed = typedPrefix.test(spelling) && keyRequiresQuotes(spelling)
 	const hasWideEdge = rawStart < start || end < last
 	const valid = hasWideEdge || (quoted ? quoteEnd(text, start, end) === end - 1
 		: typed || isValidUnquotedKey(spelling))
-	return { start: rawStart, end: last, colon, valid, paddingStart: end,
-		spelling: text.slice(rawStart, last), typed: typed && !hasWideEdge }
+	return { start: rawStart, end: last, colon, valid, paddingStart: end, spelling, typed }
 }
 
 export function blockKey(text: string, start: number, rawStart = start): Key | undefined {

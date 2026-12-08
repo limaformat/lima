@@ -11,7 +11,10 @@ export function nextCodePoint(text: string, offset: number): number {
 
 // ECMAScript whitespace and line terminators are exactly the §1 whitespace set.
 export function white(text: string, offset: number): boolean {
-	return /\s/.test(text.charAt(offset))
+	const code = text.charCodeAt(offset)
+	// U+00A0 is the first non-ASCII whitespace character.
+	if (code >= 0xa0) return /\s/.test(text[offset])
+	return code === 0x20 || code >= 0x09 && code <= 0x0d
 }
 
 export function skipSpace(text: string, start: number, end: number): number {

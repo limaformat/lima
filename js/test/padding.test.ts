@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { skipPadding, skipSpace, trimEnd, trimPadding } from '../src/chars.ts'
+import { skipPadding, skipSpace, trimEnd, trimPadding, white } from '../src/chars.ts'
 import { parseCore } from '../src/index.ts'
+
+test('the whitespace fast path agrees with the full character class', () => {
+	for (let code = 0; code <= 0xffff; code++) {
+		const character = String.fromCharCode(code)
+		assert.equal(white(character, 0), /\s/.test(character), 'U+' + code.toString(16))
+	}
+	assert.equal(white('', 0), false)
+})
 
 test('padding and whitespace scans stay inside the specified slice', () => {
 	const text = '  \t\u00a0 \t '
