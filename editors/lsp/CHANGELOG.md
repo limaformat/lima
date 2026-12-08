@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 — 2026-12-08
 
+- The version now follows the Lima language's major version.
 - All parser access uses the public Lima 2.0 API. The editor uses `parse` for diagnostics and
   `outline` for navigation and active tokens, including the `$$` literal-dollar escape.
 - Key and comment spans provide semantic highlighting in Lima files and in Markdown and MDX front matter.

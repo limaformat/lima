@@ -2,7 +2,7 @@
   "name": "vscode-lima",
   "displayName": "Lima",
   "description": "Syntax highlighting, live diagnostics, and reference navigation for Lima frontmatter — standalone .lima files and Markdown/MDX.",
-  "version": "0.4.1",
+  "version": "2.0.0",
   "publisher": "limaformat",
   "license": "ISC",
   "icon": "icon.png",
@@ -78,7 +78,7 @@
     "prepare": "bun run esbuild.mjs",
     "vscode:prepublish": "bun run esbuild.mjs --production",
     "package": "vsce package",
-    "publish:openvsx": "ovsx publish vscode-lima-0.4.1.vsix",
+    "publish:openvsx": "ovsx publish vscode-lima-$npm_package_version.vsix",
     "test": "bun test"
   },
   "devDependencies": {
