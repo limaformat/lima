@@ -2,7 +2,7 @@
 // comments, quotes, flow closers both matched and mismatched, keys and separators, sequence items, block scalars
 // and line starts. Most of each document is ordinary, so readers accept many of them. The same seed gives the same
 // documents on every machine.
-import { seededRng } from '../../corpus/runner/src/differential.ts'
+import { seededRng } from '../../corpus/runner/src/seeded-rng.ts'
 
 // Lima §1 whitespace other than space, tab and the line breaks. YAML refuses the two controls, so they come rarely.
 const WIDE = ['\u00a0', '\u1680', '\u2000', '\u2005', '\u2009', '\u200a', '\u202f', '\u205f', '\u3000', '\ufeff', '\u2028', '\u2029']

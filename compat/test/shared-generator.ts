@@ -7,7 +7,7 @@
 // candidate outside Lima's key grammar, a pair without padding after its colon, text continued on the next line, and
 // a join marker in a literal body. Also left out is a folded `>` body whose last line ends the input without a line
 // break: js-yaml supplies a final break there, which YAML 1.2.2 and Lima do not.
-import { seededRng } from '../../corpus/runner/src/differential.ts'
+import { seededRng } from '../../corpus/runner/src/seeded-rng.ts'
 
 export interface SharedDocument {
 	source: string

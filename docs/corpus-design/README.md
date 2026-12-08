@@ -448,32 +448,22 @@ maintained rationale + task list) no longer contains any test data.
 
 ## 14. Differential test
 
-The corpus pins what someone thought of. `corpus/runner/src/differential.ts`
-looks for what nobody did: it generates random documents from fixed seeds —
-half nested the way front matter is and then disturbed (stray and invalid
-lines, shifted indentation, tabs, U+00A0 and other whitespace after the
-indentation, CR and CRLF line ends), half random lines in
-random order, and rarely one at a resource limit of §9, just below, at or
-above it — and parses each with TypeScript in-process and with a Rust
-and a Go probe (both left with the Core 1.3 readers of the crate and the
-module), in both modes. It compares the value, the lines of the warnings, and the
-error code and line. Values keep every type apart (a mapping, a date, an
-integer and a float are each tagged); TypeScript has one number type, so it is
-compared by value, while Rust and Go must also agree on integer or float. A
-disagreement is a defect in one implementation or a place the specification
-leaves open; the script prints each with its input shrunk to the lines it
-needs — keeping the same mode and odd one out, so that the input shown is the
-one for the fault found — and which implementation is the odd one out.
+The corpus pins what someone thought of. The differential run looks for what
+nobody did: `corpus/runner/src/lima-2/differential.ts` generates documents from
+fixed seeds, with references and typed partials, and sends each through the
+TypeScript reference and one other implementation by the probe protocol
+(`corpus/lima-2/protocol.md`). It compares the value, the selected error and
+the warnings, and leaves the messages out. A difference is a defect in one
+implementation or a place the specification leaves open, and the run prints
+each.
 
 ```text
-cargo build --release --example differential        # in rust/
-bun src/differential.ts --rust ../../rust/target/release/examples/differential \
-  --go <probe> [--seeds 1,2,3,4|random] [--docs 25000]
+bun src/lima-2/differential.ts --probe <command>    # in corpus/runner/
 ```
 
-The last shared CI run used seeds 1–4 and 25,000 documents each, on the
-earlier specifications. Rust and Go have since been rewritten for Lima 2.1 and
-their probes for this script are gone, so the command above no longer runs.
-The gate compares Python, Rust and Go with the TypeScript reference through the
-differential run of the probe protocol (`corpus/runner/src/lima-2/differential.ts`).
-Resolved disagreements become corpus cases.
+The gate runs it for Python, Rust and Go. Resolved disagreements become corpus
+cases.
+
+An earlier script compared the Core readers of TypeScript, Rust and Go three
+ways, in CI last with seeds 1–4 and 25,000 documents each. It left the
+repository with the Core 1.3 readers it probed.

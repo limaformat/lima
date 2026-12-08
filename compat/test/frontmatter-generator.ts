@@ -1,4 +1,4 @@
-import { seededRng } from '../../corpus/runner/src/differential.ts'
+import { seededRng } from '../../corpus/runner/src/seeded-rng.ts'
 
 const scalars = [
 	'null', '~', 'true', 'false', 'True', 'NULL', '09', '-18', '0o13', '0x1c', '+12',
