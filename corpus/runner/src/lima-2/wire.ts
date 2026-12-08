@@ -58,8 +58,10 @@ export function readJson(text: string): unknown {
 	})
 }
 
-// An integer token in its one spelling: no fraction, no exponent, no negative zero.
+// A coordinate or a count in its one spelling: no fraction, no exponent, no negative zero.
 const CANONICAL_INTEGER = /^(?:0|-?[1-9][0-9]*)$/
+// An integer value as a document spells one (§6): no fraction and no exponent. A sign before zero is the integer zero.
+const LIMA_INTEGER = /^-?(?:0|[1-9][0-9]*)$/
 
 /** A coordinate or a count of a fixture is an integer, spelled as one where a file or a specification cell gave it. */
 export function integerToken(holder: object, key: string, where: string) {
@@ -76,7 +78,7 @@ export const intTag = (value: number): Tagged => ({ type: 'int', value: String(v
 
 // An integer of a case is a safe integer, spelled as one where a case file gave it.
 function integer(value: unknown, spelling: string | undefined, where: string): Tagged {
-	if (spelling !== undefined && !CANONICAL_INTEGER.test(spelling)) throw new Error(`${where} holds ${spelling}, which is not spelled as an integer`)
+	if (spelling !== undefined && !LIMA_INTEGER.test(spelling)) throw new Error(`${where} holds ${spelling}, which is not spelled as an integer`)
 	if (!Number.isSafeInteger(value)) throw new Error(`${where} holds ${JSON.stringify(value)}, which is no safe integer`)
 	return intTag(value as number)
 }

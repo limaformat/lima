@@ -173,6 +173,11 @@ test('a number of a case is checked by its role, however the case comes in', () 
 		assert.deepEqual(result(`{"$type": "float", "value": ${token}}`).expect, { both: { result: { x: { $type: 'float', value: Number(token) } } } })
 	}
 	assert.deepEqual(partial('{"$type": "int", "value": -12}').options, { partials: { p: { $type: 'int', value: -12 } } })
+	// A value is spelled as a document spells an integer, so a sign before zero is the integer zero. Only a coordinate
+	// or a count has one spelling.
+	assert.deepEqual(wireRequest({ id: 'x', entry: 'parse', text: '', options: partial('{"$type": "int", "value": -0}').options }).options,
+		mapping(['partials', mapping(['p', int(0)])]))
+	assert.deepEqual(result('-0').expect, { both: { result: { x: -0 } } })
 	assert.throws(() => result('9007199254740993'), /case\.expect\.both\.result\.x: above maximum/)
 	assert.throws(() => tagMapping({ x: 2 ** 53 }, 'int'), /a result holds 9007199254740992, which is no safe integer/)
 	// The members of a literal mapping are values of their own: $type is text and value any number of the role.
