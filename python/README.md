@@ -92,8 +92,9 @@ The specification leaves these to the binding (§2).
 | `parseReferences` | Not provided. §2 keeps the deprecated alias only for bindings that offered it before Lima 2.0. |
 | `outline` | Not ported. The editor operation is outside the parse contract (§2). |
 
-The reader keeps the open block structures on an explicit stack, so the most deeply nested document the byte
-limit allows reads to its specified `RESOURCE_LIMIT` without approaching Python's recursion limit.
+The reader keeps the open block structures on an explicit stack, and resolving references and measuring the
+result run on one too. Neither the most deeply nested document the byte limit allows nor references that nest values
+far beyond the depth limit approach Python's recursion limit, which the package never changes.
 
 ## Conformance and tests
 

@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 
 from .errors import Diagnostic, LimaError, line_message, quote_text
 from .limits import DEPTH, RESULT_NODES, STRING_LENGTH
+from .steps import Steps, run
 from .tokens import Token
 from .value import Value
 
@@ -61,7 +62,8 @@ class _Summary:
 
 
 # Immutable logical copies share children. Sum each edge's contribution but measure each distinct node only once,
-# before allocating the public tree.
+# before allocating the public tree. The tree can nest far deeper than the limit it is checked against, so measuring
+# runs as steps (steps.py).
 class _Measurement:
     def __init__(self, insertions: dict[int, Insertion], failure: Failure | None):
         self.insertions = insertions
@@ -69,7 +71,7 @@ class _Measurement:
         self.failure = failure
 
 
-def _measure(state: _Measurement, v: Value) -> _Summary:
+def _measure(state: _Measurement, v: Value) -> Steps[_Summary]:
     previous = state.measured.get(v.id)
     if previous is not None:
         return previous
@@ -77,7 +79,7 @@ def _measure(state: _Measurement, v: Value) -> _Summary:
     # Copies differ only in provenance. Reuse the backing root's summary too, so many copies of one wide
     # collection never rescan its edges.
     if insertion is not None:
-        source = _measure(state, insertion.source)
+        source = yield _measure(state, insertion.source)
         copy = replace(source, any=earliest_site(source.any, insertion.participant),
                        deepest=earliest_site(source.deepest, insertion.participant))
         state.measured[v.id] = copy
@@ -88,7 +90,7 @@ def _measure(state: _Measurement, v: Value) -> _Summary:
         for child in v.entries.values() if v.kind == 'mapping' else v.items:
             if v.kind == 'array' and child.kind == 'array':
                 state.failure = earlier(state.failure, Failure('shape', state.insertions[child.id].site))
-            s = _measure(state, child)
+            s = yield _measure(state, child)
             nodes = min(RESULT_NODES + 1, nodes + s.nodes)
             any_site = earliest_site(any_site, s.any)
             if s.depth + 1 > depth:
@@ -103,7 +105,7 @@ def _measure(state: _Measurement, v: Value) -> _Summary:
 
 def check_result(root: Value, insertions: dict[int, Insertion], initial: Failure | None = None) -> None:
     state = _Measurement(insertions, initial)
-    total = _measure(state, root)
+    total = run(_measure(state, root))
     failure = state.failure
     if total.depth > DEPTH + 1:
         failure = earlier(failure, Failure('depth', total.deepest))

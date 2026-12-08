@@ -220,23 +220,55 @@ def deepest_documents():
     return [fill([], lambda i: ' ' * i + 'k:'), fill(['k:'], lambda i: ' ' * (2 * i) + '- k:')]
 
 
-@pytest.mark.parametrize('document', deepest_documents())
-def test_the_deepest_document_reads_to_its_depth_error_without_touching_the_recursion_limit(document):
-    def call_at(depth):
+def at_caller_depth(call):
+    """The outcome of call with 900 frames of its caller below it at the default recursion limit, which stays."""
+    def nested(depth):
         if depth:
-            return call_at(depth - 1)
-        with pytest.raises(LimaError) as raised:
-            parse_core(document)
-        return raised.value
+            return nested(depth - 1)
+        try:
+            return call()
+        except LimaError as error:
+            return error
 
     limit = sys.getrecursionlimit()
     try:
         sys.setrecursionlimit(1000)
-        error = call_at(900)
+        outcome = nested(900)
         assert sys.getrecursionlimit() == 1000
     finally:
         sys.setrecursionlimit(limit)
+    return outcome
+
+
+@pytest.mark.parametrize('document', deepest_documents())
+def test_the_deepest_document_reads_to_its_depth_error_without_touching_the_recursion_limit(document):
+    error = at_caller_depth(lambda: parse_core(document))
     assert (error.code, error.line) == ('RESOURCE_LIMIT', 1) and 'container depth' in error.message
+
+
+def chained_mappings(leaves):
+    """Top-level mappings a0, a1, … with 15 nested levels each, the deepest holding the next of leaves."""
+    lines = []
+    for i, leaf in enumerate(leaves):
+        lines += [f'a{i}:'] + [' ' * level + 'm:' for level in range(1, 16)] + [' ' * 16 + f'k: {leaf}']
+    return '\n'.join(lines)
+
+
+def deepest(value):
+    while isinstance(value, dict):
+        value = value['m'] if 'm' in value else value['k']
+    return value
+
+
+def test_references_resolve_across_deep_values_without_touching_the_recursion_limit():
+    # Each mapping refers to the next one from its deepest level, and the last reference is unresolved.
+    unresolved = chained_mappings(['${a1}', '${a2}', '${missing}'])
+    result = at_caller_depth(lambda: parse(unresolved, strict=False))
+    assert [deepest(result[f'a{i}']) for i in range(3)] == ['${a1}', '${a2}', '${missing}']
+    # Resolved, eight such references nest the mappings far beyond the depth limit before it is checked.
+    resolved = chained_mappings([f'${{a{i + 1}}}' for i in range(8)] + ['end'])
+    error = at_caller_depth(lambda: parse(resolved))
+    assert (error.code, error.line, error.token) == ('RESOURCE_LIMIT', 17, '${a1}')
 
 
 def test_the_readme_examples_run():

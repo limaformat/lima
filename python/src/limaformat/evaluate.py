@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from .limits import EDGES, STRING_LENGTH
 from .result import Failure, Insertion, check_result, earlier, earliest_site
 from .scalars import scalar_text
+from .steps import Steps, run
 from .tokens import Token
 from .value import Nodes, Value, mapping, nil, sequence
 
@@ -148,7 +149,7 @@ def _render(value: Value) -> tuple[str, int]:
     return ', '.join(parts), size
 
 
-def _substitute(state: _Evaluation, source: Value, budget: int) -> _Completion:
+def _substitute(state: _Evaluation, source: Value, budget: int) -> Steps[_Completion]:
     own_site = budget == EDGES
     is_pure = _pure(source) is not None
     parts: list[str] = []
@@ -170,7 +171,7 @@ def _substitute(state: _Evaluation, source: Value, budget: int) -> _Completion:
         if not is_pure and target is not None and _invalid_shape(state, target):
             hard = earlier(hard, Failure('interpolation', token))
             continue
-        result = _complete(state, target.value, target.budget) if target is not None else None
+        result = (yield _complete(state, target.value, target.budget)) if target is not None else None
         if result is None or not result.resolved:
             missing.append(_Missing(token, target.value.id if target is not None else None))
             if own_site and not state.strict:
@@ -204,16 +205,17 @@ def _substitute(state: _Evaluation, source: Value, budget: int) -> _Completion:
     return _Completion(Value(state.ids, 'string', value=''.join(parts)), resolved)
 
 
-def _complete_child(state: _Evaluation, child: Value, budget: int, requires: list[int]) -> Value:
-    result = _complete(state, child, budget)
+def _complete_child(state: _Evaluation, child: Value, budget: int, requires: list[int]) -> Steps[Value]:
+    result = yield _complete(state, child, budget)
     if not result.resolved:
         requires.append(child.id)
     return result.value
 
 
 # §9.2 steps 3–4. A trial supplies a copy only when every required branch completes with its remaining budget.
-# Diagnostics belong to full-budget sites.
-def _complete(state: _Evaluation, source: Value, budget: int) -> _Completion:
+# Diagnostics belong to full-budget sites. Completion follows container and reference edges as steps (steps.py), so
+# a value nested in referenced values as deep as the limits allow needs no interpreter recursion.
+def _complete(state: _Evaluation, source: Value, budget: int) -> Steps[_Completion]:
     cache = state.completed[budget]
     known = cache.get(source.id)
     if known is not None:
@@ -226,16 +228,16 @@ def _complete(state: _Evaluation, source: Value, budget: int) -> _Completion:
         if source.kind == 'array':
             value = sequence(state.ids)
             for item in source.items:
-                value.items.append(_complete_child(state, item, budget, requires))
+                value.items.append((yield from _complete_child(state, item, budget, requires)))
         else:
             value = mapping(state.ids)
             for k, member in source.entries.items():
-                value.entries[k] = _complete_child(state, member, budget, requires)
+                value.entries[k] = yield from _complete_child(state, member, budget, requires)
         result = _Completion(value, not requires)
         if budget == EDGES and not result.resolved:
             state.demands[source.id] = _Demand(requires, [])
     elif source.kind == 'string' and source.tokens:
-        result = _substitute(state, source, budget)
+        result = yield from _substitute(state, source, budget)
     else:
         result = _Completion(source, True)
     state.unfinished_values.discard(source.id)
@@ -336,6 +338,6 @@ def _diagnose(state: _Evaluation) -> Failure | None:
 
 def evaluate(document: Value, partials: Value, ids: Nodes, strict: bool) -> Value:
     state = _Evaluation(document, partials, ids, strict)
-    result = _complete(state, document, EDGES)
+    result = run(_complete(state, document, EDGES))
     check_result(result.value, state.insertions, None if result.resolved else _diagnose(state))
     return result.value
