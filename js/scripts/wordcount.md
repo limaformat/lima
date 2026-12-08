@@ -10,8 +10,8 @@ The npm tarball measures what an application downloads.
 | Reader code words | <!-- facts:typescript_2.reader_words.lima_core.code -->6,342<!-- /facts --> | js-yaml `load` <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
 | Reader comment words | <!-- facts:typescript_2.reader_words.lima_core.comments -->909<!-- /facts --> | js-yaml `load` <!-- facts:typescript_2.reader_words.js_yaml_load.comments -->2,144<!-- /facts --> |
 | Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->9,844<!-- /facts --> | |
-| Whole npm tarball, bytes | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_bytes -->46,660<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_bytes -->338,050<!-- /facts --> |
-| Specification words | <!-- facts:word_counts.specifications.lima_2 -->17,361<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
+| Whole npm tarball, bytes | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_bytes -->46,659<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_bytes -->338,050<!-- /facts --> |
+| Specification words | <!-- facts:word_counts.specifications.lima_2 -->17,365<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 ## Counting source
 
