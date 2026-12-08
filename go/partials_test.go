@@ -180,7 +180,8 @@ func TestInstantsOfUTCYearsOutside1To9999AreRefused(t *testing.T) {
 		time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC),
 		time.Date(1, 1, 1, 0, 0, 0, 0, time.FixedZone("", 60)),
 		time.Date(9999, 12, 31, 23, 59, 0, 0, time.FixedZone("", -60)),
-		time.Date(-292277022399, 1, 1, 0, 0, 0, 0, time.UTC),
+		// The first second of the year -292277022399, which is beyond a 32-bit int.
+		time.Unix(-9223372028715321600, 0),
 	} {
 		equal(t, refusedPartials(t, map[string]any{"p": value}), at("p", "p"))
 	}
