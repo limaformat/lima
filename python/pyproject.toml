@@ -27,6 +27,8 @@ Changelog = "https://github.com/limaformat/lima/blob/main/python/CHANGELOG.md"
 
 [dependency-groups]
 test = ["pytest>=8"]
+# The frontend that builds the sdist and the wheel, in CI and in a release.
+build = ["build>=1.2"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
