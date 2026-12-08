@@ -2,8 +2,8 @@
 // with an empty mapping and no warnings. Its argument selects a fault instead: a digit exits with that status,
 // 'silent' answers nothing, 'unterminated' omits the final line break, 'invalid-utf8' writes a byte that is not
 // UTF-8 inside a string, 'wrong-id' answers for another request, 'exception' raises for every call, 'undeclared'
-// declares no feature, 'malformed-instant' returns an impossible date inside a mapping and 'year-zero' an instant
-// in year 0.
+// declares no feature, 'malformed-instant' returns an impossible date inside a mapping, 'year-zero' an instant in
+// year 0, and 'declines-snake-case' also declares unknown options but declines the one named on_warning.
 import { readFileSync } from 'node:fs'
 
 const mode = process.argv[2] ?? ''
@@ -12,7 +12,9 @@ const empty = { type: 'mapping', value: [] }
 const instant = (value: string) => ({ type: 'mapping', value: [[{ type: 'string', value: 'm' }, { type: 'mapping', value: [
 	[{ type: 'string', value: 'd' }, { type: 'instant', value }]] }]] })
 const answer = (request: { id: string; capabilities?: true }) => request.capabilities
-	? { id: request.id, capabilities: mode === 'undeclared' ? {} : { bytes: 'this probe reads no bytes' } }
+	? { id: request.id, capabilities: mode === 'undeclared' ? {} : mode === 'declines-snake-case'
+		? { bytes: 'this probe reads no bytes', 'unknown-option': true, 'unknown-option:on_warning': 'the native spelling of onWarning' }
+		: { bytes: 'this probe reads no bytes' } }
 	: mode === 'wrong-id' ? { id: 'other', result: empty, warnings: [] }
 	: mode === 'exception' ? { id: request.id, exception: 'raised' }
 	: mode === 'malformed-instant' ? { id: request.id, result: instant('2024-02-30T00:00:00Z'), warnings: [] }

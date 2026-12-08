@@ -8,7 +8,7 @@ import type { CorpusValue } from '../corpus-values.ts'
 import { callErrorProblem, declaredOptions, messageProblem, modeName, modes, unknownOptions } from './execute.ts'
 import type { Diagnostic, Outcome } from './spec.ts'
 import type { Case } from './suite.ts'
-import { canonical, readTagged, stringOf, tagMapping, wireString, type Tagged } from './wire.ts'
+import { canonical, intTag, readTagged, stringOf, tagMapping, WIRE_DEPTH, wireDepth, wellFormed, wireString, type Tagged } from './wire.ts'
 
 export type Entry = 'parse' | 'parseCore' | 'parseReferences'
 
@@ -38,6 +38,7 @@ export interface WireRequest extends Omit<Request, 'text' | 'options' | 'inherit
 	inheritedMode?: Tagged
 }
 
+/** A diagnostic as a probe reports it: its message and the §10 fields that apply. */
 export type WireDiagnostic = Partial<Diagnostic> & { message: string }
 
 export type Response = { id: string } & (
@@ -77,15 +78,20 @@ function effectiveOptions(request: Request): Record<string, CorpusValue> | undef
 	return kept
 }
 
+// The request as written. Its values must read back under the wire grammar, so the case data and the encoder agree,
+// and it stays within the wire's nesting bound.
 export function wireRequest(request: Request): WireRequest {
 	const { text, options: _, inheritedMode, ...rest } = request
 	const options = effectiveOptions(request)
-	return {
+	const wire: WireRequest = {
 		...rest,
 		...(text === undefined ? {} : { text: text === null ? { type: 'null' } : wireString(text) }),
-		...(options === undefined ? {} : { options: tagMapping(options, 'float') }),
+		...(options === undefined ? {} : { options: readTagged(tagMapping(options, 'float'), `${request.id}: options`, true) }),
 		...(inheritedMode === undefined ? {} : { inheritedMode: wireString(inheritedMode) }),
 	}
+	if (wireDepth(wire) > WIRE_DEPTH) throw new Error(`${request.id}: the request nests deeper than ${WIRE_DEPTH} arrays and `
+		+ 'objects. Supply deeper input through a named host fixture')
+	return wire
 }
 
 /** The features a call needs beyond well-formed strings, Lima values and well-typed declared options. */
@@ -100,7 +106,7 @@ export function requirements(request: Request): string[] {
 	if (wire.options?.type === 'mapping') for (const [key, value] of wire.options.value) {
 		const name = stringOf(key)
 		const text = value.type === 'string' || value.type === 'code-units'
-		if (!declaredOptions[wire.entry].includes(name)) needs.add('unknown-option')
+		if (!declaredOptions[wire.entry].includes(name)) needs.add('unknown-option').add(`unknown-option:${name}`)
 		else if (value.type === 'null') needs.add(`null:${name}`)
 		else if (name === 'onWarning' || name === 'strict' && value.type !== 'bool' || name === 'mode' && !text
 			|| name === 'partials' && value.type !== 'mapping') needs.add(`mistyped:${name}`)
@@ -129,26 +135,47 @@ export function fields(d: WireDiagnostic): Partial<Diagnostic> {
 	return Object.fromEntries(FIELDS.filter(key => d[key] !== undefined).map(key => [key, d[key]]))
 }
 
-const position = (value: unknown) => value === undefined || Number.isSafeInteger(value) && (value as number) > 0
+const TEXT_FIELDS = ['code', 'message', 'token', 'key', 'partial', 'path']
 
-const isDiagnostic = (d: unknown): d is WireDiagnostic => isRecord(d)
-	&& Object.keys(d).every(key => key === 'message' || (FIELDS as readonly string[]).includes(key))
-	&& typeof d.code === 'string' && d.code !== '' && typeof d.message === 'string' && position(d.line) && position(d.column)
-	&& ['token', 'key', 'partial', 'path'].every(key => d[key] === undefined || typeof d[key] === 'string')
+/** A diagnostic on the wire: its message and fields of text as tagged strings, its line and column as tagged integers. */
+export const tagDiagnostic = (d: WireDiagnostic): Record<string, Tagged> => Object.fromEntries(['message', ...FIELDS]
+	.filter(name => d[name as keyof WireDiagnostic] !== undefined).map(name => {
+		const value = d[name as keyof WireDiagnostic]!
+		return [name, typeof value === 'number' ? intTag(value) : wireString(value)]
+	}))
 
-/** Check that a response has the request's id and exactly one well-formed variant, with a tagged mapping as a result. */
+function readDiagnostic(value: unknown, where: string): WireDiagnostic {
+	if (!isRecord(value)) throw new Error(`${where}: expected a diagnostic: ${JSON.stringify(value)}`)
+	const d: Record<string, string | number> = {}
+	for (const [name, member] of Object.entries(value)) {
+		const tagged = readTagged(member, `${where}.${name}`)
+		if (TEXT_FIELDS.includes(name) && (tagged.type === 'string' || tagged.type === 'code-units')) d[name] = stringOf(tagged)
+		else if ((name === 'line' || name === 'column') && tagged.type === 'int' && Number(tagged.value) > 0) d[name] = Number(tagged.value)
+		else throw new Error(`${where}: unexpected ${name} ${JSON.stringify(member)}`)
+	}
+	if (typeof d.code !== 'string' || !/^[A-Z][A-Z_]*$/.test(d.code) || d.message === undefined)
+		throw new Error(`${where}: a diagnostic has a code and a message: ${JSON.stringify(value)}`)
+	return d as WireDiagnostic
+}
+
+/**
+ * Check that a response has the request's id and exactly one well-formed variant, within the wire's nesting bound:
+ * a result is a tagged mapping, a call error a tagged string and each diagnostic tagged member by member.
+ */
 export function validResponse(value: unknown, request: Request): Response {
 	if (!isRecord(value)) throw new Error(`response is not an object: ${JSON.stringify(value)}`)
 	if (value.id !== request.id) throw new Error(`response ${JSON.stringify(value.id)} for request ${JSON.stringify(request.id)}`)
 	const id = request.id
-	const malformed = () => new Error(`malformed response for ${JSON.stringify(id)}: ${JSON.stringify(value)}`)
+	const where = `response for ${JSON.stringify(id)}`
+	const malformed = () => new Error(`malformed ${where}: ${JSON.stringify(value)}`)
+	if (wireDepth(value) > WIRE_DEPTH) throw new Error(`${where} nests deeper than ${WIRE_DEPTH} arrays and objects`)
 	const variant = Object.keys(value).filter(key => key !== 'id').sort().join(' ')
 	if (variant === 'exception') {
 		if (typeof value.exception !== 'string') throw malformed()
 		return { id, exception: value.exception }
 	}
-	const { warnings } = value
-	if (!Array.isArray(warnings) || !warnings.every(isDiagnostic)) throw malformed()
+	if (!Array.isArray(value.warnings)) throw malformed()
+	const warnings = value.warnings.map((warning, i) => readDiagnostic(warning, `${where}, warning ${i}`))
 	switch (variant) {
 		case 'result warnings': {
 			const result = readTagged(value.result, `result for ${JSON.stringify(id)}`)
@@ -156,32 +183,48 @@ export function validResponse(value: unknown, request: Request): Response {
 			return { id, result, warnings }
 		}
 		case 'error warnings':
-			if (!isDiagnostic(value.error)) throw malformed()
-			return { id, error: value.error, warnings }
-		case 'callError warnings':
-			if (typeof value.callError !== 'string') throw malformed()
-			return { id, callError: value.callError, warnings }
+			return { id, error: readDiagnostic(value.error, `${where}, error`), warnings }
+		case 'callError warnings': {
+			const message = readTagged(value.callError, `${where}, call error`)
+			if (message.type !== 'string' && message.type !== 'code-units') throw malformed()
+			return { id, callError: stringOf(message), warnings }
+		}
 		default:
 			throw malformed()
 	}
 }
 
+/**
+ * The checks every response passes before it is compared, in the corpus run and in the differential: each message
+ * describes its subject, a call error names an unknown option of the call, and text that is not well-formed comes
+ * back only from a call that supplied some. Returns a failure, or undefined.
+ */
+export function responseProblem(response: Response, request: Request, messageIncludes?: string[]): string | undefined {
+	if ('exception' in response) return `exception: ${response.exception}`
+	const diagnostics = 'error' in response ? [...response.warnings, response.error] : response.warnings
+	for (const d of diagnostics) {
+		const problem = messageProblem(fields(d), d.message, messageIncludes)
+		if (problem) return problem
+	}
+	if ('callError' in response) {
+		const problem = callErrorProblem(response.callError, request.text === null ? [] : unknownOptions(request.entry, effectiveOptions(request)))
+		if (problem) return problem
+	}
+	const illFormed = diagnostics.some(d => Object.values(d).some(value => typeof value === 'string' && !value.isWellFormed()))
+		|| 'callError' in response && !response.callError.isWellFormed() || 'result' in response && !wellFormed(response.result)
+	if (illFormed && !requirements(request).includes('lone-surrogate')) return 'text that is not well-formed, from a call that supplied none'
+}
+
 /** Compare one response with the case outcome. Returns a failure, or undefined. */
 export function checkResponse(c: Case, call: Call, response: Response): string | undefined {
 	const { request, expected } = call
-	if ('exception' in response) return `exception: ${response.exception}`
+	const problem = responseProblem(response, request, c.messageIncludes)
+	if (problem || 'exception' in response) return problem
 	const expectedWarnings = request.strict === undefined ? [] : expected.warnings ?? []
-	const diagnostics = 'error' in response ? [...response.warnings, response.error] : response.warnings
-	for (const d of diagnostics) {
-		const problem = messageProblem(fields(d), d.message, c.messageIncludes)
-		if (problem) return problem
-	}
 	const warnings = response.warnings.map(fields)
 	if (!isDeepStrictEqual(warnings, expectedWarnings)) return `warnings ${JSON.stringify(warnings)}, expected ${JSON.stringify(expectedWarnings)}`
-	if ('callError' in response) {
-		if (!expected.callError) return `call error ${JSON.stringify(response.callError)}; expected ${JSON.stringify(expected.error ?? 'a mapping')}`
-		return callErrorProblem(response.callError, request.text === null ? [] : unknownOptions(request.entry, effectiveOptions(request)))
-	}
+	if ('callError' in response)
+		return expected.callError ? undefined : `call error ${JSON.stringify(response.callError)}; expected ${JSON.stringify(expected.error ?? 'a mapping')}`
 	if ('error' in response) {
 		const actual = fields(response.error)
 		return isDeepStrictEqual(actual, expected.error) ? undefined
@@ -232,9 +275,11 @@ export function runCorpus(cases: Case[], command: readonly string[]) {
 	const inexpressible = new Map<string, Inexpressible>()
 	for (const c of cases) for (const call of caseCalls(c)) {
 		const needs = requirements(call.request)
-		const undeclared = needs.filter(feature => !Object.hasOwn(capabilities, feature))
+		// unknown-option:<name> only refines unknown-option: a probe declares it to decline that one name.
+		const declared = (feature: string) => Object.hasOwn(capabilities, feature)
+		const undeclared = needs.filter(feature => !declared(feature) && !feature.startsWith('unknown-option:'))
 		if (undeclared.length) throw new Error(`the probe declares nothing about ${undeclared.join(', ')} (${call.request.id})`)
-		const missing = needs.find(feature => capabilities[feature] !== true)
+		const missing = needs.find(feature => declared(feature) && capabilities[feature] !== true)
 		if (missing === undefined) calls.push({ c, call })
 		else {
 			const entry = inexpressible.get(missing) ?? { feature: missing, reason: capabilities[missing] as string, ids: [] }

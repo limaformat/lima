@@ -8,7 +8,7 @@ import { parseValue, type ParseOptions } from '../../../../js/src/api.ts'
 import type { Value } from '../../../../js/src/value.ts'
 import type { CorpusValue } from '../corpus-values.ts'
 import type { Case } from './suite.ts'
-import { canonical, hostValue, tag, tagMapping, wireString, type Tagged } from './wire.ts'
+import { canonical, hostValue, intTag, tag, tagMapping, wireString, type Tagged } from './wire.ts'
 
 // JavaScript supplies every partial number as a float. A safe integer partial and its decimal string interpolate
 // identically, so reading the call again with each supplied integer as text identifies exactly the leaves that
@@ -58,7 +58,8 @@ function encode(value: unknown, node: Value, probe: Value | undefined, path: str
 			return { type: 'instant', value: value.toISOString().replace(/\.000Z$/, 'Z') }
 		case 'int': case 'float':
 			if (typeof value !== 'number' || !Object.is(value, node.value)) return disagree()
-			return { type: node.kind === 'float' && probe?.kind === 'string' ? 'int' : node.kind, value }
+			// A float leaf that reads as text when the supplied integers do copies one of them.
+			return node.kind === 'int' || probe?.kind === 'string' ? intTag(value) : { type: 'float', value }
 		case 'string':
 			if (value !== node.value) return disagree()
 			return wireString(node.value)

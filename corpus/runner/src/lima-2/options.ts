@@ -30,6 +30,10 @@ const expressions: Record<string, (onGetterRead?: () => void) => unknown> = {
 		Object.defineProperty(p, 'hidden', { value: false })
 		return { partials: { p } }
 	},
+	// Deeper than the probe wire carries (corpus/lima-2/protocol.md).
+	'partial-nested-beyond-wire-depth': () => ({
+		partials: { p: Array.from({ length: 43 }).reduce<unknown>(v => ({ k: v }), 0) },
+	}),
 	'partial-shared-node-budget': () => {
 		const child = Array(2047).fill(0)
 		return { partials: { p: { a: child, b: child } } }

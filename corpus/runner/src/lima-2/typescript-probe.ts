@@ -8,9 +8,9 @@ import { LimaError, parse, parseCore, parseReferences } from '../../../../js/src
 import { HOST_DATE_SENTINELS, HOST_NUMBERS } from '../corpus-values.ts'
 import { hasOnlySafeOwnDataProperties } from '../normalize.ts'
 import { hostExpressions, exampleOptions } from './options.ts'
-import type { Capabilities, Response, WireDiagnostic } from './protocol.ts'
+import { tagDiagnostic, type Capabilities, type WireDiagnostic } from './protocol.ts'
 import { typedResult } from './typescript.ts'
-import { hostValue, readTagged, stringOf, type Tagged } from './wire.ts'
+import { hostValue, readTagged, stringOf, wireString, type Tagged } from './wire.ts'
 
 export type Entries = Record<'parse' | 'parseCore' | 'parseReferences', (text: string, options?: any) => unknown>
 
@@ -25,10 +25,6 @@ const capabilities: Capabilities = Object.fromEntries([
 	...HOST_DATE_SENTINELS.map(value => `host-date:${value}`),
 ].map(feature => [feature, true as const]).concat([['bytes', 'the TypeScript API reads JavaScript strings']]))
 
-function wire(d: WireDiagnostic): WireDiagnostic {
-	const { code, message, line, column, token, key, partial, path } = d
-	return JSON.parse(JSON.stringify({ code, message, line, column, token, key, partial, path }))
-}
 
 // A tagged value of a request that must be one of the given types.
 function member(request: Record<string, unknown>, name: string, ...types: Tagged['type'][]): Tagged | undefined {
@@ -38,9 +34,12 @@ function member(request: Record<string, unknown>, name: string, ...types: Tagged
 	return value
 }
 
+// A response as written: tagged values and diagnostics, or the probe's own exception.
+export type Answer = { id: string } & Record<string, unknown>
+
 // Only the public call's own exception is a Lima error or a call error. Reading the result again and checking it is
 // the probe's work, so a failure there is an exception, as is any other failure of the probe.
-function respond(request: Record<string, unknown>, entries: Entries): Response {
+function respond(request: Record<string, unknown>, entries: Entries): Answer {
 	const id = request.id as string
 	const entry = request.entry as keyof Entries
 	const strict = request.strict as boolean | undefined
@@ -53,8 +52,8 @@ function respond(request: Record<string, unknown>, entries: Entries): Response {
 	const supplied = request.hostOptions !== undefined
 		? exampleOptions(request.hostOptions as string, () => { getterRead = true }) as Record<string, unknown> | null | undefined
 		: options && hostValue(options) as Record<string, unknown>
-	const warnings: WireDiagnostic[] = []
-	const onWarning = (d: WireDiagnostic) => { warnings.push(wire(d)) }
+	const warnings: Record<string, Tagged>[] = []
+	const onWarning = (d: WireDiagnostic) => { warnings.push(tagDiagnostic(d)) }
 	// Each call owns fresh options. Adding these fields in place preserves accessors.
 	const args = strict === undefined ? supplied : Object.assign(supplied ?? {}, { strict, onWarning })
 	const omitOptions = strict === undefined && supplied === undefined && request.hostOptions === undefined
@@ -67,8 +66,8 @@ function respond(request: Record<string, unknown>, entries: Entries): Response {
 		result = Reflect.apply(entries[entry], undefined, omitOptions ? [text] : [text, args])
 	} catch (error) {
 		if (getterRead) return { id, exception: 'option getter invoked' }
-		if (error instanceof LimaError) return { id, error: wire(error as WireDiagnostic), warnings }
-		if (isCallError(error)) return { id, callError: (error as Error).message, warnings }
+		if (error instanceof LimaError) return { id, error: tagDiagnostic(error as WireDiagnostic), warnings }
+		if (isCallError(error)) return { id, callError: wireString((error as Error).message), warnings }
 		throw error
 	} finally {
 		if (inheritedMode) {
@@ -82,19 +81,17 @@ function respond(request: Record<string, unknown>, entries: Entries): Response {
 	return { id, result: typed, warnings }
 }
 
-/** Answer the requests on standard input through the given entry points, one response line each. */
-export function serve(entries: Entries) {
-	const requests = readFileSync(0, 'utf8').split('\n').filter(line => line !== '').map(line => JSON.parse(line))
-	process.stdout.write(requests.map(request => {
-		if (request.capabilities === true) return JSON.stringify({ id: request.id, capabilities }) + '\n'
-		let response: Response
-		try {
-			response = respond(request, entries)
-		} catch (error) {
-			response = { id: request.id, exception: error instanceof Error ? error.stack ?? error.message : String(error) }
-		}
-		return JSON.stringify(response) + '\n'
-	}).join(''))
+/** The response to one request line through the given entry points. A failure of the probe is an exception. */
+export function answer(request: Record<string, unknown>, entries: Entries): Answer {
+	if (request.capabilities === true) return { id: request.id as string, capabilities }
+	try {
+		return respond(request, entries)
+	} catch (error) {
+		return { id: request.id as string, exception: error instanceof Error ? error.stack ?? error.message : String(error) }
+	}
 }
 
-if (import.meta.main) serve(entries)
+if (import.meta.main) {
+	const requests = readFileSync(0, 'utf8').split('\n').filter(line => line !== '').map(line => JSON.parse(line))
+	process.stdout.write(requests.map(request => JSON.stringify(answer(request, entries)) + '\n').join(''))
+}

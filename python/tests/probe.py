@@ -4,6 +4,7 @@ Reads one JSON request per line on standard input and writes one JSON response p
 """
 import json
 import math
+import re
 import sys
 import traceback
 from datetime import datetime, timedelta, timezone
@@ -33,6 +34,13 @@ def partial_cycle():
     return {'partials': {'p': p}}
 
 
+def nested_beyond_wire_depth():
+    p = 0
+    for _ in range(43):
+        p = {'k': p}
+    return {'partials': {'p': p}}
+
+
 def shared_node_budget():
     child = [0.0] * 2047
     return {'partials': {'p': {'a': child, 'b': child}}}
@@ -54,6 +62,7 @@ HOST_OPTIONS = {
     'partial-cycle': lambda: ((), partial_cycle()),
     'shared-partial': lambda: ((), shared_partial()),
     'partial-shared-node-budget': lambda: ((), shared_node_budget()),
+    'partial-nested-beyond-wire-depth': lambda: ((), nested_beyond_wire_depth()),
     '{get strict() { return false }}': NO_ACCESSORS,
     '{get partials() { return {} }}': NO_ACCESSORS,
     'Object.defineProperty({}, "strict", {value: false})': NO_ACCESSORS,
@@ -68,6 +77,7 @@ HOST_OPTIONS = {
 }
 
 OPTION_NAMES = {'onWarning': 'on_warning'}
+SAFE_DECIMAL = re.compile('0|-?[1-9][0-9]{0,15}')
 
 # JavaScript's exceptional dates: an instant of a UTC year outside 1 through 9999 is a timezone-aware datetime offset
 # from UTC, and an invalid date is a naive datetime, an instance of the instant type that is not an instant.
@@ -84,6 +94,9 @@ CAPABILITIES = {
     'lone-surrogate': True,
     'null-text': True,
     'unknown-option': True,
+    # A JavaScript name that is the Python spelling of a declared option reaches parse as that option.
+    **{f'unknown-option:{native}': f'{native} is the Python spelling of {name}, so it cannot be passed as unknown'
+       for name, native in OPTION_NAMES.items()},
     'invalid-mode': True,
     'parseReferences': 'limaformat has no deprecated parseReferences alias, which §2 keeps for earlier bindings',
     'inherited-option': 'Python keyword arguments have no inherited members',
@@ -117,9 +130,9 @@ def host_value(value):
     if kind in ('string', 'code-units'):
         return host_string(value)
     if kind == 'int':
-        if type(value['value']) is not int:
+        if not SAFE_DECIMAL.fullmatch(value['value']) or abs(int(value['value'])) > 2 ** 53 - 1:
             raise ValueError(f'malformed int {value!r}')
-        return value['value']
+        return int(value['value'])
     if kind == 'float':
         return float(value['value'])
     if kind == 'instant':
@@ -149,8 +162,15 @@ def document(request):
 
 
 def diagnostic(d):
+    """A diagnostic with tagged members: text as tagged strings, line and column as tagged integers."""
     fields = ('code', 'message', 'line', 'column', 'token', 'key', 'partial', 'path')
-    return {name: getattr(d, name) for name in fields if getattr(d, name) is not None}
+    return {name: tagged_int(getattr(d, name)) if name in ('line', 'column') else tagged_string(getattr(d, name))
+            for name in fields if getattr(d, name) is not None}
+
+
+def tagged_int(value):
+    """An int as a tagged integer, spelled in decimal so that no JSON decoder rounds it."""
+    return {'type': 'int', 'value': str(value)}
 
 
 def tagged_string(text):
@@ -170,7 +190,7 @@ def typed(value):
     if kind is str:
         return tagged_string(value)
     if kind is int:
-        return {'type': 'int', 'value': value}
+        return tagged_int(value)
     if kind is float:
         return {'type': 'float', 'value': value}
     if kind is datetime:
@@ -212,7 +232,7 @@ def respond(request):
         return {'error': diagnostic(error), 'warnings': warnings}
     except Exception as error:
         if call_error(error):
-            return {'callError': str(error), 'warnings': warnings}
+            return {'callError': tagged_string(str(error)), 'warnings': warnings}
         raise
     return {'result': typed(result), 'warnings': warnings}
 

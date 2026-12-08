@@ -13,7 +13,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { generatedDocuments } from '../../../../compat/test/frontmatter-generator.ts'
 import type { CorpusValue } from '../corpus-values.ts'
 import { seededRng, type Rng } from '../differential.ts'
-import { requirements, runProbe, type Request, type Response, type WireDiagnostic } from './protocol.ts'
+import { requirements, responseProblem, runProbe, type Request, type Response, type WireDiagnostic } from './protocol.ts'
 import { canonical } from './wire.ts'
 
 export const TYPESCRIPT_PROBE = [process.execPath, join(import.meta.dirname, 'typescript-probe.ts')] as const
@@ -91,7 +91,7 @@ export function requests(generated: Generated, name: string): Request[] {
 }
 
 // The observable outcome without binding prose: a result in canonical form, the error's fields or a call error, and
-// the warnings. An exception has no comparable outcome. runProbe has already rejected a malformed response.
+// the warnings. runProbe has already rejected a malformed response, and responseProblem an exception.
 export function comparable(response: Response): unknown {
 	const fields = ({ message: _, ...rest }: WireDiagnostic) => rest
 	if ('exception' in response) return undefined
@@ -114,13 +114,14 @@ export function compareProbes(probe: readonly string[], seeds: number[], documen
 			const expected = runProbe(TYPESCRIPT_PROBE, batch)
 			const actual = runProbe(probe, batch)
 			batch.forEach((request, i) => {
-				const reference = comparable(expected[i]), other = comparable(actual[i])
 				const outcome = `${request.entry} ${outcomeName(expected[i])}`
 				tally.outcomes.set(outcome, (tally.outcomes.get(outcome) ?? 0) + 1)
-				// An exception on either side fails the run even when both sides raised one.
-				if (reference === undefined || other === undefined || !isDeepStrictEqual(reference, other)) tally.differences.push(
+				// Each side passes the common checks first, so an exception or an empty message fails the run even
+				// when both sides agree on it.
+				const problem = responseProblem(expected[i], request) ?? responseProblem(actual[i], request)
+				if (problem || !isDeepStrictEqual(comparable(expected[i]), comparable(actual[i]))) tally.differences.push(
 					`seed ${seed}, ${request.id}, strict ${request.strict}, document ${JSON.stringify(request.text)}\n` +
-					`  TypeScript ${JSON.stringify(expected[i])}\n  probe      ${JSON.stringify(actual[i])}`)
+					`${problem ? `  ${problem}\n` : ''}  TypeScript ${JSON.stringify(expected[i])}\n  probe      ${JSON.stringify(actual[i])}`)
 			})
 			tally.requests += batch.length
 		}

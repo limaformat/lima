@@ -3,16 +3,17 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { comparable, compareProbes, differentialDocuments, requests, TYPESCRIPT_PROBE } from '../src/lima-2/differential.ts'
 import {
-	caseCalls, checkResponse, fields, probeCapabilities, requirements, runCorpus, runProbe, validResponse, wireRequest,
-	type Request, type Response,
+	caseCalls, checkResponse, fields, probeCapabilities, requirements, responseProblem, runCorpus, runProbe, tagDiagnostic,
+	validResponse, wireRequest, type Request, type Response,
 } from '../src/lima-2/protocol.ts'
 import type { CorpusValue } from '../src/corpus-values.ts'
 import { loadFixture, loadSuite } from '../src/lima-2/suite.ts'
 import { typedResult } from '../src/lima-2/typescript.ts'
-import { hostValue, readTagged, type Tagged } from '../src/lima-2/wire.ts'
+import { hostValue, intTag, readTagged, WIRE_DEPTH, type Tagged } from '../src/lima-2/wire.ts'
 
 const corpus = join(import.meta.dirname, '..', '..')
 const faulty = (mode = '') => [process.execPath, join(import.meta.dirname, 'protocol-probe.ts'), mode]
+const altered = (mode: string) => [process.execPath, join(import.meta.dirname, 'altered-probe.ts'), mode]
 
 const fixture = (expect: object, extra: object = {}) => loadFixture('.', {
 	specVersion: '2.0', id: 'probe-case', input: 'a: 1', rules: ['2/step-1/check-the-call-contract'], expect, ...extra,
@@ -23,6 +24,8 @@ const units = (value: string): Tagged => ({ type: 'code-units', value })
 const mapping = (...entries: [string | Tagged, Tagged][]): Tagged =>
 	({ type: 'mapping', value: entries.map(([key, value]) => [typeof key === 'string' ? s(key) : key, value]) } as Tagged)
 const empty = mapping()
+const int = intTag
+const nested = (levels: number): CorpusValue => Array.from({ length: levels }).reduce<CorpusValue>(v => ({ k: v }), 0)
 
 test('the TypeScript reference passes the whole corpus through the protocol and cannot express only bytes', () => {
 	const { cases } = loadSuite(corpus)
@@ -57,17 +60,18 @@ test('a call needs the features its host has to express, in the document, the op
 	assert.deepEqual(needs({ options: { partials: { p: { $type: 'mapping', value: { $type: 'label', x: '\ud800' } } } } }),
 		['lone-surrogate'])
 	assert.deepEqual(needs({ options: { partials: { p: { $type: 'host-number', value: 'nan' } } } }), ['host-number:nan'])
-	assert.deepEqual(needs({ options: { '\ud800': 1 } }), ['lone-surrogate', 'unknown-option'])
+	assert.deepEqual(needs({ options: { '\ud800': 1 } }), ['lone-surrogate', 'unknown-option', 'unknown-option:\ud800'])
 	assert.deepEqual(needs({ options: { mode: '\ud800' } }), ['invalid-mode', 'lone-surrogate'])
 	assert.deepEqual(needs({ options: { partials: null, strict: 'yes', onWarning: true, Strict: false } }),
-		['mistyped:onWarning', 'mistyped:strict', 'null:partials', 'unknown-option'])
+		['mistyped:onWarning', 'mistyped:strict', 'null:partials', 'unknown-option', 'unknown-option:Strict'])
 	// An explicit strictness and its callback replace the supplied ones.
 	for (const strict of [true, false]) {
 		assert.deepEqual(needs({ options: { partials: null, strict: 'yes', onWarning: true, Strict: false }, strict }),
-			['null:partials', 'unknown-option'])
+			['null:partials', 'unknown-option', 'unknown-option:Strict'])
 		assert.deepEqual(needs({ options: { strict: null, onWarning: '\ud800' }, strict }), [])
 	}
-	assert.deepEqual(needs({ entry: 'parseCore', options: { partials: null, mode: 'core' } }), ['unknown-option'])
+	assert.deepEqual(needs({ entry: 'parseCore', options: { partials: null, mode: 'core' } }),
+		['unknown-option', 'unknown-option:mode', 'unknown-option:partials'])
 	assert.deepEqual(needs({ options: { mode: 'invalid', partials: [] } }), ['invalid-mode', 'mistyped:partials'])
 	assert.deepEqual(needs({ text: null, bytes: undefined, hostOptions: 'null', inheritedMode: 'core', entry: 'parseReferences' }),
 		['host:null', 'inherited-option', 'null-text', 'parseReferences'])
@@ -86,7 +90,7 @@ test('every value on the wire is tagged, and ill-formed text travels as code uni
 	const partials = mapping(
 		[units('dc00'), units('0062d83d')],
 		['ok', mapping(['$type', s('k')], [units('006bd800'), { type: 'sequence', value: [{ type: 'float', value: 1 }] }])],
-		['n', { type: 'int', value: 1 }], ['d', { type: 'instant', value: '2024-02-29T00:00:00Z' }],
+		['n', int(1)], ['d', { type: 'instant', value: '2024-02-29T00:00:00Z' }],
 		['h', { type: 'host-date', value: 'invalid' }])
 	// The explicit strictness replaces the supplied one.
 	const options = mapping([units('dc01'), { type: 'float', value: 0 }], ['partials', partials])
@@ -102,20 +106,23 @@ test('every value on the wire is tagged, and ill-formed text travels as code uni
 })
 
 test('the tagged grammar admits each value in one form only', () => {
-	const valid: Tagged[] = [{ type: 'null' }, { type: 'bool', value: false }, { type: 'int', value: -9007199254740991 },
+	const valid: Tagged[] = [{ type: 'null' }, { type: 'bool', value: false }, int(-9007199254740991), int(9007199254740991), int(0),
 		{ type: 'float', value: 0.5 }, s('é😀'), units('d800'), units('0041dc00'), { type: 'instant', value: '0001-01-01T00:00:00Z' },
 		{ type: 'instant', value: '9999-12-31T23:59:59Z' }, { type: 'instant', value: '2024-02-29T23:59:59Z' },
-		{ type: 'sequence', value: [{ type: 'null' }] }, mapping(['type', s('int')], ['value', { type: 'int', value: 1 }], [units('d800'), empty]),
+		{ type: 'sequence', value: [{ type: 'null' }] }, mapping(['type', s('int')], ['value', int(1)], [units('d800'), empty]),
 		{ type: 'host-number', value: 'nan' }, { type: 'host-date', value: 'year-overflow' }]
 	for (const value of valid) assert.deepEqual(readTagged(value, 'v', true), value)
 	const invalid = [null, 1, 'x', [], {}, { type: 'null', value: null }, { type: 'int' }, { type: 'int', value: 1, extra: 0 },
-		{ type: 'int', value: 2 ** 53 }, { type: 'int', value: '1' }, { type: 'int', value: 1.5 }, { type: 'float', value: '1' },
+		{ type: 'int', value: 1 }, { type: 'int', value: '9007199254740992' }, { type: 'int', value: '-9007199254740992' },
+		...['-0', '01', '+1', '1.0', '1e3', ' 1', ''].map(value => ({ type: 'int', value })), { type: 'float', value: '1' },
+		// JSON.parse rounds this token to 1 before anything can look at it, so an integer travels as text.
+		JSON.parse('{"type":"int","value":1.0000000000000001}'),
 		{ type: 'string', value: '\ud800' }, { type: 'string', value: 1 }, units('0041'), units('D800'), units('d80'), units(''),
 		{ type: 'instant', value: '2024-02-30T00:00:00Z' }, { type: 'instant', value: '0000-01-01T00:00:00Z' },
 		{ type: 'instant', value: '2024-03-01T00:00:00.000Z' }, { type: 'instant', value: '2024-03-01T00:00:00+00:00' },
 		{ type: 'instant', value: '+10000-01-01T00:00:00Z' }, { type: 'bool', value: 0 }, { type: 'sequence', value: {} },
 		{ type: 'sequence', value: [1] }, { type: 'mapping', value: {} }, { type: 'mapping', value: [[s('a')]] },
-		{ type: 'mapping', value: [[{ type: 'int', value: 1 }, empty]] }, { type: 'mapping', value: [['a', empty]] },
+		{ type: 'mapping', value: [[int(1), empty]] }, { type: 'mapping', value: [['a', empty]] },
 		mapping(['a', empty], ['a', empty]), mapping([units('d800'), empty], [units('d800'), empty]),
 		{ type: 'host-number', value: 'zero' }, { type: 'label', value: 1 }, { $type: 'int', value: 1 }]
 	for (const value of invalid) assert.throws(() => readTagged(value, 'v', true), /^Error: v/, JSON.stringify(value))
@@ -123,23 +130,42 @@ test('the tagged grammar admits each value in one form only', () => {
 	assert.throws(() => readTagged({ type: 'host-date', value: 'invalid' }, 'result'), /unexpected host date/)
 })
 
+test('requests and responses stay within the wire nesting bound, and a case that needs more uses a host fixture', () => {
+	const request = (levels: number): Request => ({ id: 'x', entry: 'parse', text: '', options: { partials: { p: nested(levels) } } })
+	assert.ok(JSON.stringify(wireRequest(request(17))))
+	assert.throws(() => wireRequest(request(43)), new RegExp(`x: the request nests deeper than ${WIRE_DEPTH}.*named host fixture`))
+	assert.throws(() => fixture({ both: { result: {} } }, { options: { partials: { p: nested(43) } } }), /nests deeper/)
+	let deep: unknown = { type: 'null' }
+	for (let i = 0; i < 32; i++) deep = { type: 'sequence', value: [deep] }
+	assert.throws(() => validResponse({ id: 'x', result: mapping(['a', deep as Tagged]), warnings: [] }, request(0)),
+		/nests deeper than 64/)
+})
+
+test('case options read back under the wire grammar when the case loads', () => {
+	const load = (p: CorpusValue) => fixture({ both: { result: {} } }, { input: '', options: { partials: { p } } })
+	assert.throws(() => load({ $type: 'int', value: 1e30 }), /case\.options/)
+	assert.throws(() => load({ $type: 'instant', value: '2024-02-30T00:00:00Z' }), /options\.partials\.p: expected a whole-second/)
+	assert.deepEqual(load({ $type: 'mapping', value: { $type: 'label', i: { $type: 'int', value: 1 } } }).options,
+		{ partials: { p: { $type: 'mapping', value: { $type: 'label', i: { $type: 'int', value: 1 } } } } })
+})
+
 test('results compare by value: kinds of collections and numbers apart, mappings without order', () => {
 	const c = fixture({ both: { result: { a: 1, f: { $type: 'float', value: 1 }, t: { $type: 'instant', value: '0050-03-01T09:00:00Z' },
 		m: { $type: 'mapping', value: { $type: 'x', z: [1] } }, e: {}, s: [] } } })
 	const [call] = caseCalls(c)
 	const entries: Record<string, Tagged> = { s: { type: 'sequence', value: [] }, e: empty,
-		m: mapping(['z', { type: 'sequence', value: [{ type: 'int', value: 1 }] }], ['$type', s('x')]),
-		t: { type: 'instant', value: '0050-03-01T09:00:00Z' }, f: { type: 'float', value: 1 }, a: { type: 'int', value: 1 } }
+		m: mapping(['z', { type: 'sequence', value: [int(1)] }], ['$type', s('x')]),
+		t: { type: 'instant', value: '0050-03-01T09:00:00Z' }, f: { type: 'float', value: 1 }, a: int(1) }
 	const respond = (replace: Record<string, Tagged> = {}) => checkResponse(c, call, { id: call.request.id,
 		result: mapping(...Object.entries({ ...entries, ...replace })), warnings: [] })
 	assert.equal(respond(), undefined)
-	assert.match(respond({ f: { type: 'int', value: 1 } })!, /returned/)
+	assert.match(respond({ f: int(1) })!, /returned/)
 	assert.match(respond({ a: { type: 'float', value: 1 } })!, /returned/)
-	assert.match(respond({ a: { type: 'int', value: -0 } })!, /returned/)
+	assert.match(respond({ a: int(2) })!, /returned/)
 	assert.match(respond({ e: { type: 'sequence', value: [] } })!, /returned/)
 	assert.match(respond({ s: empty })!, /returned/)
 	assert.match(respond({ t: { type: 'instant', value: '0050-03-01T09:00:01Z' } })!, /returned/)
-	assert.match(respond({ m: mapping(['z', { type: 'sequence', value: [{ type: 'int', value: 1 }] }]) })!, /returned/)
+	assert.match(respond({ m: mapping(['z', { type: 'sequence', value: [int(1)] }]) })!, /returned/)
 })
 
 test('diagnostics compare their fields and warnings their order, and messages describe their subject', () => {
@@ -161,6 +187,22 @@ test('diagnostics compare their fields and warnings their order, and messages de
 	assert.match(check(strict, { exception: 'boom' })!, /exception: boom/)
 })
 
+test('every response passes the common checks before it is compared', () => {
+	const request: Request = { id: 'x', entry: 'parse', text: 'x: [' }
+	const error = (message: string, extra = {}) => ({ id: 'x', error: { code: 'INVALID_FLOW_SYNTAX', line: 1, message, ...extra }, warnings: [] })
+	assert.equal(responseProblem(error('unclosed flow at line 1'), request), undefined)
+	assert.match(responseProblem(error(''), request)!, /no descriptive message/)
+	assert.match(responseProblem(error('unclosed flow'), request)!, /omits line 1/)
+	// Text that is not well-formed comes back only from a call that supplied some.
+	assert.match(responseProblem(error('unclosed flow at line 1 \ud800'), request)!, /not well-formed/)
+	assert.match(responseProblem({ id: 'x', callError: 'bad \udc00', warnings: [] }, request)!, /not well-formed/)
+	assert.match(responseProblem({ id: 'x', result: mapping(['a', units('d800')]), warnings: [] }, request)!, /not well-formed/)
+	const named: Request = { id: 'x', entry: 'parse', text: '', options: { partials: { '\ud800': 0 } } }
+	const partial = { id: 'x', error: { code: 'INVALID_PARTIAL', partial: '\ud800', message: 'invalid partial "\\ud800"' }, warnings: [] }
+	assert.equal(responseProblem(partial, named), undefined)
+	assert.match(responseProblem(partial, { ...named, options: { partials: { ok: 0 } } })!, /not well-formed/)
+})
+
 test('a call error describes itself and names an unknown option', () => {
 	const c = fixture({ asCalled: { callError: true } }, { api: 'parseCore', options: { mode: 'references' } })
 	const [call] = caseCalls(c)
@@ -178,20 +220,32 @@ test('a call error describes itself and names an unknown option', () => {
 	assert.match(check('Lima: unknown option', { entry: 'parse', options: { Strict: 0 }, strict: true })!, /"Strict"/)
 })
 
-test('a response must carry its request id and exactly one well-formed variant', () => {
+test('a response must carry its request id and exactly one well-formed variant, tagged throughout', () => {
 	const request: Request = { id: 'x', entry: 'parse', text: '' }
-	const diagnostic = { code: 'C', message: 'm at line 1', line: 1 }
-	for (const response of [{ id: 'x', result: mapping(['a', units('d800')]), warnings: [] }, { id: 'x', error: diagnostic, warnings: [diagnostic] },
-		{ id: 'x', callError: 'm', warnings: [] }, { id: 'x', exception: 'e' }])
-		assert.deepEqual(validResponse(response, request), response)
+	const decoded = { code: 'INVALID_PARTIAL', message: 'invalid partial at line 1', line: 1, partial: '\ud800' }
+	const diagnostic = tagDiagnostic(decoded)
+	assert.deepEqual(diagnostic, { code: s('INVALID_PARTIAL'), message: s('invalid partial at line 1'), line: int(1), partial: units('d800') })
+	for (const [response, read] of [
+		[{ id: 'x', result: mapping(['a', units('d800')]), warnings: [] }, undefined],
+		[{ id: 'x', error: diagnostic, warnings: [diagnostic] }, { id: 'x', error: decoded, warnings: [decoded] }],
+		[{ id: 'x', callError: units('d800'), warnings: [] }, { id: 'x', callError: '\ud800', warnings: [] }],
+		[{ id: 'x', exception: 'e' }, undefined]] as const)
+		assert.deepEqual(validResponse(response, request), read ?? response)
 	assert.throws(() => validResponse({ id: 'y', result: empty, warnings: [] }, request), /response "y" for request "x"/)
+	const { message: _, ...withoutMessage } = diagnostic
 	for (const response of [{ id: 'x', result: empty, error: diagnostic, warnings: [] }, { id: 'x', result: empty },
 		{ id: 'x', result: empty, warnings: [], extra: 1 }, { id: 'x', exception: 'e', warnings: [] }, { id: 'x', exception: 1 },
-		{ id: 'x', error: { ...diagnostic, column: null }, warnings: [] }, { id: 'x', error: { ...diagnostic, line: 0 }, warnings: [] },
-		{ id: 'x', error: { message: 'm' }, warnings: [] }, { id: 'x', error: { ...diagnostic, code: '' }, warnings: [] },
-		{ id: 'x', error: { ...diagnostic, path: 1 }, warnings: [] }, { id: 'x', error: { ...diagnostic, extra: 1 }, warnings: [] },
-		{ id: 'x', callError: 1, warnings: [] }, { id: 'x', result: empty, warnings: [{ code: 'C' }] }, 'x'])
-		assert.throws(() => validResponse(response, request), /malformed response|not an object/, JSON.stringify(response))
+		{ id: 'x', callError: 1, warnings: [] }, { id: 'x', callError: 'm', warnings: [] }, { id: 'x', callError: int(1), warnings: [] },
+		'x'])
+		assert.throws(() => validResponse(response, request), /malformed response|not an object|call error/, JSON.stringify(response))
+	// Each diagnostic member is a tagged value of its kind, and a diagnostic has a code and a message.
+	for (const error of [decoded, { ...diagnostic, line: 1 }, { ...diagnostic, line: int(0) }, { ...diagnostic, line: s('1') },
+		{ ...diagnostic, column: { type: 'null' } }, { ...diagnostic, path: int(1) }, { ...diagnostic, extra: s('x') },
+		{ ...diagnostic, code: s('') }, { ...diagnostic, code: s('invalid') }, withoutMessage,
+		// A plain JSON escape cannot carry the lone surrogate: the string form must be well-formed.
+		{ ...diagnostic, partial: JSON.parse('{"type":"string","value":"\\ud800"}') }])
+		assert.throws(() => validResponse({ id: 'x', error, warnings: [] }, request), /response for "x", error/, JSON.stringify(error))
+	assert.throws(() => validResponse({ id: 'x', result: empty, warnings: [{ code: s('C') }] }, request), /warning 0/)
 	// A result is a tagged mapping, valid at every level.
 	for (const [result, problem] of [[{}, /expected a tagged value/], [{ type: 'sequence', value: [] }, /not a mapping/],
 		[(mapping(['a', s('x')]) as { value: unknown }).value, /expected a tagged value/], [{ a: s('x') }, /expected a tagged value/],
@@ -199,6 +253,14 @@ test('a response must carry its request id and exactly one well-formed variant',
 		[mapping(['d', { type: 'instant', value: '0000-01-01T00:00:00Z' }]), /years 0001 to 9999/],
 		[mapping(['n', { type: 'host-number', value: 'nan' }]), /unexpected host number/]] as const)
 		assert.throws(() => validResponse({ id: 'x', result, warnings: [] }, request), problem, JSON.stringify(result))
+})
+
+test('a probe can decline one unknown option by name, and unknown-option decides the others', () => {
+	const unknown = (options: object, id: string) => fixture({ both: { callError: true } }, { id, input: '', options })
+	const run = runCorpus([unknown({ on_warning: null }, 'snake'), unknown({ Strict: 0 }, 'capital')], faulty('declines-snake-case'))
+	assert.equal(run.calls, 3)
+	assert.deepEqual(run.inexpressible.map(({ feature, ids }) => [feature, ids.length]),
+		[['unknown-option:on_warning', 3], ['bytes', 6]])
 })
 
 test('a faulty or malformed probe fails the run, and undeclared features stop it', () => {
@@ -223,8 +285,8 @@ test('the reference keeps a supplied integer kind inside a mapping whose members
 	const request: Request = { id: 'x', entry: 'parse', text: 'x: $(p.i)\ny: $(p)', strict: true, options: {
 		partials: { p: { $type: 'mapping', value: { $type: 'label', i: { $type: 'int', value: 1 } } } },
 	} }
-	assert.deepEqual(runProbe(TYPESCRIPT_PROBE, [request]), [{ id: 'x', warnings: [], result: mapping(['x', { type: 'int', value: 1 }],
-		['y', mapping(['$type', s('label')], ['i', { type: 'int', value: 1 }])]) }])
+	assert.deepEqual(runProbe(TYPESCRIPT_PROBE, [request]), [{ id: 'x', warnings: [], result: mapping(['x', int(1)],
+		['y', mapping(['$type', s('label')], ['i', int(1)])]) }])
 	// Members that resemble a marker are members, also when they hold text that is not well-formed.
 	const call = (p: CorpusValue) => runProbe(TYPESCRIPT_PROBE, [{ id: 'x', entry: 'parse', text: 'x: $(p)', strict: true, options: { partials: { p } } }])
 	assert.deepEqual(call({ $type: 'mapping', value: { $type: 'code-units', value: '0041' } }), [{ id: 'x', warnings: [],
@@ -242,7 +304,7 @@ test('a failure after the public call fails the probe instead of passing as its 
 	assert.deepEqual(runCorpus(cases, TYPESCRIPT_PROBE).failures, [])
 	// The sabotaged parseCore returns an empty mapping. Reading the call again then throws the Lima error for "x: [",
 	// and the result for "x: 1" disagrees with the tree; neither may count as the public call's outcome.
-	const { calls, failures } = runCorpus(cases, [process.execPath, join(import.meta.dirname, 'sabotaged-probe.ts')])
+	const { calls, failures } = runCorpus(cases, altered('empty-parse-core'))
 	assert.equal(calls, 6)
 	assert.deepEqual(failures.map(failure => /^(\w+) \(.*\): exception: \S+: (Lima: unclosed|the public result disagrees)/.exec(failure)?.slice(1)),
 		[['unclosed', 'Lima: unclosed'], ['unclosed', 'the public result disagrees'], ['unclosed', 'Lima: unclosed'],
@@ -252,7 +314,7 @@ test('a failure after the public call fails the probe instead of passing as its 
 test('the reference fails when its public result disagrees with the abstract tree', () => {
 	const record = (members: object) => Object.assign(Object.create(null), members)
 	assert.deepEqual(typedResult('a: {}\nb: [1, 1.0]', true, undefined, {}, record({ a: record({}), b: [1, 1] })),
-		mapping(['a', empty], ['b', { type: 'sequence', value: [{ type: 'int', value: 1 }, { type: 'float', value: 1 }] }]))
+		mapping(['a', empty], ['b', { type: 'sequence', value: [int(1), { type: 'float', value: 1 }] }]))
 	const disagreeing: [string, unknown][] = [
 		['a: {}', record({ a: [] })], ['a: []', record({ a: record({}) })],
 		// Every mapping is prototype-free, the root included.
@@ -281,7 +343,6 @@ test('the differential documents are reproducible and exercise references and pa
 test('the differential compares outcomes without messages and fails on every difference or exception', () => {
 	assert.deepEqual(comparable({ id: 'x', error: { code: 'C', line: 1, message: 'one' }, warnings: [{ code: 'W', message: 'two' }] }),
 		{ error: { code: 'C', line: 1 }, warnings: [{ code: 'W' }] })
-	const int = (value: number): Tagged => ({ type: 'int', value })
 	assert.deepEqual(comparable({ id: 'x', result: mapping(['b', int(1)], ['a', int(2)]), warnings: [] }),
 		comparable({ id: 'x', result: mapping(['a', int(2)], ['b', int(1)]), warnings: [] }))
 	assert.notDeepEqual(comparable({ id: 'x', result: mapping(['a', int(2)]), warnings: [] }),
@@ -290,6 +351,9 @@ test('the differential compares outcomes without messages and fails on every dif
 	const tally = compareProbes(faulty(), [3], 100)
 	assert.ok(tally.differences.length > 0 && tally.requests === 400)
 	assert.equal(compareProbes(faulty('exception'), [3], 10).differences.length, 40)
+	// Messages stay out of the comparison but must still describe their subject.
+	const blank = compareProbes(altered('blank-messages'), [3], 100)
+	assert.ok(blank.differences.length > 0 && blank.differences.every(difference => /no descriptive message/.test(difference)))
 	// Each response is checked on its own, so the same malformed result on both sides cannot compare equal.
 	assert.throws(() => compareProbes(faulty('malformed-instant'), [3], 10), /result for "3\/0 parse strict"\.m\.d: expected a whole-second/)
 	assert.throws(() => compareProbes(faulty('year-zero'), [3], 10), /years 0001 to 9999/)

@@ -26,6 +26,7 @@ their reasons. A call needing a feature the probe does not declare stops the run
 | `host:<expression>` | The options are a named host fixture or printed expression from the [corpus README](README.md). |
 | `inherited-option` | The options object inherits a `mode` member. |
 | `unknown-option` | An option is not declared for the entry point. |
+| `unknown-option:<name>` | The unknown option has that name. A probe declares this only to decline a name its binding cannot pass as unknown, such as the native spelling of a declared option; for every other name `unknown-option` decides. |
 | `null:<option>` | A declared option is `null`. |
 | `mistyped:<option>` | A declared option has another type: `onWarning` always, as JSON holds no function. |
 | `invalid-mode` | The mode is a string other than `references` and `core`. |
@@ -46,7 +47,7 @@ nothing needs escaping.
 | Sequence | `{"type": "sequence", "value": [value, ...]}` |
 | String | `{"type": "string", "value": "…"}`, for well-formed text |
 | Text that is not well-formed | `{"type": "code-units", "value": "<hex>"}`, four lowercase hexadecimal digits per UTF-16 code unit |
-| Integer | `{"type": "int", "value": n}`, a safe integer |
+| Integer | `{"type": "int", "value": "n"}`, the decimal spelling of an integer within ±(2⁵³ − 1): no sign for zero or a positive integer, no leading zero. It is text so that no decoder rounds it. |
 | Float | `{"type": "float", "value": n}`, a finite number |
 | Instant | `{"type": "instant", "value": "YYYY-MM-DDTHH:MM:SSZ"}`, whole seconds in UTC, years 0001 to 9999 |
 | Boolean | `{"type": "bool", "value": true}` |
@@ -54,7 +55,9 @@ nothing needs escaping.
 | Exceptional host value, in a call only | `{"type": "host-number", "value": "nan"}` for `nan`, `infinity`, `-infinity` or `-0`, and `{"type": "host-date", "value": "invalid"}` for `invalid`, `year-underflow` or `year-overflow`, as the [corpus README](README.md) describes them |
 
 A string is `code-units` exactly when it is not well-formed, so every JSON decoder reads every request intact. A
-number in a case's options or partials without a marker supplies a float.
+number in a case's options or partials without a marker supplies a float. No request or response nests JSON arrays
+and objects more than 64 deep: common decoders bound their recursion, serde_json's default at 128. A case that needs
+deeper input supplies it through a named host fixture.
 
 ## Requests
 
@@ -81,26 +84,29 @@ also reads each well-formed document as its UTF-8 bytes, and a case's `rawBytes`
 | `{"id", "callError", "warnings"}` | The call raised the host's argument error. `callError` is its message. |
 | `{"id", "exception"}` | Anything else, such as an unexpected exception or a result outside the binding's representation. Always a failure. |
 
-`result` is the returned mapping as a tagged value. `error` and each warning are objects with `code`, `message` and
-every §10 field that applies: `line`, `column`, `token`, `key`, `partial` and `path`. An absent field is omitted.
-Warnings are listed in delivery order, and as called no callback receives them. A diagnostic string holds a lone
-surrogate only as a JSON escape and only for a call that supplied one.
+`result` is the returned mapping as a tagged value and `callError` a tagged string. `error` and each warning are
+objects with `code`, `message` and every §10 field that applies: `line`, `column`, `token`, `key`, `partial` and
+`path`. Each member is a tagged value: the code, message and text fields strings, the line and column integers. An
+absent field is omitted. Warnings are listed in delivery order, and as called no callback receives them. A response
+holds text that is not well-formed only for a call that supplied some. `exception` is the probe's own report, plain
+text.
 
 ## Comparison
 
 The runner decodes the output as strict UTF-8 and checks each response on its own before comparing anything: it
-must repeat its request's `id`, have exactly one of the forms above, and give a result that is a tagged mapping
-valid at every level. A malformed response fails the run. The runner compares the fields of each diagnostic and the
-warning list exactly, and a result by value: mapping entries in any order, strings by their code units, and numbers
-with their kind. It checks that each message describes its subject, as the corpus README specifies, and that a call
-error has a message, naming the option when the call had an unknown one.
+must repeat its request's `id`, have exactly one of the forms above, and be tagged and valid at every level. A
+malformed response fails the run. Every response then passes the common checks: each message describes its subject
+as the corpus README specifies, a call error has a message that names the option when the call had an unknown one,
+and text that is not well-formed comes back only from a call that supplied some. The runner compares the fields of
+each diagnostic and the warning list exactly, and a result by value: mapping entries in any order, strings by their
+code units, and numbers with their kind.
 
 ## Differential run
 
 `bun src/lima-2/differential.ts [--seeds 13,37] [--documents N] --probe <command> [arguments...]` sends the same
 generated documents to the TypeScript probe and the given one and compares value, selected error and warnings,
-leaving out messages. Each side's responses are checked as in the corpus run, and a malformed one fails the run. An
-exception on either side is a failure. The documents come from the YAML claim test's
+leaving out messages. Each side's responses are checked as in the corpus run: a malformed one fails the run, and one
+that fails the common checks, an exception included, is a difference. The documents come from the YAML claim test's
 generator, followed by entries with references and a set of typed partials, and need no feature above. Each
 document is read by `parse` and `parseCore`, strict and non-strict. The gate runs 2,000 documents for each of four
 seeds.

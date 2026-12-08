@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { runGenerator } from '../generators/index.ts'
 import { exampleOptions } from './options.ts'
+import { caseCalls, wireRequest } from './protocol.ts'
 import { validate } from './schema.ts'
 import { readSpec, type Example } from './spec.ts'
 import type { CorpusValue } from '../corpus-values.ts'
@@ -104,7 +105,10 @@ function materializeFixture(directory: string, c: CaseFile): Case {
 		}
 	}
 	if (c.jsOptions !== undefined) exampleOptions(c.jsOptions)
-	return { ...c, input, options }
+	// Every call goes on the probe wire as the protocol reads it back, within its nesting bound.
+	const loaded: Case = { ...c, input, options }
+	for (const { request } of caseCalls(loaded)) wireRequest(request)
+	return loaded
 }
 
 export function checkCoverage(cases: Case[], spec: ReturnType<typeof readSpec>) {

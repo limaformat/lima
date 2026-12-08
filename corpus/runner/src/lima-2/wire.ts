@@ -10,7 +10,8 @@ export type Tagged =
 	| { type: 'mapping'; value: [WireString, Tagged][] }
 	| { type: 'sequence'; value: Tagged[] }
 	| WireString
-	| { type: 'int' | 'float'; value: number }
+	| { type: 'int'; value: string }
+	| { type: 'float'; value: number }
 	| { type: 'instant'; value: string }
 	| { type: 'bool'; value: boolean }
 	| { type: 'null' }
@@ -36,18 +37,23 @@ export const stringOf = (value: WireString): string => value.type === 'string' ?
 export const tagMapping = (members: Record<string, CorpusValue>, numbers: 'int' | 'float'): Tagged =>
 	({ type: 'mapping', value: Object.entries(members).map(([key, member]) => [wireString(key), tag(member, numbers)]) })
 
+// An integer travels as its decimal spelling, so no JSON decoder rounds it before it is checked.
+export const intTag = (value: number): Tagged => ({ type: 'int', value: String(value) })
+
 /** A value in the corpus's typed JSON as a tagged value. An unmarked number is a float in a call, an integer in a result. */
 export function tag(value: CorpusValue, numbers: 'int' | 'float'): Tagged {
 	if (value === null) return { type: 'null' }
 	if (typeof value === 'boolean') return { type: 'bool', value }
-	if (typeof value === 'number') return { type: numbers, value }
+	if (typeof value === 'number') return numbers === 'int' ? intTag(value) : { type: 'float', value }
 	if (typeof value === 'string') return wireString(value)
 	if (Array.isArray(value)) return { type: 'sequence', value: value.map(item => tag(item, numbers)) }
 	if (typeof value.$type !== 'string') return tagMapping(value as Record<string, CorpusValue>, numbers)
 	switch (value.$type) {
 		case 'mapping':
 			return tagMapping(value.value as Record<string, CorpusValue>, numbers)
-		case 'int': case 'float': case 'instant': case 'host-number': case 'host-date':
+		case 'int':
+			return intTag(value.value as number)
+		case 'float': case 'instant': case 'host-number': case 'host-date':
 			return { type: value.$type, value: value.value } as Tagged
 		default:
 			throw new Error(`unknown marker ${JSON.stringify(value.$type)}`)
@@ -61,6 +67,34 @@ function isInstant(spelling: unknown): boolean {
 	if (typeof spelling !== 'string' || !INSTANT.test(spelling)) return false
 	const time = Date.parse(spelling)
 	return !Number.isNaN(time) && new Date(time).toISOString() === spelling.replace('Z', '.000Z')
+}
+
+// The canonical decimal spelling of an integer within ±(2^53 − 1), checked before it becomes a number.
+const isSafeDecimal = (spelling: unknown): boolean => typeof spelling === 'string' && /^(?:0|-?[1-9][0-9]{0,15})$/.test(spelling)
+	&& BigInt(spelling) <= BigInt(Number.MAX_SAFE_INTEGER) && BigInt(spelling) >= -BigInt(Number.MAX_SAFE_INTEGER)
+
+/**
+ * The deepest nesting of JSON arrays and objects in a request or response. Common decoders bound recursion, serde_json
+ * at 128 levels by default, so the protocol stays well inside that. A case that needs deeper input supplies it
+ * through a named host fixture.
+ */
+export const WIRE_DEPTH = 64
+
+export function wireDepth(value: unknown): number {
+	if (value === null || typeof value !== 'object') return 0
+	let deepest = 0
+	for (const member of Array.isArray(value) ? value : Object.values(value)) deepest = Math.max(deepest, wireDepth(member))
+	return deepest + 1
+}
+
+/** Whether a tagged value holds only well-formed text. */
+export function wellFormed(value: Tagged): boolean {
+	switch (value.type) {
+		case 'code-units': return false
+		case 'sequence': return value.value.every(wellFormed)
+		case 'mapping': return value.value.every(([key, member]) => wellFormed(key) && wellFormed(member))
+		default: return true
+	}
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -103,7 +137,7 @@ export function readTagged(value: unknown, where: string, hostMarkers = false): 
 			return typeof v === 'string' && /^(?:[0-9a-f]{4})+$/.test(v) && !fromCodeUnits(v).isWellFormed()
 				? { type: 'code-units', value: v } : fail('expected the code units of ill-formed text')
 		case 'int':
-			return Number.isSafeInteger(v) ? { type: 'int', value: v as number } : fail('expected a safe integer')
+			return isSafeDecimal(v) ? { type: 'int', value: v as string } : fail('expected the decimal spelling of a safe integer')
 		case 'float':
 			return typeof v === 'number' && Number.isFinite(v) ? { type: 'float', value: v } : fail('expected a finite number')
 		case 'instant':
@@ -149,6 +183,8 @@ export function hostValue(value: Tagged): unknown {
 			return stringOf(value)
 		case 'instant':
 			return new Date(value.value)
+		case 'int':
+			return Number(value.value)
 		case 'host-number':
 			return HOST_NUMBERS[value.value]
 		case 'host-date':

@@ -314,7 +314,7 @@ for (const [name, samples, wrap, scope] of [
 }
 
 const resultValue = 'lima#/$defs/value'
-const optionValue = 'shared#/$defs/corpusValue'
+const optionValue = 'lima#/$defs/callValue'
 const resultScope = 'expect.both.result.x'
 const optionScope = 'options.partials'
 const withOption = (partials: unknown) => ({ ...base, options: { partials } })
@@ -357,10 +357,15 @@ const optionMarkers: Marker[] = [
 		['properties/value/type', 'value', false, 'expected string'],
 		['properties/value/pattern', 'value', 'Monday', 'invalid spelling'],
 	]],
-	['int', 1, [['properties/value/type', 'value', 1.5, 'expected integer']]],
+	['int', 1, [
+		['properties/value/type', 'value', 1.5, 'expected integer'],
+		['properties/value/minimum', 'value', Number.MIN_SAFE_INTEGER - 1, 'below minimum'],
+		['properties/value/maximum', 'value', Number.MAX_SAFE_INTEGER + 1, 'above maximum'],
+	]],
 	['float', 1.5, [['properties/value/type', 'value', false, 'expected number']]],
 	['host-number', 'nan', [['properties/value/enum', 'value', 'unknown', enumeration]]],
 	['host-date', 'invalid', [['properties/value/enum', 'value', 'unknown', enumeration]]],
+	['mapping', { $type: 'literal' }, [['properties/value/type', 'value', false, 'expected object']]],
 ]
 
 for (const [prefix, wrap, scope, markers, badObject] of [
@@ -376,7 +381,7 @@ for (const [prefix, wrap, scope, markers, badObject] of [
 			['required/value', 'value', omit, 'missing value', ''],
 			...tests,
 		]
-		if (prefix === resultValue && (tag === 'float' || tag === 'mapping')) {
+		if (tag === 'mapping' || prefix === resultValue && tag === 'float') {
 			// A bare fraction or a nested reserved key also rules out the plain mapping.
 			examples.push(['required/$type', '$type', omit, 'missing $type', ''])
 		} else {
@@ -402,6 +407,9 @@ for (const [prefix, wrap, scope, markers, badObject] of [
 rejects(resultValue, withResult({ $type: 'mapping', value: { child: 'x' } }), [
 	['oneOf', 'value.child', 1.5, alternative],
 ], resultScope)
+rejects(optionValue, withOption({ $type: 'mapping', value: { child: 'x' } }), [
+	['oneOf', 'value.child', unknownMarker, alternative],
+], optionScope)
 
 for (const option of ['mode', 'strict', 'onWarning']) {
 	rejects(optionValue, { ...base, options: { [option]: 'x' } }, [
