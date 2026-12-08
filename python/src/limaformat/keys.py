@@ -1,0 +1,174 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .chars import WHITESPACE_CHARACTERS, comment_start, look_ahead, padding, trim_end, trim_padding, white
+from .errors import Context, check_padding, quote_preview, quote_text, recover
+from .key_grammar import is_valid_unquoted_key
+from .limits import KEY_LENGTH, limit
+from .scalars import TYPED_PREFIX, key_requires_quotes
+from .value import Value
+
+
+def quote(c: str) -> bool:
+    return c == '"' or c == "'"
+
+
+# §3.1. Return the closing character, or end for an unclosed region.
+def quote_end(text: str, start: int, end: int) -> int:
+    delimiter = text[start]
+    i = text.find(delimiter, start + 1, end)
+    while i >= 0:
+        if delimiter == "'":
+            if i + 1 == end or text[i + 1] != "'":
+                return i
+            i += 1  # paired apostrophes
+        else:
+            backslashes = 0
+            while i - backslashes > start and text[i - backslashes - 1] == '\\':
+                backslashes += 1
+            if backslashes % 2 == 0:
+                return i
+        i = text.find(delimiter, i + 1, end)
+    return end
+
+
+_ESCAPES = {'"': '"', '\\': '\\', '/': '/', 'n': '\n', 'r': '\r', 't': '\t', 'b': '\b', 'f': '\f'}
+_HEX_DIGITS = frozenset('0123456789ABCDEFabcdef')
+
+
+def decode(text: str, start: int, close: int, ctx: Context, line: int) -> str:
+    body = text[start + 1:close]
+    if text[start] == "'":
+        return body.replace("''", "'")
+    out: list[str] = []
+    copied = 0
+    escape = body.find('\\')
+    while escape >= 0:
+        out.append(body[copied:escape])
+        copied = escape + 2
+        kind = body[escape + 1:copied]
+        simple = _ESCAPES.get(kind)
+        if simple is not None:
+            out.append(simple)
+        else:
+            count = 2 if kind == 'x' else 4 if kind == 'u' else 8 if kind == 'U' else 0
+            n = 0
+            digits = 0
+            while digits < count and copied < len(body) and body[copied] in _HEX_DIGITS:
+                n = n * 16 + int(body[copied], 16)
+                copied += 1
+                digits += 1
+            if count != 0 and digits == count and n <= 0x10ffff and not 0xd800 <= n <= 0xdfff:
+                out.append(chr(n))
+            else:
+                spelling = body[escape:copied]
+                hint = ('Write \\u0000 for U+0000' if kind == '0'
+                        else 'Write the scalar literally or with one eight-digit \\U escape'
+                        if digits == count and 0xd800 <= n <= 0xdfff else None)
+                recover(ctx, 'INVALID_ESCAPE', line, f'invalid escape: {quote_text(spelling)}', hint=hint)
+                out.append(spelling)
+        escape = body.find('\\', copied)
+    out.append(body[copied:])
+    return ''.join(out)
+
+
+def separator(text: str, i: int) -> bool:
+    if look_ahead(text, i) != ':':
+        return False
+    after_colon = look_ahead(text, i + 1)
+    return after_colon == ' ' or after_colon == '\t'
+
+
+# A leading question mark is the YAML explicit-key indicator only at a boundary.
+def explicit_key(text: str, start: int, end: int, ctx: Context, line: int) -> bool:
+    if look_ahead(text, start) != '?' or start + 1 != end and not padding(text, start + 1):
+        return False
+    recover(ctx, 'UNSUPPORTED_YAML', line, 'explicit YAML key', warn=True,
+            hint='Use an ordinary mapping entry, or quote the text')
+    return True
+
+
+@dataclass
+class Key:
+    start: int
+    end: int
+    colon: int
+    padding_start: int
+    typed: bool
+    valid: bool
+    spelling: str
+
+
+def key_at(text: str, start: int, colon: int, raw_start: int) -> Key:
+    end = trim_end(text, start, colon)
+    quoted = quote(look_ahead(text, start))
+    last = end if quoted and start == raw_start else trim_padding(text, raw_start, colon)
+    candidate = text[start:end]
+    typed = TYPED_PREFIX.match(candidate) is not None and key_requires_quotes(candidate)
+    has_wide_edge = raw_start < start or end < last
+    valid = (quote_end(text, start, end) == end - 1 if quoted
+             else typed or is_valid_unquoted_key(candidate) or start == end and raw_start < start)
+    return Key(start=raw_start, end=last, colon=colon, valid=valid, padding_start=end,
+               spelling=text[raw_start:last] if has_wide_edge else candidate, typed=typed and not has_wide_edge)
+
+
+def block_key(text: str, start: int, raw_start: int | None = None) -> Key | None:
+    if raw_start is None:
+        raw_start = start
+    from_ = start
+    if quote(look_ahead(text, raw_start)):
+        close = quote_end(text, start, len(text))
+        if close == len(text):
+            return None
+        from_ = close + 1
+    end = comment_start(text, start, from_)
+    i = text.find(':', from_, end)
+    while i >= 0:
+        if i + 1 == len(text) or separator(text, i):
+            return key_at(text, start, i, raw_start)
+        i = text.find(':', i + 1, end)
+    return None
+
+
+# §3 step 2. Diagnose the key edge before applying invalid-key recovery.
+def check_key(text: str, key: Key, ctx: Context, line: int) -> bool:
+    check_padding(text[key.padding_start:key.colon], ctx, line)
+    return key.valid
+
+
+# §3 step 3. Called only after ownership, kind and lexical validity are established.
+def member_name(text: str, key: Key, parent: Value, ctx: Context, line: int) -> str:
+    if key.typed:
+        recover(ctx, 'UNSUPPORTED_YAML', line, f'typed YAML key: {quote_preview(key.spelling)}', warn=True,
+                hint='Quote the key to keep its spelling')
+    name = decode(text, key.start, key.end - 1, ctx, line) if quote(text[key.start]) else key.spelling
+    if len(name) > KEY_LENGTH:
+        limit('key length', KEY_LENGTH, line, key.spelling)
+    if name in parent.entries:
+        recover(ctx, 'DUPLICATE_KEY', line, f'duplicate key: {quote_text(name)}', warn=True, key=name)
+    return name
+
+
+# §10.1. Use only the already delimited candidate for diagnostic hints.
+def key_hint(candidate: str, has_separator: bool = True) -> str | None:
+    if candidate and white(candidate, 0):
+        return f'U+{ord(candidate[0]):04X} before key. Use spaces for indentation'
+    candidate = candidate.rstrip(WHITESPACE_CHARACTERS)
+    if candidate.startswith('%'):
+        return 'Remove the YAML directive and strip surrounding front matter delimiters'
+    if candidate == '---' or candidate == '...':
+        return 'YAML document marker. Strip surrounding front matter delimiters'
+    wide = candidate.find('\uff1a')  # FULLWIDTH COLON
+    if wide > 0 and is_valid_unquoted_key(candidate[:wide]):
+        return 'Use U+003A followed by a space, tab or line end'
+    if not has_separator:
+        return None
+    if candidate == '<<':
+        return 'YAML merge keys are unsupported'
+    parts = candidate.split('.')
+    if len(parts) > 1 and all(is_valid_unquoted_key(part) for part in parts):
+        return f'Write {quote_preview(parts[0] + ":")} with {quote_preview(parts[1] + ":")} indented below it'
+    if any(white(c, 0) for c in candidate):
+        return 'Quote a key containing whitespace'
+    return None

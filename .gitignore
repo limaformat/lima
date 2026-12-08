@@ -7,6 +7,11 @@ editors/lsp/dist/
 # Rust
 rust/target/
 
+# Python
+__pycache__/
+.pytest_cache/
+python/dist/
+
 # OS / editor
 .DS_Store
 *.log

@@ -6,6 +6,7 @@ import { UNICODE_KEY_RANGES } from '../src/unicode-key-table.ts'
 const tables = [
 	['rust/src/unicode_key_table.rs', /UNICODE_KEY_RANGES: &\[u32\] = &\[([^\]]*)\];/],
 	['go/unicode_key_table.go', /unicodeKeyRanges = \[\.\.\.\]uint32\{([^}]*)\}/],
+	['python/src/limaformat/unicode_key_table.py', /UNICODE_KEY_RANGES = \(([^)]*)\)/],
 ] as const
 
 for (const [path, declaration] of tables) {

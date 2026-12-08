@@ -1,0 +1,217 @@
+"""The Python binding's choices where §2 leaves them to the binding: signatures, call errors, results and
+diagnostics."""
+import inspect
+import pickle
+import re
+import sys
+from collections import OrderedDict
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+from limaformat import Diagnostic, LimaError, parse, parse_core
+
+
+def test_options_are_keyword_only_with_the_specified_defaults():
+    parameters = inspect.signature(parse).parameters
+    assert [(name, p.kind, p.default) for name, p in list(parameters.items())[1:]] == [
+        ('mode', inspect.Parameter.KEYWORD_ONLY, 'references'),
+        ('partials', inspect.Parameter.KEYWORD_ONLY, None),
+        ('strict', inspect.Parameter.KEYWORD_ONLY, True),
+        ('on_warning', inspect.Parameter.KEYWORD_ONLY, None),
+    ]
+    core = inspect.signature(parse_core).parameters
+    assert [(name, p.kind, p.default) for name, p in list(core.items())[1:]] == [
+        ('strict', inspect.Parameter.KEYWORD_ONLY, True),
+        ('on_warning', inspect.Parameter.KEYWORD_ONLY, None),
+    ]
+
+
+@pytest.mark.parametrize('call', [
+    lambda: parse('a: 1', {}),
+    lambda: parse('a: 1', Strict=False),
+    lambda: parse_core('a: 1', mode='core'),
+    lambda: parse_core('a: 1', partials={}),
+    lambda: parse_core('a: 1', partials=None),
+    lambda: parse(None),
+    lambda: parse(1),
+    lambda: parse(bytearray(b'a: 1')),
+    lambda: parse_core(memoryview(b'a: 1')),
+    lambda: parse('a: 1', strict=None),
+    lambda: parse('a: 1', strict=1),
+    lambda: parse_core('a: 1', strict='yes'),
+    lambda: parse('a: 1', on_warning=True),
+    lambda: parse('a: 1', mode=None),
+    lambda: parse('a: 1', partials=[]),
+    lambda: parse('a: 1', partials=OrderedDict()),
+])
+def test_a_wrong_argument_type_is_a_type_error(call):
+    with pytest.raises(TypeError) as raised:
+        call()
+    assert not isinstance(raised.value, LimaError)
+
+
+@pytest.mark.parametrize('call', [
+    lambda: parse('a: 1', mode='invalid'),
+    lambda: parse('a: 1', mode='Core'),
+    lambda: parse('a: 1', mode='core', partials={}),
+])
+def test_a_wrong_argument_value_is_a_value_error(call):
+    with pytest.raises(ValueError) as raised:
+        call()
+    assert not isinstance(raised.value, LimaError)
+
+
+def test_the_call_is_checked_before_partials_and_the_document():
+    with pytest.raises(TypeError):
+        parse('junk', partials={'bad.name': 1}, strict='yes')
+    with pytest.raises(ValueError):
+        parse('junk', mode='core', partials={'bad.name': 1})
+
+
+def test_an_omitted_or_none_option_takes_its_default():
+    assert parse('x: ${y}\ny: 1', partials=None, on_warning=None) == {'x': 1, 'y': 1}
+    assert parse('x: ${y}', mode='core') == {'x': '${y}'}
+    with pytest.raises(LimaError) as raised:
+        parse('junk')
+    assert raised.value.code == 'UNRECOGNIZED_LINE'
+
+
+def test_results_use_python_values_with_integers_and_floats_apart():
+    result = parse('i: 1\nf: 1.0\nb: true\nn: null\ns: text\nl: [1, 2.5]\nm: {a: x}\nd: 2024-03-01T10:00:00+01:00')
+    assert result == {'i': 1, 'f': 1.0, 'b': True, 'n': None, 's': 'text', 'l': [1, 2.5], 'm': {'a': 'x'},
+                      'd': datetime(2024, 3, 1, 9, tzinfo=timezone.utc)}
+    assert type(result['i']) is int and type(result['f']) is float and type(result['l'][0]) is int
+    assert result['d'].tzinfo is timezone.utc and result['d'].microsecond == 0
+    assert type(result) is dict and type(result['m']) is dict and type(result['l']) is list
+
+
+def test_core_keeps_reference_spellings_as_text():
+    assert parse_core('a: 1\nb: ${a} $(p) $$') == {'a': 1, 'b': '${a} $(p) $$'}
+
+
+def test_lima_error_is_a_value_error_with_the_diagnostic_fields():
+    with pytest.raises(LimaError) as raised:
+        parse('a: ${missing}')
+    error = raised.value
+    assert isinstance(error, ValueError)
+    assert (error.code, error.line, error.column, error.token, error.key, error.partial, error.path) == (
+        'UNRESOLVED_REFERENCE', 1, 4, '${missing}', None, None, None)
+    assert error.message == str(error) and 'at line 1' in error.message and '${missing}' in error.message
+    assert error.diagnostic == Diagnostic('UNRESOLVED_REFERENCE', error.message, line=1, column=4, token='${missing}')
+
+
+def test_lima_error_survives_pickling_for_worker_processes():
+    with pytest.raises(LimaError) as raised:
+        parse('a: 1\na: 2')
+    copy = pickle.loads(pickle.dumps(raised.value))
+    assert type(copy) is LimaError and copy.diagnostic == raised.value.diagnostic
+    assert (copy.code, copy.line, copy.key, str(copy)) == ('DUPLICATE_KEY', 2, 'a', str(raised.value))
+
+
+def test_warnings_reach_the_callback_in_order_as_diagnostics():
+    warnings = []
+    result = parse('a: 1\na: 2\nb: 2024-03-01T09:00\nc: ${', strict=False, on_warning=warnings.append)
+    assert result == {'a': 2, 'b': '2024-03-01T09:00', 'c': '${'}
+    assert all(type(w) is Diagnostic for w in warnings)
+    assert [(w.code, w.line, w.column, w.token, w.key) for w in warnings] == [
+        ('DUPLICATE_KEY', 2, None, None, 'a'),
+        ('INVALID_DATE', 3, None, None, None),
+        ('INVALID_REFERENCE_SYNTAX', 4, 4, '${', None),
+    ]
+
+
+def test_an_exception_in_the_callback_propagates():
+    def stop(diagnostic):
+        raise RuntimeError(diagnostic.code)
+
+    with pytest.raises(RuntimeError, match='DUPLICATE_KEY'):
+        parse('a: 1\na: 2', strict=False, on_warning=stop)
+
+
+def test_without_a_callback_warnings_go_nowhere(capsys):
+    assert parse('a: 1\na: 2', strict=False) == {'a': 2}
+    assert capsys.readouterr() == ('', '')
+
+
+def test_bytes_are_strict_utf8_and_read_like_text():
+    text = 'title: Zoë\r\nlist:\r\n  - 樹\n'
+    assert parse(text.encode()) == parse(text) == {'title': 'Zoë', 'list': ['樹']}
+    # A byte order mark stays U+FEFF, which prevents recognising the first key.
+    with pytest.raises(LimaError) as raised:
+        parse('\ufeffa: 1'.encode())
+    assert (raised.value.code, raised.value.line) == ('UNRECOGNIZED_LINE', 1)
+
+
+@pytest.mark.parametrize('source, line', [
+    (b'a: \xff', 1),
+    (b'a: 1\r\nb: 2\rc: \xc3', 3),
+    (b'a: 1\n\nb: \xed\xa0\x80', 3),
+    (b'a: \xc0\xaf', 1),
+    (b'a: 1\r\r\n\xf4\x90\x80\x80', 3),
+    ('a: 1\r\n\rb: \ud800', 3),
+    ('a: \udfff', 1),
+])
+def test_ill_formed_input_is_reported_at_its_physical_line(source, line):
+    with pytest.raises(LimaError) as raised:
+        parse_core(source)
+    assert (raised.value.code, raised.value.line) == ('INVALID_DOCUMENT', line)
+
+
+def test_partials_are_validated_before_the_document():
+    with pytest.raises(LimaError) as raised:
+        parse(b'\xff', partials={'bad.name': 1})
+    assert (raised.value.code, raised.value.partial) == ('INVALID_PARTIAL', 'bad.name')
+
+
+def test_the_byte_limit_counts_utf8_bytes_of_text_and_bytes():
+    fits = 'k: ' + 'é' * 16383 + '\n' + 'x' * (65536 - 3 - 2 * 16383 - 1 - 3) + ': 1'
+    assert len(fits.encode()) == 65536
+    with pytest.raises(LimaError) as raised:
+        parse_core(fits)
+    assert raised.value.code == 'RESOURCE_LIMIT' and 'key length' in raised.value.message
+    for source in (fits + ' ', (fits + ' ').encode()):
+        with pytest.raises(LimaError) as raised:
+            parse_core(source)
+        assert (raised.value.code, raised.value.line) == ('RESOURCE_LIMIT', 1)
+        assert 'document bytes' in raised.value.message
+
+
+def deepest_documents():
+    """The deepest nesting the byte limit allows, as mapping levels and as object items in compact sequences."""
+    def fill(first, line_at):
+        lines, size, i = list(first), sum(len(line) + 1 for line in first), 0
+        while size + len(line_at(i)) + 1 <= 65536:
+            lines.append(line_at(i))
+            size += len(line_at(i)) + 1
+            i += 1
+        return '\n'.join(lines)
+
+    return [fill([], lambda i: ' ' * i + 'k:'), fill(['k:'], lambda i: ' ' * (2 * i) + '- k:')]
+
+
+@pytest.mark.parametrize('document', deepest_documents())
+def test_the_deepest_document_reads_to_its_depth_error_from_a_deep_caller(document):
+    def call_at(depth):
+        if depth:
+            return call_at(depth - 1)
+        with pytest.raises(LimaError) as raised:
+            parse_core(document)
+        return raised.value
+
+    limit = sys.getrecursionlimit()
+    try:
+        sys.setrecursionlimit(1000)
+        error = call_at(900)
+    finally:
+        sys.setrecursionlimit(max(limit, sys.getrecursionlimit()))
+    assert (error.code, error.line) == ('RESOURCE_LIMIT', 1) and 'container depth' in error.message
+
+
+def test_the_readme_examples_run():
+    readme = (Path(__file__).resolve().parents[1] / 'README.md').read_text(encoding='utf-8')
+    blocks = re.findall(r'```python\n(.*?)```', readme, re.S)
+    assert len(blocks) == 2
+    for block in blocks:
+        exec(compile(block, 'README.md', 'exec'), {})

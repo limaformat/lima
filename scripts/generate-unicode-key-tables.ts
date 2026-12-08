@@ -60,7 +60,9 @@ const header = (comment: string) => `${comment} Generated from UnicodeData.txt 1
 const ts = `${header('//')}export const UNICODE_KEY_RANGES = new Uint32Array([\n${wrap(flat, '\t')}\n])\n`
 const rs = `${header('//')}#[rustfmt::skip]\npub(crate) static UNICODE_KEY_RANGES: &[u32] = &[\n${wrap(flat, '    ')}\n];\n`
 const go = `${header('//')}package lima\n\nvar unicodeKeyRanges = [...]uint32{\n${wrap(flat, '\t')}\n}\n`
+const py = `${header('#')}UNICODE_KEY_RANGES = (\n${wrap(flat, '    ')}\n)\n`
 await Bun.write(resolve('js/src/unicode-key-table.ts'), ts)
 await Bun.write(resolve('rust/src/unicode_key_table.rs'), rs)
 await Bun.write(resolve('go/unicode_key_table.go'), go)
+await Bun.write(resolve('python/src/limaformat/unicode_key_table.py'), py)
 console.log(`wrote ${ranges.length} Unicode category ranges`)
