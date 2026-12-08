@@ -15,11 +15,15 @@ describe('yaml-compat', () => {
 		const reports = runCompat(fixturesDir)
 		const counts = countByClassification(reports)
 		assert.deepStrictEqual(counts, {
-			MATCH: 16,
-			DIVERGE: 0,
+			MATCH: 15,
+			DIVERGE: 1,
 			LIMA_ONLY_FAILS: 0,
 			YAML_ONLY_FAILS: 0,
 			BOTH_FAIL: 0,
 		})
+		// The one difference is intended (Lima §11): non-strict Lima reads Jekyll's date with an offset that has no
+		// colon as the instant Jekyll publishes. js-yaml's timestamp type reads that spelling as text.
+		assert.deepStrictEqual(reports.filter(report => report.classification === 'DIVERGE').map(({ file, diffs }) => [file, diffs]),
+			[['01-jekyll-minimal.yaml', ['$.date: expected "2023-11-04 09:00:00 -0500", got Date(2023-11-04T14:00:00.000Z)']]])
 	})
 })

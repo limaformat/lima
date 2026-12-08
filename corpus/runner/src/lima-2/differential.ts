@@ -2,7 +2,8 @@
  * Differential run over the probe protocol: generated documents through the TypeScript reference and another
  * implementation, compared on value, selected error and warnings. Messages are binding prose and stay out of the
  * comparison. The documents come from the YAML claim test's generator, each followed by a few entries with
- * references and a set of typed partials, so References evaluation meets realistic front matter.
+ * references and a set of typed partials, so References evaluation meets realistic front matter, and from the two
+ * generators of the non-strict YAML comparison.
  *
  *   bun src/lima-2/differential.ts [--seeds 13,37] [--documents N] --probe <command> [arguments...]
  *
@@ -12,6 +13,7 @@ import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { combinedDocuments } from '../../../../compat/test/combining-generator.ts'
 import { generatedDocuments } from '../../../../compat/test/frontmatter-generator.ts'
+import { sharedDocuments } from '../../../../compat/test/shared-generator.ts'
 import type { CorpusValue } from '../corpus-values.ts'
 import { seededRng, type Rng } from '../differential.ts'
 import { requirements, responseProblem, runProbe, type Request, type Response, type WireDiagnostic } from './protocol.ts'
@@ -64,7 +66,9 @@ function referenceEntry(rng: Rng, name: string): string[] {
 export interface Generated { document: string; partials: Record<string, CorpusValue> }
 
 // count documents from the YAML claim test's generator with reference entries, then count that combine wide
-// whitespace with comments, quotes, closers, keys, items and block scalars. Each comes with a set of typed partials.
+// whitespace with comments, quotes, closers, keys, items and block scalars, then count from the grammar non-strict
+// Lima shares with YAML: folded block scalars, loose date-times and implicit pairs. Each comes with a set of typed
+// partials.
 export function* differentialDocuments(seed: number, count: number): Generator<Generated> {
 	const rng = seededRng(seed ^ 0x5eed)
 	const partials = (): Record<string, CorpusValue> => ({
@@ -81,6 +85,7 @@ export function* differentialDocuments(seed: number, count: number): Generator<G
 		yield { document, partials: partials() }
 	}
 	for (const document of combinedDocuments(seed, count)) yield { document, partials: partials() }
+	for (const { source } of sharedDocuments(seed, count)) yield { document: source, partials: partials() }
 }
 
 // Every generated call is one any binding can express: well-formed text and typed Lima values.

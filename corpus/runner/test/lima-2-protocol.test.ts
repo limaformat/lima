@@ -400,8 +400,12 @@ test('the differential documents are reproducible and exercise references and pa
 	assert.deepEqual(documents(5), documents(5))
 	assert.notDeepEqual(documents(6), documents(5))
 	const text = documents(5).map(({ document }) => document).join('\n')
-	for (const construct of ['${topic0}', '$(p', '$$', ': |', '  - a: ', '[$', '{a: $'])
+	for (const construct of ['${topic0}', '$(p', '$$', ': |', '  - a: ', '[$', '{a: $', ': >-', '^^caret'])
 		assert.ok(text.includes(construct), construct)
+	// A loose date-time and an implicit pair, from the grammar non-strict Lima shares with YAML.
+	assert.match(text, /: [0-9-]{10} [0-9:]{8} [+-][0-9]{4}/)
+	assert.match(text, /: \[[^\]\n]*\b(?:k|name|x-y)[0-9]: /)
+	assert.equal(documents(5).length, 900)
 	const [first] = documents(5)
 	assert.deepEqual(requests(first, '5/0').map(({ id }) => id),
 		['5/0 parse strict', '5/0 parseCore strict', '5/0 parse non-strict', '5/0 parseCore non-strict'])
@@ -416,8 +420,8 @@ test('the differential compares outcomes without messages and fails on every dif
 		comparable({ id: 'x', result: mapping(['a', { type: 'float', value: 2 }]), warnings: [] }))
 	assert.deepEqual(compareProbes(TYPESCRIPT_PROBE, [3], 100).differences, [])
 	const tally = compareProbes(faulty(), [3], 100)
-	assert.ok(tally.differences.length > 0 && tally.requests === 800)
-	assert.equal(compareProbes(faulty('exception'), [3], 10).differences.length, 80)
+	assert.ok(tally.differences.length > 0 && tally.requests === 1200)
+	assert.equal(compareProbes(faulty('exception'), [3], 10).differences.length, 120)
 	// Messages stay out of the comparison but must still describe their subject.
 	const blank = compareProbes(altered('blank-messages'), [3], 100)
 	assert.ok(blank.differences.length > 0 && blank.differences.every(difference => /no descriptive message/.test(difference)))

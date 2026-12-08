@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { LimaError, parseCore } from '../../js/src/index.ts'
+import { comparisonValue, readReferenceYaml, YAMLException } from '../src/reference-yaml.ts'
+import { sharedDocuments } from './shared-generator.ts'
+
+// This binding's message for a report of wide whitespace.
+const WHITESPACE_REPORT = /^Lima: U\+[0-9A-F]{4,6} in structural whitespace/
+
+// A Lima instant has whole seconds. A loose date-time drops its fraction (§6 step 5), which js-yaml keeps.
+function wholeSeconds(value: unknown): unknown {
+	if (value instanceof Date) return new Date(Math.floor(value.getTime() / 1000) * 1000)
+	if (Array.isArray(value)) return value.map(wholeSeconds)
+	if (value !== null && typeof value === 'object')
+		return Object.fromEntries(Object.entries(value).map(([key, member]) => [key, wholeSeconds(member)]))
+	return value
+}
+
+// The shared grammar by construction: every generated document is read by non-strict Lima with exactly the warnings
+// its forms owe, js-yaml accepts it, and the values agree. No document is left out of the comparison.
+function compareShared(seed: number, count: number) {
+	test(`non-strict Core against YAML inside the shared grammar, seed ${seed}`, () => {
+		const tally = { documents: 0, strictAccepts: 0, wide: 0, folded: 0, loose: 0, compactOffsets: 0, pairs: 0 }
+		for (const document of sharedDocuments(seed, count)) {
+			const { source } = document
+			const context = `seed ${seed}, input ${JSON.stringify(source)}`
+			tally.documents++
+			const forms: Record<string, number> = { UNSUPPORTED_YAML: 0, INVALID_DATE: 0, INVALID_FLOW_SYNTAX: 0 }
+			let reports = 0
+			const lima = parseCore(source, { strict: false, onWarning({ code, message }) {
+				if (WHITESPACE_REPORT.test(message)) reports++
+				else forms[code] = (forms[code] ?? 0) + 1
+			} })
+			assert.deepStrictEqual(forms, { UNSUPPORTED_YAML: document.folded, INVALID_DATE: document.loose, INVALID_FLOW_SYNTAX: document.pairs }, context)
+			// Strict mode returns the same value when nothing was reported, and refuses otherwise.
+			if (reports + document.folded + document.loose + document.pairs === 0) {
+				assert.deepStrictEqual(parseCore(source), lima, context)
+				tally.strictAccepts++
+			} else assert.throws(() => parseCore(source), LimaError, context)
+			let yaml: unknown
+			try {
+				yaml = readReferenceYaml(document.yaml)
+			} catch (error) {
+				if (!(error instanceof YAMLException)) throw error
+				assert.fail(`js-yaml refuses a document of the shared grammar (${error.reason}), ${context}`)
+			}
+			assert.deepStrictEqual(comparisonValue(lima), wholeSeconds(comparisonValue(yaml)), context)
+			if (reports) tally.wide++
+			for (const form of ['folded', 'loose', 'compactOffsets', 'pairs'] as const) if (document[form]) tally[form]++
+		}
+		console.log(`shared grammar seed ${seed}`, JSON.stringify(tally))
+		// Each form occurs often enough to mean something.
+		for (const form of ['strictAccepts', 'wide', 'folded', 'loose', 'compactOffsets', 'pairs'] as const)
+			assert.ok(tally[form] * 20 >= count, `seed ${seed} has only ${tally[form]} documents with ${form}`)
+	})
+}
+
+const count = Number(process.env.LIMA_SHARED_DOCUMENTS_PER_SEED ?? 2500)
+assert.ok(Number.isSafeInteger(count) && count >= 100, 'LIMA_SHARED_DOCUMENTS_PER_SEED must be a safe integer of at least 100')
+for (const seed of [13, 37, 61, 97]) compareShared(seed, count)
+
+// Where non-strict Lima and YAML still part, by intent. Each difference comes with a Lima warning. A change on either
+// side of a row is a change to §11 of the specification.
+const instant = (text: string) => new Date(text)
+const differences: [label: string, source: string, lima: unknown, warnings: string[], yaml: unknown][] = [
+	['wide whitespace after a dash begins no item', 'tags:\n  -\u00a0east',
+		{ tags: null }, ['UNSUPPORTED_YAML', 'INVALID_INDENTATION'], { tags: '-\u00a0east' }],
+	['wide whitespace before a dash belongs to a refused key candidate', '\u00a0-x: 2',
+		{}, ['UNSUPPORTED_YAML', 'UNRECOGNIZED_LINE'], { '\u00a0-x': 2 }],
+	['a flow mapping item without a separator', 'x: {a\u00a0}',
+		{ x: '{a\u00a0}' }, ['UNSUPPORTED_YAML', 'INVALID_FLOW_SYNTAX'], { x: { 'a\u00a0': null } }],
+	['an offset without its colon is read as Jekyll reads it', 'date: 2024-01-01 10:00:00 +0100',
+		{ date: instant('2024-01-01T09:00:00Z') }, ['INVALID_DATE'], { date: '2024-01-01 10:00:00 +0100' }],
+	['fractional seconds are truncated', 'at: 2024-01-01 10:00:00.75Z',
+		{ at: instant('2024-01-01T10:00:00Z') }, ['INVALID_DATE'], { at: instant('2024-01-01T10:00:00.750Z') }],
+	['a date-time without a zone stays text', 'at: 2024-01-01 10:00:00',
+		{ at: '2024-01-01 10:00:00' }, ['INVALID_DATE'], { at: instant('2024-01-01T10:00:00Z') }],
+	['an offset beyond 14:00 stays text', 'at: 2024-01-01 10:00:00 +15:00',
+		{ at: '2024-01-01 10:00:00 +15:00' }, ['INVALID_DATE'], { at: instant('2023-12-31T19:00:00Z') }],
+	['short fields stay text', 'at: 2024-1-1 9:00:00 +1',
+		{ at: '2024-1-1 9:00:00 +1' }, ['INVALID_DATE'], { at: instant('2024-01-01T08:00:00Z') }],
+	['an implicit pair with a key outside the key grammar stays text', 'x: [two words: 1]',
+		{ x: ['two words: 1'] }, ['INVALID_FLOW_SYNTAX'], { x: [{ 'two words': 1 }] }],
+	['an implicit pair with a collection as its value stays text', 'x: [a: [1, 2]]',
+		{ x: ['a: [1, 2]'] }, ['INVALID_FLOW_SYNTAX'], { x: [{ a: [1, 2] }] }],
+	['a folded header with a comment is text and its body is skipped', 'k: > # note\n  text',
+		{ k: '>' }, ['UNSUPPORTED_YAML', 'INVALID_INDENTATION'], { k: 'text\n' }],
+	['a folded header as a sequence item is text', 's:\n  - >\n    text',
+		{ s: ['>'] }, ['UNSUPPORTED_YAML', 'INVALID_INDENTATION'], { s: ['text\n'] }],
+]
+
+for (const [label, source, lima, warnings, yaml] of differences) {
+	test(`non-strict Core and YAML part by intent: ${label}`, () => {
+		const codes: string[] = []
+		assert.deepStrictEqual(comparisonValue(parseCore(source, { strict: false, onWarning: ({ code }) => codes.push(code) })), lima)
+		assert.deepStrictEqual(codes, warnings)
+		assert.throws(() => parseCore(source), LimaError)
+		assert.deepStrictEqual(comparisonValue(readReferenceYaml(source)), yaml)
+	})
+}
