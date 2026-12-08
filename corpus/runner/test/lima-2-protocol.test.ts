@@ -233,6 +233,22 @@ test('the reference keeps a supplied integer kind inside a mapping whose members
 	assert.deepEqual('error' in response && fields(response.error), { code: 'INVALID_PARTIAL', partial: 'p', path: 'p.x' })
 })
 
+test('a failure after the public call fails the probe instead of passing as its outcome', () => {
+	const cases = [
+		fixture({ strict: { error: { code: 'INVALID_FLOW_SYNTAX', line: 1 } }, nonStrict: { result: { x: '[' } } },
+			{ id: 'unclosed', input: 'x: [', api: 'parseCore' }),
+		fixture({ both: { result: { x: 1 } } }, { id: 'one', input: 'x: 1', api: 'parseCore' }),
+	]
+	assert.deepEqual(runCorpus(cases, TYPESCRIPT_PROBE).failures, [])
+	// The sabotaged parseCore returns an empty mapping. Reading the call again then throws the Lima error for "x: [",
+	// and the result for "x: 1" disagrees with the tree; neither may count as the public call's outcome.
+	const { calls, failures } = runCorpus(cases, [process.execPath, join(import.meta.dirname, 'sabotaged-probe.ts')])
+	assert.equal(calls, 6)
+	assert.deepEqual(failures.map(failure => /^(\w+) \(.*\): exception: \S+: (Lima: unclosed|the public result disagrees)/.exec(failure)?.slice(1)),
+		[['unclosed', 'Lima: unclosed'], ['unclosed', 'the public result disagrees'], ['unclosed', 'Lima: unclosed'],
+			...Array(3).fill(['one', 'the public result disagrees'])])
+})
+
 test('the reference fails when its public result disagrees with the abstract tree', () => {
 	const record = (members: object) => Object.assign(Object.create(null), members)
 	assert.deepEqual(typedResult('a: {}\nb: [1, 1.0]', true, undefined, {}, record({ a: record({}), b: [1, 1] })),

@@ -12,7 +12,9 @@ import type { Capabilities, Response, WireDiagnostic } from './protocol.ts'
 import { typedResult } from './typescript.ts'
 import { hostValue, readTagged, stringOf, type Tagged } from './wire.ts'
 
-const entries = { parse, parseCore, parseReferences }
+export type Entries = Record<'parse' | 'parseCore' | 'parseReferences', (text: string, options?: any) => unknown>
+
+export const entries: Entries = { parse, parseCore, parseReferences }
 
 // JavaScript expresses every call of the corpus except a document given as bytes.
 const capabilities: Capabilities = Object.fromEntries([
@@ -36,9 +38,11 @@ function member(request: Record<string, unknown>, name: string, ...types: Tagged
 	return value
 }
 
-function respond(request: Record<string, unknown>): Response {
+// Only the public call's own exception is a Lima error or a call error. Reading the result again and checking it is
+// the probe's work, so a failure there is an exception, as is any other failure of the probe.
+function respond(request: Record<string, unknown>, entries: Entries): Response {
 	const id = request.id as string
-	const entry = request.entry as keyof typeof entries
+	const entry = request.entry as keyof Entries
 	const strict = request.strict as boolean | undefined
 	if (request.bytes !== undefined) return { id, exception: 'bytes are not declared' }
 	const text = hostValue(member(request, 'text', 'string', 'code-units', 'null')!)
@@ -58,25 +62,39 @@ function respond(request: Record<string, unknown>): Response {
 	if (inheritedMode) Object.defineProperty(Object.prototype, 'mode', {
 		value: hostValue(inheritedMode), configurable: true, writable: true, enumerable: true,
 	})
+	let result
 	try {
-		const result = Reflect.apply(entries[entry], undefined, omitOptions ? [text] : [text, args])
-		if (getterRead) return { id, exception: 'option getter invoked' }
-		if (!hasOnlySafeOwnDataProperties(result)) return { id, exception: 'result has unsafe mapping properties' }
-		const typed = typedResult(text as string, entry !== 'parseCore', partials, args as Parameters<typeof typedResult>[3], result)
-		return { id, result: typed, warnings }
+		result = Reflect.apply(entries[entry], undefined, omitOptions ? [text] : [text, args])
 	} catch (error) {
 		if (getterRead) return { id, exception: 'option getter invoked' }
 		if (error instanceof LimaError) return { id, error: wire(error as WireDiagnostic), warnings }
 		if (isCallError(error)) return { id, callError: (error as Error).message, warnings }
-		return { id, exception: error instanceof Error ? error.stack ?? error.message : String(error) }
+		throw error
 	} finally {
 		if (inheritedMode) {
 			if (previous) Object.defineProperty(Object.prototype, 'mode', previous)
 			else Reflect.deleteProperty(Object.prototype, 'mode')
 		}
 	}
+	if (getterRead) return { id, exception: 'option getter invoked' }
+	if (!hasOnlySafeOwnDataProperties(result)) return { id, exception: 'result has unsafe mapping properties' }
+	const typed = typedResult(text as string, entry !== 'parseCore', partials, args as Parameters<typeof typedResult>[3], result)
+	return { id, result: typed, warnings }
 }
 
-const requests = readFileSync(0, 'utf8').split('\n').filter(line => line !== '').map(line => JSON.parse(line))
-process.stdout.write(requests.map(request => JSON.stringify(request.capabilities === true
-	? { id: request.id, capabilities } : respond(request)) + '\n').join(''))
+/** Answer the requests on standard input through the given entry points, one response line each. */
+export function serve(entries: Entries) {
+	const requests = readFileSync(0, 'utf8').split('\n').filter(line => line !== '').map(line => JSON.parse(line))
+	process.stdout.write(requests.map(request => {
+		if (request.capabilities === true) return JSON.stringify({ id: request.id, capabilities }) + '\n'
+		let response: Response
+		try {
+			response = respond(request, entries)
+		} catch (error) {
+			response = { id: request.id, exception: error instanceof Error ? error.stack ?? error.message : String(error) }
+		}
+		return JSON.stringify(response) + '\n'
+	}).join(''))
+}
+
+if (import.meta.main) serve(entries)
