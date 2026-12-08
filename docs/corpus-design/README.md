@@ -1,8 +1,9 @@
 # Lima Conformance Corpus – Design Package
 
-TypeScript runs the [Lima 2.0 suite](../../corpus/lima-2/). Rust and Go read
-the earlier Core and References suites directly until they implement Lima
-2.0. Both run the frozen References 1.0 regression suite.
+TypeScript runs the [Lima 2.0 suite](../../corpus/lima-2/), and Python and
+Rust run it through their probes. Go reads the earlier Core and References
+suites directly until it implements Lima 2.0, and runs the frozen References
+1.0 regression suite.
 
 The earlier corpus includes a byte-frozen <!-- facts:corpus.suites.core_1_0.baseline_cases -->149<!-- /facts -->-case Core 1.0.0 baseline with
 additive Core errata through <!-- facts:corpus.suites.core_1_0.latest_errata_version -->1.0.10<!-- /facts --> on top (<!-- facts:corpus.suites.core_1_0.cases -->218<!-- /facts --> Core 1.0 cases total), a
@@ -434,10 +435,11 @@ Run the TypeScript Lima 2.0 suite from `corpus/runner/`.
 bun run run
 ```
 
-Until they implement Lima 2.0, the Rust and Go corpus tests read the earlier
-suites directly. Their conformance target includes <!-- facts:corpus.default.core_cases -->650<!-- /facts --> Core <!-- facts:language.core_version -->1.3<!-- /facts -->
+Python and Rust run the same suite through their probes
+(`bun src/lima-2.ts --probe <command>`). Until Go implements Lima 2.0, its
+corpus tests read the earlier suites directly. Their conformance target includes <!-- facts:corpus.default.core_cases -->650<!-- /facts --> Core <!-- facts:language.core_version -->1.3<!-- /facts -->
 cases after applying the manifest supersessions and <!-- facts:corpus.default.references_cases -->156<!-- /facts --> References <!-- facts:language.references_version -->2.1<!-- /facts -->
-cases, <!-- facts:corpus.default.cases -->806<!-- /facts --> in all. Both test the frozen References 1.0 suite separately.
+cases, <!-- facts:corpus.default.cases -->806<!-- /facts --> in all. Go tests the frozen References 1.0 suite separately.
 
 `docs/corpus-design/` (originally `testkorpus-design/`, filed under `docs/`
 since it is non-normative but, unlike an archive, still actively
@@ -469,6 +471,10 @@ bun src/differential.ts --rust ../../rust/target/release/examples/differential \
   --go /tmp/lima-differential-go [--seeds 1,2,3,4|random] [--docs 25000]
 ```
 
-The last shared CI run used seeds 1–4 and 25,000 documents each. The gate
-will resume the cross-language comparison when Rust and Go implement Lima
-2.0. Resolved disagreements become corpus cases.
+The last shared CI run used seeds 1–4 and 25,000 documents each, on the
+earlier specifications. Rust has since been rewritten for Lima 2.1 and its
+probe for this script is gone, so the command above no longer runs. The gate
+compares Rust, as it compares Python, with the TypeScript reference through
+its Lima 2 probe (`corpus/runner/src/lima-2/differential.ts`), and will do so
+for Go when it implements Lima 2.0. Resolved disagreements become corpus
+cases.

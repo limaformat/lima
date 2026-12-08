@@ -8,7 +8,7 @@
 
 ## Specifications
 
-- `docs/lima-spec.md` specifies Lima 2.1, implemented in TypeScript and Python.
+- `docs/lima-spec.md` specifies Lima 2.1, implemented in TypeScript, Python and Rust.
 - `docs/lima-core-1.0-spec.md` and `docs/lima-references-2.0-spec.md` are
   normative for the earlier Core and References implementations.
 - `docs/lima-references-1.0-spec.md` is frozen; it is normative only for the

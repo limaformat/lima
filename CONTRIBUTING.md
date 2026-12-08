@@ -1,7 +1,7 @@
 # Contributing
 
-The TypeScript and Python packages implement Lima 2.1. Rust and Go implement the earlier Core and References
-specifications. [Project instructions](AGENTS.md) · [Reporting a vulnerability](SECURITY.md)
+The TypeScript and Python packages and the Rust crate implement Lima 2.1. Go implements the earlier Core and
+References specifications. [Project instructions](AGENTS.md) · [Reporting a vulnerability](SECURITY.md)
 
 ## Before you start
 
