@@ -113,6 +113,8 @@ def key_at(text: str, start: int, colon: int, raw_start: int) -> Key:
                spelling=text[raw_start:last] if has_wide_edge else candidate, typed=typed and not has_wide_edge)
 
 
+# A sequence item's retained text starts at raw_start, before any whitespace the key candidate skips. A hash after that
+# whitespace starts no comment (§4.1 step 3), so the separator after it stays visible.
 def block_key(text: str, start: int, raw_start: int | None = None) -> Key | None:
     if raw_start is None:
         raw_start = start
@@ -122,7 +124,7 @@ def block_key(text: str, start: int, raw_start: int | None = None) -> Key | None
         if close == len(text):
             return None
         from_ = close + 1
-    end = comment_start(text, start, from_)
+    end = comment_start(text, raw_start, from_)
     i = text.find(':', from_, end)
     while i >= 0:
         if i + 1 == len(text) or separator(text, i):

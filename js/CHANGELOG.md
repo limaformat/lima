@@ -16,6 +16,8 @@ The package's major version follows the Lima language's major version.
   padding starts a comment in non-strict mode, as it already did after the whole value. `k: ["a"\u00a0#c]` now
   falls back to the text `["a"` with one warning. A mismatched closer still keeps the rest of the line as text.
   Strict results are unchanged.
+- A sequence item whose key candidate starts with a hash after whitespace other than padding, as in
+  `- \u00a0#c: v`, reports its invalid key. The hash starts no comment there, so the separator stays visible.
 
 ## [2.0.0] — 2026-12-08
 

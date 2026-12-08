@@ -95,6 +95,8 @@ export function keyAt(text: string, start: number, colon: number, rawStart = sta
 		spelling: hasWideEdge ? text.slice(rawStart, last) : candidate, typed: typed && !hasWideEdge }
 }
 
+// A sequence item's retained text starts at rawStart, before any whitespace the key candidate skips. A hash after
+// that whitespace starts no comment (§4.1 step 3), so the separator after it stays visible.
 export function blockKey(text: string, start: number, rawStart = start): Key | undefined {
 	let from = start
 	if (quote(lookAhead(text, rawStart))) {
@@ -102,7 +104,7 @@ export function blockKey(text: string, start: number, rawStart = start): Key | u
 		if (close === text.length) return
 		from = close + 1
 	}
-	const end = commentStart(text, start, from)
+	const end = commentStart(text, rawStart, from)
 	for (let i = text.indexOf(':', from); i >= 0 && i < end; i = text.indexOf(':', i + 1)) {
 		if (i + 1 === text.length || separator(text, i)) return keyAt(text, start, i, rawStart)
 	}
