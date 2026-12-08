@@ -1,0 +1,12 @@
+{
+  "id": "folded-clip-without-a-final-line-break",
+  "specVersion": "2.1",
+  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or"],
+  "notes": "Clip keeps the final line break of the content and supplies none: the last line ends the input without one.",
+  "api": "parseCore",
+  "input": "x: >\n  a",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"x": "a"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}
+  }
+}

@@ -12,10 +12,10 @@ error and its source position. [Corpus](https://github.com/limaformat/lima/tree/
 
 The front matter survey records agreement with the reference reader and counts each kind of refusal. [Measurement and migration table](https://github.com/limaformat/lima/blob/main/docs/migrating-from-yaml.md#measured-front-matter)
 
-The Core reader contains <!-- facts:typescript_2.reader_words.lima_core.code -->6,717<!-- /facts --> code words, compared with <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> for js-yaml's `load` path.
-The full TypeScript implementation, including References and the editor outline, contains <!-- facts:typescript_2.implementation_words.code -->10,317<!-- /facts --> code words.
-The whole npm tarballs are <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->49.6<!-- /facts --> kB for Lima and <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> kB for js-yaml.
-The Lima specification is <!-- facts:word_counts.specifications.lima_2 -->20,031<!-- /facts --> words against <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> for YAML 1.2.2. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
+The Core reader contains <!-- facts:typescript_2.reader_words.lima_core.code -->6,879<!-- /facts --> code words, compared with <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> for js-yaml's `load` path.
+The full TypeScript implementation, including References and the editor outline, contains <!-- facts:typescript_2.implementation_words.code -->10,479<!-- /facts --> code words.
+The whole npm tarballs are <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->50.2<!-- /facts --> kB for Lima and <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> kB for js-yaml.
+The Lima specification is <!-- facts:word_counts.specifications.lima_2 -->20,237<!-- /facts --> words against <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> for YAML 1.2.2. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
 
 ## Install and parse
 
@@ -78,8 +78,8 @@ Each `LimaError` carries `code` and `message`. Additional fields depend on the f
 
 Set `strict: false` to use the recoveries in the diagnostics table. For example, a duplicate keeps the
 last value and warns. Every recovery warns, so a call that reports no warning returns what strict mode
-returns. A folded block scalar (`>`), a date-time such as Jekyll's `2024-01-01 10:00:00 +0100` and a
-`[key: value]` pair read as YAML reads them, each with a warning. Some failures still throw. `onWarning` receives
+returns. It also reads a folded block scalar (`>`) as YAML 1.2.2 defines it, a date-time such as Jekyll's
+`2024-01-01 10:00:00 +0100` as an instant and a `[key: value]` pair as a mapping, each with a warning. Some failures still throw. `onWarning` receives
 structured diagnostics as recovery happens, even if a later error ends the call. With no callback
 warnings are discarded. Exceptions thrown by the callback propagate. [Errors and recoveries](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#10-diagnostics)
 

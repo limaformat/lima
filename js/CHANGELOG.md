@@ -7,7 +7,7 @@ The package's major version follows the Lima language's major version.
 
 ## [Unreleased]
 
-Lima 2.1 changes non-strict mode: it reads three YAML forms as YAML reads them, and every recovery warns. Strict
+Lima 2.1 changes non-strict mode: it reads three YAML forms that strict mode refuses, and every recovery warns. Strict
 mode accepts the same documents with the same values. [Changes in 2.1](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#122-changes-in-21)
 
 - Every recovery warns. With `strict: false`, a skipped line, a nested block sequence, a flow sequence as a block
@@ -16,9 +16,11 @@ mode accepts the same documents with the same values. [Changes in 2.1](https://g
   anchor, alias or tag, a float outside the binary64 range and an invalid date component now reach `onWarning`.
   So does each unresolved reference the result keeps, as `UNRESOLVED_REFERENCE` with its line, column and token,
   when the call returns. A call that reports no warning returns what strict mode returns.
-- Non-strict mode reads a folded block scalar under a key (`>` or `>-`) as YAML 1.2.2 reads it and warns once at the
-  header: YAML's folding, a final line break under `>` only where the input has one, and a line with a tab as text.
-  Strict mode refuses the header as before.
+- Non-strict mode reads a folded block scalar under a key (`>` or `>-`) as YAML 1.2.2 defines it and warns once at
+  the header: YAML's indentation and folding, a final line break under `>` only where the input has one, and a line
+  with a tab as text. Where YAML rejects the body, a leading empty line with more spaces than the first line of
+  text, the header stays the string `>` or `>-` and each line of text under it is skipped with its own warning, as
+  in Lima 2.0. Strict mode refuses the header as before.
 - Non-strict mode reads a date-time with a space for `T`, fractional seconds, a space before the zone or an offset
   without its colon, such as Jekyll's `2024-01-01 10:00:00 +0100`, as an instant and warns once. The fraction is
   dropped, and the message gives Lima's spelling (`2024-01-01T10:00:00+01:00`). Strict mode reports `INVALID_DATE`
@@ -27,9 +29,9 @@ mode accepts the same documents with the same values. [Changes in 2.1](https://g
   The pair needs a space or tab after its colon, and its key and value are still read by Lima's rules, so
   `[a: True]` holds the text `True` and warns again. An item with an invalid key, a collection as its value or no
   padding after the colon stays text. Strict mode reports `INVALID_FLOW_SYNTAX` as before.
-- A block scalar reports a tab on an empty line, or a leading empty line that is too long, before the length of the
-  string: such a body over the string bound gives `INVALID_INDENTATION` in strict mode, and that warning before the
-  `RESOURCE_LIMIT` error in non-strict mode.
+- A literal block scalar reports a tab on an empty line, or a leading empty line that is too long, before the
+  length of the string: such a body over the string bound gives `INVALID_INDENTATION` in strict mode, and that
+  warning before the `RESOURCE_LIMIT` error in non-strict mode.
 - `onWarning` is called as a plain function with the diagnostic alone. A callback written as a method no longer
   receives the reader's state as `this`.
 - A flow mapping item without a separator reports whitespace other than padding at its trailing edge before the

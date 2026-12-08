@@ -1,4 +1,4 @@
-import { blockScalar, type Cursor } from './block-scalar.ts'
+import { foldedScalar, literalScalar, type Cursor } from './block-scalar.ts'
 import { lookAhead, padding, skipPadding, skipSpace, white } from './chars.ts'
 import { documentLines, type Line } from './document.ts'
 import { checkPadding, LimaError, lineMessage, quotePreview, recover } from './errors.ts'
@@ -84,11 +84,10 @@ function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column
 			recover(ctx, 'UNSUPPORTED_YAML', line.number, 'comment after block scalar header',
 				{ hint: blockScalarHint })
 			value = plain(ctx, line, start, scan.end, spelling)
-		} else value = blockScalar(state, column, line, ctx, spelling)
+		} else value = literalScalar(state, column, line, ctx, spelling)
 	} else if (isFoldedHeader(spelling) && !scan.hasComment) {
-		// §4.1 step 1. Strict mode refuses the header. On recovery its body is read as YAML folds it.
-		recover(ctx, 'UNSUPPORTED_YAML', line.number, `folded block scalar: ${quotePreview(spelling)}`, { hint: blockScalarHint })
-		value = blockScalar(state, column, line, ctx, spelling)
+		// §4.1 step 1. YAML defines the folded body. Where YAML rejects it, the header is the scalar of §6 step 1.
+		value = foldedScalar(state, column, line, ctx, spelling) ?? readInline(ctx, line, scan)
 	} else if (scan.start < scan.end) value = readInline(ctx, line, scan)
 	else {
 		const next = peek(state)

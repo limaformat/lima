@@ -1,7 +1,7 @@
 {
   "id": "folded-line-with-a-tab-is-text",
   "specVersion": "2.1",
-  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or", "5.3/step-1/starting-on-the-line", "5.1/step-1/an-open-block-scalar"],
+  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or", "5.1/step-1/an-open-block-scalar"],
   "notes": "In a folded body only a line of spaces is empty. A line of spaces and a tab fixes the indentation or is text where it reaches it, and a tab alone ends the body. Outside the body that line is empty and the deeper line after it is skipped.",
   "api": "parseCore",
   "input": "a: >-\n  \t\nb: >\n  one\n  \t\n  two\n\t\n  three\nc: 1",

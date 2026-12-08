@@ -1,0 +1,12 @@
+{
+  "id": "folded-empty-body-of-space-lines",
+  "specVersion": "2.1",
+  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or"],
+  "notes": "No line is content, so the lines of spaces are empty lines of an empty scalar, whatever their length (YAML 1.2.2 section 8.1.1.1). A leading empty line is too long only beside a content line. js-yaml refuses these documents.",
+  "api": "parseCore",
+  "input": "a: >-\n  \nb: >\n   \n \nc: 1\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"a": "", "b": "", "c": 1}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 3}]}
+  }
+}

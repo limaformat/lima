@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Callable
 
-from .block_scalar import Cursor, block_scalar
+from .block_scalar import Cursor, folded_scalar, literal_scalar
 from .chars import look_ahead, padding, skip_padding, skip_space, trim, white
 from .document import Line, document_lines
 from .errors import Diagnostic, LimaError, check_padding, line_message, quote_preview, recover
@@ -93,12 +93,12 @@ def _entry(state: _BlockReader, parent: Value, key: Key, line: Line, stack: list
                     hint=BLOCK_SCALAR_HINT)
             value = plain(ctx, line, start, scan.end, spelling)
         else:
-            value = block_scalar(state, column, line, ctx, spelling)
+            value = literal_scalar(state, column, line, ctx, spelling)
     elif _is_folded_header(spelling) and not scan.has_comment:
-        # §4.1 step 1. Strict mode refuses the header. On recovery its body is read as YAML folds it.
-        recover(ctx, 'UNSUPPORTED_YAML', line.number, f'folded block scalar: {quote_preview(spelling)}',
-                hint=BLOCK_SCALAR_HINT)
-        value = block_scalar(state, column, line, ctx, spelling)
+        # §4.1 step 1. YAML defines the folded body. Where YAML rejects it, the header is the scalar of §6 step 1.
+        value = folded_scalar(state, column, line, ctx, spelling)
+        if value is None:
+            value = read_inline(ctx, line, scan)
     elif scan.start < scan.end:
         value = read_inline(ctx, line, scan)
     else:

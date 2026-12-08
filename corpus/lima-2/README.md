@@ -48,6 +48,8 @@ The schema references the existing case schema by its declared resource ID. Regi
 
 The suite follows toml-test's separate fixtures and typed values, yaml-test-suite's feature indexing, and CommonMark's extraction of examples from specification lines. A complete mapping or diagnostic is the observable result of a Lima call. Event streams, supersession lists, errata layers and frozen case counts add no information to this edition.
 
+The cases named `yaml-test-suite-*` are taken or adapted from the YAML test suite at tag `data-2022-01-17`, the oracle for a folded body (§5.3 step 5). Each names its upstream ID and its adaptation in `notes` and keeps the suite's expected value. Where the suite rejects the document, the case expects the header as a string. [Their licence](LICENSE)
+
 The starting inventory was the 650 active Core cases and 156 active References cases. The earlier superseded Core calls are represented by their current cases. The frozen References 1.0 material contributed through the References 2.x migration. Obsolete phase and lookup semantics belong to that frozen suite.
 
 `from` lists the earlier case IDs for a call. Cases sharing the same input, entry point and options apart from strictness share one file. A carried case retains its reading with complete fields and mode coverage. `rewritten: true` records a changed reading or default. The table assigns a grouped case to its first source suite. The counts describe the initial inventory and do not constrain later additions.

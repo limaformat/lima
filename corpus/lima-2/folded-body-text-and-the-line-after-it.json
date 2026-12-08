@@ -1,0 +1,12 @@
+{
+  "id": "folded-body-text-and-the-line-after-it",
+  "specVersion": "2.1",
+  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or", "5.1/step-4/in-any-other-block", "10/core-10/misaligned-content-including-a"],
+  "notes": "Trailing spaces, a tab after the indentation and a hash at the content indentation are text. A line that starts with a tab is more indented. The line with fewer spaces follows the scalar: it is deeper than its mapping and is skipped.",
+  "api": "parseCore",
+  "input": "k: >\n  one  \n  \ttab\n  # no comment\n two\nm: 1",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"k": "one  \n\ttab\n# no comment\n", "m": 1}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "INVALID_INDENTATION", "line": 5}]}
+  }
+}

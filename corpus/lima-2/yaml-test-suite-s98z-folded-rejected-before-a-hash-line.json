@@ -1,0 +1,12 @@
+{
+  "id": "yaml-test-suite-s98z-folded-rejected-before-a-hash-line",
+  "specVersion": "2.1",
+  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or", "6/step-1/if-the-first-character", "5.1/step-1/an-open-block-scalar"],
+  "notes": "YAML test suite S98Z (tag data-2022-01-17), adapted: the key is quoted, since it holds spaces. The suite rejects the document, where some YAML processors return an empty string: the first non-empty line starts with a hash and has fewer spaces than the empty lines before it. Lima reads no body, so the header is a string and the hash line is a comment.",
+  "api": "parseCore",
+  "input": "\"empty block scalar\": >\n \n  \n   \n # comment\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"empty block scalar": ">"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}
+  }
+}

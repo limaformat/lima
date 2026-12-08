@@ -156,6 +156,24 @@ def test_a_folded_body_is_read_as_yaml_reads_it():
     assert (raised.value.code, raised.value.line) == ('RESOURCE_LIMIT', 1)
 
 
+def test_a_folded_body_that_yaml_rejects_leaves_the_header_as_a_string():
+    # A leading empty line with more spaces than the first content line: the YAML test suite rejects the body (5LLU),
+    # also where that line starts with a hash (S98Z). Each deeper line is skipped with its own warning.
+    def read(source):
+        warnings = []
+        return parse_core(source, strict=False, on_warning=warnings.append), [(w.code, w.line) for w in warnings]
+
+    assert read('x: >\n   \n  # tail\nnext: field\n') == ({'x': '>', 'next': 'field'}, [('UNSUPPORTED_YAML', 1)])
+    assert read('x: >\n  \n  # tail\nnext: field\n') == ({'x': '\n# tail\n', 'next': 'field'}, [('UNSUPPORTED_YAML', 1)])
+    assert read('x: >-\n    \n  a\n  b') == (
+        {'x': '>-'}, [('UNSUPPORTED_YAML', 1), ('INVALID_INDENTATION', 3), ('INVALID_INDENTATION', 4)])
+    # No string is built from a rejected body, so a long line in it meets no string bound.
+    assert read('x: >\n   \n  ' + 'a' * 16385) == ({'x': '>'}, [('UNSUPPORTED_YAML', 1), ('INVALID_INDENTATION', 3)])
+    with pytest.raises(LimaError) as raised:
+        parse_core('x: >\n   \n  a')
+    assert (raised.value.code, raised.value.line) == ('UNSUPPORTED_YAML', 1)
+
+
 def test_body_diagnostics_precede_the_string_bound():
     source = 'x: |-\n  ' + 'a' * 16385 + '\n\t\n'
     with pytest.raises(LimaError) as raised:

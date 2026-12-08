@@ -1,0 +1,12 @@
+{
+  "id": "yaml-test-suite-5llu-folded-rejected-leading-empty-lines",
+  "specVersion": "2.1",
+  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or", "6/step-1/if-the-first-character", "5.1/step-4/in-any-other-block", "10/core-10/misaligned-content-including-a"],
+  "notes": "YAML test suite 5LLU (tag data-2022-01-17), adapted: the key is quoted, since it holds a space. The suite rejects the document: leading empty lines have more spaces than the first non-empty line. Lima reads no body, so the header is a string and the deeper line is skipped.",
+  "api": "parseCore",
+  "input": "\"block scalar\": >\n \n  \n   \n invalid\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {"result": {"block scalar": ">"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "INVALID_INDENTATION", "line": 5}]}
+  }
+}

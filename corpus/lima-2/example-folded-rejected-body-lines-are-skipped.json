@@ -1,0 +1,5 @@
+{
+  "id": "example-folded-rejected-body-lines-are-skipped",
+  "examples": ["5.3/example-21"],
+  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or", "6/step-1/if-the-first-character", "5.1/step-4/in-any-other-block", "10/core-10/misaligned-content-including-a"]
+}

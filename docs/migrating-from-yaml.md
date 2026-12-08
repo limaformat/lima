@@ -60,16 +60,18 @@ literal carets there, use a quoted string.
 
 `parseCore(text, { strict: false, onWarning })` reads front matter as it stands and reports each thing a
 strict reader would refuse. Every recovery warns, so a document that brings no warning is ready for strict
-mode. Three YAML forms read as YAML reads them, each with a warning that tells you what to write.
+mode. It reads three YAML forms that strict mode refuses, each with a warning that tells you what to write.
 
 | YAML form | Non-strict value | What the warning asks for |
 | --- | --- | --- |
-| A folded block scalar under a key, `description: >` or `>-` | The text as YAML folds it: single line breaks become spaces, and breaks beside more indented lines and empty lines stay | A keyed `\|` or `\|-`, with `^^` at the start of each line to join |
+| A folded block scalar under a key, `description: >` or `>-` | The text as YAML 1.2.2 folds it: single line breaks become spaces, and breaks beside more indented lines and empty lines stay | A keyed `\|` or `\|-`, with `^^` at the start of each line to join |
 | A date-time with a space for `T`, fractional seconds, a space before the zone or an offset without a colon, such as Jekyll's `2024-01-01 10:00:00 +0100` | That instant, in whole seconds | `2024-01-01T10:00:00+01:00` |
 | A pair in an inline list, `[part: one]` | The mapping `{part: one}` as that item | `[{part: one}]` |
 
 js-yaml's timestamp type reads an offset without a colon as text. Lima reads it as Jekyll does. The other
-rows of the table above recover differently from YAML or not at all, and each warns. A date-time without a
+rows of the table above recover differently from YAML or not at all, and each warns. A folded body that YAML
+rejects, where an empty line before the first line of text has more spaces than that line, is not read: the header
+stays the text `>` and each line of text under it is skipped with its own warning. A date-time without a
 zone stays text. So does a pair whose key is outside Lima's key grammar, such as `[two words: 1]`, or whose colon
 has no space after it. The pair supplies the mapping, and Lima still reads its key and value: `[a: True]` holds the
 text `True` and `[0x10: 1]` the key `0x10`, each with a second warning. [YAML boundary](lima-spec.md#11-versions-and-the-yaml-boundary)

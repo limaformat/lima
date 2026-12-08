@@ -19,8 +19,9 @@ The first Python release implements Lima 2.1, Core and References, as
 - Results use `dict`, `list`, `str`, `int`, `float`, `bool`, `None` and `datetime` in UTC. Integers and
   floats stay apart, including supplied partial values copied by a reference.
 - `strict=False` applies the specified recoveries, and every recovery warns: a call that reports no warning returns
-  what strict mode returns. Three YAML forms read as YAML reads them, each with a warning: a folded block scalar
-  under a key (`>` or `>-`), a date-time such as Jekyll's `2024-01-01 10:00:00 +0100`, in whole seconds, and a
-  `key: value` pair in a flow sequence, whose key and value are still read by Lima's rules.
+  what strict mode returns. It reads three YAML forms that strict mode refuses, each with a warning: a folded
+  block scalar under a key (`>` or `>-`) as YAML 1.2.2 defines it, or its header as a string where YAML rejects
+  the body, a date-time such as Jekyll's `2024-01-01 10:00:00 +0100`, in whole seconds, and a `key: value` pair
+  in a flow sequence as a mapping, whose key and value are still read by Lima's rules.
 - Every case of the Lima 2.1 conformance corpus that Python can express passes, in both strict settings and as
   called. A differential run compares the package with the TypeScript reference.

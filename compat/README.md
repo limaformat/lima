@@ -13,8 +13,8 @@ generator expects, those of its three forms and one for each reported whitespace
 document, and the values must agree. An instant has whole seconds, so the comparison drops js-yaml's fraction.
 js-yaml's timestamp type reads an offset without its colon (`+0100`) as text, so the reference reads that document
 with the colon inserted. A folded `>` body whose last line ends the input without a line break is left out:
-js-yaml supplies a final break there, which YAML 1.2.2 and Lima do not, and the reader's own tests check that
-spelling against YAML's rules. The same file pins, value against value, the documents where the two readers part.
+js-yaml supplies a final break there, which YAML 1.2.2 and Lima do not, and the conformance corpus pins that
+spelling beside the cases of the YAML test suite. The same file pins, value against value, the documents where the two readers part.
 Set `LIMA_SHARED_DOCUMENTS_PER_SEED` for a longer run. [Test](test/shared.test.ts) · [Generator](test/shared-generator.ts) · [YAML boundary](../docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
 A third test needs no YAML reader. Its documents come from the cross-reader differential, with references and
