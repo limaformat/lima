@@ -172,6 +172,20 @@ def test_a_long_integer_is_out_of_range_as_a_value_and_needs_quotes_as_a_key(dig
     assert (raised.value.code, raised.value.line) == ('UNSUPPORTED_YAML', 1)
 
 
+def test_oversized_input_is_validated_to_its_end_before_the_byte_limit():
+    # Ill-formed input beyond the first 65,536 bytes, after a character split across that boundary.
+    head = b'a: ' + b'x' * 65531 + '\u20ac'.encode() + b'\r\n' * 3
+    tails = [(b'b: \xff', 'INVALID_DOCUMENT', 4), (b'b: \xe2\x82', 'INVALID_DOCUMENT', 4),
+             (b'b: 1', 'RESOURCE_LIMIT', 1), (b'b: ' + b'\xed\xa0\x80' * 10 ** 5, 'INVALID_DOCUMENT', 4)]
+    for tail, code, line in tails:
+        with pytest.raises(LimaError) as raised:
+            parse_core(head + tail)
+        assert (raised.value.code, raised.value.line) == (code, line)
+    with pytest.raises(LimaError) as raised:
+        parse_core('a: 1\n' * 20000 + 'b: \ud800')
+    assert (raised.value.code, raised.value.line) == ('INVALID_DOCUMENT', 20001)
+
+
 def test_partials_are_validated_before_the_document():
     with pytest.raises(LimaError) as raised:
         parse(b'\xff', partials={'bad.name': 1})
