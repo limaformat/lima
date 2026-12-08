@@ -214,6 +214,14 @@ test('every response passes the common checks before it is compared', () => {
 	assert.match(responseProblem(error('unclosed flow at line 1 \ud800'), request)!, /not well-formed/)
 	assert.match(responseProblem({ id: 'x', callError: 'bad \udc00', warnings: [] }, request)!, /not well-formed/)
 	assert.match(responseProblem({ id: 'x', result: mapping(['a', units('d800')]), warnings: [] }, request)!, /not well-formed/)
+	// §10. A date, number or escape message quotes the offending spelling from its line, as text or as bytes.
+	const number: Request = { id: 'x', entry: 'parse', text: 'a: 1\nn: -9007199254740992' }
+	const numberError = (message: string) => ({ id: 'x', error: { code: 'INVALID_NUMBER', line: 2, message }, warnings: [] })
+	assert.equal(responseProblem(numberError('integer outside safe range: "-9007199254740992" at line 2'), number), undefined)
+	assert.match(responseProblem(numberError('at line 2'), number)!, /quotes no spelling from line 2/)
+	assert.match(responseProblem(numberError('"n" at line 2'), { ...number, text: 'a: 1\nm: -9007199254740992' })!, /quotes no spelling/)
+	assert.match(responseProblem(numberError('at line 2'), { id: 'x', entry: 'parse', bytes: Buffer.from(number.text!).toString('hex') })!,
+		/quotes no spelling/)
 	const named: Request = { id: 'x', entry: 'parse', text: '', options: { partials: { '\ud800': 0 } } }
 	const partial = { id: 'x', error: { code: 'INVALID_PARTIAL', partial: '\ud800', message: 'invalid partial "\\ud800"' }, warnings: [] }
 	assert.equal(responseProblem(partial, named), undefined)
@@ -393,6 +401,8 @@ test('the differential compares outcomes without messages and fails on every dif
 	// Messages stay out of the comparison but must still describe their subject.
 	const blank = compareProbes(altered('blank-messages'), [3], 100)
 	assert.ok(blank.differences.length > 0 && blank.differences.every(difference => /no descriptive message/.test(difference)))
+	const bare = compareProbes(altered('bare-spellings'), [3], 100)
+	assert.ok(bare.differences.length > 0 && bare.differences.every(difference => /quotes no spelling from line/.test(difference)))
 	// Each response is checked on its own, so the same malformed result on both sides cannot compare equal.
 	assert.throws(() => compareProbes(faulty('malformed-instant'), [3], 10), /result for "3\/0 parse strict"\.m\.d: expected a whole-second/)
 	assert.throws(() => compareProbes(faulty('year-zero'), [3], 10), /years 0001 to 9999/)

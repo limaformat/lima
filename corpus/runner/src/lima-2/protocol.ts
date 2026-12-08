@@ -2,6 +2,7 @@
  * The probe protocol: the runner executes each case through a small program of any implementation, speaking JSON
  * lines over standard input and output. [Protocol](../../../lima-2/protocol.md)
  */
+import { isUtf8 } from 'node:buffer'
 import { spawnSync } from 'node:child_process'
 import { isDeepStrictEqual } from 'node:util'
 import type { CorpusValue } from '../corpus-values.ts'
@@ -200,6 +201,13 @@ export function validResponse(value: unknown, request: Request): Response {
 	}
 }
 
+// The document of a request as text: its string, or its bytes when they are well-formed UTF-8.
+function requestDocument(request: Request): string | null | undefined {
+	if (request.bytes === undefined) return request.text
+	const bytes = Buffer.from(request.bytes, 'hex')
+	return isUtf8(bytes) ? bytes.toString('utf8') : undefined
+}
+
 /**
  * The checks every response passes before it is compared, in the corpus run and in the differential: each message
  * describes its subject, a call error names an unknown option of the call, and text that is not well-formed comes
@@ -209,7 +217,7 @@ export function responseProblem(response: Response, request: Request, messageInc
 	if ('exception' in response) return `exception: ${response.exception}`
 	const diagnostics = 'error' in response ? [...response.warnings, response.error] : response.warnings
 	for (const d of diagnostics) {
-		const problem = messageProblem(fields(d), d.message, messageIncludes)
+		const problem = messageProblem(fields(d), d.message, messageIncludes, requestDocument(request))
 		if (problem) return problem
 	}
 	if ('callError' in response) {

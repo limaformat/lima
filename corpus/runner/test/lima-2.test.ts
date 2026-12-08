@@ -417,6 +417,18 @@ test('the reference binding distinguishes numeric kinds through pure copies', as
 	}
 })
 
+test('a number diagnostic quotes the offending spelling from its line', () => {
+	const error = { code: 'INVALID_NUMBER', line: 1 }
+	const c = loadFixture('.', { ...fixture, input: 'n: -9007199254740992', expect: { both: { error } } })
+	const binding = (message: string): Binding => ({
+		// Bun gives an Error its own throw-site column, which a reader's diagnostic masks.
+		parse() { throw Object.assign(new Error(message), error, { column: undefined }) },
+		parseCore: assert.fail, parseReferences: assert.fail, isCallError,
+	})
+	assert.deepEqual(runModes(c, binding('integer outside safe range: "-9007199254740992" at line 1')), [])
+	assert.match(runModes(c, binding('at line 1')).join('\n'), /quotes no spelling from line 1/)
+})
+
 test('a document diagnostic identifies its line, subject and occurrence', () => {
 	const error = { code: 'INVALID_ESCAPE', line: 1 }
 	const c = loadFixture('.', { ...fixture, messageIncludes: ['\\q'], expect: { both: { error } } })
