@@ -1,0 +1,103 @@
+{
+  "id": "typed-key-contexts",
+  "rules": [
+    "10/core-38/typed-unquoted-key-requiring"
+  ],
+  "specVersion": "2.0",
+  "input": "items:\n  - 0x1F: v\n    True: v\n    FALSE: v\n    NULL: v\n    1e3: v\n    1.75: v\n    2024-06-01: v\n    2024-02-31: v\n    2024-06-01T04:05: v\n    9007199254740992: v\n    1e9999: v\n    ~: v\n    -0: v\nflow: {+42: v, 2024: y, null: n, true: b, false: f, \"1e3\": s}",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNSUPPORTED_YAML",
+        "line": 2
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "items": [
+          {
+            "0x1F": "v",
+            "True": "v",
+            "FALSE": "v",
+            "NULL": "v",
+            "1e3": "v",
+            "1.75": "v",
+            "2024-06-01": "v",
+            "2024-02-31": "v",
+            "2024-06-01T04:05": "v",
+            "9007199254740992": "v",
+            "1e9999": "v",
+            "~": "v",
+            "-0": "v"
+          }
+        ],
+        "flow": {
+          "+42": "v",
+          "2024": "y",
+          "null": "n",
+          "true": "b",
+          "false": "f",
+          "1e3": "s"
+        }
+      },
+      "warnings": [
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 2
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 3
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 4
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 5
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 6
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 7
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 8
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 9
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 10
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 11
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 12
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 13
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 14
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 15
+        }
+      ]
+    }
+  }
+}

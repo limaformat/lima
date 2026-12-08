@@ -1,0 +1,11 @@
+{
+  "id": "typed-key-spelling",
+  "rules": [
+    "10/core-38/typed-unquoted-key-requiring",
+    "10.1/source-15/typed-unquoted-key",
+    "3/step-3/decode-a-quoted-key"
+  ],
+  "examples": [
+    "12/example-60"
+  ]
+}

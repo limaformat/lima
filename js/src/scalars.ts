@@ -52,32 +52,52 @@ function epochSeconds(text: string): number | undefined {
 	if (seconds >= -epoch * 86400 && seconds < (daysBeforeYear(10000) - epoch) * 86400) return seconds
 }
 
+// The same scalar productions apply to values and unquoted key candidates.
+function scalarForm(text: string) {
+	if (text === 'null' || text === '~') return 'null'
+	if (text === 'true' || text === 'false') return 'bool'
+	if (number.test(text)) return /[.eE]/.test(text) ? 'float' : 'int'
+	if (date.test(text)) return 'date'
+	if (timestampShape.test(text)) return 'timestamp'
+	if (yamlScalar.test(text)) return 'yaml'
+}
+
+export function keyRequiresQuotes(text: string): boolean {
+	switch (scalarForm(text)) {
+		case 'null': return text !== 'null'
+		case 'int': return !Number.isSafeInteger(Number(text)) || String(Number(text)) !== text
+		case 'float': case 'date': case 'timestamp': case 'yaml': return true
+		default: return false
+	}
+}
+
 // An unconverted spelling remains a source string under §4.1.
 export function convert(text: string, ctx: Context & Nodes, line: number): Scalar | undefined {
+	const form = scalarForm(text)
 	if (unsupported.test(text)) {
 		const hint = text[0] === '|' || text[0] === '>'
 			? blockScalarHint
 			: 'Quote the value to keep its text'
 		recover(ctx, 'UNSUPPORTED_YAML', line, `unsupported YAML spelling: ${quotePreview(text)}`, { hint })
-	} else if (text === 'null' || text === '~') return nil(ctx)
-	else if (text === 'true' || text === 'false') return { id: ctx.nextId++, kind: 'bool', value: text === 'true' }
-	else if (number.test(text)) {
+	} else if (form === 'null') return nil(ctx)
+	else if (form === 'bool') return { id: ctx.nextId++, kind: 'bool', value: text === 'true' }
+	else if (form === 'int' || form === 'float') {
 		const value = Number(text) // IEEE 754, round to nearest, ties to even.
-		if (/[.eE]/.test(text)) {
+		if (form === 'float') {
 			if (Number.isFinite(value) && (value !== 0 || !/[1-9]/.test(text.split(/[eE]/, 1)[0])))
 				return { id: ctx.nextId++, kind: 'float', spelling: text, value: value === 0 ? 0 : value }
 			recover(ctx, 'INVALID_NUMBER', line, `number outside binary64 range: ${quotePreview(text)}`)
 		} else if (Number.isSafeInteger(value)) return { id: ctx.nextId++, kind: 'int', spelling: text, value: value === 0 ? 0 : value }
 		else recover(ctx, 'INVALID_NUMBER', line, `integer outside safe range: ${quotePreview(text)}`,
 			{ warn: true, hint: 'Quote the value to keep its text' })
-	} else if (date.test(text)) {
+	} else if (form === 'date') {
 		const seconds = epochSeconds(text)
 		if (seconds !== undefined) return { id: ctx.nextId++, kind: 'instant', spelling: text, epochSeconds: seconds }
 		recover(ctx, 'INVALID_DATE', line, `invalid date: ${quotePreview(text)}`)
-	} else if (timestampShape.test(text))
+	} else if (form === 'timestamp')
 		recover(ctx, 'INVALID_DATE', line, `invalid timestamp: ${quotePreview(text)}`,
 			{ warn: true, hint: 'Use T and a zone such as Z or +01:00. Add seconds (:00) if omitted, or quote the value' })
-	else if (yamlScalar.test(text))
+	else if (form === 'yaml')
 		recover(ctx, 'UNSUPPORTED_YAML', line, `unsupported YAML scalar: ${quotePreview(text)}`,
 			{ warn: true, hint: "Quote the value or use Lima's spelling" })
 }

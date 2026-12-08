@@ -1,6 +1,7 @@
 import { commentStart, lookAhead, nextCodePoint, trimEnd, white } from './chars.ts'
 import { quotePreview, quoteText, recover, type Context } from './errors.ts'
 import { isValidUnquotedKey } from './key-grammar.ts'
+import { keyRequiresQuotes } from './scalars.ts'
 import { KEY_LENGTH, tooLong, limit } from './limits.ts'
 import type { Mapping } from './value.ts'
 
@@ -75,6 +76,7 @@ export interface Key {
 	start: number
 	end: number
 	colon: number
+	typed: boolean
 	valid: boolean
 	spelling: string
 }
@@ -82,9 +84,11 @@ export interface Key {
 export function keyAt(text: string, start: number, colon: number): Key {
 	const end = trimEnd(text, start, colon)
 	const spelling = text.slice(start, end)
-	const valid = quote(lookAhead(text, start)) ? quoteEnd(text, start, end) === end - 1
-		: isValidUnquotedKey(spelling)
-	return { start, end, colon, valid, spelling }
+	const quoted = quote(lookAhead(text, start))
+	const typed = !quoted && keyRequiresQuotes(spelling)
+	const valid = quoted ? quoteEnd(text, start, end) === end - 1
+		: typed || isValidUnquotedKey(spelling)
+	return { start, end, colon, valid, spelling, typed }
 }
 
 export function blockKey(text: string, start: number): Key | undefined {
@@ -102,6 +106,8 @@ export function blockKey(text: string, start: number): Key | undefined {
 
 // §3 step 3. Called only after ownership, kind and lexical validity are established.
 export function memberName(text: string, key: Key, parent: Mapping, ctx: Context, line: number): string {
+	if (key.typed) recover(ctx, 'UNSUPPORTED_YAML', line, `typed YAML key: ${quotePreview(key.spelling)}`,
+		{ warn: true, hint: 'Quote the key to keep its spelling' })
 	const name = quote(text[key.start]) ? decode(text, key.start, key.end - 1, ctx, line)
 		: key.spelling
 	if (tooLong(name, KEY_LENGTH)) limit('key length', KEY_LENGTH, line, key.spelling)

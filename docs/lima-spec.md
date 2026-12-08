@@ -78,8 +78,8 @@ At the start of a block member, sequence item or inline key or value, an unquote
 The literal `·` is U+00B7 MIDDLE DOT. Readers need category data for the exact Unicode Character Database version in the grammar. Unassigned, control and format characters have none of the listed categories. A quoted key may contain any representable string, including the empty string and a decoded newline. An empty unquoted key is invalid.
 
 1. At the key's start, a leading quote opens a delimited key. Find its end on the same line by §3.1. In looking for the separator pass over that region. In all other key text a quote is ordinary. Take the **first** colon outside the region physically followed by space or tab, or, outside flow, ending the line. In block form when searching for an entry, stop at the start of an inline comment (§4). A physical `:` before U+00A0 fails the separator test even if a later trim removes the U+00A0.
-2. Take the source before that colon and remove trailing `W`. The remaining slice must match the complete `key`. A quoted key must end with its closing quote. All contexts allow whitespace between key and colon. Only a flow-item or dash prefix can supply padding before a key in addition to block indentation.
-3. Decode a quoted key exactly as a quoted value. Keep the spelling of an unquoted key. Check every decoded key at every mapping level against §7. A second or later occurrence of the same decoded key in **that mapping** is a duplicate, even between the first key after a dash and a later sibling. In non-strict mode parse each occurrence and replace the old member with the new one. References sees the last value.
+2. Take the source before that colon and remove trailing `W`. The remaining slice must match the complete `key`, or be a typed scalar candidate requiring quotes under step 3. Include such candidates in the lexical count of §2. A quoted key must end with its closing quote. All contexts allow whitespace between key and colon. Only a flow-item or dash prefix can supply padding before a key in addition to block indentation.
+3. Decode a quoted key exactly as a quoted value. Keys are text. For an unquoted candidate apply the scalar forms of §6 steps 2–6. Ordinary names, lowercase `true`, `false` and `null`, and safe integers whose canonical decimal spelling is the key itself still need to match `name`. A float, an instant, a scalar refused by those steps, or a scalar whose text as a key would change (including `~` and `-0`) requires quotes. Report `UNSUPPORTED_YAML` in strict mode. On recovery warn and use the exact source spelling. Check every decoded key at every mapping level against §7. A second or later occurrence of the same decoded key in **that mapping** is a duplicate, even between the first key after a dash and a later sibling. In non-strict mode parse each occurrence and replace the old member with the new one. References sees the last value.
 
 | Document (JSON string) | Result |
 | --- | --- |
@@ -499,6 +499,7 @@ A diagnostic's `line` is the physical line of the occurrence identified in the t
 | Implicit mapping in flow sequence | `INVALID_FLOW_SYNTAX` | `line`, item | **Warn**, string | §4.2 step 5 |
 | Explicit YAML key indicator | `UNSUPPORTED_YAML` | `line`, indicator | **Warn**, recover by position | §3 |
 | Literal header in flow position | `UNSUPPORTED_YAML` | `line`, header | **Warn**, string | §6 step 1 |
+| Typed unquoted key requiring quotes | `UNSUPPORTED_YAML` | `line`, key | **Warn**, use the spelling | §3 step 3 |
 
 For the other-line rows a malformed key candidate is a line beginning at the content offset with a quote, or containing a block separator before a comment without a valid key. A remaining unrecognised line at a non-root **sequence** base is a wrong-kind/other line (invalid indentation), since no mapping key is expected there. A block awaiting its first member can accept a key. At a wrong indentation the indentation row applies first.
 
@@ -534,6 +535,7 @@ Implementations SHOULD include the applicable hint in errors and warnings for th
 | `\0` | Use `\u0000` for U+0000. | §3.1 |
 | Date-time spelling rejected by §6 step 5 | Use `T` and a zone such as `Z` or `+01:00`. Add seconds (`:00`) if omitted, or quote the value for text. | §6 step 5 |
 | Implicit mapping in flow sequence | Quote the item or write an explicit flow mapping in braces. | §4.2 |
+| Typed unquoted key | Quote the key to keep its spelling. | §3 step 3 |
 
 ## 11. Versions and the YAML boundary
 
@@ -552,6 +554,7 @@ For strict Core reading, the baseline is the YAML 1.2 core schema with the YAML 
 | Single document mapping, bounded keys, explicit indentation and restricted flow nesting | A small metadata tree with predictable ownership and finite resource bounds |
 | Literal block scalars (`\|`, `\|-`) with opt-in `^^` joins | Authors choose which lines to join and whether the value ends with a line break |
 | Fixed scalar grammar, calendar days at UTC midnight and date-times with explicit zones | Portable values independent of locale and local time zone. YAML 1.2 core scalar spellings outside Lima’s grammar are diagnosed. In strict mode a YAML 1.1 timestamp gives the same instant or a date error. |
+| Keys are text. A scalar key that requires conversion must be quoted (§3). | Portable member names and exact lookup by their spelling |
 | No tags, anchors, merge keys, sequence spreading or general expression evaluation | Values can be read without constructing host objects, executing code or retaining aliases |
 | Optional document and partial lookup with bounded chains and a literal dollar escape | Authors can reuse metadata with forward lookup and predictable copy and interpolation rules |
 
@@ -620,6 +623,7 @@ Correcting an implementation that deviated from the earlier specifications does 
 | Implicit mapping in a flow sequence (§4.2) | `"tags: [lake, depth:]"` | `{"tags":["lake","depth:"]}` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"tags":["lake","depth:"]}`<br>Warning `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
 | Explicit key in a sequence (§3) | `"items:\n  - ? site"` | `{"items":["? site"]}` | Strict error `{"code":"UNSUPPORTED_YAML","line":2}`<br>Non-strict `{"items":["? site"]}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":2}` |
 | Literal header in a flow value (§6) | `"meta: {body: \u007c}"` | `{"meta":{"body":"\u007c"}}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"meta":{"body":"\u007c"}}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
+| Unquoted typed key (§3) | `"01: page"` | `{"01":"page"}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"01":"page"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
 
 ### 12.1 Calls and diagnostics
 
