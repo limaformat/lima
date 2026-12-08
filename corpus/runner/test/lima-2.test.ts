@@ -60,7 +60,24 @@ test('a supplement supplies metadata and the row supplies the call and outcome',
 		const rows = readFixtureSpec(table.replace('`parseCore`', '`' + api + '`')).examples
 		assert.equal(loadFixture('.', metadata, rows).api, api)
 	}
-	assert.throws(() => readFixtureSpec(markdown.replace('| Result |', '| Value |')), /missing result column/)
+})
+
+test('an example table has only known columns, each part once', () => {
+	const failures: [string[], RegExp][] = [
+		[['Document (JSON string)', 'Value'], /unknown example column "Value"/],
+		[['Document (JSON string)', 'Entry points', 'Result'], /unknown example column "Entry points"/],
+		[['Document (JSON string)', 'Options', 'Options', 'Result'], /a second options column "Options"/],
+		[['Document (JSON string)', 'Result', 'Lima 2.0'], /a second result column "Lima 2.0"/],
+		[['Document (JSON string)', 'Result', 'Lima 2.0 warnings'], /warnings column "Lima 2.0 warnings" beside "Result"/],
+		[['Document (JSON string)', 'Lima 2.0', 'Warnings'], /warnings column "Warnings" beside "Lima 2.0"/],
+		[['Document (JSON string)', 'Options'], /missing result column/],
+		[['Options', 'Result'], /missing document column/],
+	]
+	for (const [columns, problem] of failures)
+		assert.throws(() => readFixtureSpec(withExamples(columns, columns.map(() => '`""`'))), problem)
+	const comparison = ['Changed reading and rule', 'Document (JSON string)', 'Earlier reading', 'Lima 2.0', 'Lima 2.0 warnings']
+	assert.deepEqual(readFixtureSpec(withExamples(comparison, ['Change', '`"k: x"`', '`{}`', '`{"k":"x"}`', ''])).examples.get('3/example-1'),
+		{ input: 'k: x', expect: { both: { result: { k: 'x' } } } })
 })
 
 test('an example takes a row, or a strict and a non-strict row, with its warnings and options in their own columns', () => {
@@ -104,6 +121,9 @@ test('the specification holds no HTML outside code', () => {
 	for (const html of ['<br>', '<br/>', '</td>', '<div class="x">', '<!-- note -->'])
 		assert.throws(() => readFixtureSpec(markdown.replace('1. Decode.', `1. Decode.${html}`)), /specification line 2: HTML </)
 	assert.doesNotThrow(() => readFixtureSpec(markdown.replace('1. Decode.', '1. Decode <https://example.org> and a < b.')))
+	// Table rows too, in example and rule tables alike.
+	assert.throws(() => readFixtureSpec(markdown.replace('`{"k":"x"}` |', '`{"k":"x"}`<br> |')), /specification line 8: HTML <br>/)
+	assert.throws(() => readFixtureSpec(markdown.replace('| Keys | 1 | Keys |', '| Keys | 1 | Keys<br> |')), /specification line 13: HTML <br>/)
 })
 
 test('each example belongs to exactly one supplement and case IDs are unique', () => {

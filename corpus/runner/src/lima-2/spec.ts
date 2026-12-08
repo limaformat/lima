@@ -66,8 +66,35 @@ function readDocument(spelling: string): string {
 	return input
 }
 
-// The columns of an example table. Only the document and the outcome are always present.
+// The columns of an example table, by index. Only the document and the outcome are always present.
 interface Columns { document: number; entry: number; options: number; strictness: number; result: number; warnings: number }
+
+// Every column an example table may have, by the part of an example it gives. A comparison with an earlier reading
+// calls its outcome Lima 2.0 and describes the change and the earlier reading in columns the parser does not read.
+const COLUMN_NAMES: Record<string, keyof Columns | 'change' | 'earlier'> = {
+	'Changed reading and rule': 'change', 'Document (JSON string)': 'document', 'Entry point': 'entry', Options: 'options',
+	Strictness: 'strictness', 'Earlier reading': 'earlier', Result: 'result', Warnings: 'warnings', 'Lima 2.0': 'result',
+	'Lima 2.0 warnings': 'warnings',
+}
+
+// Each column of an example table is known and gives its part once; warnings are named after their outcome.
+function readColumns(header: string[]): Columns {
+	const columns: Columns = { document: -1, entry: -1, options: -1, strictness: -1, result: -1, warnings: -1 }
+	const parts = new Set<string>()
+	header.forEach((name, index) => {
+		if (!Object.hasOwn(COLUMN_NAMES, name)) throw new Error(`unknown example column ${JSON.stringify(name)}`)
+		const part = COLUMN_NAMES[name]
+		if (parts.has(part)) throw new Error(`a second ${part} column ${JSON.stringify(name)}`)
+		parts.add(part)
+		if (Object.hasOwn(columns, part)) columns[part as keyof Columns] = index
+	})
+	if (columns.document < 0) throw new Error('missing document column')
+	if (columns.result < 0) throw new Error('missing result column')
+	const outcome = header[columns.result]
+	if (columns.warnings >= 0 && header[columns.warnings] !== (outcome === 'Result' ? 'Warnings' : `${outcome} warnings`))
+		throw new Error(`warnings column ${JSON.stringify(header[columns.warnings])} beside ${JSON.stringify(outcome)}`)
+	return columns
+}
 
 const INHERITED = '; inherited in this JavaScript realm: `Object.prototype.mode = "core"`'
 
@@ -118,6 +145,12 @@ function tableCells(line: string | undefined) {
 	if (cells[0] === '') cells.shift()
 	if (cells.at(-1) === '') cells.pop()
 	return cells.map(cell => cell.trim())
+}
+
+// The specification renders as plain Markdown everywhere, so it holds no HTML outside code.
+function rejectHtml(line: string) {
+	const html = /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>|<!--/i.exec(line.replace(/`[^`]*`/g, ''))
+	if (html) throw new Error(`HTML ${html[0]} outside code`)
 }
 
 function numericCell(cell: string) {
@@ -180,9 +213,7 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 				}
 				continue
 			}
-			// The specification renders as plain Markdown everywhere, so it holds no HTML outside code.
-			const html = /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>|<!--/i.exec(line.replace(/`[^`]*`/g, ''))
-			if (html) throw new Error(`HTML ${html[0]} outside code`)
+			rejectHtml(line)
 			const heading = /^ {0,3}#{2,6} (\d+(?:\.\d+)*)\.? /.exec(line)
 			if (heading) {
 				section = heading[1]
@@ -209,19 +240,11 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 			const form = classify('table')
 			if (header.length !== delimiter.length) throw new Error('unexpected table layout')
 			list = undefined
-			const columns: Columns = {
-				document: header.indexOf('Document (JSON string)'), entry: header.indexOf('Entry point'), options: header.indexOf('Options'),
-				strictness: header.indexOf('Strictness'), warnings: header.findIndex(cell => cell === 'Warnings' || cell === 'Lima 2.0 warnings'),
-				result: header.includes('Lima 2.0') ? header.indexOf('Lima 2.0') : header.indexOf('Result'),
-			}
 			const readExamples = form.use === 'excluded' && form.examples
-			if (readExamples) {
-				if (columns.document < 0) throw new Error('missing document column')
-				if (columns.result < 0) throw new Error('missing result column')
-			}
+			const columns = readExamples ? readColumns(header) : undefined
 			let rows: string[][] = []
 			const flush = () => {
-				if (rows.length) examples.set(section + '/example-' + ++example, readExample(rows, columns))
+				if (rows.length && columns) examples.set(section + '/example-' + ++example, readExample(rows, columns))
 				rows = []
 			}
 			const group = header[0].split(' ')[0].toLowerCase()
@@ -230,8 +253,9 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 				const cells = tableCells(lines[index + 1])
 				if (!cells) break
 				index++
+				rejectHtml(lines[index])
 				if (cells.length !== header.length) throw new Error('unexpected table layout')
-				if (readExamples) {
+				if (columns) {
 					// A row with an empty document continues the example above in its other strictness.
 					if (cells[columns.document] !== '') flush()
 					else if (!rows.length) throw new Error('a continuation row follows no example')
