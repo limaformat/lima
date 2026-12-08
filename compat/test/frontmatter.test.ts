@@ -70,4 +70,6 @@ compareDocuments('literal continuation', [
 	{ source: 'caption: |\n  red\n  ^^blue\n', usesLineJoin: true },
 	{ source: 'caption: |-\n  red\n  ^^blue\n', usesLineJoin: true },
 ])
-for (const seed of [13, 37, 61, 97]) compareDocuments('generated seed ' + seed, generatedDocuments(seed, 768))
+const count = Number(process.env.LIMA_YAML_DOCUMENTS_PER_SEED ?? 768)
+assert.ok(Number.isSafeInteger(count) && count > 0, 'LIMA_YAML_DOCUMENTS_PER_SEED must be a positive safe integer')
+for (const seed of [13, 37, 61, 97]) compareDocuments('generated seed ' + seed, generatedDocuments(seed, count))
