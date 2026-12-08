@@ -573,8 +573,9 @@ fn a_deep_value_that_a_duplicate_key_replaces_is_released_on_a_small_stack() {
     assert_eq!(value, mapping([("k", Value::Integer(1))]));
 }
 
-// References recurse within the limits of §7: eight edges, each through sixteen levels. An unoptimised build reads
-// the deepest such document within half the smallest stack a main thread starts with.
+// References recurse within the limits of §7: eight edges, each through sixteen levels. The deepest such document
+// is read within the smallest stack a main thread starts with on the three systems, one mebibyte. An unoptimised
+// build has used about a third of it where this was measured, so another system's larger frames still fit.
 #[test]
 fn the_deepest_references_resolve_within_a_bounded_stack() {
     let mut document = String::new();
@@ -592,7 +593,7 @@ fn the_deepest_references_resolve_within_a_bounded_stack() {
     }
     for strict in [true, false] {
         let document = document.clone();
-        let error = on_a_stack_of(512 * 1024, move || {
+        let error = on_a_stack_of(1024 * 1024, move || {
             parse(
                 &document,
                 ParseOptions {

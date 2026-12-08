@@ -41,3 +41,8 @@ pub use api::parse_references;
 pub use api::{parse, parse_core, CoreOptions, ParseMode, ParseOptions, WarningCallback};
 pub use errors::{Diagnostic, LimaDiagnosticCode, LimaError};
 pub use value::{Instant, Mapping, Value};
+
+/// The examples of the README, compiled and run with the documentation tests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeExamples;

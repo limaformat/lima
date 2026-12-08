@@ -2,67 +2,143 @@
 
 [![crates.io version](https://img.shields.io/crates/v/lima.svg)](https://crates.io/crates/lima)
 
-**LIMA Is Metadata Annotation** — a small, predictable frontmatter format.
-A deliberate, focused subset of YAML: the part frontmatter actually needs,
-with well-defined types, no surprises, and zero runtime dependencies.
+**Lima reads your YAML front matter the way YAML does — or tells you why not.**
+References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
 
-Crate version <!-- facts:packages.versions.rust -->0.9.0<!-- /facts --> implements Core <!-- facts:language.core_version -->1.3<!-- /facts --> and References <!-- facts:language.references_version -->2.1<!-- /facts -->. Its Lima 2.0 port follows.
+The name stands for *LIMA Is Metadata Annotation*.
 
-```sh
-cargo add lima
-```
+This crate implements Lima <!-- facts:language.version -->2.1.0<!-- /facts -->, Core and References, in safe Rust with <!-- facts:packages.runtime_dependencies_by_package.rust -->0<!-- /facts --> runtime
+dependencies. It is a port of the TypeScript reference, module by module, and passes every case of the Lima 2.1
+conformance corpus that Rust can express. [Specification](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md) ·
+[Corpus](https://github.com/limaformat/lima/tree/main/corpus/lima-2) ·
+[TypeScript package](https://github.com/limaformat/lima/tree/main/js)
+
+The port is not released yet. Version <!-- facts:packages.versions.rust -->0.9.0<!-- /facts --> implements the earlier Core 1.3 and References 2.1
+specifications, and the [changelog](https://github.com/limaformat/lima/blob/main/rust/CHANGELOG.md) lists what
+changes for its callers.
+
+## Install and parse
+
+Install with `cargo add lima`. Pass the text **between** the front matter delimiters. Your Markdown reader handles
+the fences and body.
 
 ```rust
-use lima::{parse, ParseOptions};
+use lima::{parse, parse_core, CoreOptions, Instant, Mapping, ParseOptions, Value};
 
-let result = parse(r#"
-title: Hello World
-published: 2024-03-01
-draft: false
-tags:
-  - javascript
-  - webdev
-"#, ParseOptions::default()).unwrap();
+let text = "title: Field notes\npublished: 2026-12-07\nbyline: ${title} by $(author)";
+let partials = Mapping::from([("author".to_owned(), Value::String("Ada".to_owned()))]);
+let page = parse(text, ParseOptions { partials: Some(&partials), ..Default::default() })?;
+assert_eq!(page.get("byline").and_then(Value::as_str), Some("Field notes by Ada"));
+assert_eq!(page.get("published"), Some(&Value::Instant(Instant { epoch_seconds: 1_796_601_600 })));
 
-// LimaValue::Mapping — "title" a String, "published" an Instant
-// (2024-03-01T00:00:00Z), "draft" a Bool, "tags" an Array of Strings.
+let core = parse_core(text, CoreOptions::default())?;
+assert_eq!(core.get("byline").and_then(Value::as_str), Some("${title} by $(author)"));
+# Ok::<(), lima::LimaError>(())
 ```
 
-`parse`/`parse_core` accept the raw content **between** the
-frontmatter delimiters (`---`) — stripping them is the caller's job.
+| Entry point | Options | Reading |
+| --- | --- | --- |
+| `parse(input, ParseOptions)` | `mode`, `partials`, `strict`, `on_warning` | A lone token copies its value. A token embedded in text interpolates it. `ParseMode::Core` reads Core. |
+| `parse_core(input, CoreOptions)` | `strict`, `on_warning` | Reads Core directly. Token spellings and `$$` stay literal. |
 
-The public entry points are:
+`input` is anything that is `AsRef<[u8]>`: a `&str` or `String`, or bytes that are read as strict UTF-8. A byte order
+mark stays U+FEFF, as the specification requires. `Default::default()` gives every default of the specification:
+References mode, no partials, strict, no callback. `strict: false` applies the specified recoveries and reports each
+to `on_warning`: every recovery warns.
 
-- `parse(input, options)` — Lima References <!-- facts:language.references_version -->2.1<!-- /facts --> by default: `${key}` reads
-  document values and `$(partial)` reads supplied partials.
-- `parse_core(input, options)` — Lima Core <!-- facts:language.core_version -->1.3<!-- /facts --> only.
-- `parse_references(input, options)` — deprecated References <!-- facts:language.references_version -->2.1<!-- /facts --> alias for
-  `parse`.
+## Values
 
-`ParseOptions::default()` enables References in non-strict mode. Select
-`ParseMode::Core` for the reference-unaware path. `CoreOptions` and
-`ParseOptions` support an optional duplicate-key warning callback.
+Both entry points return the document's mapping as a `Value::Mapping`.
 
-Both return `Result<LimaValue, LimaError>` — `LimaError` implements
-`std::error::Error` and carries a stable `.code` field
-(`LimaDiagnosticCode`) for programmatic error handling, alongside a
-human-readable message.
+| Lima | Rust |
+| --- | --- |
+| Mapping | `Value::Mapping(Mapping)`, where `Mapping` is `BTreeMap<String, Value>` |
+| Sequence | `Value::Sequence(Vec<Value>)` |
+| String, boolean, null | `Value::String(String)`, `Value::Boolean(bool)`, `Value::Null` |
+| Integer, float | `Value::Integer(i64)` within ±(2⁵³ − 1) and `Value::Float(f64)`, kept apart |
+| UTC instant | `Value::Instant(Instant)`, whose `epoch_seconds: i64` counts whole seconds since the Unix epoch |
 
-Rust API docs:
-**[docs.rs/lima](https://docs.rs/lima)**.
+`Value::get`, `as_mapping`, `as_sequence` and `as_str` read a value without a `match`. An `Instant` displays in
+Lima's own spelling, such as `2026-12-07T00:00:00Z`; converting it to a date type is one call in any date crate.
 
-Why Lima exists, the case against YAML, and security rationale:
-**[repository README](https://github.com/limaformat/lima#readme)**.
+## Errors and warnings
 
-The [Lima Core <!-- facts:language.core_version -->1.3<!-- /facts -->](https://github.com/limaformat/lima/blob/main/docs/lima-core-1.0-spec.md)
-and [Lima References <!-- facts:language.references_version -->2.1<!-- /facts -->](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md)
-specifications are the normative source of truth — this crate implements
-them exactly, verified against the same
-[<!-- facts:corpus.default.cases -->806<!-- /facts -->-case conformance corpus](https://github.com/limaformat/lima/tree/main/corpus)
-(counts pinned by `tests/corpus.rs` and the private References 1.0 unit-test
-module) for these earlier language versions.
+A refused document or partial is an `Err(LimaError)`. `LimaError` implements `std::error::Error`, holds one
+`Diagnostic` and dereferences to it. The diagnostic's fields are `code`, `message`, `line`, `column`, `token`, `key`,
+`partial` and `path`; a field that does not apply is `None`. `on_warning` receives a `Diagnostic` of the same shape
+for each warning, in order. A panic in the callback propagates. Without a callback, warnings go nowhere.
 
-Migrating existing YAML frontmatter:
+```rust
+use lima::{parse, LimaDiagnosticCode, ParseOptions, Value};
+
+let error = parse("a: 1\na: 2", ParseOptions::default()).unwrap_err();
+assert_eq!(error.code, LimaDiagnosticCode::DuplicateKey);
+assert_eq!((error.line, error.key.as_deref()), (Some(2), Some("a")));
+assert_eq!(error.to_string(), "duplicate key: \"a\" at line 2");
+
+let mut warnings = Vec::new();
+let options =
+    ParseOptions { strict: false, on_warning: Some(Box::new(|warning| warnings.push(warning))), ..Default::default() };
+let value = parse("a: 1\na: 2", options)?;
+assert_eq!(value.get("a"), Some(&Value::Integer(2)));
+assert_eq!(warnings.len(), 1);
+# Ok::<(), lima::LimaError>(())
+```
+
+`LimaDiagnosticCode::as_str` gives a code as the specification spells it, such as `DUPLICATE_KEY`. A message names
+its subject and, where the specification has one, a hint at what to write instead. Its wording is the crate's own and
+may change between releases; the code and the other fields are the contract.
+
+## Partials
+
+A partial is a `Value`, and the partial set is a `Mapping` the call borrows. All partials are validated and copied
+in code point order before the document is read, including unused entries. A failure is `INVALID_PARTIAL` with the
+partial's name and the path of the value inside it. Integers stay integers through copies and interpolate in base
+ten. Floats interpolate in ECMAScript's notation (§9.3), so `1e21` reads `1e21` and `1e20` reads
+`100000000000000000000`. Refused are a float that is not finite, an integer outside ±(2⁵³ − 1), an instant outside
+the years 0001 through 9999, a sequence directly inside a sequence, and anything over a limit of §7.
+
+## Where Rust decides
+
+The specification leaves these to the binding (§2).
+
+| Choice | Rust's reading |
+| --- | --- |
+| Names | `parse_core` and `on_warning` in snake case. |
+| Options | One struct per entry point, passed by value. Its `Default` gives every default; `strict` is a `bool` that defaults to `true`. A struct has no unknown, inherited or mistyped members, so those call errors of §2 cannot be written. |
+| Call error | One remains: `ParseMode::Core` together with supplied partials. It is a mistake of the program and not of a document, so it is a panic whose message starts `Lima call error`, and no `LimaError`. |
+| Error mechanism | `Result<Value, LimaError>`. An error and a warning are the same `Diagnostic`. |
+| Text | `&str` is UTF-8 by construction, so only bytes can be ill-formed: `INVALID_DOCUMENT` at their physical line. Lengths and columns count code points, as §1 does. |
+| Mappings | A `BTreeMap`, so members are in the order of their keys by code point and not in the order of the document. A mapping's order has no meaning in Lima (§1). |
+| Host values | The same `Value` as a result. Rust values have no accessors, holes, cycles or keys that are not strings, so those checks of §8.1 have nothing to inspect. An instant is whole seconds already. |
+| `parse_references` | Kept as a deprecated alias of `parse`, as §2 requires of a binding that offered it before Lima 2.0. |
+| `outline` | Not ported. The editor operation is outside the parse contract (§2). |
+
+The reader keeps the open block structures on an explicit stack and releases a value without recursion, so the most
+deeply nested document the byte limit allows uses no more of the thread's stack than a flat one. Resolving references
+recurses, bounded by the depth and edge limits of §7: the deepest case needs less than 100 KiB of stack in an
+optimised build on x86-64 and about 350 KiB in an unoptimised one. The crate has no `unsafe` code.
+
+## Conformance and tests
+
+The corpus runner executes every Lima 2.1 case through a probe of this crate (`examples/probe.rs`), as text and as
+UTF-8 bytes, in both strict settings and as called, and compares values, selected errors and warnings. Calls that
+only JavaScript can express, such as option accessors or array holes, are listed with the reason Rust cannot express
+them. A differential run compares the crate with the TypeScript reference on generated documents. [Probe
+protocol](https://github.com/limaformat/lima/blob/main/corpus/lima-2/protocol.md)
+
+From `rust/`, run the crate's own tests with `cargo test`. From `corpus/runner/`, run the corpus and the
+differential:
+
+```sh
+bun src/lima-2.ts --probe cargo run --quiet --locked --manifest-path ../../rust/Cargo.toml --example probe
+bun src/lima-2/differential.ts --probe cargo run --quiet --locked --manifest-path ../../rust/Cargo.toml --example probe
+```
+
+`cargo bench --bench cross_language` measures the scenarios that the TypeScript and Go benchmarks share. It is not
+part of the gate.
+
+Migrating existing YAML front matter:
 [docs/migrating-from-yaml.md](https://github.com/limaformat/lima/blob/main/docs/migrating-from-yaml.md).
 Static site generator integration status:
 [docs/integrations.md](https://github.com/limaformat/lima/blob/main/docs/integrations.md).

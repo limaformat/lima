@@ -4,13 +4,91 @@ All notable changes to `lima` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This crate's version number tracks its own release history and is
-independent of the Lima specification versions — [Lima Core
+independent of the Lima specification versions. The releases through 0.9.0
+implement [Lima Core
 1.3](https://github.com/limaformat/lima/blob/main/docs/lima-core-1.0-spec.md)
 and [Lima References
-2.1](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md)
-carry their own.
+2.1](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md),
+which carry their own.
 
 ## [Unreleased]
+
+The crate now implements [Lima
+2.1](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md), one
+specification for Core and References, and no longer Core 1.3 and References
+2.1. It is rewritten as a port of the TypeScript reference, module by module,
+and checked by the Lima 2.1 conformance corpus and by a differential run
+against the reference. Documents read as Lima 2.1 reads them; the
+specification lists where that differs from the earlier versions. The API
+changed from 0.9.0 as follows.
+
+### Added
+
+- `parse` and `parse_core` take text or bytes, anything that is
+  `AsRef<[u8]>`. Bytes are read as strict UTF-8, and bytes that are not are an
+  `INVALID_DOCUMENT` error at their physical line.
+- The diagnostic code `LimaDiagnosticCode::InvalidReferenceSyntax`
+  (`INVALID_REFERENCE_SYNTAX`).
+- `LimaDiagnosticCode::as_str` gives a code as the specification spells it,
+  and the code implements `Display` and `Hash`.
+- `Value::get`, `Value::as_mapping`, `Value::as_sequence` and
+  `Value::as_str`.
+- `Instant` implements `Display`, in Lima's spelling, and `Hash`.
+- `LimaError` implements `PartialEq`, and `LimaError::into_diagnostic` gives
+  its diagnostic by value.
+- `WarningCallback` names the type of `on_warning`.
+
+### Changed
+
+- `LimaValue` is `Value`. Its variants are `Mapping`, `Sequence` (was
+  `Array`), `String`, `Integer` (was `Int`), `Float`, `Boolean` (was `Bool`),
+  `Null` and `Instant`.
+- A mapping is `Mapping`, a `BTreeMap<String, Value>`. It was a
+  `Vec<(String, LimaValue)>` in the order of the document; its members are
+  now in the order of their keys.
+- `strict` defaults to `true` in `CoreOptions::default()` and
+  `ParseOptions::default()`, as the specification's default is. It was
+  `false`.
+- `ParseOptions::partials` borrows a `&Mapping`. It owned a
+  `Vec<(String, LimaValue)>`.
+- `CoreOptions` and `ParseOptions` have a lifetime, so that `on_warning` may
+  borrow from its caller.
+- A warning is a `Diagnostic` with every field of an error: `code`,
+  `message`, `line`, `column`, `token`, `key`, `partial` and `path`. It had a
+  message and a line. Every recovery of a non-strict call warns, not only a
+  duplicate key.
+- `LimaError` holds one `Diagnostic` and dereferences to it, so `error.code`
+  and the other fields read as before. It is no longer built from its
+  fields. `line` and `column` are `Option<usize>` (were `Option<u32>`), and
+  `token`, `partial` and `path` are `Option<String>` (were
+  `Option<Box<str>>`). `LimaError::diagnostic` is now the method that
+  returns the diagnostic.
+- `LimaDiagnosticCode` and `Diagnostic` are `#[non_exhaustive]`.
+- `ParseMode::Core` together with supplied partials is a call error of the
+  specification, without a code: `parse` panics with a message that starts
+  `Lima call error`. It returned an `INVALID_PARTIAL` error.
+- A message no longer starts with `Lima: `. It names its subject and, where
+  the specification has one, a hint.
+- `serde_json`, a dev-dependency, is built with its `float_roundtrip`
+  feature, which the conformance runner's protocol requires.
+
+### Removed
+
+- The readers of Core 1.3 and References 2.1, the private reader of
+  References 1.0, and their tests.
+- The public modules `block`, `core`, `errors`, `flow`, `normalize`,
+  `references2`, `scalars` and `value`. The crate's API is what its root
+  exports.
+- `parse_core_with_positions`, the positioned values and the builders.
+- `ReferencesOptions` (write `ParseOptions`), `From<bool>` for
+  `CoreOptions`, `LimaValue::depth`, `Instant::to_iso_string` (use
+  `to_string`), `LimaError::new` and the constructor
+  `LimaError::diagnostic`.
+- `benches/vs_yaml.rs` and its dev-dependency `yaml-rust2`.
+- `examples/differential.rs`. `examples/probe.rs` speaks the conformance
+  runner's protocol in its place.
+
+`parse_references` stays as the deprecated alias of `parse` that it was.
 
 ## [0.9.0] — 2026-11-16
 

@@ -12,8 +12,8 @@ categories = ["parser-implementations", "text-processing"]
 readme = "README.md"
 
 # No runtime dependencies, as the TypeScript implementation has none. serde_json is for development only: the probe
-# of the conformance runner (examples/probe.rs) and the benchmark read JSON with it. It is never part of the
-# published crate. float_roundtrip makes it round a float correctly, which the runner's protocol requires.
+# of the conformance runner (examples/probe.rs) reads and writes its JSON lines with it, and no user of the crate
+# builds it. float_roundtrip makes it round a float correctly, which the runner's protocol requires.
 [dev-dependencies]
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
