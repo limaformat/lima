@@ -57,7 +57,7 @@ corpus:
     references_cases: 156
 word_counts:
   specifications:
-    lima_2: 20031
+    lima_2: 20237
     lima_core: 12312
     lima_references: 3293
     json_rfc_8259: 3998
@@ -95,28 +95,28 @@ compatibility_samples:
   diverging: 2
 typescript_2:
   corpus:
-    cases: 1007
+    cases: 1023
     rules: 211
-    examples: 218
+    examples: 221
   limits:
     document_bytes: 65536
     reference_edges: 8
   implementation_words:
-    code: 10317
-    comments: 1874
+    code: 10479
+    comments: 2006
   reader_words:
     lima_core:
-      code: 6717
-      comments: 1376
+      code: 6879
+      comments: 1508
     js_yaml_load:
       code: 11787
       comments: 2144
   package_sizes:
-    lima_npm_tarball_bytes: 49635
-    lima_npm_tarball_kilobytes_decimal: 49.6
+    lima_npm_tarball_bytes: 50178
+    lima_npm_tarball_kilobytes_decimal: 50.2
     js_yaml_npm_tarball_bytes: 338050
     js_yaml_npm_tarball_kilobytes_decimal: 338
-    js_yaml_ratio_to_lima: 6.8
+    js_yaml_ratio_to_lima: 6.7
   compatibility_samples:
     samples: 16
     matching: 15
