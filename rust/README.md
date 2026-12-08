@@ -92,12 +92,46 @@ may change between releases; the code and the other fields are the contract.
 
 ## Partials
 
-A partial is a `Value`, and the partial set is a `Mapping` the call borrows. All partials are validated and copied
-in code point order before the document is read, including unused entries. A failure is `INVALID_PARTIAL` with the
-partial's name and the path of the value inside it. Integers stay integers through copies and interpolate in base
-ten. Floats interpolate in ECMAScript's notation (§9.3), so `1e21` reads `1e21` and `1e20` reads
-`100000000000000000000`. Refused are a float that is not finite, an integer outside ±(2⁵³ − 1), an instant outside
-the years 0001 through 9999, a sequence directly inside a sequence, and anything over a limit of §7.
+A partial is a `Value`, and the partial set is a `Mapping` that `ParseMode::References` borrows. All partials are
+validated and copied in code point order before the document is read, including unused entries. Integers stay
+integers through copies and interpolate in base ten. Floats interpolate in ECMAScript's notation (§9.3), so `1e21`
+reads `1e21` and `1e20` reads `100000000000000000000`. Refused are a float that is not finite, an integer outside
+±(2⁵³ − 1), an instant outside the years 0001 through 9999, a sequence directly inside a sequence, and anything over
+a limit of §7.
+
+A refused partial is an `INVALID_PARTIAL` error in both strict settings. It has no place in the document, so no
+`line`. Which of `partial` and `path` it carries depends on what failed (§10):
+
+| What failed | `partial` | `path` |
+| --- | --- | --- |
+| The set: more than 128 partials, or more than 4,096 nodes in all partials together | `None` | `None` |
+| A name: not a `partial-name` of the grammar (§8), or longer than 128 code points | The name as supplied | `None` |
+| A value inside a partial: anything else | The partial's name | The path of the value, such as `p.list[2]` |
+
+All names are checked before any value. A path starts with the partial's name and continues with `.key` for a member
+and `[index]` for an element. A key that is too long is reported at the path of the mapping that holds it, and a value
+nested deeper than 16 at the first mapping or sequence beyond that depth. Every mapping and sequence is a node
+itself, so a partial of 4,096 elements is one node over the budget.
+
+```rust
+use lima::{parse, LimaDiagnosticCode, Mapping, ParseMode, ParseOptions, Value};
+
+let refused = |name: &str, value: Value| {
+    let partials = Mapping::from([(name.to_owned(), value)]);
+    let mode = ParseMode::References { partials: Some(&partials) };
+    let error = parse("", ParseOptions { mode, ..Default::default() }).unwrap_err().into_diagnostic();
+    assert_eq!((error.code, error.line), (LimaDiagnosticCode::InvalidPartial, None));
+    (error.partial, error.path)
+};
+// The set: the sequence and its 4,096 elements are 4,097 nodes.
+assert_eq!(refused("p", Value::Sequence(vec![Value::Null; 4096])), (None, None));
+// A name: a dot starts a path, so it is no character of a name.
+assert_eq!(refused("p.q", Value::Null), (Some("p.q".to_owned()), None));
+// A value: the second element of the member `list`.
+let list = Value::Sequence(vec![Value::Integer(1), Value::Float(f64::NAN)]);
+let partial = Value::Mapping(Mapping::from([("list".to_owned(), list)]));
+assert_eq!(refused("p", partial), (Some("p".to_owned()), Some("p.list[1]".to_owned())));
+```
 
 ## Where Rust decides
 
