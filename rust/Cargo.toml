@@ -10,19 +10,12 @@ documentation = "https://docs.rs/lima"
 keywords = ["frontmatter", "parser", "yaml", "markdown"]
 categories = ["parser-implementations", "text-processing"]
 readme = "README.md"
-exclude = ["src/references.rs"]
 
-# No runtime dependencies — matches the TypeScript implementation's
-# dependency-free stance. Everything below is dev-only (fixture loading for
-# tests/corpus.rs, yaml-rust2 for benches/vs_yaml.rs), never shipped in the
-# published crate.
+# No runtime dependencies, as the TypeScript implementation has none. serde_json is for development only: the probe
+# of the conformance runner (examples/probe.rs) and the benchmark read JSON with it. It is never part of the
+# published crate. float_roundtrip makes it round a float correctly, which the runner's protocol requires.
 [dev-dependencies]
-serde_json = "1"
-yaml-rust2 = "0.11"
-
-[[bench]]
-name = "vs_yaml"
-harness = false
+serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [[bench]]
 name = "cross_language"

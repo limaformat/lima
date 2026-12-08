@@ -1,764 +1,615 @@
-//! Core §7 block collections (sequences and mappings). Mirrors
-//! `js/src/block.ts`, with the same performance-motivated ASCII fast paths
-//! deliberately dropped (see `scalars.rs`'s module doc) — `trim_slice` and
-//! `strip_key_quotes` are called uniformly instead of branching on whether
-//! a fast path applies. Generic over [`Builder`] — see `scalars.rs`'s
-//! module doc.
+//! §5. Block ownership: the lines of a document as mappings, sequences and their members.
 
-use crate::block_cursor::BlockCursor;
-use crate::block_scalar::build_block_scalar;
-use crate::chars::is_trim_whitespace;
-use crate::core::tab_adjust_slice;
-use crate::errors::{LimaDiagnosticCode as Code, LimaError, MULTILINE_VALUE_HINT};
-use crate::flow::{parse_flow_or_scalar_value_checked, parse_flow_sequence_checked};
-use crate::key_hints::{specific_key_hint, KEY_GRAMMAR_HINT};
-use crate::normalize::{check_duplicate_key, check_key_length, NESTING_DEPTH_LIMIT};
-use crate::scalars::{
-    closing_quote_index, is_valid_key, parse_quoted_or_typed, physical_raw, separator_index,
-    strip_comment, strip_key_quotes,
+use crate::block_scalar::{folded_scalar, literal_scalar, Cursor};
+use crate::chars::{look_ahead, next_code_point, padding, skip_padding, skip_space, trim, white};
+use crate::document::{document_lines, Line};
+use crate::errors::{
+    check_padding, line_message, quote_preview, recover, Diagnostic, Extra, LimaDiagnosticCode,
+    LimaError,
 };
-use crate::value::{Builder, ReferenceSource};
+use crate::flow::{read_inline, scan_inline};
+use crate::keys::{block_key, check_key, explicit_key, key_hint, member_name, quote, Key};
+use crate::limits::{code_point_count, limit, DEPTH};
+use crate::reader::{plain, Reader};
+use crate::result::{compare_sites, with_columns};
+use crate::scalars::BLOCK_SCALAR_HINT;
+use crate::tokens::{Site, TokenKind};
+use crate::value::{Entries, Kind, Node, NodeRef, Nodes, Text};
 
-/// A key's inline value text. If it is exactly `|`, consume the following
-/// physical lines belonging to the Core §6.1.5 block scalar introduced by a
-/// key at `key_indent` and return the scalar; the cursor is left on the
-/// first line past it. Otherwise parse `raw` as an ordinary inline value
-/// and advance one line. `value_col` is the physical codepoint column of
-/// `raw`'s first character (References §2.4). §6.1.5 places no top-level
-/// restriction on block scalars, so this is the same primitive `core.rs`
-/// uses at the top level.
-/// Core 1.1 §10.1: a line in a block whose key the key grammar (§5.1) rejects, in strict mode.
-fn unrecognized_key_line(line: u32, trimmed: &str) -> LimaError {
-    LimaError::new(
-        Code::UnrecognizedLine,
-        line,
-        format!(
-            "Lima: unrecognised line at line {line}: \"{trimmed}\"{}",
-            specific_key_hint(trimmed)
-                .as_deref()
-                .unwrap_or(KEY_GRAMMAR_HINT)
-        ),
-    )
+/// §1. An item dash is followed by padding or the line end. Other whitespace after it is text.
+fn dash(text: &str, i: usize) -> bool {
+    look_ahead(text, i) == Some(b'-') && (i + 1 == text.len() || padding(text, i + 1))
 }
 
-/// An inline value, or a `|` block scalar when `marker`: the value is `|`
-/// alone (§6.1.5; `| # c` is the string `|`).
-#[allow(clippy::too_many_arguments)]
-fn inline_or_block_scalar<'a, B: Builder, const CHECK_DUPLICATES: bool>(
-    raw: &str,
-    marker: bool,
-    key_indent: usize,
-    key_line: u32,
-    value_col: usize,
-    raw_undecoded: &str,
-    cursor: &mut BlockCursor<'a>,
-    strict: bool,
-) -> Result<B::Value, LimaError> {
-    if !marker {
-        let source = B::POSITIONED.then(|| ReferenceSource {
-            raw: Some(physical_raw(raw_undecoded)),
-            line: key_line,
-            col: value_col,
-            tab_adjust: tab_adjust_slice(key_line, 1),
-        });
-        let value = parse_flow_or_scalar_value_checked::<B, CHECK_DUPLICATES>(
-            raw, strict, key_line, source,
-        )?;
-        cursor.next();
-        return Ok(value);
+/// §1. Where an item could begin, other whitespace after a dash is reported. It stays text, so no item begins.
+fn check_dash_gap(
+    text: &str,
+    i: usize,
+    ctx: &mut Reader<'_>,
+    line: usize,
+) -> Result<(), LimaError> {
+    if look_ahead(text, i) == Some(b'-') && white(text, i + 1) && !padding(text, i + 1) {
+        check_padding(&text[i + 1..next_code_point(text, i + 1)], ctx, line)?;
     }
-    cursor.next(); // past the `key: |` line
-    let mut body_lines: Vec<&'a str> = Vec::new();
-    while cursor.valid {
-        // the scalar's own extent (§6.1.5, `build_block_scalar`): a line of
-        // spaces only is empty, any other ends it at the key's column or less
-        // — a line of other whitespace too, which is content here
-        if cursor.line_end - cursor.line_start > cursor.ascii_indent
-            && cursor.ascii_indent <= key_indent
-        {
-            break;
-        }
-        body_lines.push(&cursor.source[cursor.line_start..cursor.line_end]);
-        cursor.next();
-    }
-    let (joined, raw_body, consumed) = build_block_scalar(&body_lines, key_indent, key_line)?;
-    Ok(B::v_string_src(
-        joined,
-        key_line + 1,
-        ReferenceSource {
-            raw: Some(raw_body),
-            line: key_line + 1,
-            col: 0,
-            tab_adjust: tab_adjust_slice(key_line + 1, consumed),
+    Ok(())
+}
+
+/// The Core tree of a document, whether any of its strings holds a token, and its lines for the columns of
+/// diagnostics.
+pub(crate) struct Document<'a> {
+    pub root: NodeRef<'a>,
+    pub has_tokens: bool,
+    pub lines: Vec<Line<'a>>,
+}
+
+pub(crate) fn read_document<'a>(
+    input: &'a str,
+    ctx: &mut Reader<'_>,
+) -> Result<Document<'a>, LimaError> {
+    let lines = document_lines(input)?;
+    let root = ctx.nodes.next_id();
+    let mut state = BlockReader {
+        cursor: Cursor {
+            lines: &lines,
+            line_index: 0,
         },
-    ))
-}
-
-/// Finds the key/value separator: the first unquoted colon followed by a
-/// space or a tab (§5.1), or (for a quoted key) such a colon immediately
-/// after the matching closing quote. §5.1: the separator must sit outside
-/// the quoted key, so this scans past its (escape-aware) closing quote
-/// first. Double-quoted keys honour `\"`; a single-quoted key is literal
-/// (§5.2), so its first `'` closes.
-fn find_key_sep(s: &str) -> Option<usize> {
-    let b = s.as_bytes();
-    let first = *b.first()?;
-    if first == b'\'' || first == b'"' {
-        let close = closing_quote_index(s, false)?;
-        let separated = matches!(b.get(close + 2), Some(b' ' | b'\t'));
-        if b.get(close + 1) == Some(&b':') && separated {
-            return Some(close + 1);
-        }
-        return None;
-    }
-    separator_index(s)
-}
-
-/// An item's text after `- ` with its comment removed and its end trimmed
-/// (Core 1.3 §4). A quoted key is read by the key rules (§5.2), in which a
-/// single-quoted key has no escape, so the comment is looked for after its
-/// separator only: in `'a\': # c` the key is `a\` and its value is only a
-/// comment, which leaves the key bare. Mirrors `js/src/block.ts`'s
-/// `uncommentItem`.
-fn uncomment_item(text: &str) -> String {
-    if !text.contains('#') {
-        return text.trim_end_matches(is_trim_whitespace).to_string();
-    }
-    let value_start = match text.as_bytes()[0] {
-        b'\'' | b'"' => find_key_sep(text).map_or(0, |colon| colon + 1),
-        _ => 0,
+        ctx,
     };
-    if value_start == 0 {
-        return strip_comment(text);
-    }
-    text[..value_start].to_string() + &strip_comment(&text[value_start..])
-}
-
-fn trim_slice(source: &str, start: usize, end: usize) -> &str {
-    source[start..end].trim_matches(is_trim_whitespace)
-}
-
-/// A key, or a line's content, keeps the whitespace it starts with, which
-/// makes it no key (Core 1.1 §7.1: other whitespace before content is no
-/// indentation).
-fn trim_end_slice(source: &str, start: usize, end: usize) -> &str {
-    source[start..end].trim_end_matches(is_trim_whitespace)
-}
-
-fn cursor_content<'a>(cursor: &BlockCursor<'a>) -> &'a str {
-    &cursor.source[cursor.content_start..cursor.line_end]
-}
-
-/// Core §4 rule 7 / §6.1.3: comment lines (first non-whitespace character
-/// `#`) do not affect base indentation and are skipped — including in the
-/// lookahead that decides whether a bare key (`key:` with no inline value)
-/// has any nested block at all. Advancing past a comment here, not only a
-/// blank line, keeps that pre-check consistent with the same skip already
-/// applied once inside an established block (`parse_cursor_block`'s own
-/// `cursor.empty() || cursor.first_byte() == b'#'` check at the top of its
-/// loop).
-fn skip_empty_and_comment_lines(cursor: &mut BlockCursor) {
-    while cursor.valid && (cursor.empty() || cursor.first_byte() == b'#') {
-        cursor.next();
-    }
-}
-
-/// The text after `- ` (dash + whitespace). If the character right after
-/// the dash is *not* whitespace, the whole line (dash included) is treated
-/// as an ordinary scalar starting with a literal `-` — not a sequence item.
-/// The column of the first key after `- ` on the cursor's current line —
-/// the base indentation for the item's sibling keys (§7.2). Codepoints, so
-/// a multi-byte space after the dash counts as one column (matching the
-/// TypeScript reference).
-fn dash_key_column(cursor: &BlockCursor) -> usize {
-    let end = cursor.line_end;
-    let mut pos = cursor.content_start + 1;
-    while pos < end {
-        let ch = cursor.source[pos..end].chars().next().unwrap();
-        if !is_trim_whitespace(ch) {
-            break;
+    let root = read_structures(&mut state, root)?;
+    let mut invalid = Vec::new();
+    let has_tokens = check_depth(&root, 0, &mut invalid)?;
+    // Only surviving strings participate. Report them in source order.
+    if !invalid.is_empty() && (ctx.strict || ctx.on_warning.is_some()) {
+        invalid.sort_by(compare_sites);
+        for (site, column) in with_columns(&lines, &invalid) {
+            let detail = format!("invalid reference opener: {}", site.token);
+            let message = line_message(site.line, &detail, Some("Use $$ for a literal dollar"));
+            let mut diagnostic = Diagnostic::at_line(
+                LimaDiagnosticCode::InvalidReferenceSyntax,
+                site.line,
+                message,
+            );
+            diagnostic.column = Some(column);
+            diagnostic.token = Some(site.token.to_owned());
+            if ctx.strict {
+                return Err(diagnostic.into());
+            }
+            ctx.warn(diagnostic);
         }
-        pos += ch.len_utf8();
     }
-    cursor.source[cursor.line_start..pos].chars().count()
+    Ok(Document {
+        root,
+        has_tokens,
+        lines,
+    })
 }
 
-/// Codepoints of leading whitespace on `s` — for a value's column in its line.
-fn leading_ws_len(s: &str) -> usize {
-    s.chars().take_while(|c| is_trim_whitespace(*c)).count()
+struct BlockReader<'a, 'r, 'w> {
+    cursor: Cursor<'a, 'r>,
+    ctx: &'r mut Reader<'w>,
 }
 
-/// Length (codepoints) of the `- ` (dash + whitespace) prefix on the current line.
-fn dash_prefix_len(cursor: &BlockCursor) -> usize {
-    let end = cursor.line_end;
-    let mut pos = cursor.content_start + 1;
-    while pos < end {
-        let ch = cursor.source[pos..end].chars().next().unwrap();
-        if !is_trim_whitespace(ch) {
-            break;
+fn is_literal_header(text: &str) -> bool {
+    text == "|" || text == "|-"
+}
+
+fn is_folded_header(text: &str) -> bool {
+    text == ">" || text == ">-"
+}
+
+/// §5.1 step 1. Consume trivia without changing the owner of the next line.
+fn peek<'a, 'r>(state: &mut BlockReader<'a, 'r, '_>) -> Result<Option<&'r Line<'a>>, LimaError> {
+    let lines = state.cursor.lines;
+    while let Some(line) = lines.get(state.cursor.line_index) {
+        let first = line.content_start;
+        if first < line.text.len() && look_ahead(line.text, first) != Some(b'#') {
+            if look_ahead(line.text, line.indent) != Some(b'\t') {
+                return Ok(Some(line));
+            }
+            let detail = format!("U+0009 in indentation: {}", quote_preview(trim(line.text)));
+            let hint = Extra::hint("Indent with spaces");
+            recover(
+                state.ctx,
+                LimaDiagnosticCode::InvalidIndentation,
+                line.number,
+                &detail,
+                hint,
+            )?;
         }
-        pos += ch.len_utf8();
-    }
-    cursor.source[cursor.content_start..pos].chars().count()
-}
-
-fn cursor_after_dash<'a>(cursor: &BlockCursor<'a>) -> &'a str {
-    let start = cursor.content_start;
-    let end = cursor.line_end;
-    if start + 1 == end {
-        return "";
-    }
-    let content = start + 1;
-    let first_ch = cursor.source[content..end].chars().next().unwrap();
-    if !is_trim_whitespace(first_ch) {
-        return &cursor.source[start..end];
-    }
-    let mut content = content;
-    while content < end {
-        let ch = cursor.source[content..end].chars().next().unwrap();
-        if !is_trim_whitespace(ch) {
-            break;
-        }
-        content += ch.len_utf8();
-    }
-    &cursor.source[content..end]
-}
-
-fn is_dash_only_or_prefixed(s: &str) -> bool {
-    if s == "-" {
-        return true;
-    }
-    let Some(rest) = s.strip_prefix('-') else {
-        return false;
-    };
-    rest.starts_with(is_trim_whitespace) && !rest.is_empty()
-}
-
-/// §7.2: a sequence item is a line of `-` alone or `-` followed by
-/// whitespace; `---` or `-x` is none (Core 1.1). The cursor is on a line
-/// with content.
-fn is_sequence_item(cursor: &BlockCursor) -> bool {
-    if cursor.first_byte() != b'-' {
-        return false;
-    }
-    let next = cursor.content_start + 1;
-    next == cursor.line_end
-        || cursor.source[next..cursor.line_end]
-            .chars()
-            .next()
-            .is_some_and(is_trim_whitespace)
-}
-
-/// Core 1.1 §7.2: the block of a bare key at `key_column` — deeper than the
-/// key (§7.1 rule 3), or a sequence that starts at the key's own column,
-/// which compact parsing ends at that column's first line that is no item.
-/// None without either. The cursor is on the first content line after the
-/// key.
-fn block_of_bare_key<B: Builder, const CHECK_DUPLICATES: bool>(
-    cursor: &mut BlockCursor,
-    key_column: usize,
-    strict: bool,
-    base_line: u32,
-) -> Result<Option<B::Value>, LimaError> {
-    if !cursor.valid {
-        return Ok(None);
-    }
-    if cursor.indent > key_column {
-        let indent = cursor.indent;
-        return parse_cursor_block::<B, CHECK_DUPLICATES>(cursor, indent, strict, base_line, false);
-    }
-    if cursor.indent == key_column && is_sequence_item(cursor) {
-        return parse_cursor_block::<B, CHECK_DUPLICATES>(
-            cursor, key_column, strict, base_line, true,
-        );
+        state.cursor.line_index += 1;
     }
     Ok(None)
 }
 
-/// The value of an entry on the cursor's line whose content is `content`,
-/// its key at `key_column` and its separator's colon at `colon` (`None` for
-/// a `key:` that ends the line). An inline value that is empty after comment
-/// removal and trimming makes a bare key, whose block may follow (Core 1.3
-/// §4, §7.1); `|` alone is a block scalar (§6.1.5). Leaves the cursor on the
-/// next unread line. `js/src/block.ts` reads it in each entry branch of
-/// `parseCursorBlock`.
-fn entry_value<B: Builder, const CHECK_DUPLICATES: bool>(
-    cursor: &mut BlockCursor,
-    content: &str,
-    colon: Option<usize>,
-    key_column: usize,
-    line: u32,
-    strict: bool,
-    base_line: u32,
-) -> Result<B::Value, LimaError> {
-    let (colon, raw_undecoded) = match colon {
-        Some(colon) => (colon, trim_slice(content, colon + 2, content.len())),
-        None => (0, ""),
-    };
-    // Core 1.3 §4: a value that is empty after comment removal and trimming,
-    // none or a comment, leaves the key bare, and its block follows
-    if raw_undecoded.is_empty() || raw_undecoded.starts_with('#') {
-        cursor.next();
-        skip_empty_and_comment_lines(cursor);
-        let block =
-            block_of_bare_key::<B, CHECK_DUPLICATES>(cursor, key_column, strict, base_line)?;
-        return Ok(block.unwrap_or(B::v_null(line)));
-    }
-    let raw = if raw_undecoded != "|" && raw_undecoded.contains('#') {
-        strip_comment(raw_undecoded)
-    } else {
-        raw_undecoded.to_string()
-    };
-    let value_col = if B::POSITIONED {
-        cursor.ascii_indent + colon + 2 + leading_ws_len(&content[colon + 2..])
-    } else {
-        0
-    };
-    inline_or_block_scalar::<B, CHECK_DUPLICATES>(
-        &raw,
-        raw_undecoded == "|",
-        key_column,
-        line,
-        value_col,
-        raw_undecoded,
-        cursor,
-        strict,
-    )
+/// A collection while its block is read: its node number and the members so far.
+enum Collection<'a> {
+    Mapping(u32, Entries<'a>),
+    Sequence(u32, Vec<NodeRef<'a>>),
 }
 
-/// Shared block grammar consuming one mutable physical-line cursor; a
-/// `compact` sequence (Core 1.1 §7.2) ends at its column's first line that is
-/// no item.
-fn parse_cursor_block<B: Builder, const CHECK_DUPLICATES: bool>(
-    cursor: &mut BlockCursor,
-    base_indent: usize,
-    strict: bool,
-    base_line: u32,
+/// §5.1 steps 4–5: a block at base `base`. Unless a parent is given, its first member fixes its kind. `name` is
+/// the key that takes the block as its value. The root has none.
+struct Block<'a> {
+    base: usize,
+    parent: Option<Collection<'a>>,
     compact: bool,
-) -> Result<Option<B::Value>, LimaError> {
-    let mut items: Option<Vec<B::Value>> = None;
-    let mut entries: Option<B::Mapping> = None;
-    let mut pending_item: Option<B::Mapping> = None;
-    // the column of the pending object item's keys: its first key's, after
-    // `- ` (§7.2)
-    let mut pending_column = 0;
-    let start_line = cursor.line_index;
+    name: Option<Text<'a>>,
+}
 
-    while cursor.valid {
-        let line = (base_line as i64 + cursor.line_index) as u32;
-        if cursor.empty() || cursor.first_byte() == b'#' {
-            cursor.next();
-            continue;
+/// §5.1 step 3. The first key's physical offset owns object-item siblings, including after that first key takes a
+/// child or compact sequence. `indent` is the offset of the item's dash.
+struct ObjectItem<'a> {
+    indent: usize,
+    column: usize,
+    id: u32,
+    parent: Entries<'a>,
+}
+
+/// An open structure. The reference reads a nested structure by calling itself. The document byte limit (§7)
+/// allows a few hundred levels, and §2 checks the depth only after the whole document is read, so here the open
+/// structures form a stack of their own, innermost last, whose depth follows the document and not the thread's
+/// stack.
+enum Frame<'a> {
+    Block(Block<'a>),
+    ObjectItem(ObjectItem<'a>),
+}
+
+impl<'a> Block<'a> {
+    /// The block's sequence, which an undecided block becomes. None for a mapping.
+    fn sequence(&mut self, nodes: &mut Nodes) -> Option<&mut Vec<NodeRef<'a>>> {
+        match self
+            .parent
+            .get_or_insert_with(|| Collection::Sequence(nodes.next_id(), Vec::new()))
+        {
+            Collection::Sequence(_, items) => Some(items),
+            Collection::Mapping(..) => None,
         }
-        let indent = cursor.indent;
-        if indent < base_indent {
-            break;
+    }
+
+    /// The block's mapping, which an undecided block becomes. None for a sequence.
+    fn mapping(&mut self, nodes: &mut Nodes) -> Option<&mut Entries<'a>> {
+        match self
+            .parent
+            .get_or_insert_with(|| Collection::Mapping(nodes.next_id(), Entries::default()))
+        {
+            Collection::Mapping(_, entries) => Some(entries),
+            Collection::Sequence(..) => None,
         }
+    }
 
-        if indent > base_indent {
-            let trimmed = cursor_content(cursor);
-            // §7.2: an object item's keys stand at its first key's column. A
-            // line less indented ends the item (§7.1 rule 4); a deeper one,
-            // which no nested block took, is inconsistently indented (rule 5)
-            // and the item goes on
-            if indent < pending_column {
-                if let Some(item) = pending_item.take() {
-                    items.as_mut().unwrap().push(B::v_mapping(item, line));
-                }
-            }
-            if pending_item.is_some() && indent > pending_column {
-                if strict {
-                    return Err(LimaError::new(
-                        Code::InvalidIndentation,
-                        line,
-                        format!("Lima: unexpected indentation at line {line}: \"{trimmed}\"{MULTILINE_VALUE_HINT}"),
-                    ));
-                }
-                cursor.next();
-                continue;
-            }
-            if let (true, Some(pending)) = (items.is_some(), pending_item.as_mut()) {
-                let colon_pos = find_key_sep(trimmed);
-                let key_raw = match colon_pos {
-                    Some(c) => trim_end_slice(trimmed, 0, c),
-                    None => match trimmed.strip_suffix(':') {
-                        Some(_) => trim_end_slice(trimmed, 0, trimmed.len() - 1),
-                        None => "",
-                    },
-                };
-                if !key_raw.is_empty() && !is_valid_key(key_raw) {
-                    // §5.1: not a usable key — an unrecognised line, skipped in non-strict mode and an
-                    // error in strict mode, as at the top level (Core 1.1 §10.1)
-                    if strict {
-                        return Err(unrecognized_key_line(line, trimmed));
-                    }
-                    cursor.next();
-                } else if colon_pos.is_some() || trimmed.ends_with(':') {
-                    let key = strip_key_quotes(key_raw, strict, line)?;
-                    check_key_length(&key, line)?;
-                    let value = entry_value::<B, CHECK_DUPLICATES>(
-                        cursor, trimmed, colon_pos, indent, line, strict, base_line,
-                    )?;
-                    B::m_set(pending, key, value);
-                } else {
-                    if strict {
-                        return Err(LimaError::new(
-                            Code::InvalidIndentation, line,
-                            format!("Lima: unexpected syntax in array item continuation at line {line}: \"{trimmed}\""),
-                        ));
-                    }
-                    cursor.next();
-                }
-            } else {
-                if strict {
-                    return Err(LimaError::new(
-                        Code::InvalidIndentation,
-                        line,
-                        format!("Lima: unexpected indentation at line {line}: \"{trimmed}\"{MULTILINE_VALUE_HINT}"),
-                    ));
-                }
-                cursor.next();
-            }
-            continue;
+    /// Read the next line if the block owns it. A line it does not own is left for the enclosing structure.
+    fn read(
+        &mut self,
+        state: &mut BlockReader<'a, '_, '_>,
+        opened: &mut Vec<Frame<'a>>,
+    ) -> Result<bool, LimaError> {
+        let base = self.base;
+        let Some(line) = peek(state)? else {
+            return Ok(false);
+        };
+        let is_item = dash(line.text, line.indent);
+        if line.indent < base || self.compact && line.indent == base && !is_item {
+            return Ok(false);
         }
-
-        // a sequence at its key's column ends at that column's first line
-        // that is no item (Core 1.1 §7.2)
-        if compact && !is_sequence_item(cursor) {
-            break;
-        }
-        if is_sequence_item(cursor) {
-            if let Some(p) = pending_item.take() {
-                items
-                    .get_or_insert_with(Vec::new)
-                    .push(B::v_mapping(p, line));
-            }
-            // a block is a mapping or a sequence, as its first line decides;
-            // in non-strict mode a line of the other kind is skipped, and what
-            // the block holds stays (Core 1.1 §7.1)
-            if entries.is_some() {
-                if strict {
-                    return Err(LimaError::new(
-                        Code::InvalidIndentation,
-                        line,
-                        format!(
-                            "Lima: mixed array and map entries for the same key at line {line}"
-                        ),
-                    ));
-                }
-                cursor.next();
-                continue;
-            }
-            let items = items.get_or_insert_with(Vec::new);
-
-            let after_dash_raw = cursor_after_dash(cursor);
-            let after_dash = uncomment_item(after_dash_raw);
-            let dash_src = |col: usize| {
-                B::POSITIONED.then(|| ReferenceSource {
-                    raw: Some(physical_raw(after_dash_raw)),
-                    line,
-                    col,
-                    tab_adjust: tab_adjust_slice(line, 1),
-                })
-            };
-            let first = after_dash.as_bytes().first().copied();
-            // an item's value is an inline value (§15.3): a flow mapping, or
-            // what an unclosed one falls back to (§7.5); a flow sequence there
-            // is a sequence in a sequence (§7.2)
-            if first == Some(b'{') {
-                items.push(parse_flow_or_scalar_value_checked::<B, CHECK_DUPLICATES>(
-                    &after_dash,
-                    strict,
-                    line,
-                    dash_src(cursor.indent + dash_prefix_len(cursor)),
-                )?);
-                cursor.next();
-                continue;
-            }
-            if first == Some(b'[') {
-                let src = dash_src(cursor.indent + dash_prefix_len(cursor));
-                match parse_flow_sequence_checked::<B, CHECK_DUPLICATES>(
-                    &after_dash,
-                    strict,
-                    line,
-                    src.clone(),
-                )? {
-                    None => items.push(parse_flow_or_scalar_value_checked::<B, CHECK_DUPLICATES>(
-                        &after_dash,
-                        strict,
-                        line,
-                        src,
-                    )?),
-                    Some(_) if strict => {
-                        let content = cursor_content(cursor).to_string();
-                        return Err(LimaError::new(
-                            Code::InvalidFlowSyntax,
-                            line,
-                            format!("Lima: nested sequence at line {line}: \"{content}\""),
-                        ));
-                    }
-                    Some(_) => items.push(B::v_null(line)),
-                }
-                cursor.next();
-                continue;
-            }
-            let colon_pos = find_key_sep(&after_dash);
-            if !matches!(first, Some(b'"') | Some(b'\'') | Some(b'-'))
-                && colon_pos.is_none()
-                && !after_dash.ends_with(':')
-            {
-                items.push(parse_quoted_or_typed::<B>(
-                    &after_dash,
-                    strict,
-                    line,
-                    dash_src(cursor.indent + dash_prefix_len(cursor)),
-                )?);
-                cursor.next();
-                continue;
-            }
-
-            if is_dash_only_or_prefixed(&after_dash) {
-                if strict {
-                    let content = cursor_content(cursor).to_string();
-                    return Err(LimaError::new(
-                        Code::InvalidIndentation,
-                        line,
-                        format!("Lima: nested block sequence at line {line}: \"{content}\""),
-                    ));
-                }
-                items.push(B::v_null(line));
-                cursor.next();
-                while cursor.valid {
-                    if cursor.empty() || cursor.first_byte() == b'#' {
-                        cursor.next();
-                        continue;
-                    }
-                    if cursor.indent <= base_indent {
-                        break;
-                    }
-                    cursor.next();
-                }
-            } else if colon_pos.is_some_and(|c| is_valid_key(trim_slice(&after_dash, 0, c))) {
-                let colon_pos = colon_pos.unwrap();
-                let key = strip_key_quotes(trim_slice(&after_dash, 0, colon_pos), strict, line)?;
-                check_key_length(&key, line)?;
-                let value_start = colon_pos + 2;
-                let raw = trim_slice(&after_dash, value_start, after_dash.len());
-                // The key sits after `- `, so the value column is dash prefix + `key: `.
-                let value_col = if B::POSITIONED {
-                    cursor.indent
-                        + dash_prefix_len(cursor)
-                        + value_start
-                        + leading_ws_len(&after_dash[value_start..])
-                } else {
-                    0
-                };
-                let item_key_column = cursor.indent + dash_prefix_len(cursor);
-                let marker = after_dash_raw
-                    .get(value_start..)
-                    .is_some_and(|v| v.trim_matches(is_trim_whitespace) == "|");
-                let value = inline_or_block_scalar::<B, CHECK_DUPLICATES>(
-                    raw,
-                    marker,
-                    item_key_column,
-                    line,
-                    value_col,
-                    after_dash_raw
-                        .get(value_start..)
-                        .map_or(raw, |value| value.trim_matches(is_trim_whitespace)),
-                    cursor,
-                    strict,
-                )?;
-                let mut item = B::m_create_with(key, value);
-                pending_column = item_key_column;
-                // the item's later keys at its key column; any other line is
-                // the block loop's (§7.2)
-                while cursor.valid && cursor.indent == pending_column {
-                    let continuation_line = (base_line as i64 + cursor.line_index) as u32;
-                    let ckey_indent = cursor.ascii_indent;
-                    // a last line of whitespace only has no first byte
-                    if cursor.source.as_bytes().get(cursor.content_start) == Some(&b'#') {
-                        break;
-                    }
-                    let cont_line =
-                        trim_end_slice(cursor.source, cursor.content_start, cursor.line_end);
-                    let Some(csep) = find_key_sep(cont_line) else {
-                        break;
-                    };
-                    let ckey_raw = trim_end_slice(cont_line, 0, csep);
-                    if !is_valid_key(ckey_raw) {
-                        break;
-                    }
-                    let ckey = strip_key_quotes(ckey_raw, strict, continuation_line)?;
-                    if ckey.is_empty() {
-                        break;
-                    }
-                    check_key_length(&ckey, continuation_line)?;
-                    let cvalue = entry_value::<B, CHECK_DUPLICATES>(
-                        cursor,
-                        cont_line,
-                        Some(csep),
-                        ckey_indent,
-                        continuation_line,
-                        strict,
-                        base_line,
-                    )?;
-                    B::m_set(&mut item, ckey, cvalue);
-                }
-                pending_item = Some(item);
-            } else if colon_pos.is_none() && after_dash.strip_suffix(':').is_some_and(is_valid_key)
-            {
-                let key_part = after_dash.strip_suffix(':').unwrap();
-                let key =
-                    strip_key_quotes(trim_end_slice(key_part, 0, key_part.len()), strict, line)?;
-                check_key_length(&key, line)?;
-                // §7.1 rule 3 / §7.2: a nested block must be indented deeper
-                // than the first key's column (after `- `), not merely deeper
-                // than the item's dash. A line at the key's own column is the
-                // next sibling key, so the bare key is null.
-                let key_column = dash_key_column(cursor);
-                cursor.next();
-                skip_empty_and_comment_lines(cursor);
-                let value = block_of_bare_key::<B, CHECK_DUPLICATES>(
-                    cursor, key_column, strict, base_line,
-                )?
-                .unwrap_or(B::v_null(line));
-                pending_column = key_column;
-                pending_item = Some(B::m_create_with(key, value));
-            } else {
-                // A quoted-or-typed scalar item — parse_quoted_or_typed enforces
-                // §10.1's unterminated / trailing-content strict checks.
-                items.push(parse_quoted_or_typed::<B>(
-                    &after_dash,
-                    strict,
-                    line,
-                    dash_src(cursor.indent + dash_prefix_len(cursor)),
-                )?);
-                cursor.next();
+        state.cursor.line_index += 1;
+        if line.indent > base {
+            skipped(state.ctx, line, false, None)?;
+        } else if is_item {
+            match self.sequence(&mut state.ctx.nodes) {
+                Some(items) => items.extend(item(state, line, opened)?),
+                None => skipped(state.ctx, line, base == 0, None)?,
             }
         } else {
-            let trimmed = cursor_content(cursor).to_string();
-            if items.is_some() {
-                if strict {
-                    return Err(LimaError::new(
-                        Code::InvalidIndentation,
-                        line,
-                        format!(
-                            "Lima: mixed map and array entries for the same key at line {line}"
-                        ),
-                    ));
+            check_dash_gap(line.text, line.indent, state.ctx, line.number)?;
+            if matches!(self.parent, Some(Collection::Sequence(..))) {
+                skipped(state.ctx, line, false, None)?;
+            } else if let Some(key) = mapping_member(state, line)? {
+                if let Some(entries) = self.mapping(&mut state.ctx.nodes) {
+                    opened
+                        .extend(entry(state, entries, &key, line, line.indent)?.map(Frame::Block));
                 }
-                cursor.next();
-                continue;
             }
-            let colon_pos = find_key_sep(&trimmed);
-            let key_attempt: Option<&str> = colon_pos
-                .map(|c| trim_end_slice(&trimmed, 0, c))
-                .or_else(|| trimmed.strip_suffix(':').filter(|k| !k.is_empty()));
-            if key_attempt.is_some_and(|k| !is_valid_key(k)) {
-                // §5.1: not a usable key — an unrecognised line, skipped in
-                // non-strict mode and an error in strict mode, as at the top
-                // level (Core 1.1 §10.1)
-                if strict {
-                    return Err(unrecognized_key_line(line, &trimmed));
-                }
-                cursor.next();
-            } else if colon_pos.is_some() || trimmed.ends_with(':') {
-                let entries = entries.get_or_insert_with(B::m_create);
-                let key_end = colon_pos.unwrap_or(trimmed.len() - 1);
-                let key = strip_key_quotes(trim_end_slice(&trimmed, 0, key_end), strict, line)?;
-                check_key_length(&key, line)?;
-                if CHECK_DUPLICATES {
-                    check_duplicate_key(B::m_has_key(entries, &key), &key, line, strict)?;
-                }
-                let value = entry_value::<B, CHECK_DUPLICATES>(
-                    cursor,
-                    &trimmed,
-                    colon_pos,
-                    base_indent,
-                    line,
-                    strict,
-                    base_line,
-                )?;
-                B::m_set(entries, key, value);
-            } else {
-                if strict {
-                    return Err(LimaError::new(
-                        Code::InvalidIndentation, line,
-                        format!("Lima: indented freetext without a block scalar marker at line {line}: \"{trimmed}\""),
-                    ));
-                }
-                cursor.next();
+        }
+        Ok(true)
+    }
+}
+
+impl<'a> ObjectItem<'a> {
+    fn read(
+        &mut self,
+        state: &mut BlockReader<'a, '_, '_>,
+        opened: &mut Vec<Frame<'a>>,
+    ) -> Result<bool, LimaError> {
+        let Some(next) = peek(state)?.filter(|next| next.indent > self.indent) else {
+            return Ok(false);
+        };
+        state.cursor.line_index += 1;
+        if next.indent == self.column && !dash(next.text, next.indent) {
+            if let Some(key) = mapping_member(state, next)? {
+                opened.extend(
+                    entry(state, &mut self.parent, &key, next, next.indent)?.map(Frame::Block),
+                );
             }
+            return Ok(true);
+        }
+        skipped(state.ctx, next, false, None)?;
+        Ok(next.indent >= self.column)
+    }
+}
+
+impl<'a> Frame<'a> {
+    fn read(
+        &mut self,
+        state: &mut BlockReader<'a, '_, '_>,
+        opened: &mut Vec<Frame<'a>>,
+    ) -> Result<bool, LimaError> {
+        match self {
+            Self::Block(block) => block.read(state, opened),
+            Self::ObjectItem(item) => item.read(state, opened),
         }
     }
 
-    let result_line = (base_line as i64 + start_line) as u32;
-    if let Some(p) = pending_item {
-        items
-            .get_or_insert_with(Vec::new)
-            .push(B::v_mapping(p, result_line));
+    /// The value of the closed structure, and for the value of a member its key.
+    fn close(self, nodes: &mut Nodes) -> (Option<Text<'a>>, NodeRef<'a>) {
+        match self {
+            Self::Block(Block {
+                parent: Some(Collection::Mapping(id, entries)),
+                name,
+                ..
+            }) => (name, Node::mapping(id, entries)),
+            Self::Block(Block {
+                parent: Some(Collection::Sequence(id, items)),
+                name,
+                ..
+            }) => (name, Node::array(id, items)),
+            Self::Block(Block {
+                parent: None, name, ..
+            }) => (name, nodes.nil()),
+            Self::ObjectItem(ObjectItem { id, parent, .. }) => (None, Node::mapping(id, parent)),
+        }
     }
-    Ok(if let Some(items) = items {
-        Some(B::v_array(items, result_line))
-    } else {
-        entries.map(|e| B::v_mapping(e, result_line))
-    })
+
+    /// Take the value of the structure that closed above this one: the member this one's entry opened, or the
+    /// object item of its sequence.
+    fn accept(&mut self, name: Option<Text<'a>>, value: NodeRef<'a>) {
+        match (self, name) {
+            (
+                Self::Block(Block {
+                    parent: Some(Collection::Mapping(_, entries)),
+                    ..
+                }),
+                Some(name),
+            )
+            | (
+                Self::ObjectItem(ObjectItem {
+                    parent: entries, ..
+                }),
+                Some(name),
+            ) => entries.insert(name, value),
+            (
+                Self::Block(Block {
+                    parent: Some(Collection::Sequence(_, items)),
+                    ..
+                }),
+                None,
+            ) => items.push(value),
+            _ => unreachable!("a structure closes into the member or the item that opened it"),
+        }
+    }
 }
 
-/// Complete block grammar over one UTF-8 source range (byte offsets).
-/// `depth_risk`, if set to `true`, signals that recursive block containers
-/// may have exceeded `NESTING_DEPTH_LIMIT` — Core §9's nesting-depth check
-/// (this port doesn't yet enforce it as a hard error, only surfaces the
-/// risk flag, matching how deep the TS source's own conservative bound is
-/// meant to be used by its caller).
-pub fn parse_block_range<B: Builder>(
-    source: &str,
-    start: usize,
-    end: usize,
-    strict: bool,
-    check_duplicates: bool,
-    base_line: u32,
-    depth_risk: &mut bool,
-) -> Result<Option<B::Value>, LimaError> {
-    if check_duplicates {
-        parse_block_range_checked::<B, true>(source, start, end, strict, base_line, depth_risk)
-    } else {
-        parse_block_range_checked::<B, false>(source, start, end, strict, base_line, depth_risk)
+/// §5.1. Each turn the innermost structure reads the next line it owns, opening a frame for a nested structure.
+/// When a line closes it, it hands its value to its owner, which then retries that line.
+fn read_structures<'a>(
+    state: &mut BlockReader<'a, '_, '_>,
+    root: u32,
+) -> Result<NodeRef<'a>, LimaError> {
+    let root = Collection::Mapping(root, Entries::default());
+    let mut stack = vec![Frame::Block(Block {
+        base: 0,
+        parent: Some(root),
+        compact: false,
+        name: None,
+    })];
+    let mut opened = Vec::new();
+    loop {
+        let reading = match stack.last_mut() {
+            Some(frame) => frame.read(state, &mut opened)?,
+            None => false,
+        };
+        if reading {
+            stack.append(&mut opened);
+            continue;
+        }
+        let Some(closed) = stack.pop() else {
+            unreachable!("the root closes last")
+        };
+        let (name, value) = closed.close(&mut state.ctx.nodes);
+        match stack.last_mut() {
+            Some(owner) => owner.accept(name, value),
+            None => return Ok(value),
+        }
     }
 }
 
-pub(crate) fn parse_block_range_checked<B: Builder, const CHECK_DUPLICATES: bool>(
-    source: &str,
-    start: usize,
-    end: usize,
-    strict: bool,
-    base_line: u32,
-    depth_risk: &mut bool,
-) -> Result<Option<B::Value>, LimaError> {
-    let mut cursor = BlockCursor::new(source, start, end);
-    if !cursor.next() {
+/// Read the value of an entry and add the member to `parent`, or return the block that reads its value.
+fn entry<'a>(
+    state: &mut BlockReader<'a, '_, '_>,
+    parent: &mut Entries<'a>,
+    key: &Key<'a>,
+    line: &Line<'a>,
+    column: usize,
+) -> Result<Option<Block<'a>>, LimaError> {
+    let ctx = &mut *state.ctx;
+    let text = line.text;
+    let name = member_name(text, key, parent, ctx, line.number)?;
+    let start = skip_padding(text, key.colon + 1, text.len());
+    let scan = scan_inline(line, start, ctx, start)?;
+    let spelling = &text[start..scan.end];
+    let value = if is_literal_header(spelling) {
+        if scan.has_comment {
+            let detail = "comment after block scalar header";
+            recover(
+                ctx,
+                LimaDiagnosticCode::UnsupportedYaml,
+                line.number,
+                detail,
+                Extra::hint(BLOCK_SCALAR_HINT),
+            )?;
+            plain(ctx, line, start, scan.end)?
+        } else {
+            literal_scalar(&mut state.cursor, column, line, ctx, spelling)?
+        }
+    } else if is_folded_header(spelling) && !scan.has_comment {
+        // §4.1 step 1. YAML defines the folded body. Where YAML rejects it, the header is the scalar of §6 step 1.
+        match folded_scalar(&mut state.cursor, column, line, ctx, spelling)? {
+            Some(value) => value,
+            None => read_inline(ctx, line, &scan)?,
+        }
+    } else if scan.start < scan.end {
+        read_inline(ctx, line, &scan)?
+    } else {
+        let next = peek(state)?;
+        let nodes = &mut state.ctx.nodes;
+        match next {
+            Some(next) if next.indent > column => {
+                return Ok(Some(Block {
+                    base: next.indent,
+                    parent: None,
+                    compact: false,
+                    name: Some(name),
+                }));
+            }
+            Some(next) if next.indent == column && dash(next.text, column) => {
+                let parent = Some(Collection::Sequence(nodes.next_id(), Vec::new()));
+                return Ok(Some(Block {
+                    base: column,
+                    parent,
+                    compact: true,
+                    name: Some(name),
+                }));
+            }
+            _ => nodes.nil(),
+        }
+    };
+    parent.insert(name, value);
+    Ok(None)
+}
+
+fn skipped(
+    ctx: &mut Reader<'_>,
+    line: &Line<'_>,
+    unrecognised: bool,
+    key: Option<&Key<'_>>,
+) -> Result<(), LimaError> {
+    let spelling = quote_preview(trim(line.text));
+    let candidate = &line.text[line.indent..];
+    if unrecognised {
+        let hint = key_hint(key.map_or(candidate, |key| key.spelling), key.is_some());
+        let detail = format!("unrecognised line: {spelling}");
+        let extra = Extra {
+            key: None,
+            hint: hint.as_deref(),
+        };
+        recover(
+            ctx,
+            LimaDiagnosticCode::UnrecognizedLine,
+            line.number,
+            &detail,
+            extra,
+        )
+    } else {
+        let hint = key_hint(candidate, false);
+        let hint = hint
+            .as_deref()
+            .unwrap_or("Use a mapping key with | or |- for multiline text");
+        let detail = format!("unexpected indentation: {spelling}");
+        recover(
+            ctx,
+            LimaDiagnosticCode::InvalidIndentation,
+            line.number,
+            &detail,
+            Extra::hint(hint),
+        )
+    }
+}
+
+/// At an accepted mapping offset an invalid candidate and an ordinary non-member have distinct diagnostics. Neither
+/// fixes an undecided kind: this returns the key of a member, and its caller then reads the entry into the mapping.
+fn mapping_member<'a>(
+    state: &mut BlockReader<'a, '_, '_>,
+    line: &Line<'a>,
+) -> Result<Option<Key<'a>>, LimaError> {
+    let ctx = &mut *state.ctx;
+    let text = line.text;
+    if explicit_key(text, line.indent, text.len(), ctx, line.number)? {
         return Ok(None);
     }
-    skip_empty_and_comment_lines(&mut cursor);
-    if !cursor.valid {
+    let key_start = skip_space(text, line.indent, text.len());
+    let key = if line.indent == 0 {
+        line.top_key.clone()
+    } else {
+        block_key(text, key_start, line.indent)
+    };
+    let valid = match &key {
+        Some(key) => {
+            check_padding(&text[line.indent..key_start], ctx, line.number)?;
+            check_key(text, key, ctx, line.number)?
+        }
+        None => false,
+    };
+    if !valid {
+        let unrecognised =
+            line.indent == 0 || key.is_some() || quote(look_ahead(text, line.indent));
+        skipped(ctx, line, unrecognised, key.as_ref())?;
         return Ok(None);
     }
-    let base_indent = cursor.ascii_indent;
-    // Core 1.1 §7.2: at the top level's own column 0 only a sequence is the
-    // key's block; any other first line is not
-    if base_indent == 0 && !is_sequence_item(&cursor) {
-        return Ok(None);
+    Ok(key)
+}
+
+/// §5.1 step 3. Open the object item whose first key stands on the dash's line. Its siblings follow at that key's
+/// offset.
+fn object_item<'a>(
+    state: &mut BlockReader<'a, '_, '_>,
+    line: &Line<'a>,
+    first_key: &Key<'a>,
+    opened: &mut Vec<Frame<'a>>,
+) -> Result<(), LimaError> {
+    let id = state.ctx.nodes.next_id();
+    let mut parent = Entries::default();
+    let column = code_point_count(&line.text[..first_key.start]);
+    let child = entry(state, &mut parent, first_key, line, column)?;
+    opened.push(Frame::ObjectItem(ObjectItem {
+        indent: line.indent,
+        column,
+        id,
+        parent,
+    }));
+    opened.extend(child.map(Frame::Block));
+    Ok(())
+}
+
+/// §5.2. A second dash owns its skipped body. A single bare dash owns none. Returns the item's value, or none for
+/// an object item, whose frame adds its mapping to the sequence when it closes.
+fn item<'a>(
+    state: &mut BlockReader<'a, '_, '_>,
+    line: &Line<'a>,
+    opened: &mut Vec<Frame<'a>>,
+) -> Result<Option<NodeRef<'a>>, LimaError> {
+    let ctx = &mut *state.ctx;
+    let text = line.text;
+    let start = skip_padding(text, line.indent + 1, text.len());
+    if start == text.len() {
+        return Ok(Some(ctx.nodes.nil()));
     }
-    let value = parse_cursor_block::<B, CHECK_DUPLICATES>(
-        &mut cursor,
-        base_indent,
-        strict,
-        base_line,
-        base_indent == 0,
-    )?;
-    if cursor.max_indent.saturating_sub(base_indent) + 4 > NESTING_DEPTH_LIMIT {
-        *depth_risk = true;
+    let opener = look_ahead(text, start);
+    if matches!(opener, Some(b'[' | b'{')) {
+        let scan = scan_inline(line, start, ctx, start)?;
+        if opener != Some(b'[') || !scan.closes_at_end(start) {
+            return read_inline(ctx, line, &scan).map(Some);
+        }
+        let detail = format!(
+            "sequence inside block sequence: {}",
+            quote_preview(&text[scan.start..scan.end])
+        );
+        recover(
+            ctx,
+            LimaDiagnosticCode::InvalidFlowSyntax,
+            line.number,
+            &detail,
+            Extra::default(),
+        )?;
+        return Ok(Some(ctx.nodes.nil()));
     }
-    Ok(value)
+    check_dash_gap(text, start, ctx, line.number)?;
+    if dash(text, start) {
+        let detail = format!("nested block sequence: {}", quote_preview(trim(text)));
+        recover(
+            ctx,
+            LimaDiagnosticCode::InvalidIndentation,
+            line.number,
+            &detail,
+            Extra::default(),
+        )?;
+        while peek(state)?.is_some_and(|next| next.indent > line.indent) {
+            state.cursor.line_index += 1;
+        }
+        return Ok(Some(state.ctx.nodes.nil()));
+    }
+    let key_start = skip_space(text, start, text.len());
+    if let Some(key) = block_key(text, key_start, start) {
+        check_padding(&text[start..key_start], ctx, line.number)?;
+        if !explicit_key(text, start, text.len(), ctx, line.number)? {
+            if check_key(text, &key, ctx, line.number)? {
+                object_item(state, line, &key, opened)?;
+                return Ok(None);
+            }
+            let detail = format!(
+                "invalid key in sequence item: {}",
+                quote_preview(trim(text))
+            );
+            let hint = key_hint(key.spelling, true);
+            let extra = Extra {
+                key: None,
+                hint: hint.as_deref(),
+            };
+            recover(
+                ctx,
+                LimaDiagnosticCode::UnrecognizedLine,
+                line.number,
+                &detail,
+                extra,
+            )?;
+        }
+        let scan = scan_inline(line, start, ctx, key_start)?;
+        return plain(ctx, line, scan.start, scan.end).map(Some);
+    }
+    let scan = scan_inline(line, start, ctx, start)?;
+    if is_literal_header(&text[start..scan.end]) {
+        let detail = format!(
+            "bare block scalar in sequence item: {}",
+            quote_preview(&text[line.indent..scan.end])
+        );
+        let hint = Extra::hint(
+            "Put multiline text under a mapping key with | or |-, or quote a one-line string",
+        );
+        recover(
+            ctx,
+            LimaDiagnosticCode::UnsupportedYaml,
+            line.number,
+            &detail,
+            hint,
+        )?;
+    }
+    read_inline(ctx, line, &scan).map(Some)
+}
+
+/// §2 steps 5–6. Check depth and look for tokens on surviving members.
+fn check_depth<'a>(
+    value: &Node<'a>,
+    level: usize,
+    invalid: &mut Vec<Site<'a>>,
+) -> Result<bool, LimaError> {
+    if !value.is_collection() {
+        let Kind::String { tokens, .. } = &value.kind else {
+            return Ok(false);
+        };
+        invalid.extend(
+            tokens
+                .iter()
+                .filter(|token| token.kind == TokenKind::Invalid)
+                .map(|token| token.site),
+        );
+        return Ok(!tokens.is_empty());
+    }
+    if level > DEPTH {
+        return Err(limit("container depth", DEPTH, 1, None));
+    }
+    let mut has_tokens = false;
+    for child in value.children() {
+        if check_depth(child, level + 1, invalid)? {
+            has_tokens = true;
+        }
+    }
+    Ok(has_tokens)
 }

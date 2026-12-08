@@ -1,55 +1,43 @@
-#![allow(clippy::result_large_err)]
-//! # lima
+//! Lima 2.1, a format for the metadata of a document: a strict subset of YAML's block and flow notation with
+//! references between values.
 //!
-//! **LIMA Is Metadata Annotation** — a small, predictable frontmatter
-//! parser. A deliberate, focused subset of YAML: the part frontmatter
-//! actually needs, with well-defined types, no surprises, and zero runtime
-//! dependencies.
+//! [`parse`] reads a document with its references resolved, and [`parse_core`] reads Lima Core, where a reference
+//! is text. Both return the document's mapping as a [`Value`], or the one [`LimaError`] the specification selects.
 //!
 //! ```
-//! use lima::{parse, ParseOptions};
+//! use lima::{parse, ParseOptions, Value};
 //!
-//! let result = parse(
-//!     "title: Hello World\npublished: 2024-03-01\ndraft: false\n",
-//!     ParseOptions::default(),
-//! ).unwrap();
+//! let meta = parse("title: Notes\nslug: ${title}", ParseOptions::default())?;
+//! assert_eq!(meta.get("slug"), Some(&Value::String("Notes".to_owned())));
+//! # Ok::<(), lima::LimaError>(())
 //! ```
 //!
-//! [`parse_core`] implements Lima Core 1.2 in full (block/flow sequences
-//! and mappings, dates, numbers, quoting, `|` literal block scalars).
-//! [`parse`] implements References 2.1 on top of it. [`parse_references`]
-//! remains as a deprecated alias with identical 2.1 semantics.
-//!
-//! See <https://limaformat.dev> for the specification, and the
-//! TypeScript implementation (`@limaformat/lima` on npm) for a second,
-//! independently maintained reference.
-//!
-//! ## Conformance
-//!
-//! Checked against the shared, language-neutral conformance corpus through
-//! Lima Core 1.2 and References 2.1 (including the additive 1.2/2.1 suites),
-//! plus the frozen References 1.0 corpus. The Core 1.0/1.1 and References 1.0
-//! baselines remain count- and hash-pinned by their corpus manifests.
+//! Each module implements the sections of the specification its first line names, and mirrors the module of the
+//! same name in the TypeScript reference.
 
-pub mod block;
-mod block_cursor;
+#![forbid(unsafe_code)]
+
+mod api;
+mod block;
 mod block_scalar;
 mod chars;
-pub mod core;
-pub mod errors;
-pub mod flow;
-mod key_hints;
-pub mod normalize;
-#[cfg(test)]
-mod references;
-pub mod references2;
-pub mod scalars;
-mod structure;
-mod unicode_key;
+mod document;
+mod errors;
+mod evaluate;
+mod flow;
+mod key_grammar;
+mod keys;
+mod limits;
+mod partials;
+mod reader;
+mod result;
+mod scalars;
+mod tokens;
 mod unicode_key_table;
-pub mod value;
+mod value;
 
-pub use crate::core::{parse_core, CoreOptions};
-pub use crate::errors::Diagnostic;
 #[allow(deprecated)]
-pub use crate::references2::{parse, parse_references, ParseMode, ParseOptions, ReferencesOptions};
+pub use api::parse_references;
+pub use api::{parse, parse_core, CoreOptions, ParseMode, ParseOptions, WarningCallback};
+pub use errors::{Diagnostic, LimaDiagnosticCode, LimaError};
+pub use value::{Instant, Mapping, Value};
