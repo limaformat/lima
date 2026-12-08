@@ -70,6 +70,24 @@ describe('a release tag', () => {
 			'go/go.mod names the module github.com/limaformat/lima/go, but the tag go/v2.0.0 releases github.com/limaformat/lima/go/v2')
 	})
 
+	test('releases no Go module at a version that Go reads as a pseudo-version', () => {
+		// What `go list -m` of Go 1.27 says of each as a tag of a repository: it looks for the revision at the end of
+		// the first four and finds none, and it resolves the others, the release candidate among them, as the tag.
+		const revision = '20261208000000-deadbeef0000'
+		for (const version of [`2.0.0-${revision}`, `2.0.0-0.${revision}`, `2.1.1-0.${revision}`, `2.1.0-rc.1.0.${revision}`]) {
+			refuses(`go/v${version}`, manifests(),
+				`the version ${version} of the tag go/v${version} is a pseudo-version to Go, which reads a commit from it and not the tag`)
+		}
+		for (const version of ['2.1.0-rc.1', '2.0.0-rc.1', `2.1.0-${revision}`, `2.0.1-${revision}`, '2.0.0-2026120800000-deadbeef0000',
+			'2.0.0-20261208000000-dead.beef', '2.1.0-rc.1.0', '2.1.1-0.20261208000000']) {
+			assert.deepStrictEqual(releaseOf(`go/v${version}`, manifests()), { directory: 'go', name: 'github.com/limaformat/lima/go/v2',
+				title: 'Lima for Go', latest: false, version, prerelease: true })
+		}
+		// Only Go reads a version this way.
+		const elsewhere = manifests({ 'js/package.json': JSON.stringify({ version: `2.0.0-${revision}` }), 'rust/Cargo.toml': cargo(`version = "2.0.0-${revision}"`) })
+		for (const prefix of ['v', 'rust/v']) assert.strictEqual(releaseOf(`${prefix}2.0.0-${revision}`, elsewhere).prerelease, true)
+	})
+
 	test('releases nothing in the workflow file of another registry', () => {
 		const tags = ['v2.1.0', 'lsp/v2.1.0-rc.1', 'python/v2.1.0rc1', 'rust/v2.1.0', 'go/v2.3.4']
 		const files = ['release.yml', 'release.yml', 'release-python.yml', 'release-rust.yml', 'release-go.yml']
@@ -190,6 +208,7 @@ describe('this repository', () => {
 		assert.deepStrictEqual(run(tags[0]!, 'release-python.yml'), {
 			status: 1, stdout: [''], stderr: `the tag ${tags[0]} is released by release.yml, not by release-python.yml`,
 		})
+		assert.deepStrictEqual(run(`go/v${goMajor}.0.0-20261208000000-deadbeef0000`, 'release-go.yml').status, 1)
 		assert.deepStrictEqual(run(`${tags[0]}-other`).status, 1)
 		for (const wrong of [[], ['v2.1.0', 'release.yml', 'lsp/v2.1.0']]) {
 			assert.deepStrictEqual(run(...wrong), { status: 2, stdout: [''], stderr: 'usage: bun scripts/release-tag.ts <tag> [<workflow file>]' })

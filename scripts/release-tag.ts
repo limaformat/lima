@@ -85,6 +85,12 @@ const PYTHON: VersionForm = {
 
 const VERSION_FORMS: Record<Kind, VersionForm> = { npm: SEMANTIC, python: PYTHON, rust: SEMANTIC, go: SEMANTIC }
 
+// A version that Go reads as a pseudo-version, which names a commit: one whose pre-release part ends in a time of 14
+// digits and a revision, right after the base x.0.0, or after `0.` or `<prerelease>.0.` behind any other base. Go
+// ignores a tag of such a name and looks for the revision instead. The pattern is that of IsPseudoVersion in
+// golang.org/x/mod/module, for a version without build metadata.
+const GO_PSEUDO_VERSION = /^[0-9]+\.(?:0\.0-|[0-9]+\.[0-9]+-(?:.*\.)?0\.)[0-9]{14}-[A-Za-z0-9]+$/
+
 /** The version a package.json states. */
 function packageJsonVersion(text: string, path: string): string {
 	let manifest: unknown
@@ -156,6 +162,9 @@ export function releaseOf(tag: string, read: ReadFile, workflow?: string): Relea
 		const version = tag.slice(prefix.length)
 		const parts = form.pattern.exec(version)
 		if (!parts) throw new Error(`the version ${version} of the tag ${tag} is not ${form.description}`)
+		if (GO_PSEUDO_VERSION.test(version)) {
+			throw new Error(`the version ${version} of the tag ${tag} is a pseudo-version to Go, which reads a commit from it and not the tag`)
+		}
 		// Go's rule for a module path: the suffix /v<major> from major version 2 on, and none before.
 		const major = Number(parts[1])
 		const expected = released.name + (major >= 2 ? `/v${major}` : '')
