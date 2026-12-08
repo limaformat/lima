@@ -341,7 +341,9 @@ for (const c of corpusInputs) {
 	})
 }
 
-test('seeded corpus edits never throw and retain valid physical spans', () => {
+// The run time grows with the corpus, and coverage instrumentation slows it further: Bun's five-second default is too
+// tight for it.
+test('seeded corpus edits never throw and retain valid physical spans', { timeout: 60_000 }, () => {
 	let seed = 0x4c494d41
 	const random = (limit: number): number => {
 		seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
