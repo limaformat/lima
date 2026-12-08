@@ -323,6 +323,52 @@ func TestSharedValuesCountOncePerOccurrence(t *testing.T) {
 	equal(t, copied(t, []any{shared, shared}), []any{map[string]any{"s": int64(1)}, map[string]any{"s": int64(1)}})
 }
 
+// A mapping of count members with the keys k00000, k00001 and so on, each holding zero.
+func wide(count int) map[string]any {
+	members := make(map[string]any, count)
+	for i := 0; i < count; i++ {
+		members[fmt.Sprintf("k%05d", i)] = 0
+	}
+	return members
+}
+
+func with(members map[string]any, key string, value any) map[string]any {
+	members[key] = value
+	return members
+}
+
+func TestAMappingIsReadAsFarAsTheNodeBudgetReaches(t *testing.T) {
+	overlong := strings.Repeat("z", 129)
+	// The mapping is one node. Its members take the other 4,095, and the key after them is validated before the
+	// charge for its value fails.
+	equal(t, parsed(t, "", lima.ParseOptions{Partials: map[string]any{"p": wide(4095)}}), map[string]any{})
+	equal(t, refusedPartials(t, map[string]any{"p": with(wide(4095), overlong, 0)}), at("p", "p"))
+	equal(t, refusedPartials(t, map[string]any{"p": with(wide(4096), overlong, 0)}), wholeSet)
+	// An earlier partial leaves this one 94 members.
+	equal(t, refusedPartials(t, map[string]any{"a": make([]int, 4000), "p": with(wide(94), overlong, 0)}), at("p", "p"))
+	equal(t, refusedPartials(t, map[string]any{"a": make([]int, 4000), "p": with(wide(95), overlong, 0)}), wholeSet)
+	// In a larger mapping, of any size, the 4,095th member is the last whose value is read and the 4,096th the last
+	// whose key is.
+	for _, count := range []int{4096, 8191, 8192, 8193, 20000} {
+		equal(t, refusedPartials(t, map[string]any{"p": with(wide(count), "a", make(chan int))}), at("p", "p.a"))
+		equal(t, refusedPartials(t, map[string]any{"p": with(wide(count), "k04093x", make(chan int))}), at("p", "p.k04093x"))
+		equal(t, refusedPartials(t, map[string]any{"p": with(wide(count), "k04094x", make(chan int))}), wholeSet)
+		equal(t, refusedPartials(t, map[string]any{"p": with(wide(count), "a"+overlong, 0)}), at("p", "p"))
+		equal(t, refusedPartials(t, map[string]any{"p": with(wide(count), "k04094"+overlong, 0)}), at("p", "p"))
+		equal(t, refusedPartials(t, map[string]any{"p": with(wide(count), "k04095"+overlong, 0)}), wholeSet)
+	}
+}
+
+func TestAnOversizedMappingTakesStorageByTheNodeBudget(t *testing.T) {
+	oversized := map[string]any{"p": with(wide(65536), "a", make(chan int))}
+	equal(t, refusedPartials(t, oversized), at("p", "p.a"))
+	// Less than a quarter of one string header for each member.
+	allocated := allocatedBytes(func() { lima.Parse("", lima.ParseOptions{Partials: oversized}) })
+	if allocated > 65536*16/4 {
+		t.Errorf("refusing a mapping of 65,537 members at its first one allocated %d bytes", allocated)
+	}
+}
+
 func TestThePartialCountIsLimitedAndUnusedPartialsAreValidated(t *testing.T) {
 	set := map[string]any{}
 	for i := 0; i < 128; i++ {

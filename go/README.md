@@ -77,7 +77,7 @@ A call that breaks the call contract returns a `*CallError`, which has no Lima c
 
 A partial is read by the kind of its values, through reflection that calls none of their methods: `nil`, strings, booleans, integers of every size, floats, `time.Time`, slices and arrays, and maps whose key type is a string type. So `[]string`, `map[string]int`, a named string type and the result of an earlier `Parse` are all partials. A nil slice or map is an empty collection. Anything else, such as a pointer, a struct, a function or a map with another key type, returns `INVALID_PARTIAL` at its path rather than being converted.
 
-Integers stay integers through copies and interpolate in base ten. One outside ±(2⁵³ − 1) is refused. Floats interpolate in ECMAScript's notation (§9.3), so `1e21` reads `1e21` and `1e20` reads `100000000000000000000`. A `time.Time` is the instant it names whatever its location, rounded down to a whole second. Its UTC year must be 1 through 9999. All partials are validated and copied in code point order before the document is read, including unused entries.
+Integers stay integers through copies and interpolate in base ten. One outside ±(2⁵³ − 1) is refused. Floats interpolate in ECMAScript's notation (§9.3), so `1e21` reads `1e21` and `1e20` reads `100000000000000000000`. A `time.Time` is the instant it names whatever its location, rounded down to a whole second. Its UTC year must be 1 through 9999. All partials are validated and copied in code point order before the document is read, including unused entries. Validation holds storage by the node budget of §7 and not by the size of what is supplied: a map with more members than the budget has nodes left is read only as far as the budget reaches.
 
 ## Where Go decides
 

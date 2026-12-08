@@ -147,16 +147,34 @@ func members(state *partialReader, parentIsSequence bool, host reflect.Value, pa
 		invalidValue("non-string partial key of type "+host.Type().Key().String(), partial, path)
 	}
 	record := state.ids.mapping()
-	keys := host.MapKeys()
-	sort.Slice(keys, func(i, j int) bool { return keys[i].String() < keys[j].String() })
-	for _, key := range keys {
-		name := key.String()
+	key := reflect.New(host.Type().Key()).Elem()
+	for _, name := range reachableKeys(host, key, maxPartialNodes-state.count+1) {
 		if !validText(name, maxKeyLength) {
 			invalidValue(fmt.Sprintf("invalid key (maximum %d characters): %s", maxKeyLength, quotePreview(name)), partial, path)
 		}
+		key.SetString(name)
 		record.set(name, member(state, false, host.MapIndex(key), partial, path+"."+name, level+1))
 	}
 	return record
+}
+
+// §8.1 step 2. The first keys of a host mapping in code-point order, reach of them at most: one for each node the
+// budget still has, and one more. Each member is charged a node after its key is validated, so the key after the
+// budget's last node is the last that can decide a diagnostic, and no later member is read. A mapping of any size
+// is ranged over once while at most twice that many keys are held. key is a settable value of the mapping's key
+// type, which takes each key in turn.
+func reachableKeys(host, key reflect.Value, reach int) []string {
+	keys := make([]string, 0, min(host.Len(), 2*reach))
+	for members := host.MapRange(); members.Next(); {
+		key.SetIterKey(members)
+		keys = append(keys, key.String())
+		if len(keys) == 2*reach {
+			sort.Strings(keys)
+			keys = keys[:reach]
+		}
+	}
+	sort.Strings(keys)
+	return keys[:min(len(keys), reach)]
 }
 
 // §8.1. Validate and copy the partials: the count, then every name in code-point order, then every value in that
