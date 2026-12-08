@@ -218,13 +218,12 @@ const corpusFacts = () => {
 	}
 }
 
-// Historical measurements of the earlier packages and the last three-language run.
+// Historical measurements of the earlier packages.
 // The live TypeScript measurements are in typescript_2.
 const release = {
 	core: { code: 9527, comments: 5991 },
 	references: { code: 4359, comments: 1582 },
 	tarballBytes: { lima_npm_tarball_bytes: 84279, js_yaml_npm_tarball_bytes: 338050 },
-	differential: { seeds: 4, documentsPerSeed: 25000, modes: 2 },
 	compatibility: { samples: 16, matching: 14, diverging: 2 },
 }
 
@@ -362,13 +361,6 @@ const toFacts = (m: Measurements): FactTree => ({
 		},
 	},
 	package_sizes: packageSizeFacts(release.tarballBytes),
-	differential_test: {
-		seeds: release.differential.seeds,
-		documents_per_seed: release.differential.documentsPerSeed,
-		documents: release.differential.seeds * release.differential.documentsPerSeed,
-		modes: release.differential.modes,
-		parses_per_implementation: release.differential.seeds * release.differential.documentsPerSeed * release.differential.modes,
-	},
 	compatibility_samples: {
 		total: release.compatibility.samples,
 		matching: release.compatibility.matching,

@@ -83,12 +83,6 @@ package_sizes:
   js_yaml_npm_tarball_bytes: 338050
   js_yaml_npm_tarball_kilobytes_decimal: 338
   js_yaml_ratio_to_lima: 4
-differential_test:
-  seeds: 4
-  documents_per_seed: 25000
-  documents: 100000
-  modes: 2
-  parses_per_implementation: 200000
 compatibility_samples:
   total: 16
   matching: 14
