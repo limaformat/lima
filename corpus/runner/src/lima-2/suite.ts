@@ -130,12 +130,28 @@ export function checkCoverage(cases: Case[], spec: ReturnType<typeof readSpec>) 
 	for (const id of spec.examples.keys()) if (!examples.has(id)) throw new Error(`missing supplement for ${id}`)
 }
 
+// A case file as JSON. JSON.parse rounds a number before validation sees it, so the value of an int marker must be
+// spelled as an integer in the file itself.
+export function readCaseFile(text: string): unknown {
+	const nonIntegral = new WeakMap<object, string>()
+	return JSON.parse(text, function (this: object, _key: string, value: unknown, context?: { source?: string }) {
+		if (typeof value === 'number') {
+			if (context?.source === undefined) throw new Error('reading a case file needs the source text of its numbers')
+			if (!/^-?(?:0|[1-9][0-9]*)$/.test(context.source)) nonIntegral.set(this, context.source)
+		}
+		const marker = value as { $type?: unknown } | null
+		if (typeof marker === 'object' && marker !== null && marker.$type === 'int' && nonIntegral.has(marker))
+			throw new Error(`an int marker holds ${nonIntegral.get(marker)}, which is not spelled as an integer`)
+		return value
+	})
+}
+
 export function loadSuite(corpusRoot: string) {
 	const spec = readSpec(readFileSync(join(corpusRoot, '..', 'docs', 'lima-spec.md'), 'utf8'))
 	const directory = join(corpusRoot, 'lima-2')
 	const cases = readdirSync(directory).filter(name => name.endsWith('.json')).sort().map(file => {
 		try {
-			const c = loadFixture(directory, JSON.parse(readFileSync(join(directory, file), 'utf8')), spec.examples)
+			const c = loadFixture(directory, readCaseFile(readFileSync(join(directory, file), 'utf8')), spec.examples)
 			if (file !== c.id + '.json') throw new Error('filename must match id')
 			return c
 		} catch (cause) {

@@ -48,15 +48,25 @@ export function tag(value: CorpusValue, numbers: 'int' | 'float'): Tagged {
 	if (typeof value === 'string') return wireString(value)
 	if (Array.isArray(value)) return { type: 'sequence', value: value.map(item => tag(item, numbers)) }
 	if (typeof value.$type !== 'string') return tagMapping(value as Record<string, CorpusValue>, numbers)
-	switch (value.$type) {
+	// A marker has exactly its type and a value of that type's kind. The wire reader checks the rest of each value.
+	const { $type, value: content, ...extra } = value as { $type: string; value: unknown }
+	const malformed = () => new Error(`malformed ${$type} marker: ${JSON.stringify(value)}`)
+	if (Object.keys(extra).length || !Object.hasOwn(value, 'value')) throw malformed()
+	switch ($type) {
 		case 'mapping':
-			return tagMapping(value.value as Record<string, CorpusValue>, numbers)
+			if (content === null || typeof content !== 'object' || Array.isArray(content)) throw malformed()
+			return tagMapping(content as Record<string, CorpusValue>, numbers)
 		case 'int':
-			return intTag(value.value as number)
-		case 'float': case 'instant': case 'host-number': case 'host-date':
-			return { type: value.$type, value: value.value } as Tagged
+			if (!Number.isSafeInteger(content)) throw malformed()
+			return intTag(content as number)
+		case 'float':
+			if (typeof content !== 'number') throw malformed()
+			return { type: 'float', value: content }
+		case 'instant': case 'host-number': case 'host-date':
+			if (typeof content !== 'string') throw malformed()
+			return { type: $type, value: content } as Tagged
 		default:
-			throw new Error(`unknown marker ${JSON.stringify(value.$type)}`)
+			throw new Error(`unknown marker ${JSON.stringify($type)}`)
 	}
 }
 

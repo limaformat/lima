@@ -7,7 +7,7 @@ import {
 	validResponse, wireRequest, type Request, type Response,
 } from '../src/lima-2/protocol.ts'
 import type { CorpusValue } from '../src/corpus-values.ts'
-import { loadFixture, loadSuite } from '../src/lima-2/suite.ts'
+import { loadFixture, loadSuite, readCaseFile } from '../src/lima-2/suite.ts'
 import { encode, typedResult } from '../src/lima-2/typescript.ts'
 import { hostValue, intTag, readTagged, WIRE_DEPTH, type Tagged } from '../src/lima-2/wire.ts'
 
@@ -140,6 +140,22 @@ test('requests and responses stay within the wire nesting bound, and a case that
 	for (let i = 0; i < 32; i++) deep = { type: 'sequence', value: [deep] }
 	assert.throws(() => validResponse({ id: 'x', result: mapping(['a', deep as Tagged]), warnings: [] }, request(0)),
 		/nests deeper than 64/)
+})
+
+test('every request producer refuses a marker that is not of its kind before converting it', () => {
+	const send = (p: unknown) => wireRequest({ id: 'x', entry: 'parse', text: '', options: { partials: { p: p as CorpusValue } } })
+	for (const p of [{ $type: 'mapping', value: 42 }, { $type: 'mapping', value: [] }, { $type: 'int', value: '1' },
+		{ $type: 'int', value: 1.5 }, { $type: 'float', value: '1' }, { $type: 'instant', value: 5 }, { $type: 'int', value: 1, x: 0 },
+		{ $type: 'int' }])
+		assert.throws(() => send(p), /malformed (mapping|int|float|instant) marker/, JSON.stringify(p))
+	assert.deepEqual((send({ $type: 'int', value: 1 }) as { options: unknown }).options, mapping(['partials', mapping(['p', int(1)])]))
+})
+
+test('an int marker in a case file is spelled as an integer, since JSON.parse rounds it', () => {
+	for (const token of ['1.0000000000000001', '1.0', '1e3'])
+		assert.throws(() => readCaseFile(`{"p": {"$type": "int", "value": ${token}}}`), new RegExp(`int marker holds ${token.replace('.', '\\.')}`))
+	assert.deepEqual(readCaseFile('{"p": {"$type": "int", "value": -12}, "f": {"$type": "float", "value": 1.0}}'),
+		{ p: { $type: 'int', value: -12 }, f: { $type: 'float', value: 1 } })
 })
 
 test('case options read back under the wire grammar when the case loads', () => {
