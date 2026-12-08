@@ -64,11 +64,12 @@ python=true
 available "Python tests, and the corpus and differential run through its probe" "$python_missing" || python=false
 
 # A rustup proxy can be on PATH even when its component is missing.
-rust_missing=$(missing_tools cargo)
+rust_missing=$(missing_tools cargo bun)
 cargo-fmt fmt --version >/dev/null 2>&1 || rust_missing="$rust_missing rustfmt"
 cargo-clippy clippy --version >/dev/null 2>&1 || rust_missing="$rust_missing Clippy"
 rust=true
-available "Rust formatting, Clippy, tests" "$rust_missing" || rust=false
+available "Rust formatting, Clippy, tests, and the corpus and differential run through its probe" "$rust_missing" ||
+    rust=false
 
 gitleaks_pin=$(sed -En 's/^gitleaks = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' mise.toml)
 case "$gitleaks_pin" in
@@ -206,9 +207,16 @@ if "$rust"; then
         cargo clippy --locked --all-targets -- -D warnings
         cargo test --locked
     )
+    # The probe is an example of the crate, which `cargo test` has built. Cargo names its file on every system.
+    (
+        cd corpus/runner
+        set -- cargo run --quiet --locked --manifest-path ../../rust/Cargo.toml --example probe
+        bun src/lima-2.ts --probe "$@"
+        bun src/lima-2/differential.ts --probe "$@"
+    )
 fi
 
-# Restore the cross-language differential run when Rust and Go implement Lima 2.0.
+# Restore the cross-language differential run when Go implements Lima 2.0.
 if "$release"; then
     bun js/scripts/mutation.ts
 fi
