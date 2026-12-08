@@ -3,7 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from .chars import comment_after_close, comment_start, look_ahead, skip_padding, skip_space, starts_comment, trim_end, trim_padding
+from .chars import (comment_after_close, comment_start, look_ahead, skip_padding, skip_space, starts_comment, trim_end,
+                    trim_padding)
 from .errors import Diagnostic, LimaError, check_padding, line_message, quote_preview, recover
 from .keys import check_key, decode, explicit_key, key_at, key_hint, member_name, quote, quote_end, separator
 from .limits import STRING_LENGTH, limit
