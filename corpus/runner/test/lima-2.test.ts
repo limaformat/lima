@@ -34,6 +34,13 @@ const forms: SpecForms = {
 	'7': [{ kind: 'table', use: 'rules' }],
 }
 const readFixtureSpec = (source: string) => readSpec(source, forms)
+
+// The fixture specification with its example table replaced by the given columns and rows.
+function withExamples(columns: string[], ...rows: string[][]) {
+	const line = (cells: string[]) => '| ' + cells.join(' | ') + ' |'
+	return markdown.replace('| Document (JSON string) | Result |\n| --- | --- |\n| `"k: x"` | `{"k":"x"}` |',
+		() => [line(columns), line(columns.map(() => '---')), ...rows.map(line)].join('\n'))
+}
 const rules = ['3/key', '3/step-1/decode', '7/quantity-1/keys']
 const fixture = { specVersion: '2.0', id: 'key', input: 'k: x', rules, expect: { both: { result: { k: 'x' } } } }
 const supplement = { id: 'key', examples: ['3/example-1'], rules }
@@ -43,9 +50,8 @@ test('a supplement supplies metadata and the row supplies the call and outcome',
 	const c = loadFixture('.', metadata, readFixtureSpec(markdown).examples)
 	assert.deepEqual(c, { ...fixture, ...metadata, options: undefined })
 
-	const table = markdown
-		.replace('"k: x"` |', '"k: z"`<br>`parseCore`<br>Options `{strict: false}` |')
-		.replace('{"k":"x"}', '{"k":"z"}')
+	const table = withExamples(['Document (JSON string)', 'Entry point', 'Options', 'Result'],
+		['`"k: z"`', '`parseCore`', '`{strict: false}`', '`{"k":"z"}`'])
 	assert.deepEqual(loadFixture('.', metadata, readFixtureSpec(table).examples), {
 		...metadata, specVersion: '2.0', input: 'k: z', api: 'parseCore', options: { strict: false },
 		expect: { asCalled: { result: { k: 'z' } } },
@@ -55,6 +61,41 @@ test('a supplement supplies metadata and the row supplies the call and outcome',
 		assert.equal(loadFixture('.', metadata, rows).api, api)
 	}
 	assert.throws(() => readFixtureSpec(markdown.replace('| Result |', '| Value |')), /missing result column/)
+})
+
+test('an example takes a row, or a strict and a non-strict row, with its warnings and options in their own columns', () => {
+	const columns = ['Document (JSON string)', 'Options', 'Strictness', 'Result', 'Warnings']
+	const read = (...rows: string[][]) => readFixtureSpec(withExamples(columns, ...rows)).examples.get('3/example-1')
+	const warning = '`{"code":"W","line":1}`'
+	assert.deepEqual(read(['`"k: x"`', '', 'Strict', 'Error `{"code":"E","line":1}`', ''], ['', '', 'Non-strict', '`{"k":"x"}`', `${warning}, ${warning}`]),
+		{ input: 'k: x', expect: { strict: { error: { code: 'E', line: 1 } }, nonStrict: { result: { k: 'x' }, warnings: [{ code: 'W', line: 1 }, { code: 'W', line: 1 }] } } })
+	// The same outcome in both settings is one outcome, as a single row gives it.
+	assert.deepEqual(read(['`"k: x"`', '', 'Strict', '`{"k":"x"}`', ''], ['', '', 'Non-strict', '`{"k":"x"}`', '']),
+		read(['`"k: x"`', '', '', '`{"k":"x"}`', '']))
+	assert.deepEqual(read(['`"k: x"`', '`{strict: true}`; inherited in this JavaScript realm: `Object.prototype.mode = "core"`', '', 'Call error', '']),
+		{ input: 'k: x', options: { strict: true }, inheritedMode: 'core', expect: { asCalled: { callError: true } } })
+	const strict = ['`"k: x"`', '', 'Strict', 'Call error', '']
+	const nonStrict = ['', '', 'Non-strict', '`{}`', '']
+	const failures: [string[][], RegExp][] = [
+		[[nonStrict], /continuation row follows no example/],
+		[[strict, nonStrict, nonStrict], /at most a strict and a non-strict row/],
+		[[strict, strict.map((cell, i) => i === 0 ? '' : cell)], /a strict and then a non-strict row/],
+		[[strict, ['', '`{}`', 'Non-strict', '`{}`', '']], /repeats no call cell/],
+		[[[...strict.slice(0, 4), warning], nonStrict], /strict mode reports no warnings/],
+		[[['`"k: x"`', '', '', '`{}`', warning]], /warnings belong to a non-strict outcome/],
+		[[['`"k: x"`', '', 'Strict', '`{}`', '']], /names no strictness/],
+		[[strict, ['', '', 'Non-strict', '`{}`', 'W']], /expected warnings as code spans/],
+	]
+	for (const [rows, problem] of failures) assert.throws(() => read(...rows), problem)
+	assert.throws(() => readFixtureSpec(withExamples(['Document (JSON string)', 'Entry point', 'Result'], ['`"k: x"`', '`run`', '`{}`'])),
+		/unknown entry point/)
+})
+
+test('the specification holds no HTML outside code', () => {
+	assert.equal(readFixtureSpec(markdown.replace('`"k: x"`', '`"<br>"`')).examples.get('3/example-1')?.input, '<br>')
+	for (const html of ['<br>', '<br/>', '</td>', '<div class="x">', '<!-- note -->'])
+		assert.throws(() => readFixtureSpec(markdown.replace('1. Decode.', `1. Decode.${html}`)), /specification line 2: HTML </)
+	assert.doesNotThrow(() => readFixtureSpec(markdown.replace('1. Decode.', '1. Decode <https://example.org> and a < b.')))
 })
 
 test('each example belongs to exactly one supplement and case IDs are unique', () => {
@@ -254,7 +295,7 @@ test('as-called passes the exact argument, including instance, null and undefine
 
 test('accessor examples preserve the supplied option and detect a read even before a call error', () => {
 	const jsOptions = '{get strict() { return false }}'
-	const table = markdown.replace('| `"k: x"` | `{"k":"x"}` |', `| \`"junk"\`<br>Options \`${jsOptions}\` | Call error |`)
+	const table = withExamples(['Document (JSON string)', 'Options', 'Result'], ['`"junk"`', '`' + jsOptions + '`', 'Call error'])
 	const c = loadFixture('.', supplement, readFixtureSpec(table).examples)
 	checkCoverage([c], readFixtureSpec(table))
 	const binding: Binding = {
@@ -289,9 +330,9 @@ test('adding explicit modes and a warning callback preserves other option descri
 })
 
 function published(document: string, result: object, options?: string) {
-	const call = '`' + JSON.stringify(document) + '`' + (options === undefined ? '' : '<br>Options `' + options + '`')
-	const row = '| ' + call + ' | `' + JSON.stringify(result) + '` |'
-	const table = markdown.replace('| `"k: x"` | `{"k":"x"}` |', () => row)
+	const call = ['`' + JSON.stringify(document) + '`', ...options === undefined ? [] : ['`' + options + '`']]
+	const columns = ['Document (JSON string)', ...options === undefined ? [] : ['Options'], 'Result']
+	const table = withExamples(columns, [...call, '`' + JSON.stringify(result) + '`'])
 	return loadFixture('.', supplement, readFixtureSpec(table).examples)
 }
 

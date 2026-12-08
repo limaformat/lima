@@ -23,6 +23,8 @@ The package's major version follows the Lima language's major version.
   `- "q"\u00a0#n` does, in both modes.
 - Finding a comment after a closing quote or closer reads the whitespace after it once. Every later hash read it
   again, which took quadratic time on valid documents such as a balancing pair followed by text and many hashes.
+- The specification's example tables give the entry point, the options, the strictness and the warnings their own
+  columns instead of stacking them in one cell with HTML line breaks, so they read the same in every renderer.
 
 ## [2.0.0] — 2026-12-08
 

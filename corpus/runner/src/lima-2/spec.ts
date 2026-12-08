@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { readResult } from './result-cell.ts'
 import { exampleOptions, readOptions, type Options } from './options.ts'
 import { specForms, type FormKind, type SpecForms } from './spec-forms.ts'
@@ -35,10 +36,14 @@ function literal(cell: string): string {
 	return cell.slice(1, -1)
 }
 
-function outcome(text: string): Outcome {
-	if (text === 'Call error') return { callError: true }
-	if (text.startsWith('Error ')) return { error: JSON.parse(literal(text.slice(6))) }
-	return { result: readResult(literal(text)) }
+// An outcome cell and the warnings cell beside it, a list of code spans.
+function outcome(text: string, warnings: string): Outcome {
+	const read: Outcome = text === 'Call error' ? { callError: true }
+		: text.startsWith('Error ') ? { error: JSON.parse(literal(text.slice(6))) } : { result: readResult(literal(text)) }
+	if (warnings === '') return read
+	if (!/^`[^`]+`(?:, `[^`]+`)*$/.test(warnings)) throw new Error(`expected warnings as code spans in ${warnings}`)
+	read.warnings = warnings.match(/`[^`]+`/g)!.map(span => JSON.parse(literal(span)))
+	return read
 }
 
 const documentBuilders: Record<string, () => string> = {
@@ -61,35 +66,49 @@ function readDocument(spelling: string): string {
 	return input
 }
 
-function readExample(document: string, result: string): Example {
-	const [source, ...options] = document.split('<br>')
-	const input = readDocument(literal(source))
-	const call: Omit<Example, 'expect'> = { input }
-	for (const item of options) {
-		if (item === '`parseCore`') call.api = 'parseCore'
-		else if (item === '`parseReferences`') call.api = 'parseReferences'
-		else if (item === '`parse`') call.api = 'parse'
-		else if (item.startsWith('Options ')) Object.assign(call, readOptions(literal(item.slice(8))))
-		else if (item === 'Inherited in this JavaScript realm: `Object.prototype.mode = "core"`') call.inheritedMode = 'core'
-		else throw new Error(`unknown example qualifier ${item}`)
+// The columns of an example table. Only the document and the outcome are always present.
+interface Columns { document: number; entry: number; options: number; strictness: number; result: number; warnings: number }
+
+const INHERITED = '; inherited in this JavaScript realm: `Object.prototype.mode = "core"`'
+
+function readCall(row: string[], columns: Columns): Omit<Example, 'expect'> {
+	const call: Omit<Example, 'expect'> = { input: readDocument(literal(row[columns.document])) }
+	const entry = row[columns.entry] ?? ''
+	if (entry !== '') {
+		const api = literal(entry)
+		if (api !== 'parse' && api !== 'parseCore' && api !== 'parseReferences') throw new Error(`unknown entry point ${entry}`)
+		call.api = api
 	}
+	let options = row[columns.options] ?? ''
+	if (options.endsWith(INHERITED)) {
+		call.inheritedMode = 'core'
+		options = options.slice(0, -INHERITED.length)
+	}
+	if (options !== '') Object.assign(call, readOptions(literal(options)))
+	return call
+}
+
+// One example: a row, or a strict row and a non-strict row that leaves the call cells empty. The same outcome in both
+// settings is one outcome, as a single row gives it.
+function readExample(rows: string[][], columns: Columns): Example {
+	const [first, second, ...more] = rows
+	if (more.length) throw new Error('an example has at most a strict and a non-strict row')
+	const call = readCall(first, columns)
+	const strictness = (row: string[]) => row[columns.strictness] ?? ''
+	const read = (row: string[]) => outcome(row[columns.result], row[columns.warnings] ?? '')
+	let single = read(first)
+	if (second) {
+		if (strictness(first) !== 'Strict' || strictness(second) !== 'Non-strict') throw new Error('expected a strict and then a non-strict row')
+		if ([columns.entry, columns.options].some(column => (second[column] ?? '') !== '')) throw new Error('a non-strict row repeats no call cell')
+		const strict = single, nonStrict = read(second)
+		if (strict.warnings) throw new Error('strict mode reports no warnings')
+		if (!isDeepStrictEqual(strict, nonStrict)) return { ...call, expect: { strict, nonStrict } }
+	} else if (strictness(first) !== '') throw new Error(`a single outcome names no strictness`)
+	if (single.warnings) throw new Error('warnings belong to a non-strict outcome')
 	const argument = call.jsOptions === undefined ? call.options : exampleOptions(call.jsOptions)
-	const [first, ...rest] = result.split('<br>')
-	if (first.startsWith('Strict ')) {
-		const strict = outcome(first.slice(7).replace(/^error /, 'Error '))
-		const [second, ...warnings] = rest
-		if (!second?.startsWith('Non-strict ')) throw new Error('missing non-strict outcome')
-		const nonStrict = outcome(second.slice(11).replace(/^error /, 'Error '))
-		if (warnings.length) nonStrict.warnings = warnings.map(warning => {
-			if (!warning.startsWith('Warning ')) throw new Error(`unknown diagnostic ${warning}`)
-			return JSON.parse(literal(warning.slice(8)))
-		})
-		return { ...call, expect: { strict, nonStrict } }
-	}
-	if (rest.length) throw new Error(`unexpected example suffix ${rest.join('<br>')}`)
 	const exactCall = (call.options !== undefined || call.jsOptions !== undefined)
 		&& (argument == null || !Object.keys(argument).length || Object.hasOwn(argument, 'strict'))
-	return { ...call, expect: exactCall ? { asCalled: outcome(first) } : { both: outcome(first) } }
+	return { ...call, expect: exactCall ? { asCalled: single } : { both: single } }
 }
 
 function tableCells(line: string | undefined) {
@@ -161,6 +180,9 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 				}
 				continue
 			}
+			// The specification renders as plain Markdown everywhere, so it holds no HTML outside code.
+			const html = /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>|<!--/i.exec(line.replace(/`[^`]*`/g, ''))
+			if (html) throw new Error(`HTML ${html[0]} outside code`)
 			const heading = /^ {0,3}#{2,6} (\d+(?:\.\d+)*)\.? /.exec(line)
 			if (heading) {
 				section = heading[1]
@@ -187,12 +209,20 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 			const form = classify('table')
 			if (header.length !== delimiter.length) throw new Error('unexpected table layout')
 			list = undefined
-			const input = header.indexOf('Document (JSON string)')
-			const result = header.includes('Lima 2.0') ? header.indexOf('Lima 2.0') : header.indexOf('Result')
+			const columns: Columns = {
+				document: header.indexOf('Document (JSON string)'), entry: header.indexOf('Entry point'), options: header.indexOf('Options'),
+				strictness: header.indexOf('Strictness'), warnings: header.findIndex(cell => cell === 'Warnings' || cell === 'Lima 2.0 warnings'),
+				result: header.includes('Lima 2.0') ? header.indexOf('Lima 2.0') : header.indexOf('Result'),
+			}
 			const readExamples = form.use === 'excluded' && form.examples
 			if (readExamples) {
-				if (input < 0) throw new Error('missing document column')
-				if (result < 0) throw new Error('missing result column')
+				if (columns.document < 0) throw new Error('missing document column')
+				if (columns.result < 0) throw new Error('missing result column')
+			}
+			let rows: string[][] = []
+			const flush = () => {
+				if (rows.length) examples.set(section + '/example-' + ++example, readExample(rows, columns))
+				rows = []
 			}
 			const group = header[0].split(' ')[0].toLowerCase()
 			index++ // Skip the delimiter row.
@@ -201,7 +231,12 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 				if (!cells) break
 				index++
 				if (cells.length !== header.length) throw new Error('unexpected table layout')
-				if (readExamples) examples.set(section + '/example-' + ++example, readExample(cells[input], cells[result]))
+				if (readExamples) {
+					// A row with an empty document continues the example above in its other strictness.
+					if (cells[columns.document] !== '') flush()
+					else if (!rows.length) throw new Error('a continuation row follows no example')
+					rows.push(cells)
+				}
 				if (form.use === 'rules') {
 					const wording = numericCell(cells[0])
 						? cells.slice(1).find(cell => /[a-z]/i.test(cell) && !numericCell(cell))
@@ -210,6 +245,7 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 					numbered(group, row, wording)
 				}
 			}
+			flush()
 		} catch (cause) {
 			throw new Error(`specification line ${index + 1}: ${(cause as Error).message}`)
 		}

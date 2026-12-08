@@ -42,17 +42,19 @@ Perform these phases in order. An error in a phase ends the call before the next
 5. Read Core structure (§5), processing member keys before their values and siblings in source order. Determine ownership and member kind before interpreting a member. For a line or flow item that is skipped, perform only the lexical checks needed to skip it. Neither decode its key or value nor measure their lengths. Within an accepted entry's key, check spelling and quote boundaries, then apply §3 step 3. For a value use §§4–6, then check the length of any string produced. Complete a block scalar at its header before resuming the surrounding structure. Emit each prescribed warning as its recovery is applied. Stop at the first **local error**, a failure while reading an individual line, key or value in this phase. The input, byte and entry-count checks have already succeeded. Check the depth of the completed Core tree last, including when it contains no references.
 6. For a Core call return that mapping. For a References call check reference syntax in the surviving document members (§9.1), then resolve them. Select **one** error from token and final-result failures together by §9.4. Otherwise return the resolved mapping.
 
-Examples give the complete document as a JSON string and the returned mapping in JSON notation. In a result, a float always has a decimal point or exponent (for example `1.0` or `1e21`), and an integer has neither. An instant is written as `{"$instant":"2024-03-01T00:00:00Z"}`. To print a nested mapping whose members resemble an example marker, wrap its members in `{"$mapping":{…}}`. The root always lists mapping members directly. A bare JSON string always denotes text. In table strings `\u007c` represents a vertical bar. They use `parse` unless another entry point is named. Options, when shown, are JavaScript expressions. A document or result string too long to show is given as the JavaScript expression that builds it. Examples exercise both strict settings unless they specify strictness or test its default. A single outcome applies to both settings. Diagnostics show their structured fields, omitting the binding's message. Warnings are shown in delivery order.
+Examples give the complete document as a JSON string and the returned mapping in JSON notation. In a result, a float always has a decimal point or exponent (for example `1.0` or `1e21`), and an integer has neither. An instant is written as `{"$instant":"2024-03-01T00:00:00Z"}`. To print a nested mapping whose members resemble an example marker, wrap its members in `{"$mapping":{…}}`. The root always lists mapping members directly. A bare JSON string always denotes text. In table strings `\u007c` represents a vertical bar. They use `parse` unless an Entry point column names another. Options, in their own column when shown, are JavaScript expressions. A document or result string too long to show is given as the JavaScript expression that builds it. Examples exercise both strict settings unless they specify strictness or test its default. A row with an empty Strictness cell gives one outcome for both settings. Otherwise a Strict row is followed by a Non-strict row, which leaves the call cells empty. Diagnostics show their structured fields, omitting the binding's message. Warnings, in their own column, are shown in delivery order.
 
-| Document (JSON string) | Result |
-| --- | --- |
-| `"a: \"\\q\"\njunk"` | Strict error `{"code":"INVALID_ESCAPE","line":1}`<br>Non-strict `{"a":"\\q"}` |
-| `"a: ${missing}\njunk"` | Strict error `{"code":"UNRECOGNIZED_LINE","line":2}`<br>Non-strict `{"a":"${missing}"}` |
-| `"\ud800"`<br>Options `{partials: {"bad.name": 1}}` | Error `{"code":"INVALID_PARTIAL","partial":"bad.name"}` |
-| `"junk"`<br>Options `null` | Error `{"code":"UNRECOGNIZED_LINE","line":1}` |
-| `"junk"`<br>Options `undefined` | Error `{"code":"UNRECOGNIZED_LINE","line":1}` |
-| `"a: 1"`<br>Options `{mode: "core", partials: undefined}` | `{"a":1}` |
-| `"a: 1"`<br>Options `{mode: "references", partials: undefined}` | `{"a":1}` |
+| Document (JSON string) | Options | Strictness | Result |
+| --- | --- | --- | --- |
+| `"a: \"\\q\"\njunk"` | | Strict | Error `{"code":"INVALID_ESCAPE","line":1}` |
+| | | Non-strict | `{"a":"\\q"}` |
+| `"a: ${missing}\njunk"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":2}` |
+| | | Non-strict | `{"a":"${missing}"}` |
+| `"\ud800"` | `{partials: {"bad.name": 1}}` | | Error `{"code":"INVALID_PARTIAL","partial":"bad.name"}` |
+| `"junk"` | `null` | | Error `{"code":"UNRECOGNIZED_LINE","line":1}` |
+| `"junk"` | `undefined` | | Error `{"code":"UNRECOGNIZED_LINE","line":1}` |
+| `"a: 1"` | `{mode: "core", partials: undefined}` | | `{"a":1}` |
+| `"a: 1"` | `{mode: "references", partials: undefined}` | | `{"a":1}` |
 
 ## 3. Keys, separators and quoted text
 
@@ -81,10 +83,11 @@ The literal `·` is U+00B7 MIDDLE DOT. Readers need category data for the exact 
 2. Take the source before that colon. For recognition set aside trailing whitespace and any leading whitespace supplied by a flow-item or dash prefix. The remaining candidate must match the complete `key` or be a typed scalar candidate requiring quotes under step 3. A key starting with a quote must end at its closing quote. Count recognised candidates in §2 before emitting diagnostics. All contexts allow padding before the colon. Only a flow-item or dash prefix can supply padding before a key in addition to block indentation. Apply the §1 diagnostic to non-padding whitespace at either edge before reporting an invalid spelling. On recovery a malformed candidate follows the usual invalid-key rule for its position. If removing only padding leaves a nonempty whitespace-only spelling after a flow-item or dash prefix, use that spelling as the recovered name. For recognised keys, retain the spelling between its space-and-tab boundaries, including leading non-padding whitespace even when a quote follows it. Discard the trailing gap after a key that begins with its opening quote.
 3. Decode a quoted key exactly as a quoted value. Keys are text. For an unquoted candidate apply the scalar forms of §6 steps 2–6. Ordinary names, lowercase `true`, `false` and `null`, and safe integers whose canonical decimal spelling is the key itself still need to match `name`. A float, an instant, a scalar refused by those steps, or a scalar whose text as a key would change (including `~` and `-0`) requires quotes. Report `UNSUPPORTED_YAML` in strict mode. On recovery warn and use the exact source spelling. Check every decoded key at every mapping level against §7. A second or later occurrence of the same decoded key in **that mapping** is a duplicate, even between the first key after a dash and a later sibling. In non-strict mode parse each occurrence and replace the old member with the new one. References sees the last value.
 
-| Document (JSON string) | Result |
-| --- | --- |
-| `"a:b: c\n'a ' : b\n42: x"` | `{"42":"x","a:b":"c","a ":"b"}` |
-| `":"` | Strict error `{"code":"UNRECOGNIZED_LINE","line":1}`<br>Non-strict `{}` |
+| Document (JSON string) | Strictness | Result |
+| --- | --- | --- |
+| `"a:b: c\n'a ' : b\n42: x"` | | `{"42":"x","a:b":"c","a ":"b"}` |
+| `":"` | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` |
+| | Non-strict | `{}` |
 
 ### 3.1 Quote scanner and decoder
 
@@ -114,13 +117,16 @@ Apply this procedure once to the whole value after an entry separator or item pr
 4. Trim the surviving whole slice. At a value or flow-item edge containing other whitespace, warn on recovery and preserve plain text, trimming only space and tab. A delimited value recovers its trailing whitespace as padding. An empty slice leaves an entry bare or an item null. Otherwise dispatch on its first character. A leading quote requires a matching close at the end of the trimmed slice. A missing close or trailing text takes the quote error/recovery of §10 before any escape decoding. For a complete quoted slice return the string decoded by §3.1. A leading `[` or `{` selects §4.2. Otherwise convert the entire unquoted scalar by §6. Apply this dispatch to already delimited flow values without a second comment scan. Empty flow-mapping values are null.
 5. Keep the original positions corresponding to the surviving value text for References (§9.1). On a whole-string fallback retain the trimmed, comment-stripped spelling, delimiters included. Do not repair a quote, insert a missing bracket or decode any escapes in that spelling.
 
-| Document (JSON string) | Result |
-| --- | --- |
-| `"k: \u007c\t\n  text"` | `{"k":"text\n"}` |
-| `"k: \u007c # note"` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"k":"\u007c"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
-| `"x: [#x,a#b]"` | `{"x":["#x","a#b"]}` |
-| `"x: [a, #x]"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"[a,"}` |
-| `"k: \u007c- # note"` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"k":"\u007c-"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
+| Document (JSON string) | Strictness | Result | Warnings |
+| --- | --- | --- | --- |
+| `"k: \u007c\t\n  text"` | | `{"k":"text\n"}` | |
+| `"k: \u007c # note"` | Strict | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | Non-strict | `{"k":"\u007c"}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| `"x: [#x,a#b]"` | | `{"x":["#x","a#b"]}` | |
+| `"x: [a, #x]"` | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | Non-strict | `{"x":"[a,"}` | |
+| `"k: \u007c- # note"` | Strict | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | Non-strict | `{"k":"\u007c-"}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
 
 ### 4.2 Closing and splitting flow collections
 
@@ -133,29 +139,45 @@ The matching procedure is shared with the comment scanner. Delimiter matching co
 5. For each nonempty sequence item check for a colon at its own stack level outside quotes followed by a space, tab, comma, bracket or brace. This includes a colon at the end of the item before its comma or closer. Such an implicit mapping is a strict `INVALID_FLOW_SYNTAX`. On recovery warn and keep the trimmed item as a string. Otherwise take its trimmed slice as the value for step 6. For a mapping item use the first §3 `sep` at its own stack level in the **untrimmed** item, outside a quoted key. Without a separator, strict mode errors and non-strict mode returns the whole spelling of that mapping as a string. With a separator but an invalid key, strict mode errors and non-strict mode warns and skips just the item. Process a valid key by §3 and take the trimmed slice after its separator as the value for step 6. A mapping nested as a sequence item has its own recovery scope. Earlier emitted warnings stand even if a later item causes a whole-mapping fallback.
 6. Check nesting only on a value reached from step 5. If it begins with a matched collection, first check whether anything follows its closing delimiter in the trimmed value. Trailing text is a strict `INVALID_FLOW_SYNTAX` error. On recovery use the entire item value or member value as a string and continue with the next sibling. If the collection fills the value, the only permitted child is a mapping directly inside an outermost flow sequence. Read that mapping by this procedure. Every other complete collection in child position is forbidden nesting in both modes. For other values use §4.1 step 4. A flow collection in a *block* sequence item follows §5.2.
 
-| Document (JSON string) | Result |
-| --- | --- |
-| `"x: [don't, stop]"` | `{"x":["don't","stop"]}` |
-| `"x: {n: ${n}}"`<br>`parseCore` | `{"x":{"n":"${n}"}}` |
-| `"x: [a], [b]"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"[a], [b]"}` |
-| `"x: [[x]"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"[[x]"}` |
-| `"x: [{k: 1]"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"[{k: 1]"}` |
-| `"x: {k: [x}"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"{k: [x}"}` |
-| `"x: [\"x\\]"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"[\"x\\]"}` |
-| `"x: [a, \"b]"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"[a, \"b]"}` |
-| `"x: {k: ${v}"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"{k: ${v}"}` |
-| `"x: [[1] x]"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":["[1] x"]}` |
-| `"x: [{a: 1} x]"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":["{a: 1} x"]}` |
-| `"x: {title: [WIP] my post}"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":{"title":"[WIP] my post"}}` |
-| `"x: {k: [x]}"` | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
-| `"x: {x.y: [1], b: 2}"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":{"b":2}}`<br>Warning `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
-| `"x: {b, a: [1]}"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"{b, a: [1]}"}` |
-| `"x: {[a]: 1, b: 2}"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":{"b":2}}`<br>Warning `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
-| `"x: {[\"a]\": 1}"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":{}}`<br>Warning `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
-| `"x: {k: }"` | `{"x":{"k":null}}` |
-| `"x: {k:}"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"{k:}"}` |
-| `"x: {a: \"x, y\"}"` | `{"x":{"a":"x, y"}}` |
-| `"x: [a: \"x, y\"]"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":["a: \"x","y\""]}`<br>Warning `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
+| Document (JSON string) | Entry point | Strictness | Result | Warnings |
+| --- | --- | --- | --- | --- |
+| `"x: [don't, stop]"` | | | `{"x":["don't","stop"]}` | |
+| `"x: {n: ${n}}"` | `parseCore` | | `{"x":{"n":"${n}"}}` | |
+| `"x: [a], [b]"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | Non-strict | `{"x":"[a], [b]"}` | |
+| `"x: [[x]"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | Non-strict | `{"x":"[[x]"}` | |
+| `"x: [{k: 1]"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | Non-strict | `{"x":"[{k: 1]"}` | |
+| `"x: {k: [x}"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | Non-strict | `{"x":"{k: [x}"}` | |
+| `"x: [\"x\\]"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | Non-strict | `{"x":"[\"x\\]"}` | |
+| `"x: [a, \"b]"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | Non-strict | `{"x":"[a, \"b]"}` | |
+| `"x: {k: ${v}"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | Non-strict | `{"x":"{k: ${v}"}` | |
+| `"x: [[1] x]"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | Non-strict | `{"x":["[1] x"]}` | |
+| `"x: [{a: 1} x]"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | Non-strict | `{"x":["{a: 1} x"]}` | |
+| `"x: {title: [WIP] my post}"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | Non-strict | `{"x":{"title":"[WIP] my post"}}` | |
+| `"x: {k: [x]}"` | | | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| `"x: {x.y: [1], b: 2}"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | Non-strict | `{"x":{"b":2}}` | `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
+| `"x: {b, a: [1]}"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | Non-strict | `{"x":"{b, a: [1]}"}` | |
+| `"x: {[a]: 1, b: 2}"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | Non-strict | `{"x":{"b":2}}` | `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
+| `"x: {[\"a]\": 1}"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | Non-strict | `{"x":{}}` | `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
+| `"x: {k: }"` | | | `{"x":{"k":null}}` | |
+| `"x: {k:}"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | Non-strict | `{"x":"{k:}"}` | |
+| `"x: {a: \"x, y\"}"` | | | `{"x":{"a":"x, y"}}` | |
+| `"x: [a: \"x, y\"]"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | Non-strict | `{"x":["a: \"x","y\""]}` | `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
 
 ### 4.3 Flow grammar
 
@@ -185,11 +207,13 @@ Start with a mapping at base indentation zero. Apply the following rules to the 
 
 The indentation increment may be any positive number of spaces.
 
-| Document (JSON string) | Result |
-| --- | --- |
-| `"color: #ff0000\n# note\n  shade: red"` | `{"color":{"shade":"red"}}` |
-| `"color: null\n  shade: red"` | Strict error `{"code":"INVALID_INDENTATION","line":2}`<br>Non-strict `{"color":null}` |
-| `"p:\n  - x\n  \"\\q\": 1"` | Strict error `{"code":"INVALID_INDENTATION","line":3}`<br>Non-strict `{"p":["x"]}` |
+| Document (JSON string) | Strictness | Result |
+| --- | --- | --- |
+| `"color: #ff0000\n# note\n  shade: red"` | | `{"color":{"shade":"red"}}` |
+| `"color: null\n  shade: red"` | Strict | Error `{"code":"INVALID_INDENTATION","line":2}` |
+| | Non-strict | `{"color":null}` |
+| `"p:\n  - x\n  \"\\q\": 1"` | Strict | Error `{"code":"INVALID_INDENTATION","line":3}` |
+| | Non-strict | `{"p":["x"]}` |
 
 ### 5.2 Sequence items
 
@@ -198,10 +222,12 @@ The indentation increment may be any positive number of spaces.
 3. Otherwise look for a physical block separator as in §3, before trimming the item or removing a comment. A leading quoted region protects a colon inside it. If there is a separator, a valid key starts an object item. Read that entry exactly as a block mapping entry, including a bare key, compact sequence or block scalar, and resume at §5.1 step 3. Measure the offset of the recovered key at its first retained character. A tab still occupies one column. If the candidate key is invalid, reject the item in strict mode. On recovery warn and keep the trimmed, comment-stripped item text as one string. Quoting the key makes an object item. Quoting the entire item makes a scalar string.
 4. Without a separator, read an inline value. An item whose trimmed, comment-stripped spelling is exactly `|` or `|-` is unsupported even at end of input. On recovery warn and keep that spelling as a string. It opens no body. Any following lines are processed by §5.1.
 
-| Document (JSON string) | Result |
-| --- | --- |
-| `"s:\n  - - one\n    - x\n  - -2"` | Strict error `{"code":"INVALID_INDENTATION","line":2}`<br>Non-strict `{"s":[null,-2]}` |
-| `"s:\n  - k:\u00a0# note\n  - text # note: x"` | Strict error `{"code":"UNSUPPORTED_YAML","line":2}`<br>Non-strict `{"s":["k:\u00a0# note","text"]}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":2}` |
+| Document (JSON string) | Strictness | Result | Warnings |
+| --- | --- | --- | --- |
+| `"s:\n  - - one\n    - x\n  - -2"` | Strict | Error `{"code":"INVALID_INDENTATION","line":2}` | |
+| | Non-strict | `{"s":[null,-2]}` | |
+| `"s:\n  - k:\u00a0# note\n  - text # note: x"` | Strict | Error `{"code":"UNSUPPORTED_YAML","line":2}` | |
+| | Non-strict | `{"s":["k:\u00a0# note","text"]}` | `{"code":"UNSUPPORTED_YAML","line":2}` |
 
 ### 5.3 Block scalar body and continuation
 
@@ -212,22 +238,28 @@ The header's key offset *k* applies also to the first key of an object item. Con
 3. Start an empty list of output strings. Visit the dedented strings in order. If a string does not start with the two characters `^^`, append it to the list, including when its length is zero. Otherwise remove the two characters. Discard a zero-length remainder. For a positive-length remainder, if the last output string exists and has positive length, append one space and the remainder to it. Otherwise append the remainder as a new output string. A line of surplus spaces has positive length and can receive a join. Do not trim again.
 4. Remove trailing zero-length output strings. If the list is empty, return the empty string for either header. Otherwise join the lines with one LF between adjacent lines. For `|` (clip), append one final LF, including at end of input without a physical line break. If the last line was joined with `^^`, the LF follows the joined text. For `|-` (strip), append nothing. Preserve each retained source character's physical position for §9.1.
 
-| Document (JSON string) | Result |
-| --- | --- |
-| `"d: \u007c\n  ^^\n  next"` | `{"d":"next\n"}` |
-| `"d: \u007c\n\n  ^^first"` | `{"d":"\nfirst\n"}` |
-| `"d: \u007c\n  first\n\n  ^^second"` | `{"d":"first\n\nsecond\n"}` |
-| `"d: \u007c\n  first\n  ^^\n  ^^\t"` | `{"d":"first \t\n"}` |
-| `"d: \u007c\n    ^^literal\n  end\n"` | Strict error `{"code":"INVALID_INDENTATION","line":3}`<br>Non-strict `{"d":"literal\n"}` |
-| `"d: \u007c\n  first\n\tsecond"` | Strict error `{"code":"INVALID_INDENTATION","line":3}`<br>Non-strict `{"d":"first\n"}`<br>Warning `{"code":"INVALID_INDENTATION","line":3}` |
-| `"d: \u007c\n  first\n\t"` | Strict error `{"code":"INVALID_INDENTATION","line":3}`<br>Non-strict `{"d":"first\n"}`<br>Warning `{"code":"INVALID_INDENTATION","line":3}` |
-| `"a:\n  d: \u007c\n    one\n\t\n    two"` | Strict error `{"code":"INVALID_INDENTATION","line":4}`<br>Non-strict `{"a":{"d":"one\n\ntwo\n"}}`<br>Warning `{"code":"INVALID_INDENTATION","line":4}` |
-| `"k: \u007c\n  one\n  \u00a0\n  two"` | `{"k":"one\n\u00a0\ntwo\n"}` |
-| `"k: \u007c\n  one\n  \u3000"` | `{"k":"one\n\u3000\n"}` |
-| `"k: \u007c\n    \u00a0\n  one"` | Strict error `{"code":"INVALID_INDENTATION","line":3}`<br>Non-strict `{"k":"\u00a0\n"}` |
-| `"k: \u007c\n  one\n\u00a0\n  two"` | Strict error `{"code":"UNSUPPORTED_YAML","line":3}`<br>Non-strict `{"k":"one\n"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":3}` |
-| `"clip: \u007c\n  one  \n  ^^two\t \n\nstrip: \u007c-\n  one\n    \n  ^^two  \n\n"` | `{"clip":"one   two\t \n","strip":"one\n   two  "}` |
-| `"clip: \u007c\n\n  ^^\nstrip: \u007c-\n  ^^\n\n"` | `{"clip":"","strip":""}` |
+| Document (JSON string) | Strictness | Result | Warnings |
+| --- | --- | --- | --- |
+| `"d: \u007c\n  ^^\n  next"` | | `{"d":"next\n"}` | |
+| `"d: \u007c\n\n  ^^first"` | | `{"d":"\nfirst\n"}` | |
+| `"d: \u007c\n  first\n\n  ^^second"` | | `{"d":"first\n\nsecond\n"}` | |
+| `"d: \u007c\n  first\n  ^^\n  ^^\t"` | | `{"d":"first \t\n"}` | |
+| `"d: \u007c\n    ^^literal\n  end\n"` | Strict | Error `{"code":"INVALID_INDENTATION","line":3}` | |
+| | Non-strict | `{"d":"literal\n"}` | |
+| `"d: \u007c\n  first\n\tsecond"` | Strict | Error `{"code":"INVALID_INDENTATION","line":3}` | |
+| | Non-strict | `{"d":"first\n"}` | `{"code":"INVALID_INDENTATION","line":3}` |
+| `"d: \u007c\n  first\n\t"` | Strict | Error `{"code":"INVALID_INDENTATION","line":3}` | |
+| | Non-strict | `{"d":"first\n"}` | `{"code":"INVALID_INDENTATION","line":3}` |
+| `"a:\n  d: \u007c\n    one\n\t\n    two"` | Strict | Error `{"code":"INVALID_INDENTATION","line":4}` | |
+| | Non-strict | `{"a":{"d":"one\n\ntwo\n"}}` | `{"code":"INVALID_INDENTATION","line":4}` |
+| `"k: \u007c\n  one\n  \u00a0\n  two"` | | `{"k":"one\n\u00a0\ntwo\n"}` | |
+| `"k: \u007c\n  one\n  \u3000"` | | `{"k":"one\n\u3000\n"}` | |
+| `"k: \u007c\n    \u00a0\n  one"` | Strict | Error `{"code":"INVALID_INDENTATION","line":3}` | |
+| | Non-strict | `{"k":"\u00a0\n"}` | |
+| `"k: \u007c\n  one\n\u00a0\n  two"` | Strict | Error `{"code":"UNSUPPORTED_YAML","line":3}` | |
+| | Non-strict | `{"k":"one\n"}` | `{"code":"UNSUPPORTED_YAML","line":3}` |
+| `"clip: \u007c\n  one  \n  ^^two\t \n\nstrip: \u007c-\n  one\n    \n  ^^two  \n\n"` | | `{"clip":"one   two\t \n","strip":"one\n   two  "}` | |
+| `"clip: \u007c\n\n  ^^\nstrip: \u007c-\n  ^^\n\n"` | | `{"clip":"","strip":""}` | |
 
 The marker has meaning only at the beginning of a dedented block scalar line. There is no escape for two literal carets in that position. A quoted string can represent such text.
 
@@ -300,18 +332,24 @@ Apply these steps to a trimmed unquoted scalar, including a member of a flow col
 6. For a remaining spelling matching `yaml-core-scalar`, report `UNSUPPORTED_YAML` with a hint to quote it or use Lima's spelling. In non-strict mode warn and return the spelling. The production covers boolean, null, integer and float resolution in the YAML 1.2.2 core schema (§10.3.2). An empty value has already been read as null.
 7. Return all remaining text as a string. German and slash forms, with or without a time, receive no date diagnostic.
 
-| Document (JSON string) | Result |
-| --- | --- |
-| `"key: > # note"` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"key":">"}` |
-| `"x: 2e-324"` | Strict error `{"code":"INVALID_NUMBER","line":1}`<br>Non-strict `{"x":"2e-324"}` |
-| `"x: [3e-324, .5, -.5E+2, 1e3]"` | `{"x":[5e-324,0.5,-50.0,1000.0]}` |
-| `"x: [1., +3, 007, 1e+, 0x10, NaN, Infinity]"` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"x":["1.","+3","007","1e+","0x10","NaN","Infinity"]}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
-| `"x: [2026-12-03T11:00:00+01:00, 0050-03-01T09:00:00Z, 2000-02-29]"` | `{"x":[{"$instant":"2026-12-03T10:00:00Z"},{"$instant":"0050-03-01T09:00:00Z"},{"$instant":"2000-02-29T00:00:00Z"}]}` |
-| `"x: 1900-02-29"` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"x":"1900-02-29"}` |
-| `"x: 2024-02-30T09:00:00Z"` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"x":"2024-02-30T09:00:00Z"}` |
-| `"x: 2024-02-30T09:00:00"` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"x":"2024-02-30T09:00:00"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
-| `"x: [yes, no, on, 2024-03, 09:00, 2024]"` | `{"x":["yes","no","on","2024-03","09:00",2024]}` |
-| `"x: [01.02.2024, 1.2.2024 09:00, 2024/03/01]"` | `{"x":["01.02.2024","1.2.2024 09:00","2024/03/01"]}` |
+| Document (JSON string) | Strictness | Result | Warnings |
+| --- | --- | --- | --- |
+| `"key: > # note"` | Strict | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | Non-strict | `{"key":">"}` | |
+| `"x: 2e-324"` | Strict | Error `{"code":"INVALID_NUMBER","line":1}` | |
+| | Non-strict | `{"x":"2e-324"}` | |
+| `"x: [3e-324, .5, -.5E+2, 1e3]"` | | `{"x":[5e-324,0.5,-50.0,1000.0]}` | |
+| `"x: [1., +3, 007, 1e+, 0x10, NaN, Infinity]"` | Strict | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | Non-strict | `{"x":["1.","+3","007","1e+","0x10","NaN","Infinity"]}` | `{"code":"UNSUPPORTED_YAML","line":1}`, `{"code":"UNSUPPORTED_YAML","line":1}`, `{"code":"UNSUPPORTED_YAML","line":1}`, `{"code":"UNSUPPORTED_YAML","line":1}` |
+| `"x: [2026-12-03T11:00:00+01:00, 0050-03-01T09:00:00Z, 2000-02-29]"` | | `{"x":[{"$instant":"2026-12-03T10:00:00Z"},{"$instant":"0050-03-01T09:00:00Z"},{"$instant":"2000-02-29T00:00:00Z"}]}` | |
+| `"x: 1900-02-29"` | Strict | Error `{"code":"INVALID_DATE","line":1}` | |
+| | Non-strict | `{"x":"1900-02-29"}` | |
+| `"x: 2024-02-30T09:00:00Z"` | Strict | Error `{"code":"INVALID_DATE","line":1}` | |
+| | Non-strict | `{"x":"2024-02-30T09:00:00Z"}` | |
+| `"x: 2024-02-30T09:00:00"` | Strict | Error `{"code":"INVALID_DATE","line":1}` | |
+| | Non-strict | `{"x":"2024-02-30T09:00:00"}` | `{"code":"INVALID_DATE","line":1}` |
+| `"x: [yes, no, on, 2024-03, 09:00, 2024]"` | | `{"x":["yes","no","on","2024-03","09:00",2024]}` | |
+| `"x: [01.02.2024, 1.2.2024 09:00, 2024/03/01]"` | | `{"x":["01.02.2024","1.2.2024 09:00","2024/03/01"]}` | |
 
 ## 7. Resource limits
 
@@ -345,9 +383,9 @@ partial-name  = initial { key-char | "/" } ;
 
 A dot always starts a mapping path component. A colon is an ordinary name character in either namespace.
 
-| Document (JSON string) | Result |
-| --- | --- |
-| `"x: [$(_author), $(people/zoë)]"`<br>Options `{partials: {_author: "A", "people/zoë": "B"}}` | `{"x":["A","B"]}` |
+| Document (JSON string) | Options | Result |
+| --- | --- | --- |
+| `"x: [$(_author), $(people/zoë)]"` | `{partials: {_author: "A", "people/zoë": "B"}}` | `{"x":["A","B"]}` |
 
 ### 8.1 Validation order
 
@@ -359,11 +397,11 @@ Inspect data properties without calling accessors. For a host mapping use its ow
 4. For a container, reject a direct array element that is itself an array, a cycle on the current ancestor path, or depth over the §7 maximum. Count the partial's outermost container at depth one and report the first excess container at its own path upon entry. Accept an ordered, dense array of Lima values or a plain string-keyed mapping of Lima values. In an array each index must hold an own data element, enumerable or non-enumerable. A missing element or accessor fails at that index. After the symbol-key check, ignore non-index string properties without reading them. Reject class instances other than the binding's instant representation, functions, symbols, non-finite numbers, invalid dates and other unrepresentable values. Do not coerce a host value to a string.
 5. Copy every accepted value into the Lima value model. Shared acyclic host values count and copy once per occurrence. After validation, resolution operates only on the copies. Deterministic validation costs a traversal even for unused partials and requires an ordering step for unordered host mappings.
 
-| Document (JSON string) | Result |
-| --- | --- |
-| `"d: $(p)"`<br>Options `{partials: {p: new Date(-100)}}` | `{"d":{"$instant":"1969-12-31T23:59:59Z"}}` |
-| `""`<br>Options `{partials: {"\ud800": 0}}` | Error `{"code":"INVALID_PARTIAL","partial":"\ud800"}` |
-| `""`<br>Options `{partials: {p: Array.from({length: 16}).reduce(v => ({k: v}), {})}}` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p.k.k.k.k.k.k.k.k.k.k.k.k.k.k.k.k"}` |
+| Document (JSON string) | Options | Result |
+| --- | --- | --- |
+| `"d: $(p)"` | `{partials: {p: new Date(-100)}}` | `{"d":{"$instant":"1969-12-31T23:59:59Z"}}` |
+| `""` | `{partials: {"\ud800": 0}}` | Error `{"code":"INVALID_PARTIAL","partial":"\ud800"}` |
+| `""` | `{partials: {p: Array.from({length: 16}).reduce(v => ({k: v}), {})}}` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p.k.k.k.k.k.k.k.k.k.k.k.k.k.k.k.k"}` |
 
 ## 9. References — evaluation
 
@@ -375,15 +413,19 @@ Inspect data properties without calling accessors. For a host mapping use its ow
 
 A continuation line reports the position on that physical line, even after dedenting and joining. An escaped dollar never starts a lookup. To put an interpolated sentence containing both a comma and a key separator in a sequence, use a pure reference to a separate string value.
 
-| Document (JSON string) | Result |
-| --- | --- |
-| `"n: 2\ns:\n  - Step ${n}: Preheat"` | Strict error `{"code":"UNRECOGNIZED_LINE","line":3}`<br>Non-strict `{"n":2,"s":["Step 2: Preheat"]}`<br>Warning `{"code":"UNRECOGNIZED_LINE","line":3}` |
-| `"tag: x\nv: {title: [${tag}] my post}\n"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":2}`<br>Non-strict `{"tag":"x","v":{"title":"[x] my post"}}` |
-| `"count: 2\npure: \u007c-\n  ${count}\ntext: \u007c\n  ${count}"` | `{"count":2,"pure":2,"text":"2\n"}` |
-| `"count: 2\nx: [${count}"` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":2}`<br>Non-strict `{"count":2,"x":"[2"}` |
-| `"count: 2\nx: \"${count}\" extra"` | Strict error `{"code":"INVALID_QUOTE","line":2}`<br>Non-strict `{"count":2,"x":"\"2\" extra"}` |
-| `"a: 2\nliteral: \"${a}\"\npure: ${a} # note\ntext: ${a}#note\nold: [($name), (%name), ($old)]"` | `{"a":2,"literal":"${a}","pure":2,"text":"2#note","old":["($name)","(%name)","($old)"]}` |
-| `"shell: \u007c\n  echo $${HOME}\nprice: $$"` | `{"shell":"echo ${HOME}\n","price":"$"}` |
+| Document (JSON string) | Strictness | Result | Warnings |
+| --- | --- | --- | --- |
+| `"n: 2\ns:\n  - Step ${n}: Preheat"` | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":3}` | |
+| | Non-strict | `{"n":2,"s":["Step 2: Preheat"]}` | `{"code":"UNRECOGNIZED_LINE","line":3}` |
+| `"tag: x\nv: {title: [${tag}] my post}\n"` | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":2}` | |
+| | Non-strict | `{"tag":"x","v":{"title":"[x] my post"}}` | |
+| `"count: 2\npure: \u007c-\n  ${count}\ntext: \u007c\n  ${count}"` | | `{"count":2,"pure":2,"text":"2\n"}` | |
+| `"count: 2\nx: [${count}"` | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":2}` | |
+| | Non-strict | `{"count":2,"x":"[2"}` | |
+| `"count: 2\nx: \"${count}\" extra"` | Strict | Error `{"code":"INVALID_QUOTE","line":2}` | |
+| | Non-strict | `{"count":2,"x":"\"2\" extra"}` | |
+| `"a: 2\nliteral: \"${a}\"\npure: ${a} # note\ntext: ${a}#note\nold: [($name), (%name), ($old)]"` | | `{"a":2,"literal":"${a}","pure":2,"text":"2#note","old":["($name)","(%name)","($old)"]}` | |
+| `"shell: \u007c\n  echo $${HOME}\nprice: $$"` | | `{"shell":"echo ${HOME}\n","price":"$"}` | |
 
 ### 9.2 Selecting and copying a value
 
@@ -395,19 +437,24 @@ Work from the parsed document as an immutable tree. Forward and backward referen
 4. A successful pure reference inserts a structural copy with the target's type, including numeric kind. Preserve original token positions and insertion sites on the copied root and descendants. Attach the inserting token's position and spelling to the root. When a path traverses a mapping exposed through a pure reference, the selected subtree inherits the insertion sites through which it was obtained, even if a traversed pure reference fails to complete at its own site. A successful interpolation uses the text in §9.3.
 5. An invalid interpolation or an overlong interpolated string is a **hard failure** at its origin. A token is **blocked** if any part of the value it requires has a hard failure, directly or through another blocked token. Determine hard failures at each required value’s own site with the full edge budget. Blocking through selected values has no edge limit. Propagate a failure at its original source position. A blocked token contributes no unresolved candidate.
 
-| Document (JSON string) | Result |
-| --- | --- |
-| `"a: ${b}\nb:\n  x: ${c}\nc: ${d}\nd: ${e}\ne: 7"` | `{"a":{"x":7},"b":{"x":7},"c":7,"d":7,"e":7}` |
-| `"list:\n  - ${list}\n"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":2,"column":5,"token":"${list}"}`<br>Non-strict `{"list":["${list}"]}` |
-| `"x: ${y}\ny:\n  k: ${x}\n"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${y}"}`<br>Non-strict `{"x":"${y}","y":{"k":"${x}"}}` |
-| `"ok: 1\na: ${ok} and ${missing}\n"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":2,"column":14,"token":"${missing}"}`<br>Non-strict `{"ok":1,"a":"1 and ${missing}"}` |
-| `"a: ${b}\nb:\n  x: ${missing}\n  y: see ${m}\nm:\n  k: 1\n"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":3,"column":6,"token":"${missing}"}`<br>Non-strict error `{"code":"INVALID_INTERPOLATION","line":4,"column":10,"token":"${m}"}` |
-| `"a: ${b}\nb: see ${m}\nm:\n  k: 1\n"` | Error `{"code":"INVALID_INTERPOLATION","line":2,"column":8,"token":"${m}"}` |
-| `"copy: ${record}\nrecord:\n  number: 7\n  label: ${copy.number}\n"` | `{"copy":{"number":7,"label":7},"record":{"number":7,"label":7}}` |
-| `"copy: ${record}\nrecord:\n  number: 7\n  label: ${copy.number}\n  missing: ${absent}\npicked: ${copy.number}"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":7,"token":"${record}"}`<br>Non-strict `{"copy":"${record}","record":{"number":7,"label":7,"missing":"${absent}"},"picked":7}` |
-| `"c: ${d} ${m}\nd: ${c}\nm: {}"` | Error `{"code":"INVALID_INTERPOLATION","line":1,"column":9,"token":"${m}"}` |
-| `"c: ${d} ${m}\nd: ${c}\nm: ${n}\nn: {}"` | Error `{"code":"INVALID_INTERPOLATION","line":1,"column":9,"token":"${m}"}` |
-| `"author: $(people/main)\nname: ${author.name}\nbyline: By ${name}\nsummary: ${byline}."`<br>Options `{partials: {"people/main": {name: "Editor"}}}` | `{"author":{"name":"Editor"},"name":"Editor","byline":"By Editor","summary":"By Editor."}` |
+| Document (JSON string) | Options | Strictness | Result |
+| --- | --- | --- | --- |
+| `"a: ${b}\nb:\n  x: ${c}\nc: ${d}\nd: ${e}\ne: 7"` | | | `{"a":{"x":7},"b":{"x":7},"c":7,"d":7,"e":7}` |
+| `"list:\n  - ${list}\n"` | | Strict | Error `{"code":"UNRESOLVED_REFERENCE","line":2,"column":5,"token":"${list}"}` |
+| | | Non-strict | `{"list":["${list}"]}` |
+| `"x: ${y}\ny:\n  k: ${x}\n"` | | Strict | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${y}"}` |
+| | | Non-strict | `{"x":"${y}","y":{"k":"${x}"}}` |
+| `"ok: 1\na: ${ok} and ${missing}\n"` | | Strict | Error `{"code":"UNRESOLVED_REFERENCE","line":2,"column":14,"token":"${missing}"}` |
+| | | Non-strict | `{"ok":1,"a":"1 and ${missing}"}` |
+| `"a: ${b}\nb:\n  x: ${missing}\n  y: see ${m}\nm:\n  k: 1\n"` | | Strict | Error `{"code":"UNRESOLVED_REFERENCE","line":3,"column":6,"token":"${missing}"}` |
+| | | Non-strict | Error `{"code":"INVALID_INTERPOLATION","line":4,"column":10,"token":"${m}"}` |
+| `"a: ${b}\nb: see ${m}\nm:\n  k: 1\n"` | | | Error `{"code":"INVALID_INTERPOLATION","line":2,"column":8,"token":"${m}"}` |
+| `"copy: ${record}\nrecord:\n  number: 7\n  label: ${copy.number}\n"` | | | `{"copy":{"number":7,"label":7},"record":{"number":7,"label":7}}` |
+| `"copy: ${record}\nrecord:\n  number: 7\n  label: ${copy.number}\n  missing: ${absent}\npicked: ${copy.number}"` | | Strict | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":7,"token":"${record}"}` |
+| | | Non-strict | `{"copy":"${record}","record":{"number":7,"label":7,"missing":"${absent}"},"picked":7}` |
+| `"c: ${d} ${m}\nd: ${c}\nm: {}"` | | | Error `{"code":"INVALID_INTERPOLATION","line":1,"column":9,"token":"${m}"}` |
+| `"c: ${d} ${m}\nd: ${c}\nm: ${n}\nn: {}"` | | | Error `{"code":"INVALID_INTERPOLATION","line":1,"column":9,"token":"${m}"}` |
+| `"author: $(people/main)\nname: ${author.name}\nbyline: By ${name}\nsummary: ${byline}."` | `{partials: {"people/main": {name: "Editor"}}}` | | `{"author":{"name":"Editor"},"name":"Editor","byline":"By Editor","summary":"By Editor."}` |
 
 The path through `copy` requires only the selected number. Copying the whole record additionally requires its label and every other member.
 
@@ -431,11 +478,12 @@ A pure insertion uses §9.2 and never spreads an array's elements.
 
 For a supplied float use ECMAScript `Number::toString` in radix ten on its finite binary64 value. Remove the plus sign in a positive exponent. The specified conversion already uses lowercase `e` and unpadded exponent digits. Decimal exponents −6 through 20 use fixed notation. This requires other bindings to reproduce both the selected digits and the notation threshold. In the safe integer range, integral floats and integers supplied by a partial yield the same text.
 
-| Document (JSON string) | Result |
-| --- | --- |
-| `"x: see ${arr}\narr: [${missing}, {a: 1}]\n"` | Error `{"code":"INVALID_INTERPOLATION","line":1,"column":8,"token":"${arr}"}` |
-| `"m:\n  a: ${missing}\nx: see ${m}\n"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":2,"column":6,"token":"${missing}"}`<br>Non-strict error `{"code":"INVALID_INTERPOLATION","line":3,"column":8,"token":"${m}"}` |
-| `"n: [0.0, 1e-6, 1e-7, 1e20, 1e21, 0.30000000000000004]\nx: values ${n}"` | `{"n":[0.0,0.000001,1e-7,1e20,1e21,0.30000000000000004],"x":"values 0.0, 1e-6, 1e-7, 1e20, 1e21, 0.30000000000000004"}` |
+| Document (JSON string) | Strictness | Result |
+| --- | --- | --- |
+| `"x: see ${arr}\narr: [${missing}, {a: 1}]\n"` | | Error `{"code":"INVALID_INTERPOLATION","line":1,"column":8,"token":"${arr}"}` |
+| `"m:\n  a: ${missing}\nx: see ${m}\n"` | Strict | Error `{"code":"UNRESOLVED_REFERENCE","line":2,"column":6,"token":"${missing}"}` |
+| | Non-strict | Error `{"code":"INVALID_INTERPOLATION","line":3,"column":8,"token":"${m}"}` |
+| `"n: [0.0, 1e-6, 1e-7, 1e20, 1e21, 0.30000000000000004]\nx: values ${n}"` | | `{"n":[0.0,0.000001,1e-7,1e20,1e21,0.30000000000000004],"x":"values 0.0, 1e-6, 1e-7, 1e20, 1e21, 0.30000000000000004"}` |
 
 ### 9.4 Expansion limits, attribution and precedence
 
@@ -445,14 +493,16 @@ For a supplied float use ECMAScript `Number::toString` in radix ten on its finit
 4. Check final depth and node count by §7. For depth, take every chain of collections attaining maximum depth, including chains ending in empty collections. The participants are the pure insertions of collections on those chains, including prior insertion sites inherited by copied collections (§9.2 step 4). For node count use all collection insertions in the result, including inherited insertion sites by the same rule. In each case attribute the error to the earliest participating source token. An internal copy-work threshold may neither manufacture a limit error nor short-circuit error selection.
 5. Put these errors and strict unresolved-token candidates in **one** ordering. Select lowest physical line, then lowest column. At the same insertion site, invalid reference shape takes precedence over a final depth or node-count excess. A strict unresolved candidate also precedes a final limit attributed to that same token. In non-strict mode only the limit remains in that tie. Equivalent occurrences of one diagnostic yield one error. With no candidate, return the resolved value.
 
-| Document (JSON string) | Result |
-| --- | --- |
-| `"k0: $(p)\nk1: $(p)\nk2: $(p)\nk3: $(p)\nk4: $(p)\nk5: $(p)\nk6: $(p)\nk7: $(p)\nk8: $(p)\nk9: $(p)\nk10: $(p)\nk11: $(p)\nk12: $(p)\nk13: $(p)\nk14: $(p)\nk15: $(p)\nk16: $(p)\nx: ${missing}"`<br>Options `{partials: {p: Array(4095).fill(0)}}` | Error `{"code":"RESOURCE_LIMIT","line":1,"column":5,"token":"$(p)"}` |
-| `"x: ${missing}\nk0: $(p)\nk1: $(p)\nk2: $(p)\nk3: $(p)\nk4: $(p)\nk5: $(p)\nk6: $(p)\nk7: $(p)\nk8: $(p)\nk9: $(p)\nk10: $(p)\nk11: $(p)\nk12: $(p)\nk13: $(p)\nk14: $(p)\nk15: $(p)\nk16: $(p)"`<br>Options `{partials: {p: Array(4095).fill(0)}}` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${missing}"}`<br>Non-strict error `{"code":"RESOURCE_LIMIT","line":2,"column":5,"token":"$(p)"}` |
-| `"label: ${summary}\nsummary: $(p) $(p)"`<br>Options `{partials: {p: "x".repeat(9000)}}` | Error `{"code":"RESOURCE_LIMIT","line":2,"column":10,"token":"$(p)"}` |
-| `"mid: ${array}\narray: [1]\nl:\n  - ${mid}"` | Error `{"code":"INVALID_REFERENCE_SHAPE","line":4,"column":5,"token":"${mid}"}` |
-| `"m: {}\nx: $(p)${m}"`<br>Options `{partials: {p: "x".repeat(16384)}}` | Error `{"code":"INVALID_INTERPOLATION","line":2,"column":8,"token":"${m}"}` |
-| `"e: ${d}\nd: $(p)${w}\nw: ${r}\nr: ${s}\ns: ${t}\nt: ${u}\nu: ${v}\nv: ${y}\ny: ${z}\nz: null"`<br>Options `{partials: {p: "y".repeat(16382)}}` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${d}"}`<br>Non-strict `{"e":"${d}","d":"y".repeat(16382),"w":null,"r":null,"s":null,"t":null,"u":null,"v":null,"y":null,"z":null}` |
+| Document (JSON string) | Options | Strictness | Result |
+| --- | --- | --- | --- |
+| `"k0: $(p)\nk1: $(p)\nk2: $(p)\nk3: $(p)\nk4: $(p)\nk5: $(p)\nk6: $(p)\nk7: $(p)\nk8: $(p)\nk9: $(p)\nk10: $(p)\nk11: $(p)\nk12: $(p)\nk13: $(p)\nk14: $(p)\nk15: $(p)\nk16: $(p)\nx: ${missing}"` | `{partials: {p: Array(4095).fill(0)}}` | | Error `{"code":"RESOURCE_LIMIT","line":1,"column":5,"token":"$(p)"}` |
+| `"x: ${missing}\nk0: $(p)\nk1: $(p)\nk2: $(p)\nk3: $(p)\nk4: $(p)\nk5: $(p)\nk6: $(p)\nk7: $(p)\nk8: $(p)\nk9: $(p)\nk10: $(p)\nk11: $(p)\nk12: $(p)\nk13: $(p)\nk14: $(p)\nk15: $(p)\nk16: $(p)"` | `{partials: {p: Array(4095).fill(0)}}` | Strict | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${missing}"}` |
+| | | Non-strict | Error `{"code":"RESOURCE_LIMIT","line":2,"column":5,"token":"$(p)"}` |
+| `"label: ${summary}\nsummary: $(p) $(p)"` | `{partials: {p: "x".repeat(9000)}}` | | Error `{"code":"RESOURCE_LIMIT","line":2,"column":10,"token":"$(p)"}` |
+| `"mid: ${array}\narray: [1]\nl:\n  - ${mid}"` | | | Error `{"code":"INVALID_REFERENCE_SHAPE","line":4,"column":5,"token":"${mid}"}` |
+| `"m: {}\nx: $(p)${m}"` | `{partials: {p: "x".repeat(16384)}}` | | Error `{"code":"INVALID_INTERPOLATION","line":2,"column":8,"token":"${m}"}` |
+| `"e: ${d}\nd: $(p)${w}\nw: ${r}\nr: ${s}\ns: ${t}\nt: ${u}\nu: ${v}\nv: ${y}\ny: ${z}\nz: null"` | `{partials: {p: "y".repeat(16382)}}` | Strict | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${d}"}` |
+| | | Non-strict | `{"e":"${d}","d":"y".repeat(16382),"w":null,"r":null,"s":null,"t":null,"u":null,"v":null,"y":null,"z":null}` |
 
 ## 10. Diagnostics
 
@@ -568,116 +618,183 @@ For strict Core reading, the baseline is the YAML 1.2 core schema with the YAML 
 
 Correcting an implementation that deviated from the earlier specifications does not change the language. The two parts now share one version. Both editions use the example notation of §2. In bindings with distinct numeric kinds, a pure copy of a supplied safe integer now retains its integer kind (§8.1). JavaScript supplies a float in both editions. Earlier errors are identified by their equivalent §10 codes. Where the earlier text left behaviour open, the earlier column gives the TypeScript reading. Core 1.3 read the alternate timestamp spellings below as text without a diagnostic, apart from ISO date-times with an omitted zone or seconds. It used UTC for an omitted zone and zero for omitted seconds after component validation.
 
-| Changed reading and rule | Document (JSON string) | Earlier reading | Lima 2.0 |
-| --- | --- | --- | --- |
-| A quote in plain text is literal (§4.1) | `"title: Don't panic # draft"` | `{"title":"Don't panic # draft"}` | `{"title":"Don't panic"}` |
-| A quote in a plain flow item is literal (§4.2) | `"tags: [don't, panic]"` | `{"tags":["don't, panic"]}` | `{"tags":["don't","panic"]}` |
-| Padding before the separator is allowed at every key (§3) | `"\"long name\" : 2"` | Strict error `{"code":"INVALID_QUOTE","line":1}`<br>Non-strict `{}` | `{"long name":2}` |
-| Padding before an unquoted key separator (§3) | `"a : b"` | Strict error `{"code":"UNRECOGNIZED_LINE","line":1}`<br>Non-strict `{}` | `{"a":"b"}` |
-| Invalid flow key (§4.2) | `"x: {x.y: 1, b: 2}"` | `{"x":{"b":2}}` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":{"b":2}}`<br>Warning `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
-| Invalid key in an entry-like sequence item (§5.2) | `"s:\n  - Step 1: Preheat"` | `{"s":["Step 1: Preheat"]}` | Strict error `{"code":"UNRECOGNIZED_LINE","line":2}`<br>Non-strict `{"s":["Step 1: Preheat"]}`<br>Warning `{"code":"UNRECOGNIZED_LINE","line":2}` |
-| Bare scalar header in a sequence item (§5.2) | `"s:\n  - \u007c"` | `{"s":["\u007c"]}` | Strict error `{"code":"UNSUPPORTED_YAML","line":2}`<br>Non-strict `{"s":["\u007c"]}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":2}` |
-| Omitted strictness selects strict mode (§2) | `"stray"`<br>Options `{}` | `{}` | Error `{"code":"UNRECOGNIZED_LINE","line":1}` |
-| Doubled apostrophes in values (§3.1) | `"x: 'it''s'"` | Strict error `{"code":"INVALID_QUOTE","line":1}`<br>Non-strict `{"x":"'it''s'"}` | `{"x":"it's"}` |
-| Doubled apostrophes in keys (§3.1) | `"'isn''t': true"` | Strict error `{"code":"UNRECOGNIZED_LINE","line":1}`<br>Non-strict `{}` | `{"isn't":true}` |
-| Backslash before an apostrophe in a single-quoted value (§3.1) | `"x: 'it\\'s'"` | `{"x":"it's"}` | Strict error `{"code":"INVALID_QUOTE","line":1}`<br>Non-strict `{"x":"'it\\'s'"}` |
-| A final backslash in a single-quoted value (§3.1) | `"x: 'end\\'"` | Strict error `{"code":"INVALID_QUOTE","line":1}`<br>Non-strict `{"x":"'end\\'"}` | `{"x":"end\\"}` |
-| Unquoted backslash before a hash (§4.1) | `"a: part\\#one"` | `{"a":"part#one"}` | `{"a":"part\\#one"}` |
-| Tab in structural indentation (§5.1) | `"a:\n\tk: 1"` | `{"a":{"k":1}}` | Strict error `{"code":"INVALID_INDENTATION","line":2}`<br>Non-strict `{"a":null}`<br>Warning `{"code":"INVALID_INDENTATION","line":2}` |
-| Tab before text in a scalar body (§5.3) | `"d: \u007c\n  first\n\tsecond"` | `{"d":"first\nsecond"}` | Strict error `{"code":"INVALID_INDENTATION","line":3}`<br>Non-strict `{"d":"first\n"}`<br>Warning `{"code":"INVALID_INDENTATION","line":3}` |
-| German dates and times (§6) | `"x: [01.02.2024, 1.2.2024, 01.02.2024 03:04:05]"` | `{"x":[{"$instant":"2024-02-01T00:00:00Z"},{"$instant":"2024-02-01T00:00:00Z"},{"$instant":"2024-02-01T03:04:05Z"}]}` | `{"x":["01.02.2024","1.2.2024","01.02.2024 03:04:05"]}` |
-| Slash dates and times (§6) | `"x: [2024/03/01, 2024/03/01 03:04]"` | `{"x":[{"$instant":"2024-03-01T00:00:00Z"},{"$instant":"2024-03-01T03:04:00Z"}]}` | `{"x":["2024/03/01","2024/03/01 03:04"]}` |
-| A date-time without a zone (§6) | `"d: 2024-03-01T09:00:00"` | `{"d":{"$instant":"2024-03-01T09:00:00Z"}}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01T09:00:00"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
-| Invalid components in a zone-less date-time (§6) | `"d: 2024-02-30T09:00:00"` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-02-30T09:00:00"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-02-30T09:00:00"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
-| Space separator (§6) | `"d: 2024-03-01 09:00:00Z"` | `{"d":"2024-03-01 09:00:00Z"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01 09:00:00Z"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
-| Tab separator (§6) | `"d: 2024-03-01\t09:00:00Z"` | `{"d":"2024-03-01\t09:00:00Z"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01\t09:00:00Z"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
-| Lowercase time separator (§6) | `"d: 2024-03-01t09:00:00Z"` | `{"d":"2024-03-01t09:00:00Z"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01t09:00:00Z"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
-| Fractional seconds (§6) | `"d: 2024-03-01T09:00:00.5Z"` | `{"d":"2024-03-01T09:00:00.5Z"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01T09:00:00.5Z"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
-| One-digit month (§6) | `"d: 2024-3-01T09:00:00Z"` | `{"d":"2024-3-01T09:00:00Z"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-3-01T09:00:00Z"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
-| One-digit day (§6) | `"d: 2024-03-1T09:00:00Z"` | `{"d":"2024-03-1T09:00:00Z"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-1T09:00:00Z"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
-| One-digit hour (§6) | `"d: 2024-03-01T9:00:00Z"` | `{"d":"2024-03-01T9:00:00Z"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01T9:00:00Z"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
-| Zone without minutes (§6) | `"d: 2024-03-01T09:00:00+01"` | `{"d":"2024-03-01T09:00:00+01"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01T09:00:00+01"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
-| One-digit zone hour (§6) | `"d: 2024-03-01T09:00:00+1:00"` | `{"d":"2024-03-01T09:00:00+1:00"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01T09:00:00+1:00"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
-| Zone without a colon (§6) | `"d: 2024-03-01T09:00:00+0100"` | `{"d":"2024-03-01T09:00:00+0100"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01T09:00:00+0100"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
-| Whitespace before the zone (§6) | `"d: 2024-03-01T09:00:00 +01:00"` | `{"d":"2024-03-01T09:00:00 +01:00"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01T09:00:00 +01:00"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
-| Eight-digit escape for a surrogate (§3.1) | `"x: \"\\U0000D800\""` | `{"x":"\ud800"}` | Strict error `{"code":"INVALID_ESCAPE","line":1}`<br>Non-strict `{"x":"\\U0000D800"}` |
-| Trailing text after a collection in a member (§4.2) | `"x: {title: [WIP] my post}"` | `{"x":{"title":"[WIP] my post"}}` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":{"title":"[WIP] my post"}}` |
-| Trailing text after a collection in an item (§4.2) | `"x: [[1] x]"` | `{"x":["[1] x"]}` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":["[1] x"]}` |
-| First matching closer ends a collection (§4.2) | `"x: [a], [b]"` | `{"x":["a], [b"]}` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"[a], [b]"}` |
-| An open quoted region hides a closer (§4.2) | `"x: [a, \"b]"` | Strict error `{"code":"INVALID_QUOTE","line":1}`<br>Non-strict `{"x":["a","\"b"]}` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"[a, \"b]"}` |
-| An unmatched inner opener leaves the outer collection unclosed (§4.2) | `"x: [[x]"` | `{"x":["[x"]}` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"[[x]"}` |
-| An inner closer must match its opener (§4.2) | `"x: {k: a]}"` | `{"x":{"k":"a]"}}` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"x":"{k: a]}"}` |
-| An empty line interrupts a join (§5.3) | `"d: \u007c\n  one\n\n  ^^two"` | `{"d":"one\n two"}` | `{"d":"one\n\ntwo\n"}` |
-| A path through a pure reference no longer forms a cycle with the container being copied (§9.2) | `"copy: ${record}\nrecord:\n  number: 7\n  label: ${copy.number}\n"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":7,"token":"${record}"}`<br>Non-strict `{"copy":"${record}","record":{"number":7,"label":"${copy.number}"}}` | `{"copy":{"number":7,"label":7},"record":{"number":7,"label":7}}` |
-| A path through a pure reference can pass an unresolved sibling (§9.2) | `"r:\n  n: 7\n  m: ${absent}\nc: ${r}\nx: ${c.n}"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":3,"column":6,"token":"${absent}"}`<br>Non-strict `{"r":{"n":7,"m":"${absent}"},"c":"${r}","x":"${c.n}"}` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":3,"column":6,"token":"${absent}"}`<br>Non-strict `{"r":{"n":7,"m":"${absent}"},"c":"${r}","x":7}` |
-| A hard failure blocks a dependent token (§9.2) | `"a: ${b}\nb: see ${m}\nm:\n  k: 1\n"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${b}"}`<br>Non-strict error `{"code":"INVALID_INTERPOLATION","line":2,"column":8,"token":"${m}"}` | Error `{"code":"INVALID_INTERPOLATION","line":2,"column":8,"token":"${m}"}` |
-| A hard failure also blocks a token with an unresolved dependency (§9.2) | `"a: ${b}\nb:\n  x: ${missing}\n  y: see ${m}\nm:\n  k: 1\n"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${b}"}`<br>Non-strict error `{"code":"INVALID_INTERPOLATION","line":4,"column":10,"token":"${m}"}` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":3,"column":6,"token":"${missing}"}`<br>Non-strict error `{"code":"INVALID_INTERPOLATION","line":4,"column":10,"token":"${m}"}` |
-| Mapping interpolation checks shape first (§9.3) | `"m:\n  a: ${missing}\nx: see ${m}\n"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":2,"column":6,"token":"${missing}"}`<br>Non-strict `{"m":{"a":"${missing}"},"x":"see ${m}"}` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":2,"column":6,"token":"${missing}"}`<br>Non-strict error `{"code":"INVALID_INTERPOLATION","line":3,"column":8,"token":"${m}"}` |
-| Array interpolation checks every element's shape first (§9.3) | `"x: see ${arr}\narr: [${missing}, {a: 1}]\n"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":8,"token":"${arr}"}`<br>Non-strict `{"x":"see ${arr}","arr":["${missing}",{"a":1}]}` | Error `{"code":"INVALID_INTERPOLATION","line":1,"column":8,"token":"${arr}"}` |
-| A doubled dollar in active text (§9.1) | `"a: 1\nb: $${a}"` | `{"a":1,"b":"$1"}` | `{"a":1,"b":"${a}"}` |
-| Incomplete reference (§9.1) | `"s: ${a"` | `{"s":"${a"}` | Strict error `{"code":"INVALID_REFERENCE_SYNTAX","line":1,"column":4,"token":"${"}`<br>Non-strict `{"s":"${a"}`<br>Warning `{"code":"INVALID_REFERENCE_SYNTAX","line":1,"column":4,"token":"${"}` |
-| Spelling typed by the YAML core schema (§6) | `"n: TRUE"` | `{"n":"TRUE"}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"n":"TRUE"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
-| Integer outside the safe range (§6) | `"n: 9007199254740992"` | `{"n":"9007199254740992"}` | Strict error `{"code":"INVALID_NUMBER","line":1}`<br>Non-strict `{"n":"9007199254740992"}`<br>Warning `{"code":"INVALID_NUMBER","line":1}` |
-| Lowercase UTC zone (§6) | `"d: 2024-01-01T10:00:00z"` | `{"d":"2024-01-01T10:00:00z"}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-01-01T10:00:00z"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
-| Comment after a block header (§4.1) | `"k: \u007c # note"` | `{"k":"\u007c"}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"k":"\u007c"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
-| Document spelling in interpolation through a copy (§9.3) | `"d: 2024-03-01\nv: 1.10\ncopy: ${v}\ns: on ${d} for ${copy}"` | `{"d":{"$instant":"2024-03-01T00:00:00Z"},"v":1.1,"copy":1.1,"s":"on 2024-03-01T00:00:00Z for 1.1"}` | `{"d":{"$instant":"2024-03-01T00:00:00Z"},"v":1.1,"copy":1.1,"s":"on 2024-03-01 for 1.10"}` |
-| Four-edge dependency (§7) | `"a: ${b}\nb: ${c}\nc: ${d}\nd: ${e}\ne: 7"` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${b}"}`<br>Non-strict `{"a":"${b}","b":7,"c":7,"d":7,"e":7}` | `{"a":7,"b":7,"c":7,"d":7,"e":7}` |
-| Complete forbidden sequence skips its contents (§5.2) | `"s:\n  - [[1]]"` | Error `{"code":"INVALID_FLOW_SYNTAX","line":2}` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":2}`<br>Non-strict `{"s":[null]}` |
-| Preserve trailing spaces and clip the literal body (§2, §5.3) | `"k: \u007c\n  text  \n"` | `{"k":"text"}` | `{"k":"text  \n"}` |
-| Strip the literal body (§5.3) | `"k: \u007c-\n  text\n"` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"k":"\u007c-"}` | `{"k":"text"}` |
-| A zoned date-time without seconds (§6) | `"d: 2024-03-01T09:00Z"` | `{"d":{"$instant":"2024-03-01T09:00:00Z"}}` | Strict error `{"code":"INVALID_DATE","line":1}`<br>Non-strict `{"d":"2024-03-01T09:00Z"}`<br>Warning `{"code":"INVALID_DATE","line":1}` |
-| Implicit mapping in a flow sequence (§4.2) | `"tags: [lake, depth:]"` | `{"tags":["lake","depth:"]}` | Strict error `{"code":"INVALID_FLOW_SYNTAX","line":1}`<br>Non-strict `{"tags":["lake","depth:"]}`<br>Warning `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
-| Explicit key in a sequence (§3) | `"items:\n  - ? site"` | `{"items":["? site"]}` | Strict error `{"code":"UNSUPPORTED_YAML","line":2}`<br>Non-strict `{"items":["? site"]}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":2}` |
-| Literal header in a flow value (§6) | `"meta: {body: \u007c}"` | `{"meta":{"body":"\u007c"}}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"meta":{"body":"\u007c"}}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
-| Unquoted typed key (§3) | `"01: page"` | `{"01":"page"}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"01":"page"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
-| Whitespace on an inline edge (§4.1) | `"draft: false\u00a0"` | `{"draft":false}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"draft":"false\u00a0"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
-| Whitespace before a hash (§4.1) | `"name: hill\u3000#east"` | `{"name":"hill"}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"name":"hill\u3000#east"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
-| Whitespace before a key separator (§3) | `"name\u00a0: hill"` | Strict error `{"code":"UNRECOGNIZED_LINE","line":1}`<br>Non-strict `{}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"name\u00a0":"hill"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
-| Whitespace after an item dash (§5.2) | `"tags:\n  -\u00a0east"` | `{"tags":["east"]}` | Strict error `{"code":"UNSUPPORTED_YAML","line":2}`<br>Non-strict `{"tags":["east"]}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":2}` |
-| Whitespace on a comment line (§5.1) | `"\u3000# note\na: 1"` | `{"a":1}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"a":1}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
-| First text line sets literal indentation (§5.3) | `"note: \u007c\n    north\n  # detail\nend: yes"` | `{"note":"  north\n# detail","end":"yes"}` | `{"note":"north\n","end":"yes"}` |
-| Tab on a whitespace-only literal body line (§5.3) | `"note: \u007c\n  \t\n    north"` | `{"note":"\nnorth"}` | Strict error `{"code":"INVALID_INDENTATION","line":2}`<br>Non-strict `{"note":"\nnorth\n"}`<br>Warning `{"code":"INVALID_INDENTATION","line":2}` |
-| Explicit block key (§3) | `"? page: value"` | Strict error `{"code":"UNRECOGNIZED_LINE","line":1}`<br>Non-strict `{}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
-| A float key containing a decimal point (§3) | `"3.75: v"` | Strict error `{"code":"UNRECOGNIZED_LINE","line":1}`<br>Non-strict `{}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"3.75":"v"}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
-| Strip header as a flow item (§6) | `"info: [\u007c-]"` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"info":["\u007c-"]}` | Strict error `{"code":"UNSUPPORTED_YAML","line":1}`<br>Non-strict `{"info":["\u007c-"]}`<br>Warning `{"code":"UNSUPPORTED_YAML","line":1}` |
-| Less-indented text after a literal (§5.3) | `"a: \u007c\n    ^^next\n  end"` | `{"a":"  ^^next\nend"}` | Strict error `{"code":"INVALID_INDENTATION","line":3}`<br>Non-strict `{"a":"next\n"}` |
-| Clip at end of input (§5.3) | `"caption: \u007c\n  west"` | `{"caption":"west"}` | `{"caption":"west\n"}` |
-| Tab-led comment after a literal (§5.1, §5.3) | `"d: \u007c\n  first\n\t# c"` | `{"d":"first\n# c"}` | `{"d":"first\n"}` |
-| Excess indentation on a leading empty literal line (§5.3) | `"a: \u007c\n     \n  text\n"` | `{"a":"\ntext"}` | Strict error `{"code":"INVALID_INDENTATION","line":2}`<br>Non-strict `{"a":"   \ntext\n"}`<br>Warning `{"code":"INVALID_INDENTATION","line":2}` |
+| Changed reading and rule | Document (JSON string) | Options | Strictness | Earlier reading | Lima 2.0 | Lima 2.0 warnings |
+| --- | --- | --- | --- | --- | --- | --- |
+| A quote in plain text is literal (§4.1) | `"title: Don't panic # draft"` | | | `{"title":"Don't panic # draft"}` | `{"title":"Don't panic"}` | |
+| A quote in a plain flow item is literal (§4.2) | `"tags: [don't, panic]"` | | | `{"tags":["don't, panic"]}` | `{"tags":["don't","panic"]}` | |
+| Padding before the separator is allowed at every key (§3) | `"\"long name\" : 2"` | | Strict | Error `{"code":"INVALID_QUOTE","line":1}` | `{"long name":2}` | |
+| | | | Non-strict | `{}` | `{"long name":2}` | |
+| Padding before an unquoted key separator (§3) | `"a : b"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | `{"a":"b"}` | |
+| | | | Non-strict | `{}` | `{"a":"b"}` | |
+| Invalid flow key (§4.2) | `"x: {x.y: 1, b: 2}"` | | Strict | `{"x":{"b":2}}` | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | | Non-strict | `{"x":{"b":2}}` | `{"x":{"b":2}}` | `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
+| Invalid key in an entry-like sequence item (§5.2) | `"s:\n  - Step 1: Preheat"` | | Strict | `{"s":["Step 1: Preheat"]}` | Error `{"code":"UNRECOGNIZED_LINE","line":2}` | |
+| | | | Non-strict | `{"s":["Step 1: Preheat"]}` | `{"s":["Step 1: Preheat"]}` | `{"code":"UNRECOGNIZED_LINE","line":2}` |
+| Bare scalar header in a sequence item (§5.2) | `"s:\n  - \u007c"` | | Strict | `{"s":["\u007c"]}` | Error `{"code":"UNSUPPORTED_YAML","line":2}` | |
+| | | | Non-strict | `{"s":["\u007c"]}` | `{"s":["\u007c"]}` | `{"code":"UNSUPPORTED_YAML","line":2}` |
+| Omitted strictness selects strict mode (§2) | `"stray"` | `{}` | | `{}` | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |
+| Doubled apostrophes in values (§3.1) | `"x: 'it''s'"` | | Strict | Error `{"code":"INVALID_QUOTE","line":1}` | `{"x":"it's"}` | |
+| | | | Non-strict | `{"x":"'it''s'"}` | `{"x":"it's"}` | |
+| Doubled apostrophes in keys (§3.1) | `"'isn''t': true"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | `{"isn't":true}` | |
+| | | | Non-strict | `{}` | `{"isn't":true}` | |
+| Backslash before an apostrophe in a single-quoted value (§3.1) | `"x: 'it\\'s'"` | | Strict | `{"x":"it's"}` | Error `{"code":"INVALID_QUOTE","line":1}` | |
+| | | | Non-strict | `{"x":"it's"}` | `{"x":"'it\\'s'"}` | |
+| A final backslash in a single-quoted value (§3.1) | `"x: 'end\\'"` | | Strict | Error `{"code":"INVALID_QUOTE","line":1}` | `{"x":"end\\"}` | |
+| | | | Non-strict | `{"x":"'end\\'"}` | `{"x":"end\\"}` | |
+| Unquoted backslash before a hash (§4.1) | `"a: part\\#one"` | | | `{"a":"part#one"}` | `{"a":"part\\#one"}` | |
+| Tab in structural indentation (§5.1) | `"a:\n\tk: 1"` | | Strict | `{"a":{"k":1}}` | Error `{"code":"INVALID_INDENTATION","line":2}` | |
+| | | | Non-strict | `{"a":{"k":1}}` | `{"a":null}` | `{"code":"INVALID_INDENTATION","line":2}` |
+| Tab before text in a scalar body (§5.3) | `"d: \u007c\n  first\n\tsecond"` | | Strict | `{"d":"first\nsecond"}` | Error `{"code":"INVALID_INDENTATION","line":3}` | |
+| | | | Non-strict | `{"d":"first\nsecond"}` | `{"d":"first\n"}` | `{"code":"INVALID_INDENTATION","line":3}` |
+| German dates and times (§6) | `"x: [01.02.2024, 1.2.2024, 01.02.2024 03:04:05]"` | | | `{"x":[{"$instant":"2024-02-01T00:00:00Z"},{"$instant":"2024-02-01T00:00:00Z"},{"$instant":"2024-02-01T03:04:05Z"}]}` | `{"x":["01.02.2024","1.2.2024","01.02.2024 03:04:05"]}` | |
+| Slash dates and times (§6) | `"x: [2024/03/01, 2024/03/01 03:04]"` | | | `{"x":[{"$instant":"2024-03-01T00:00:00Z"},{"$instant":"2024-03-01T03:04:00Z"}]}` | `{"x":["2024/03/01","2024/03/01 03:04"]}` | |
+| A date-time without a zone (§6) | `"d: 2024-03-01T09:00:00"` | | Strict | `{"d":{"$instant":"2024-03-01T09:00:00Z"}}` | Error `{"code":"INVALID_DATE","line":1}` | |
+| | | | Non-strict | `{"d":{"$instant":"2024-03-01T09:00:00Z"}}` | `{"d":"2024-03-01T09:00:00"}` | `{"code":"INVALID_DATE","line":1}` |
+| Invalid components in a zone-less date-time (§6) | `"d: 2024-02-30T09:00:00"` | | Strict | Error `{"code":"INVALID_DATE","line":1}` | Error `{"code":"INVALID_DATE","line":1}` | |
+| | | | Non-strict | `{"d":"2024-02-30T09:00:00"}` | `{"d":"2024-02-30T09:00:00"}` | `{"code":"INVALID_DATE","line":1}` |
+| Space separator (§6) | `"d: 2024-03-01 09:00:00Z"` | | Strict | `{"d":"2024-03-01 09:00:00Z"}` | Error `{"code":"INVALID_DATE","line":1}` | |
+| | | | Non-strict | `{"d":"2024-03-01 09:00:00Z"}` | `{"d":"2024-03-01 09:00:00Z"}` | `{"code":"INVALID_DATE","line":1}` |
+| Tab separator (§6) | `"d: 2024-03-01\t09:00:00Z"` | | Strict | `{"d":"2024-03-01\t09:00:00Z"}` | Error `{"code":"INVALID_DATE","line":1}` | |
+| | | | Non-strict | `{"d":"2024-03-01\t09:00:00Z"}` | `{"d":"2024-03-01\t09:00:00Z"}` | `{"code":"INVALID_DATE","line":1}` |
+| Lowercase time separator (§6) | `"d: 2024-03-01t09:00:00Z"` | | Strict | `{"d":"2024-03-01t09:00:00Z"}` | Error `{"code":"INVALID_DATE","line":1}` | |
+| | | | Non-strict | `{"d":"2024-03-01t09:00:00Z"}` | `{"d":"2024-03-01t09:00:00Z"}` | `{"code":"INVALID_DATE","line":1}` |
+| Fractional seconds (§6) | `"d: 2024-03-01T09:00:00.5Z"` | | Strict | `{"d":"2024-03-01T09:00:00.5Z"}` | Error `{"code":"INVALID_DATE","line":1}` | |
+| | | | Non-strict | `{"d":"2024-03-01T09:00:00.5Z"}` | `{"d":"2024-03-01T09:00:00.5Z"}` | `{"code":"INVALID_DATE","line":1}` |
+| One-digit month (§6) | `"d: 2024-3-01T09:00:00Z"` | | Strict | `{"d":"2024-3-01T09:00:00Z"}` | Error `{"code":"INVALID_DATE","line":1}` | |
+| | | | Non-strict | `{"d":"2024-3-01T09:00:00Z"}` | `{"d":"2024-3-01T09:00:00Z"}` | `{"code":"INVALID_DATE","line":1}` |
+| One-digit day (§6) | `"d: 2024-03-1T09:00:00Z"` | | Strict | `{"d":"2024-03-1T09:00:00Z"}` | Error `{"code":"INVALID_DATE","line":1}` | |
+| | | | Non-strict | `{"d":"2024-03-1T09:00:00Z"}` | `{"d":"2024-03-1T09:00:00Z"}` | `{"code":"INVALID_DATE","line":1}` |
+| One-digit hour (§6) | `"d: 2024-03-01T9:00:00Z"` | | Strict | `{"d":"2024-03-01T9:00:00Z"}` | Error `{"code":"INVALID_DATE","line":1}` | |
+| | | | Non-strict | `{"d":"2024-03-01T9:00:00Z"}` | `{"d":"2024-03-01T9:00:00Z"}` | `{"code":"INVALID_DATE","line":1}` |
+| Zone without minutes (§6) | `"d: 2024-03-01T09:00:00+01"` | | Strict | `{"d":"2024-03-01T09:00:00+01"}` | Error `{"code":"INVALID_DATE","line":1}` | |
+| | | | Non-strict | `{"d":"2024-03-01T09:00:00+01"}` | `{"d":"2024-03-01T09:00:00+01"}` | `{"code":"INVALID_DATE","line":1}` |
+| One-digit zone hour (§6) | `"d: 2024-03-01T09:00:00+1:00"` | | Strict | `{"d":"2024-03-01T09:00:00+1:00"}` | Error `{"code":"INVALID_DATE","line":1}` | |
+| | | | Non-strict | `{"d":"2024-03-01T09:00:00+1:00"}` | `{"d":"2024-03-01T09:00:00+1:00"}` | `{"code":"INVALID_DATE","line":1}` |
+| Zone without a colon (§6) | `"d: 2024-03-01T09:00:00+0100"` | | Strict | `{"d":"2024-03-01T09:00:00+0100"}` | Error `{"code":"INVALID_DATE","line":1}` | |
+| | | | Non-strict | `{"d":"2024-03-01T09:00:00+0100"}` | `{"d":"2024-03-01T09:00:00+0100"}` | `{"code":"INVALID_DATE","line":1}` |
+| Whitespace before the zone (§6) | `"d: 2024-03-01T09:00:00 +01:00"` | | Strict | `{"d":"2024-03-01T09:00:00 +01:00"}` | Error `{"code":"INVALID_DATE","line":1}` | |
+| | | | Non-strict | `{"d":"2024-03-01T09:00:00 +01:00"}` | `{"d":"2024-03-01T09:00:00 +01:00"}` | `{"code":"INVALID_DATE","line":1}` |
+| Eight-digit escape for a surrogate (§3.1) | `"x: \"\\U0000D800\""` | | Strict | `{"x":"\ud800"}` | Error `{"code":"INVALID_ESCAPE","line":1}` | |
+| | | | Non-strict | `{"x":"\ud800"}` | `{"x":"\\U0000D800"}` | |
+| Trailing text after a collection in a member (§4.2) | `"x: {title: [WIP] my post}"` | | Strict | `{"x":{"title":"[WIP] my post"}}` | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | | Non-strict | `{"x":{"title":"[WIP] my post"}}` | `{"x":{"title":"[WIP] my post"}}` | |
+| Trailing text after a collection in an item (§4.2) | `"x: [[1] x]"` | | Strict | `{"x":["[1] x"]}` | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | | Non-strict | `{"x":["[1] x"]}` | `{"x":["[1] x"]}` | |
+| First matching closer ends a collection (§4.2) | `"x: [a], [b]"` | | Strict | `{"x":["a], [b"]}` | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | | Non-strict | `{"x":["a], [b"]}` | `{"x":"[a], [b]"}` | |
+| An open quoted region hides a closer (§4.2) | `"x: [a, \"b]"` | | Strict | Error `{"code":"INVALID_QUOTE","line":1}` | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | | Non-strict | `{"x":["a","\"b"]}` | `{"x":"[a, \"b]"}` | |
+| An unmatched inner opener leaves the outer collection unclosed (§4.2) | `"x: [[x]"` | | Strict | `{"x":["[x"]}` | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | | Non-strict | `{"x":["[x"]}` | `{"x":"[[x]"}` | |
+| An inner closer must match its opener (§4.2) | `"x: {k: a]}"` | | Strict | `{"x":{"k":"a]"}}` | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | | Non-strict | `{"x":{"k":"a]"}}` | `{"x":"{k: a]}"}` | |
+| An empty line interrupts a join (§5.3) | `"d: \u007c\n  one\n\n  ^^two"` | | | `{"d":"one\n two"}` | `{"d":"one\n\ntwo\n"}` | |
+| A path through a pure reference no longer forms a cycle with the container being copied (§9.2) | `"copy: ${record}\nrecord:\n  number: 7\n  label: ${copy.number}\n"` | | Strict | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":7,"token":"${record}"}` | `{"copy":{"number":7,"label":7},"record":{"number":7,"label":7}}` | |
+| | | | Non-strict | `{"copy":"${record}","record":{"number":7,"label":"${copy.number}"}}` | `{"copy":{"number":7,"label":7},"record":{"number":7,"label":7}}` | |
+| A path through a pure reference can pass an unresolved sibling (§9.2) | `"r:\n  n: 7\n  m: ${absent}\nc: ${r}\nx: ${c.n}"` | | Strict | Error `{"code":"UNRESOLVED_REFERENCE","line":3,"column":6,"token":"${absent}"}` | Error `{"code":"UNRESOLVED_REFERENCE","line":3,"column":6,"token":"${absent}"}` | |
+| | | | Non-strict | `{"r":{"n":7,"m":"${absent}"},"c":"${r}","x":"${c.n}"}` | `{"r":{"n":7,"m":"${absent}"},"c":"${r}","x":7}` | |
+| A hard failure blocks a dependent token (§9.2) | `"a: ${b}\nb: see ${m}\nm:\n  k: 1\n"` | | Strict | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${b}"}` | Error `{"code":"INVALID_INTERPOLATION","line":2,"column":8,"token":"${m}"}` | |
+| | | | Non-strict | Error `{"code":"INVALID_INTERPOLATION","line":2,"column":8,"token":"${m}"}` | Error `{"code":"INVALID_INTERPOLATION","line":2,"column":8,"token":"${m}"}` | |
+| A hard failure also blocks a token with an unresolved dependency (§9.2) | `"a: ${b}\nb:\n  x: ${missing}\n  y: see ${m}\nm:\n  k: 1\n"` | | Strict | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${b}"}` | Error `{"code":"UNRESOLVED_REFERENCE","line":3,"column":6,"token":"${missing}"}` | |
+| | | | Non-strict | Error `{"code":"INVALID_INTERPOLATION","line":4,"column":10,"token":"${m}"}` | Error `{"code":"INVALID_INTERPOLATION","line":4,"column":10,"token":"${m}"}` | |
+| Mapping interpolation checks shape first (§9.3) | `"m:\n  a: ${missing}\nx: see ${m}\n"` | | Strict | Error `{"code":"UNRESOLVED_REFERENCE","line":2,"column":6,"token":"${missing}"}` | Error `{"code":"UNRESOLVED_REFERENCE","line":2,"column":6,"token":"${missing}"}` | |
+| | | | Non-strict | `{"m":{"a":"${missing}"},"x":"see ${m}"}` | Error `{"code":"INVALID_INTERPOLATION","line":3,"column":8,"token":"${m}"}` | |
+| Array interpolation checks every element's shape first (§9.3) | `"x: see ${arr}\narr: [${missing}, {a: 1}]\n"` | | Strict | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":8,"token":"${arr}"}` | Error `{"code":"INVALID_INTERPOLATION","line":1,"column":8,"token":"${arr}"}` | |
+| | | | Non-strict | `{"x":"see ${arr}","arr":["${missing}",{"a":1}]}` | Error `{"code":"INVALID_INTERPOLATION","line":1,"column":8,"token":"${arr}"}` | |
+| A doubled dollar in active text (§9.1) | `"a: 1\nb: $${a}"` | | | `{"a":1,"b":"$1"}` | `{"a":1,"b":"${a}"}` | |
+| Incomplete reference (§9.1) | `"s: ${a"` | | Strict | `{"s":"${a"}` | Error `{"code":"INVALID_REFERENCE_SYNTAX","line":1,"column":4,"token":"${"}` | |
+| | | | Non-strict | `{"s":"${a"}` | `{"s":"${a"}` | `{"code":"INVALID_REFERENCE_SYNTAX","line":1,"column":4,"token":"${"}` |
+| Spelling typed by the YAML core schema (§6) | `"n: TRUE"` | | Strict | `{"n":"TRUE"}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{"n":"TRUE"}` | `{"n":"TRUE"}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| Integer outside the safe range (§6) | `"n: 9007199254740992"` | | Strict | `{"n":"9007199254740992"}` | Error `{"code":"INVALID_NUMBER","line":1}` | |
+| | | | Non-strict | `{"n":"9007199254740992"}` | `{"n":"9007199254740992"}` | `{"code":"INVALID_NUMBER","line":1}` |
+| Lowercase UTC zone (§6) | `"d: 2024-01-01T10:00:00z"` | | Strict | `{"d":"2024-01-01T10:00:00z"}` | Error `{"code":"INVALID_DATE","line":1}` | |
+| | | | Non-strict | `{"d":"2024-01-01T10:00:00z"}` | `{"d":"2024-01-01T10:00:00z"}` | `{"code":"INVALID_DATE","line":1}` |
+| Comment after a block header (§4.1) | `"k: \u007c # note"` | | Strict | `{"k":"\u007c"}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{"k":"\u007c"}` | `{"k":"\u007c"}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| Document spelling in interpolation through a copy (§9.3) | `"d: 2024-03-01\nv: 1.10\ncopy: ${v}\ns: on ${d} for ${copy}"` | | | `{"d":{"$instant":"2024-03-01T00:00:00Z"},"v":1.1,"copy":1.1,"s":"on 2024-03-01T00:00:00Z for 1.1"}` | `{"d":{"$instant":"2024-03-01T00:00:00Z"},"v":1.1,"copy":1.1,"s":"on 2024-03-01 for 1.10"}` | |
+| Four-edge dependency (§7) | `"a: ${b}\nb: ${c}\nc: ${d}\nd: ${e}\ne: 7"` | | Strict | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${b}"}` | `{"a":7,"b":7,"c":7,"d":7,"e":7}` | |
+| | | | Non-strict | `{"a":"${b}","b":7,"c":7,"d":7,"e":7}` | `{"a":7,"b":7,"c":7,"d":7,"e":7}` | |
+| Complete forbidden sequence skips its contents (§5.2) | `"s:\n  - [[1]]"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":2}` | Error `{"code":"INVALID_FLOW_SYNTAX","line":2}` | |
+| | | | Non-strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":2}` | `{"s":[null]}` | |
+| Preserve trailing spaces and clip the literal body (§2, §5.3) | `"k: \u007c\n  text  \n"` | | | `{"k":"text"}` | `{"k":"text  \n"}` | |
+| Strip the literal body (§5.3) | `"k: \u007c-\n  text\n"` | | Strict | Error `{"code":"UNSUPPORTED_YAML","line":1}` | `{"k":"text"}` | |
+| | | | Non-strict | `{"k":"\u007c-"}` | `{"k":"text"}` | |
+| A zoned date-time without seconds (§6) | `"d: 2024-03-01T09:00Z"` | | Strict | `{"d":{"$instant":"2024-03-01T09:00:00Z"}}` | Error `{"code":"INVALID_DATE","line":1}` | |
+| | | | Non-strict | `{"d":{"$instant":"2024-03-01T09:00:00Z"}}` | `{"d":"2024-03-01T09:00Z"}` | `{"code":"INVALID_DATE","line":1}` |
+| Implicit mapping in a flow sequence (§4.2) | `"tags: [lake, depth:]"` | | Strict | `{"tags":["lake","depth:"]}` | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | | Non-strict | `{"tags":["lake","depth:"]}` | `{"tags":["lake","depth:"]}` | `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
+| Explicit key in a sequence (§3) | `"items:\n  - ? site"` | | Strict | `{"items":["? site"]}` | Error `{"code":"UNSUPPORTED_YAML","line":2}` | |
+| | | | Non-strict | `{"items":["? site"]}` | `{"items":["? site"]}` | `{"code":"UNSUPPORTED_YAML","line":2}` |
+| Literal header in a flow value (§6) | `"meta: {body: \u007c}"` | | Strict | `{"meta":{"body":"\u007c"}}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{"meta":{"body":"\u007c"}}` | `{"meta":{"body":"\u007c"}}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| Unquoted typed key (§3) | `"01: page"` | | Strict | `{"01":"page"}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{"01":"page"}` | `{"01":"page"}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| Whitespace on an inline edge (§4.1) | `"draft: false\u00a0"` | | Strict | `{"draft":false}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{"draft":false}` | `{"draft":"false\u00a0"}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| Whitespace before a hash (§4.1) | `"name: hill\u3000#east"` | | Strict | `{"name":"hill"}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{"name":"hill"}` | `{"name":"hill\u3000#east"}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| Whitespace before a key separator (§3) | `"name\u00a0: hill"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{}` | `{"name\u00a0":"hill"}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| Whitespace after an item dash (§5.2) | `"tags:\n  -\u00a0east"` | | Strict | `{"tags":["east"]}` | Error `{"code":"UNSUPPORTED_YAML","line":2}` | |
+| | | | Non-strict | `{"tags":["east"]}` | `{"tags":["east"]}` | `{"code":"UNSUPPORTED_YAML","line":2}` |
+| Whitespace on a comment line (§5.1) | `"\u3000# note\na: 1"` | | Strict | `{"a":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{"a":1}` | `{"a":1}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| First text line sets literal indentation (§5.3) | `"note: \u007c\n    north\n  # detail\nend: yes"` | | | `{"note":"  north\n# detail","end":"yes"}` | `{"note":"north\n","end":"yes"}` | |
+| Tab on a whitespace-only literal body line (§5.3) | `"note: \u007c\n  \t\n    north"` | | Strict | `{"note":"\nnorth"}` | Error `{"code":"INVALID_INDENTATION","line":2}` | |
+| | | | Non-strict | `{"note":"\nnorth"}` | `{"note":"\nnorth\n"}` | `{"code":"INVALID_INDENTATION","line":2}` |
+| Explicit block key (§3) | `"? page: value"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{}` | `{}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| A float key containing a decimal point (§3) | `"3.75: v"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{}` | `{"3.75":"v"}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| Strip header as a flow item (§6) | `"info: [\u007c-]"` | | Strict | Error `{"code":"UNSUPPORTED_YAML","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{"info":["\u007c-"]}` | `{"info":["\u007c-"]}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| Less-indented text after a literal (§5.3) | `"a: \u007c\n    ^^next\n  end"` | | Strict | `{"a":"  ^^next\nend"}` | Error `{"code":"INVALID_INDENTATION","line":3}` | |
+| | | | Non-strict | `{"a":"  ^^next\nend"}` | `{"a":"next\n"}` | |
+| Clip at end of input (§5.3) | `"caption: \u007c\n  west"` | | | `{"caption":"west"}` | `{"caption":"west\n"}` | |
+| Tab-led comment after a literal (§5.1, §5.3) | `"d: \u007c\n  first\n\t# c"` | | | `{"d":"first\n# c"}` | `{"d":"first\n"}` | |
+| Excess indentation on a leading empty literal line (§5.3) | `"a: \u007c\n     \n  text\n"` | | Strict | `{"a":"\ntext"}` | Error `{"code":"INVALID_INDENTATION","line":2}` | |
+| | | | Non-strict | `{"a":"\ntext"}` | `{"a":"   \ntext\n"}` | `{"code":"INVALID_INDENTATION","line":2}` |
 
 ### 12.1 Calls and diagnostics
 
 The comparison uses JavaScript where a distinction concerns host values. In the public diagnostic fields row, the earlier code identifies the selected error. Only its message and line were required fields. A call error carries no Lima diagnostic code.
 
-| Changed reading and rule | Document (JSON string) | Earlier reading | Lima 2.0 |
-| --- | --- | --- | --- |
-| An options argument must be a plain object unless omitted, null or undefined (§2) | `"a: 1"`<br>`parseCore`<br>Options `[]` | `{"a":1}` | Call error |
-| A null partial set is a supplied value (§2) | `""`<br>Options `{partials: null}` | `{}` | Call error |
-| Class instance as options (§2) | `"a: 1"`<br>Options `new (class Options {})()` | `{"a":1}` | Call error |
-| Only own options count (§2) | `"x: ${missing}"`<br>Options `{strict: true}`<br>Inherited in this JavaScript realm: `Object.prototype.mode = "core"` | `{"x":"${missing}"}` | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${missing}"}` |
-| An undefined property counts as omitted (§2) | `"a: 1"`<br>Options `{mode: "core", partials: undefined}` | Call error | `{"a":1}` |
-| A defined partial set must be a plain mapping (§2) | `""`<br>Options `{partials: []}` | `{}` | Call error |
-| Option type is checked before reading the document (§2) | `"a: 1"`<br>`parseCore`<br>Options `{strict: "yes"}` | `{"a":1}` | Call error |
-| Ill-formed text in a partial string (§8.1) | `"x: $(p)"`<br>Options `{partials: {p: "\ud800"}}` | `{"x":"\ud800"}` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p"}` |
-| Ill-formed partial key (§8.1) | `""`<br>Options `{partials: {p: {"\ud800": 0}}}` | `{}` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p"}` |
-| Symbol name in the partial set (§8.1) | `""`<br>Options `{partials: {[Symbol()]: 0}}` | `{}` | Error `{"code":"INVALID_PARTIAL"}` |
-| Symbol key on a partial collection (§8.1) | `""`<br>Options `{partials: {p: {[Symbol()]: 0}}}` | `{}` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p"}` |
-| A missing array element is invalid at its index (§8.1) | `""`<br>Options `{partials: {p: Array(1)}}` | `{}` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p[0]"}` |
-| Invalid key reported at its containing mapping (§8.1) | `""`<br>Options `{partials: {p: {["k".repeat(129)]: 0}}}` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":…}`, with `path` `"p." + "k".repeat(129)` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p"}` |
-| Partial values checked in name order (§8.1) | `""`<br>Options `{partials: {b: NaN, a: NaN}}` | Error `{"code":"INVALID_PARTIAL","partial":"b","path":"b"}` | Error `{"code":"INVALID_PARTIAL","partial":"a","path":"a"}` |
-| Combined partial budget checked on descent (§8.1) | `""`<br>Options `{partials: {a: Array(4096).fill(0), b: NaN}}` | Error `{"code":"INVALID_PARTIAL","partial":"b","path":"b"}` | Error `{"code":"INVALID_PARTIAL"}` |
-| Top-level entry count precedes local errors (§2) | `"junk\n" + Array.from({length: 129}, (_, i) => i + ":").join("\n")` | Strict error `{"code":"UNRECOGNIZED_LINE","line":1}`<br>Non-strict error `{"code":"RESOURCE_LIMIT","line":1}` | Error `{"code":"RESOURCE_LIMIT","line":1}` |
-| Code and context fields required on public diagnostics (§10) | `"a: 1\na: 2"` | Strict error `{"code":"DUPLICATE_KEY","line":2}`<br>Non-strict `{"a":2}`<br>Warning `{"line":2}` | Strict error `{"code":"DUPLICATE_KEY","line":2,"key":"a"}`<br>Non-strict `{"a":2}`<br>Warning `{"code":"DUPLICATE_KEY","line":2,"key":"a"}` |
-| Malformed quoted key at an undecided block's base (§5.1, §10) | `"p:\n  \"bad: text"` | Strict error `{"code":"INVALID_INDENTATION","line":2}`<br>Non-strict `{"p":null}` | Strict error `{"code":"UNRECOGNIZED_LINE","line":2}`<br>Non-strict `{"p":null}` |
-| An accessor for a declared option is a call error before document processing (§2 step 1) | `"junk"`<br>Options `{get strict() { return false }}` | `{}`, after invoking the getter | Call error |
-| Mapping keys within a partial are visited in code-point order (§8.1 step 2) | `""`<br>Options `{partials: {p: {b: [[0]], a: [[0]]}}}` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p.b[0]"}` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p.a[0]"}` |
-| The first successful substitution identifies an overflowing string (§9.4 step 2) | `"x: ${missing} $(p) $(p)"`<br>Options `{partials: {p: "x".repeat(9000)}}` | Error `{"code":"RESOURCE_LIMIT","line":1,"column":4,"token":"${missing}"}` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${missing}"}`<br>Non-strict error `{"code":"RESOURCE_LIMIT","line":1,"column":15,"token":"$(p)"}` |
-| A failed scalar counts as the 65,537th result node (§9.4 step 3) | `Array.from({length: 17}, (_, i) => "k" + i + ": $(p)").concat("m: {}", "s: [" + Array(15).fill(0).join(",") + "]", "x: text ${m}").join("\n")`<br>Options `{partials: {p: Array(3853).fill(0)}}` | Error `{"code":"INVALID_INTERPOLATION","line":20,"column":9,"token":"${m}"}` | Error `{"code":"RESOURCE_LIMIT","line":1,"column":5,"token":"$(p)"}` |
-| The array inserted at the invalid element site brings final depth to 17 (§9.4 step 3) | `"x: $(p)\ns:\n- ${x}"`<br>Options `{partials: {p: [Array.from({length: 14}).reduce(v => ({k: v}), {})]}}` | Error `{"code":"INVALID_REFERENCE_SHAPE","line":3,"column":3,"token":"${x}"}` | Error `{"code":"RESOURCE_LIMIT","line":1,"column":4,"token":"$(p)"}` |
-| A failed string conversion supplies zero characters (§9.2 step 5, §9.4 step 2) | `"m: {}\nx: $(p)${m}"`<br>Options `{partials: {p: "x".repeat(16384)}}` | Error `{"code":"RESOURCE_LIMIT","line":2,"column":4,"token":"$(p)"}` | Error `{"code":"INVALID_INTERPOLATION","line":2,"column":8,"token":"${m}"}` |
-| Unknown enumerable option (§2) | `"a: 1"`<br>Options `{Strict: false}` | `{"a":1}` | Call error |
-| Only collection insertions participate in depth attribution (§9.4) | `"one: 1\nbox:\n  leaf: ${one}\nk0:\n  k1:\n    k2:\n      k3:\n        k4:\n          k5:\n            k6:\n              k7:\n                k8:\n                  k9:\n                    k10:\n                      k11:\n                        k12:\n                          k13:\n                            k14:\n                              k15:\n                                end: ${box}"` | Error `{"code":"RESOURCE_LIMIT","line":3,"column":9,"token":"${one}"}` | Error `{"code":"RESOURCE_LIMIT","line":20,"column":38,"token":"${box}"}` |
-| Only collection insertions participate in node-count attribution (§9.4) | `"z: 1\nfirst: ${z}\nk0: $(p)\nk1: $(p)\nk2: $(p)\nk3: $(p)\nk4: $(p)\nk5: $(p)\nk6: $(p)\nk7: $(p)\nk8: $(p)\nk9: $(p)\nk10: $(p)\nk11: $(p)\nk12: $(p)\nk13: $(p)\nk14: $(p)\nk15: $(p)\nk16: $(p)"`<br>Options `{partials: {p: Array(4095).fill(0)}}` | Error `{"code":"RESOURCE_LIMIT","line":2,"column":8,"token":"${z}"}` | Error `{"code":"RESOURCE_LIMIT","line":3,"column":5,"token":"$(p)"}` |
-| A colon inside a comment cannot introduce an entry (§3) | `"a:\n  foo # note: text"` | Strict error `{"code":"UNRECOGNIZED_LINE","line":2}`<br>Non-strict `{"a":null}` | Strict error `{"code":"INVALID_INDENTATION","line":2}`<br>Non-strict `{"a":null}` |
-| Cyclic spelling contributes to length only on recovery (§9.4) | `"v: $(p)${v}"`<br>Options `{partials: {p: "x".repeat(16384)}}` | Error `{"code":"RESOURCE_LIMIT","line":1,"column":4,"token":"$(p)"}` | Strict error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":8,"token":"${v}"}`<br>Non-strict error `{"code":"RESOURCE_LIMIT","line":1,"column":4,"token":"$(p)"}` |
-| A non-enumerable option is omitted (§2) | `"junk"`<br>Options `Object.defineProperty({}, "strict", {value: false})` | `{}` | Error `{"code":"UNRECOGNIZED_LINE","line":1}` |
+| Changed reading and rule | Document (JSON string) | Entry point | Options | Strictness | Earlier reading | Lima 2.0 | Lima 2.0 warnings |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| An options argument must be a plain object unless omitted, null or undefined (§2) | `"a: 1"` | `parseCore` | `[]` | | `{"a":1}` | Call error | |
+| A null partial set is a supplied value (§2) | `""` | | `{partials: null}` | | `{}` | Call error | |
+| Class instance as options (§2) | `"a: 1"` | | `new (class Options {})()` | | `{"a":1}` | Call error | |
+| Only own options count (§2) | `"x: ${missing}"` | | `{strict: true}`; inherited in this JavaScript realm: `Object.prototype.mode = "core"` | | `{"x":"${missing}"}` | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${missing}"}` | |
+| An undefined property counts as omitted (§2) | `"a: 1"` | | `{mode: "core", partials: undefined}` | | Call error | `{"a":1}` | |
+| A defined partial set must be a plain mapping (§2) | `""` | | `{partials: []}` | | `{}` | Call error | |
+| Option type is checked before reading the document (§2) | `"a: 1"` | `parseCore` | `{strict: "yes"}` | | `{"a":1}` | Call error | |
+| Ill-formed text in a partial string (§8.1) | `"x: $(p)"` | | `{partials: {p: "\ud800"}}` | | `{"x":"\ud800"}` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p"}` | |
+| Ill-formed partial key (§8.1) | `""` | | `{partials: {p: {"\ud800": 0}}}` | | `{}` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p"}` | |
+| Symbol name in the partial set (§8.1) | `""` | | `{partials: {[Symbol()]: 0}}` | | `{}` | Error `{"code":"INVALID_PARTIAL"}` | |
+| Symbol key on a partial collection (§8.1) | `""` | | `{partials: {p: {[Symbol()]: 0}}}` | | `{}` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p"}` | |
+| A missing array element is invalid at its index (§8.1) | `""` | | `{partials: {p: Array(1)}}` | | `{}` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p[0]"}` | |
+| Invalid key reported at its containing mapping (§8.1) | `""` | | `{partials: {p: {["k".repeat(129)]: 0}}}` | | Error `{"code":"INVALID_PARTIAL","partial":"p","path":…}`, with `path` `"p." + "k".repeat(129)` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p"}` | |
+| Partial values checked in name order (§8.1) | `""` | | `{partials: {b: NaN, a: NaN}}` | | Error `{"code":"INVALID_PARTIAL","partial":"b","path":"b"}` | Error `{"code":"INVALID_PARTIAL","partial":"a","path":"a"}` | |
+| Combined partial budget checked on descent (§8.1) | `""` | | `{partials: {a: Array(4096).fill(0), b: NaN}}` | | Error `{"code":"INVALID_PARTIAL","partial":"b","path":"b"}` | Error `{"code":"INVALID_PARTIAL"}` | |
+| Top-level entry count precedes local errors (§2) | `"junk\n" + Array.from({length: 129}, (_, i) => i + ":").join("\n")` | | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | Error `{"code":"RESOURCE_LIMIT","line":1}` | |
+| | | | | Non-strict | Error `{"code":"RESOURCE_LIMIT","line":1}` | Error `{"code":"RESOURCE_LIMIT","line":1}` | |
+| Code and context fields required on public diagnostics (§10) | `"a: 1\na: 2"` | | | Strict | Error `{"code":"DUPLICATE_KEY","line":2}` | Error `{"code":"DUPLICATE_KEY","line":2,"key":"a"}` | |
+| | | | | Non-strict | `{"a":2}` with warning `{"line":2}` | `{"a":2}` | `{"code":"DUPLICATE_KEY","line":2,"key":"a"}` |
+| Malformed quoted key at an undecided block's base (§5.1, §10) | `"p:\n  \"bad: text"` | | | Strict | Error `{"code":"INVALID_INDENTATION","line":2}` | Error `{"code":"UNRECOGNIZED_LINE","line":2}` | |
+| | | | | Non-strict | `{"p":null}` | `{"p":null}` | |
+| An accessor for a declared option is a call error before document processing (§2 step 1) | `"junk"` | | `{get strict() { return false }}` | | `{}`, after invoking the getter | Call error | |
+| Mapping keys within a partial are visited in code-point order (§8.1 step 2) | `""` | | `{partials: {p: {b: [[0]], a: [[0]]}}}` | | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p.b[0]"}` | Error `{"code":"INVALID_PARTIAL","partial":"p","path":"p.a[0]"}` | |
+| The first successful substitution identifies an overflowing string (§9.4 step 2) | `"x: ${missing} $(p) $(p)"` | | `{partials: {p: "x".repeat(9000)}}` | Strict | Error `{"code":"RESOURCE_LIMIT","line":1,"column":4,"token":"${missing}"}` | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"${missing}"}` | |
+| | | | | Non-strict | Error `{"code":"RESOURCE_LIMIT","line":1,"column":4,"token":"${missing}"}` | Error `{"code":"RESOURCE_LIMIT","line":1,"column":15,"token":"$(p)"}` | |
+| A failed scalar counts as the 65,537th result node (§9.4 step 3) | `Array.from({length: 17}, (_, i) => "k" + i + ": $(p)").concat("m: {}", "s: [" + Array(15).fill(0).join(",") + "]", "x: text ${m}").join("\n")` | | `{partials: {p: Array(3853).fill(0)}}` | | Error `{"code":"INVALID_INTERPOLATION","line":20,"column":9,"token":"${m}"}` | Error `{"code":"RESOURCE_LIMIT","line":1,"column":5,"token":"$(p)"}` | |
+| The array inserted at the invalid element site brings final depth to 17 (§9.4 step 3) | `"x: $(p)\ns:\n- ${x}"` | | `{partials: {p: [Array.from({length: 14}).reduce(v => ({k: v}), {})]}}` | | Error `{"code":"INVALID_REFERENCE_SHAPE","line":3,"column":3,"token":"${x}"}` | Error `{"code":"RESOURCE_LIMIT","line":1,"column":4,"token":"$(p)"}` | |
+| A failed string conversion supplies zero characters (§9.2 step 5, §9.4 step 2) | `"m: {}\nx: $(p)${m}"` | | `{partials: {p: "x".repeat(16384)}}` | | Error `{"code":"RESOURCE_LIMIT","line":2,"column":4,"token":"$(p)"}` | Error `{"code":"INVALID_INTERPOLATION","line":2,"column":8,"token":"${m}"}` | |
+| Unknown enumerable option (§2) | `"a: 1"` | | `{Strict: false}` | | `{"a":1}` | Call error | |
+| Only collection insertions participate in depth attribution (§9.4) | `"one: 1\nbox:\n  leaf: ${one}\nk0:\n  k1:\n    k2:\n      k3:\n        k4:\n          k5:\n            k6:\n              k7:\n                k8:\n                  k9:\n                    k10:\n                      k11:\n                        k12:\n                          k13:\n                            k14:\n                              k15:\n                                end: ${box}"` | | | | Error `{"code":"RESOURCE_LIMIT","line":3,"column":9,"token":"${one}"}` | Error `{"code":"RESOURCE_LIMIT","line":20,"column":38,"token":"${box}"}` | |
+| Only collection insertions participate in node-count attribution (§9.4) | `"z: 1\nfirst: ${z}\nk0: $(p)\nk1: $(p)\nk2: $(p)\nk3: $(p)\nk4: $(p)\nk5: $(p)\nk6: $(p)\nk7: $(p)\nk8: $(p)\nk9: $(p)\nk10: $(p)\nk11: $(p)\nk12: $(p)\nk13: $(p)\nk14: $(p)\nk15: $(p)\nk16: $(p)"` | | `{partials: {p: Array(4095).fill(0)}}` | | Error `{"code":"RESOURCE_LIMIT","line":2,"column":8,"token":"${z}"}` | Error `{"code":"RESOURCE_LIMIT","line":3,"column":5,"token":"$(p)"}` | |
+| A colon inside a comment cannot introduce an entry (§3) | `"a:\n  foo # note: text"` | | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":2}` | Error `{"code":"INVALID_INDENTATION","line":2}` | |
+| | | | | Non-strict | `{"a":null}` | `{"a":null}` | |
+| Cyclic spelling contributes to length only on recovery (§9.4) | `"v: $(p)${v}"` | | `{partials: {p: "x".repeat(16384)}}` | Strict | Error `{"code":"RESOURCE_LIMIT","line":1,"column":4,"token":"$(p)"}` | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":8,"token":"${v}"}` | |
+| | | | | Non-strict | Error `{"code":"RESOURCE_LIMIT","line":1,"column":4,"token":"$(p)"}` | Error `{"code":"RESOURCE_LIMIT","line":1,"column":4,"token":"$(p)"}` | |
+| A non-enumerable option is omitted (§2) | `"junk"` | | `Object.defineProperty({}, "strict", {value: false})` | | `{}` | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |
