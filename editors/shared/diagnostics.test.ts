@@ -71,8 +71,11 @@ test("YAML node properties and block scalar headers name their cure", () => {
   expect(check("body: >\n  folded\n")).toMatchObject([
     { code: "UNSUPPORTED_YAML", line: 1, message: expect.stringContaining("| or |- for multiline text and ^^") },
   ]);
-  // non-strict mode reads them as strings
-  expect(check("note: *new*\nbody: >\n", { strict: false })).toEqual([]);
+  // non-strict mode reads the alias as a string and the folded body, and warns at each
+  expect(check("note: *new*\nbody: >\n", { strict: false })).toMatchObject([
+    { code: "UNSUPPORTED_YAML", severity: "warning", line: 1 },
+    { code: "UNSUPPORTED_YAML", severity: "warning", line: 2 },
+  ]);
 });
 
 test("Comments, separators and flow collections follow Lima 2.0", () => {
