@@ -24,6 +24,7 @@ function copyInputs(directory: string) {
 		'js/src', 'js/test', 'js/scripts', 'js/package.json', 'js/tsconfig.json', 'js/tsconfig.build.json',
 		'js/README.md', 'js/CHANGELOG.md', 'js/LICENSE', 'corpus/runner/src', 'corpus/lima-2', 'corpus/schema',
 		'docs', 'scripts', 'README.md', 'compat/test/frontmatter.test.ts', 'rust/src/unicode_key_table.rs', 'go/unicode_key_table.go',
+		'python/src/limaformat/unicode_key_table.py',
 	]
 	for (const path of inputs) {
 		cpSync(join(root, path), join(directory, path), { recursive: true })
