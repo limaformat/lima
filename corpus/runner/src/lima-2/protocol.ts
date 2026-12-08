@@ -252,6 +252,34 @@ export function checkResponse(c: Case, call: Call, response: Response): string |
 
 const strictUtf8 = new TextDecoder('utf-8', { fatal: true })
 
+/**
+ * One line of probe output as JSON. JSON.parse keeps the last of two members with one name, so a second id or variant
+ * would escape every check: a scan of the parsed line refuses a name repeated within one object.
+ */
+export function readOutputLine(line: string): unknown {
+	const value: unknown = JSON.parse(line)
+	const objects: (Set<string> | null)[] = [] // The names of each open object; null for an open array.
+	const colon = /[ \t\n\r]*:/y
+	for (let i = 0; i < line.length; i++) {
+		const char = line[i]
+		if (char === '{') objects.push(new Set())
+		else if (char === '[') objects.push(null)
+		else if (char === '}' || char === ']') objects.pop()
+		else if (char === '"') {
+			const start = i
+			while (line[++i] !== '"') if (line[i] === '\\') i++
+			const names = objects.at(-1)
+			colon.lastIndex = i + 1
+			// In an object, a string followed by a colon is a member name.
+			if (!names || !colon.test(line)) continue
+			const name = JSON.parse(line.slice(start, i + 1)) as string
+			if (names.has(name)) throw new Error(`probe output repeats the member name ${JSON.stringify(name)}: ${line}`)
+			names.add(name)
+		}
+	}
+	return value
+}
+
 function spawnProbe(command: readonly string[], lines: unknown[]): unknown[] {
 	const [program, ...args] = command
 	const run = spawnSync(program, args, {
@@ -263,13 +291,14 @@ function spawnProbe(command: readonly string[], lines: unknown[]): unknown[] {
 	const output = strictUtf8.decode(run.stdout).split('\n')
 	if (output.pop() !== '') throw new Error('probe output must end with a line break')
 	if (output.length !== lines.length) throw new Error(`probe answered ${output.length} of ${lines.length} requests: ${stderr}`)
-	return output.map(line => JSON.parse(line))
+	return output.map(readOutputLine)
 }
 
 /** Ask a probe which features its binding can express. */
 export function probeCapabilities(command: readonly string[]): Capabilities {
 	const [response] = spawnProbe(command, [{ id: 'capabilities', capabilities: true }])
-	const capabilities = isRecord(response) && response.id === 'capabilities' ? response.capabilities : undefined
+	const exact = isRecord(response) && response.id === 'capabilities' && Object.keys(response).length === 2
+	const capabilities = exact ? response.capabilities : undefined
 	if (!isRecord(capabilities) || !Object.values(capabilities).every(value => value === true || typeof value === 'string' && value.trim()))
 		throw new Error(`malformed capabilities: ${JSON.stringify(response)}`)
 	return capabilities as Capabilities

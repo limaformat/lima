@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { comparable, compareProbes, differentialDocuments, requests, TYPESCRIPT_PROBE } from '../src/lima-2/differential.ts'
 import {
-	caseCalls, checkResponse, fields, probeCapabilities, requirements, responseProblem, runCorpus, runProbe, tagDiagnostic,
-	validResponse, wireRequest, type Request, type Response,
+	caseCalls, checkResponse, fields, probeCapabilities, readOutputLine, requirements, responseProblem, runCorpus, runProbe,
+	tagDiagnostic, validResponse, wireRequest, type Request, type Response,
 } from '../src/lima-2/protocol.ts'
 import type { CorpusValue } from '../src/corpus-values.ts'
 import { loadFixture, loadSuite, readCaseFile } from '../src/lima-2/suite.ts'
@@ -304,6 +304,22 @@ test('a faulty or malformed probe fails the run, and undeclared features stop it
 	assert.throws(() => runProbe(faulty('wrong-id'), request), /response "other" for request "x"/)
 	assert.throws(() => probeCapabilities([process.execPath, '-e', 'process.stdout.write(\'{"id":"capabilities","capabilities":{"bytes":""}}\\n\')']),
 		/malformed capabilities/)
+	// Output written as given: a probe that prints the argument's line for every request.
+	const printing = (line: string) => [process.execPath, '-e', `process.stdout.write(${JSON.stringify(line + '\n')})`]
+	const answer = '"result":{"type":"mapping","value":[]},"warnings":[]'
+	assert.throws(() => runProbe(printing(`{"id":"wrong","id":"x",${answer}}`), request), /repeats the member name "id"/)
+	assert.deepEqual(runProbe(printing(`{"id":"x",${answer}}`), request), [{ id: 'x', result: { type: 'mapping', value: [] }, warnings: [] }])
+	assert.throws(() => probeCapabilities(printing('{"id":"capabilities","exception":"setup failed","capabilities":{"bytes":true}}')),
+		/malformed capabilities/)
+	assert.deepEqual(probeCapabilities(printing('{"id":"capabilities","capabilities":{"bytes":true}}')), { bytes: true })
+})
+
+test('probe output names each member of an object once', () => {
+	assert.deepEqual(readOutputLine('{"a":{"a":["a",{"a":1}]},"b":"a"}'), { a: { a: ['a', { a: 1 }] }, b: 'a' })
+	assert.deepEqual(readOutputLine('{"a" : "}\\"{\\\\", "b":[":"]}'), { a: '}"{\\', b: [':'] })
+	for (const line of ['{"a":1,"a":2}', '{"a":"x","\\u0061":2}', '{"x":[{"b":{},"b":0}]}', '{"s":"\\"","s" :0}'])
+		assert.throws(() => readOutputLine(line), /repeats the member name/, line)
+	assert.throws(() => readOutputLine('{"a":'), SyntaxError)
 })
 
 test('the reference keeps a supplied integer kind inside a mapping whose members resemble markers', () => {
