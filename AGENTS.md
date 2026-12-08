@@ -52,14 +52,17 @@
 
 ## Development environment
 
-- `mise.toml` pins Bun, Node.js, Go and gitleaks for local development and CI; Go at the newest patch of the
-  minimum in `go/go.mod`. The minimum Node.js version in
+- `mise.toml` pins Bun, Node.js, Go, Python and gitleaks for local development and CI; Go at the newest patch of the
+  minimum in `go/go.mod`, Python at the minimum in `python/pyproject.toml`. The minimum Node.js version in
   `js/package.json` matches the pin in `mise.toml`. CI runs `./check.sh` at that version on Linux, macOS and Windows
-  (in Git Bash). The extra Linux job overrides only Node.js to test the newest version.
+  (in Git Bash), with the minimum and the newest Python. The extra Linux job overrides only Node.js to test the newest
+  version.
 - Use Bun as the package manager, the runtime for repository scripts, and one of the two test runners.
 - In `js/`, `corpus/runner/` and `compat/`, use `node:test` and `node:assert/strict` in
   `<package>/test/**/*.test.ts`. The gate reports dot-prefixed test files, test files in dot directories, and
   directory symlinks under the test roots. Run `bun run test` for Bun and `bun run test:node` for Node.
+- In `python/`, use pytest in `python/tests/test_*.py` and run `python -m pytest`. Other implementations run the
+  conformance corpus through a probe program (`corpus/lima-2/protocol.md`).
 - Run relevant tests after every meaningful change.
 
 ## Git

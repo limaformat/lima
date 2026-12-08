@@ -4,3 +4,5 @@ node = "24.18.0"
 # The newest patch of the minimum in go/go.mod's go line.
 go = "1.22.12"
 gitleaks = "8.30.1"
+# The minimum in python/pyproject.toml's requires-python. mise installs its newest patch.
+python = "3.11"

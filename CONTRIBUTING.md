@@ -1,6 +1,6 @@
 # Contributing
 
-The TypeScript package implements Lima 2.0. Rust and Go implement the earlier Core and References
+The TypeScript and Python packages implement Lima 2.0. Rust and Go implement the earlier Core and References
 specifications. [Project instructions](AGENTS.md) · [Reporting a vulnerability](SECURITY.md)
 
 ## Before you start
@@ -22,13 +22,13 @@ mise exec -- ./check.sh
 With mise activated in your shell (`mise activate`), you can omit the `mise exec --` prefix. On Windows, run
 `./check.sh` in Git Bash.
 
-[`mise.toml`](mise.toml) pins Bun, Node.js, Go and gitleaks for local development and CI; the TypeScript package declares its Node.js minimum in `js/package.json`. The gate also needs Cargo with rustfmt and Clippy. Without a toolchain it skips the
+[`mise.toml`](mise.toml) pins Bun, Node.js, Go, Python and gitleaks for local development and CI; the TypeScript package declares its Node.js minimum in `js/package.json`, the Python package its Python minimum in `python/pyproject.toml`. The gate also needs Cargo with rustfmt and Clippy, and pytest (`pip install --group python/pyproject.toml:test`). Without a toolchain it skips the
 checks that need it and says so; CI requires every toolchain. The same gate checks the editor builds, tests and generated grammar.
 
 ## The gate
 
-`./check.sh` passes before every commit. It checks the test-file convention, the three implementations with their
-tests, the conformance corpus, that `docs/facts.lima` and the documents state what is measured, and strict Core readings against the
+`./check.sh` passes before every commit. It checks the test-file convention, the four implementations with their
+tests, the conformance corpus (for Python through its probe, with a differential run against TypeScript), that `docs/facts.lima` and the documents state what is measured, and strict Core readings against the
 reference YAML. It also scans history and staged changes for secrets. Run it on its own and read its exit status.
 
 Run `./check.sh --release` for the TypeScript mutation campaign before a release.
@@ -40,7 +40,7 @@ The ordinary gate checks the mutant inventory. [Campaign report](docs/typescript
 - A commit says what it changes in its first line, and why in its body where that is not plain.
 - Tests in `js/`, `corpus/runner/` and `compat/` use `node:test` and `node:assert/strict` in
   `<package>/test/**/*.test.ts`; in each of those directories `bun run test` runs them under Bun, `bun run test:node`
-  under Node.js.
+  under Node.js. Python tests use pytest in `python/tests/test_*.py`; run `python -m pytest` in `python/`.
 - A change of behaviour is named under `## [Unreleased]` in the `CHANGELOG.md` of each implementation it touches.
 
 ## Releasing

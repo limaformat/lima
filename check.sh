@@ -1,6 +1,7 @@
 #!/bin/sh
-# Tools: Git, gitleaks, Bun, Node (see js/package.json) with npm, Go, Cargo with rustfmt and Clippy, and standard
-# shell utilities including tar and mktemp. CI requires every toolchain.
+# Tools: Git, gitleaks, Bun, Node (see js/package.json) with npm, Go, Cargo with rustfmt and Clippy, Python (see
+# python/pyproject.toml) with pytest, and standard shell utilities including tar and mktemp. CI requires every toolchain.
+# PYTHON names the Python interpreter; by default the first of python3 and python that runs.
 # On Windows, run `./check.sh` in Git Bash.
 set -eu
 cd "$(dirname "$0")"
@@ -35,6 +36,32 @@ editors=true
 available "editor typechecks, tests, generated grammar and builds" "$(missing_tools bun go)" || editors=false
 go=true
 available "go vet, go test" "$(missing_tools go)" || go=false
+
+python_minimum=$(sed -En 's/^requires-python = ">=([0-9]+\.[0-9]+)"$/\1/p' python/pyproject.toml)
+if [ -z "$python_minimum" ]; then
+    printf 'Expected requires-python = ">=<major>.<minor>" in python/pyproject.toml\n' >&2
+    exit 1
+fi
+# The interpreter must run, be recent enough and have pytest. A placeholder named python3 can exist on Windows.
+python_usable() {
+    "$1" -c 'import sys, pytest; sys.exit(sys.version_info[:2] < tuple(map(int, sys.argv[1].split("."))))' \
+        "$python_minimum" >/dev/null 2>&1
+}
+python_command=${PYTHON:-}
+if [ -z "$python_command" ]; then
+    for candidate in python3 python; do
+        if command -v "$candidate" >/dev/null 2>&1 && python_usable "$candidate"; then
+            python_command=$candidate
+            break
+        fi
+    done
+fi
+python_missing=$(missing_tools bun)
+if [ -z "$python_command" ] || ! python_usable "$python_command"; then
+    python_missing="$python_missing Python $python_minimum or later with pytest"
+fi
+python=true
+available "Python tests, and the corpus and differential run through its probe" "$python_missing" || python=false
 
 # A rustup proxy can be on PATH even when its component is missing.
 rust_missing=$(missing_tools cargo)
@@ -143,6 +170,16 @@ if "$js"; then
     )
     bun scripts/facts.ts --check
     bun js/scripts/mutation.ts --list > "$tmp/mutants"
+fi
+if "$python"; then
+    (
+        # Write no bytecode or pytest cache into the tree.
+        export PYTHONDONTWRITEBYTECODE=1
+        (cd python && "$python_command" -m pytest -p no:cacheprovider -q)
+        cd corpus/runner
+        bun src/lima-2.ts --probe "$python_command" ../../python/tests/probe.py
+        bun src/lima-2/differential.ts --probe "$python_command" ../../python/tests/probe.py
+    )
 fi
 if "$editors"; then
     for editor in vscode lsp; do
