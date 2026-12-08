@@ -1,7 +1,7 @@
 import { blockScalar, type Cursor } from './block-scalar.ts'
-import { lookAhead, skipSpace, white } from './chars.ts'
+import { lookAhead, padding, skipPadding, skipSpace, white } from './chars.ts'
 import { documentLines, type Line } from './document.ts'
-import { LimaError, lineMessage, quotePreview, recover } from './errors.ts'
+import { checkPadding, LimaError, lineMessage, quotePreview, recover } from './errors.ts'
 import { readInline, scanInline } from './flow.ts'
 import { blockKey, explicitKey, keyHint, memberName, quote, type Key } from './keys.ts'
 import { DEPTH, codePointCount, limit } from './limits.ts'
@@ -58,17 +58,18 @@ function peek(state: BlockReader): Line | undefined {
 			recover(ctx, 'INVALID_INDENTATION', line.number, `U+0009 in indentation: ${quotePreview(line.text.trim())}`,
 				{ warn: true, hint: 'Indent with spaces' })
 		}
+		checkPadding(line.text.slice(line.indent, first), ctx, line.number)
 		state.lineIndex++
 	}
 }
 
-function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column = line.indent) {
+function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column = line.indent, rawStart = key.start) {
 	const { ctx } = state
 	const text = line.text
-	const name = memberName(text, key, parent, ctx, line.number)
+	const name = memberName(text, key, parent, ctx, line.number, rawStart)
 	const recordDefinition = ctx.editor?.key(line, key, name)
 	ctx.editor?.path.push(name)
-	const start = skipSpace(text, key.colon + 1, text.length)
+	const start = skipPadding(text, key.colon + 1, text.length)
 	const scan = scanInline(line, start, ctx)
 	const spelling = text.slice(start, scan.end)
 	let value: Value | undefined
@@ -119,11 +120,11 @@ function mappingMember(state: BlockReader, line: Line, parent?: Mapping): Mappin
 
 // §5.1 step 3. The first key's physical offset owns object-item siblings,
 // including after that first key takes a child or compact sequence.
-function objectItem(state: BlockReader, line: Line, firstKey: Key): Mapping {
+function objectItem(state: BlockReader, line: Line, firstKey: Key, rawStart: number): Mapping {
 	const { ctx } = state
 	const parent = mapping(ctx)
 	const column = codePointCount(line.text.slice(0, firstKey.start))
-	entry(state, parent, firstKey, line, column)
+	entry(state, parent, firstKey, line, column, rawStart)
 	for (let next; (next = peek(state)) && next.indent > line.indent;) {
 		state.lineIndex++
 		if (next.indent === column && !dash(next.text, next.indent)) mappingMember(state, next, parent)
@@ -139,7 +140,9 @@ function objectItem(state: BlockReader, line: Line, firstKey: Key): Mapping {
 function item(state: BlockReader, line: Line): Value | undefined {
 	const { ctx } = state
 	const text = line.text
-	const start = skipSpace(text, line.indent + 1, text.length)
+	const prefixEnd = line.indent + 1
+	const start = padding(text, prefixEnd)
+		? skipPadding(text, prefixEnd, text.length) : skipSpace(text, prefixEnd, text.length)
 	if (start === text.length) return nil(ctx)
 	const opener = lookAhead(text, start)
 	if (opener === '[' || opener === '{') {
@@ -149,12 +152,15 @@ function item(state: BlockReader, line: Line): Value | undefined {
 		return nil(ctx)
 	}
 	if (dash(text, start)) {
+		checkPadding(text.charAt(start + 1), ctx, line.number)
 		recover(ctx, 'INVALID_INDENTATION', line.number, `nested block sequence: ${quotePreview(text.trim())}`)
 		for (let next; (next = peek(state)) && next.indent > line.indent;) state.lineIndex++
 		return nil(ctx)
 	}
-	const key = blockKey(text, start)
-	if (key?.valid) return objectItem(state, line, key)
+	const keyStart = skipSpace(text, start, text.length)
+	const key = blockKey(text, keyStart)
+	if (key) checkPadding(text.slice(start, keyStart), ctx, line.number)
+	if (key?.valid) return objectItem(state, line, key, start)
 	if (key) {
 		if (!explicitKey(text, start, text.length, ctx, line.number))
 			recover(ctx, 'UNRECOGNIZED_LINE', line.number, `invalid key in sequence item: ${quotePreview(text.trim())}`,
@@ -178,6 +184,7 @@ function block(state: BlockReader, base: number, parent?: Mapping | Sequence, co
 		state.lineIndex++
 		if (line.indent > base) skipped(state, line)
 		else if (isItem) {
+			checkPadding(line.text.charAt(line.indent + 1), ctx, line.number)
 			if (parent?.kind === 'mapping') { skipped(state, line, base === 0); continue }
 			parent ??= sequence(ctx)
 			ctx.editor?.path.push(String(parent.items.length))

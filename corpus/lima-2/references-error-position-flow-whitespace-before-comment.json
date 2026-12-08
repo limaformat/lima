@@ -6,7 +6,10 @@
   "rewritten": true,
   "input": "x: [a\\#b ${missing}] # c\n",
   "expect": {
-    "strict": {"error": {"line": 1, "token": "${missing}", "code": "UNRESOLVED_REFERENCE", "column": 10}},
-    "nonStrict": {"result": {"x": ["a\\#b ${missing}"]}}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {
+      "result": {"x": ["a\\#b ${missing}"]},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]
+    }
   }
 }

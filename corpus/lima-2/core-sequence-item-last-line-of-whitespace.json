@@ -5,5 +5,12 @@
   "from": ["core.lines.sequence-item-last-line-of-whitespace"],
   "api": "parseCore",
   "input": "r:\n- m: a\n ",
-  "expect": {"both": {"result": {"r": [{"m": "a"}]}}}
+  "rewritten": true,
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 3}},
+    "nonStrict": {
+      "result": {"r": [{"m": "a"}]},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 3}]
+    }
+  }
 }

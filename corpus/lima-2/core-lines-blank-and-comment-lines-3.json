@@ -5,5 +5,12 @@
   "from": ["core.lines.blank-and-comment-lines-3"],
   "api": "parseCore",
   "input": "a: 1\n # c\nb: 2\n",
-  "expect": {"both": {"result": {"a": 1, "b": 2}}}
+  "rewritten": true,
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}},
+    "nonStrict": {
+      "result": {"a": 1, "b": 2},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}]
+    }
+  }
 }

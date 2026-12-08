@@ -1,5 +1,5 @@
-import { commentStart, lookAhead, nextCodePoint, trimEnd, white } from './chars.ts'
-import { quotePreview, quoteText, recover, type Context } from './errors.ts'
+import { commentStart, lookAhead, nextCodePoint, trimEnd, trimPadding, white } from './chars.ts'
+import { checkPadding, quotePreview, quoteText, recover, type Context } from './errors.ts'
 import { isValidUnquotedKey } from './key-grammar.ts'
 import { keyRequiresQuotes } from './scalars.ts'
 import { KEY_LENGTH, tooLong, limit } from './limits.ts'
@@ -105,11 +105,13 @@ export function blockKey(text: string, start: number): Key | undefined {
 }
 
 // §3 step 3. Called only after ownership, kind and lexical validity are established.
-export function memberName(text: string, key: Key, parent: Mapping, ctx: Context, line: number): string {
-	if (key.typed) recover(ctx, 'UNSUPPORTED_YAML', line, `typed YAML key: ${quotePreview(key.spelling)}`,
+export function memberName(text: string, key: Key, parent: Mapping, ctx: Context, line: number, rawStart = key.start): string {
+	const paddedEnd = trimPadding(text, key.end, key.colon)
+	checkPadding(text.slice(key.end, paddedEnd), ctx, line)
+	if (key.typed && rawStart === key.start && key.end === paddedEnd) recover(ctx, 'UNSUPPORTED_YAML', line, `typed YAML key: ${quotePreview(key.spelling)}`,
 		{ warn: true, hint: 'Quote the key to keep its spelling' })
 	const name = quote(text[key.start]) ? decode(text, key.start, key.end - 1, ctx, line)
-		: key.spelling
+		: text.slice(rawStart, paddedEnd)
 	if (tooLong(name, KEY_LENGTH)) limit('key length', KEY_LENGTH, line, key.spelling)
 	if (parent.entries[name] !== undefined)
 		recover(ctx, 'DUPLICATE_KEY', line, `duplicate key: ${quoteText(name)}`, { warn: true, key: name })

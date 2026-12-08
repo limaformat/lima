@@ -6,8 +6,11 @@
   "api": "parseCore",
   "input": "x: |\n  a\n \n  b\ny: z\n",
   "expect": {
-    "strict": {"error": {"code": "INVALID_INDENTATION", "line": 4}},
-    "nonStrict": {"result": {"x": "a\n", "y": "z"}}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 3}},
+    "nonStrict": {
+      "result": {"x": "a\n", "y": "z"},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 3}]
+    }
   },
   "rewritten": true
 }

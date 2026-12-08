@@ -5,6 +5,12 @@
   "from": ["core.block-scalar.nested-unicode-space-line-ends-scalar"],
   "api": "parseCore",
   "input": "outer:\n  m: |\n    a\n \n  n: v\n",
-  "expect": {"both": {"result": {"outer": {"m": "a\n", "n": "v"}}}},
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 4}},
+    "nonStrict": {
+      "result": {"outer": {"m": "a\n", "n": "v"}},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 4}]
+    }
+  },
   "rewritten": true
 }

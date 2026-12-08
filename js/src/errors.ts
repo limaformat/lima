@@ -79,3 +79,13 @@ export function recover(ctx: Context, code: LimaDiagnosticCode, line: number, de
 	if (ctx.strict) throw new LimaError(diagnostic)
 	if (recovery?.warn) ctx.onWarning?.(diagnostic)
 }
+
+/** Diagnose one padding boundary, identifying its first non-space/tab character. */
+export function checkPadding(run: string, ctx: Context, line: number) {
+	const wide = /[^\S \t]/.exec(run)
+	if (wide) {
+		const cp = wide[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')
+		recover(ctx, 'UNSUPPORTED_YAML', line, `U+${cp} in structural whitespace`,
+			{ warn: true, hint: 'Use a space or tab for padding, or quote the text' })
+	}
+}

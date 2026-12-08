@@ -1,6 +1,6 @@
-import { commentStart, lookAhead, nextCodePoint, skipSpace, startsComment, trimEnd, white } from './chars.ts'
+import { commentStart, lookAhead, nextCodePoint, padding, skipPadding, skipSpace, startsComment, trimEnd, trimPadding } from './chars.ts'
 import type { Line } from './document.ts'
-import { LimaError, lineMessage, quotePreview, recover } from './errors.ts'
+import { checkPadding, LimaError, lineMessage, quotePreview, recover } from './errors.ts'
 import { decode, explicitKey, keyAt, keyHint, memberName, quote, quoteEnd, separator } from './keys.ts'
 import { tooLong, limit, STRING_LENGTH } from './limits.ts'
 import { plain, type Reader } from './reader.ts'
@@ -18,20 +18,35 @@ type Frame = {
 	items: Item[]
 }
 
+// Plain text retains wide whitespace on recovery. A delimited value keeps
+// its closing boundary, so padding there cannot change its value.
+function valueEnd(text: string, start: number, end: number, ctx: Reader, line: number): number {
+	const last = trimPadding(text, start, end)
+	const unpadded = trimEnd(text, start, last)
+	checkPadding(text.slice(unpadded, last), ctx, line)
+	const c = text[start]
+	return quote(c) || c === '[' || c === '{' ? unpadded : last
+}
+
 // §4.1. Only a leading quote or flow opener can protect a hash in a value.
 export function scanInline(line: Line, start: number, ctx: Reader) {
 	const text = line.text
+	const onWide = (i: number) => checkPadding(text[i], ctx, line.number)
+	checkPadding(text.slice(start, skipSpace(text, start, text.length)), ctx, line.number)
+	const opener = lookAhead(text, start)
 	let tail = start
 	let flow
-	const opener = lookAhead(text, start)
 	if (opener === '[' || opener === '{') {
-		flow = matchCollection(text, start)
+		flow = matchCollection(text, start, onWide)
 		tail = flow.tail
 	} else if (quote(opener)) tail = quoteEnd(text, start, text.length)
-	const end = commentStart(text, start, tail)
+	// After a delimiter recover a comment separated from it solely by padding.
+	const after = skipSpace(text, tail + 1, text.length)
+	const end = tail > start && after > tail + 1 && text[after] === '#'
+		? after : commentStart(text, start, tail, onWide)
 	const hasComment = end < text.length
 	if (hasComment) ctx.editor?.comment(line, end)
-	return { start, end: trimEnd(text, start, end), flow, hasComment }
+	return { start, end: valueEnd(text, start, end, ctx, line.number), flow, hasComment }
 }
 
 function open(text: string, stack: Frame[], frames: Map<number, Frame>, i: number, collection: boolean) {
@@ -43,15 +58,15 @@ function open(text: string, stack: Frame[], frames: Map<number, Frame>, i: numbe
 
 // §4.2. Match once, recording each collection's item and separator boundaries.
 // Balancing pairs inside plain text never introduce item starts.
-function matchCollection(text: string, start: number) {
+function matchCollection(text: string, start: number, onWide: (i: number) => void) {
 	const frames = new Map<number, Frame>()
 	const stack: Frame[] = []
 	open(text, stack, frames, start, true)
 	let i = start + 1
 	for (; i < text.length; i = nextCodePoint(text, i)) {
 		const c = text[i]
-		if (white(text, i)) continue
-		if (startsComment(text, start, i)) break
+		if (padding(text, i)) continue
+		if (startsComment(text, start, i, onWide)) break
 		const top = stack[stack.length - 1]
 		const atStart = top.atStart
 		top.atStart = false
@@ -137,8 +152,10 @@ function readCollection(state: FlowReader, frame: Frame, start: number, end: num
 	const mark = ctx.editor?.mark()
 	let collectionSpelling: string | undefined
 	for (const item of frame.items) {
-		let first = skipSpace(text, item.start, item.end)
-		const last = trimEnd(text, first, item.end)
+		let first = skipPadding(text, item.start, item.end)
+		const last = trimPadding(text, first, item.end)
+		const keyStart = skipSpace(text, first, last)
+		checkPadding(text.slice(first, keyStart), ctx, line.number)
 		if (first === last) {
 			if (frame.items.length > 1) {
 				const trailing = item.end === frame.close
@@ -157,29 +174,31 @@ function readCollection(state: FlowReader, frame: Frame, start: number, end: num
 				return plain(ctx, line, start, end)
 			}
 			if (explicit) continue
-			const key = keyAt(text, first, item.colon)
+			const key = keyAt(text, keyStart, item.colon)
 			if (!key.valid) {
 				recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `invalid flow mapping key: ${quotePreview(key.spelling)}`,
 					{ warn: true, hint: keyHint(key.spelling) })
 				continue
 			}
-			const name = memberName(text, key, parent, ctx, line.number)
+			const name = memberName(text, key, parent, ctx, line.number, first)
 			const recordDefinition = ctx.editor?.key(line, key, name)
 			ctx.editor?.path.push(name)
-			first = skipSpace(text, item.colon + 1, item.end)
-			const child = read(state, first, Math.max(first, last), level + 1, false)
+			first = skipPadding(text, item.colon + 1, item.end)
+			checkPadding(text.slice(first, skipSpace(text, first, last)), ctx, line.number)
+			const child = read(state, first, valueEnd(text, first, item.end, ctx, line.number), level + 1, false)
 			if (!child) return undefined
 			parent.entries[name] = child
 			recordDefinition?.(child)
 		} else {
 			ctx.editor?.path.push(String(parent.items.length))
+			const end = valueEnd(text, first, item.end, ctx, line.number)
 			let child
 			if (item.colon >= 0) {
 				if (!explicitKey(text, first, last, ctx, line.number))
 					recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, 'implicit mapping in flow sequence',
 						{ warn: true, hint: 'Quote the item or write {key: value}' })
-				child = plain(ctx, line, first, last)
-			} else child = read(state, first, last, level + 1, true)
+				child = plain(ctx, line, first, end)
+			} else child = read(state, first, end, level + 1, true)
 			if (!child) return undefined
 			parent.items.push(child)
 		}

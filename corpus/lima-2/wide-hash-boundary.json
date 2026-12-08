@@ -1,0 +1,9 @@
+{
+  "id": "wide-hash-boundary",
+  "rules": [
+    "10/core-39/whitespace-other-than-padding"
+  ],
+  "examples": [
+    "12/example-62"
+  ]
+}

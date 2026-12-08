@@ -5,5 +5,12 @@
   "from": ["core.comments.hash-after-feff.strict", "core.comments.hash-after-feff"],
   "api": "parseCore",
   "input": "k: x﻿#c\n",
-  "expect": {"both": {"result": {"k": "x"}}}
+  "rewritten": true,
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {
+      "result": {"k": "x\ufeff#c"},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]
+    }
+  }
 }

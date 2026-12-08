@@ -5,5 +5,12 @@
   "from": ["core.values.whitespace-at-end-sequence-item"],
   "api": "parseCore",
   "input": "k:\n- x \n- \"y \"\n",
-  "expect": {"both": {"result": {"k": ["x", "y "]}}}
+  "rewritten": true,
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}},
+    "nonStrict": {
+      "result": {"k": ["x\u00a0", "y\u00a0"]},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}]
+    }
+  }
 }

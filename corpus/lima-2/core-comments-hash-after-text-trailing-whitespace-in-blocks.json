@@ -8,5 +8,12 @@
   ],
   "api": "parseCore",
   "input": "s:\n  - x#y \n  - {a: x#y}\t\nm:\n  a: x#y \n",
-  "expect": {"both": {"result": {"s": ["x#y", {"a": "x#y"}], "m": {"a": "x#y"}}}}
+  "rewritten": true,
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}},
+    "nonStrict": {
+      "result": {"s": ["x#y\u00a0", {"a": "x#y"}], "m": {"a": "x#y\u00a0"}},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}, {"code": "UNSUPPORTED_YAML", "line": 5}]
+    }
+  }
 }

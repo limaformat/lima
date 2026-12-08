@@ -1,0 +1,9 @@
+{
+  "id": "wide-key-edge",
+  "rules": [
+    "10/core-39/whitespace-other-than-padding"
+  ],
+  "examples": [
+    "12/example-63"
+  ]
+}

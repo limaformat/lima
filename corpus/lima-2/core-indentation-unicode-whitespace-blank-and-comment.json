@@ -8,5 +8,12 @@
   ],
   "api": "parseCore",
   "input": "a:\n  b: 1\n   # note\n   \n  c: 2\n",
-  "expect": {"both": {"result": {"a": {"b": 1, "c": 2}}}}
+  "rewritten": true,
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 3}},
+    "nonStrict": {
+      "result": {"a": {"b": 1, "c": 2}},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 3}, {"code": "UNSUPPORTED_YAML", "line": 4}]
+    }
+  }
 }

@@ -5,12 +5,12 @@
   "from": ["core.values.whitespace-at-end-date"],
   "api": "parseCore",
   "input": "date: 2026-11-01 \nb:\n  date: 2026-11-01 \n",
+  "rewritten": true,
   "expect": {
-    "both": {
-      "result": {
-        "date": {"$type": "instant", "value": "2026-11-01T00:00:00Z"},
-        "b": {"date": {"$type": "instant", "value": "2026-11-01T00:00:00Z"}}
-      }
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {
+      "result": {"date": "2026-11-01\u00a0", "b": {"date": "2026-11-01\u00a0"}},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 3}]
     }
   }
 }

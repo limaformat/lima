@@ -8,8 +8,12 @@
   ],
   "api": "parseCore",
   "input": "m:\n  b: |\n  \n    x\n",
+  "rewritten": true,
   "expect": {
-    "strict": {"error": {"line": 4, "code": "INVALID_INDENTATION"}},
-    "nonStrict": {"result": {"m": {"b": ""}}}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 3}},
+    "nonStrict": {
+      "result": {"m": {"b": ""}},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 3}]
+    }
   }
 }

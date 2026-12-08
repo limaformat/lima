@@ -5,5 +5,12 @@
   "from": ["core.comments.whitespace-boundary.feff-keeps-flow"],
   "api": "parseCore",
   "input": "x: [a, b]﻿# c\n",
-  "expect": {"both": {"result": {"x": ["a", "b"]}}}
+  "rewritten": true,
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {
+      "result": {"x": ["a", "b"]},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]
+    }
+  }
 }

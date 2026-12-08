@@ -8,5 +8,12 @@
   ],
   "api": "parseCore",
   "input": "k: x#y \n",
-  "expect": {"both": {"result": {"k": "x#y"}}}
+  "rewritten": true,
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {
+      "result": {"k": "x#y\u00a0"},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]
+    }
+  }
 }

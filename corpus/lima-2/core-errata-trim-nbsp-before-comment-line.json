@@ -5,5 +5,12 @@
   "from": ["core.errata.trim-nbsp-before-comment-line.strict", "core.errata.trim-nbsp-before-comment-line"],
   "api": "parseCore",
   "input": "draft: false \n# note\n",
-  "expect": {"both": {"result": {"draft": false}}}
+  "rewritten": true,
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
+    "nonStrict": {
+      "result": {"draft": "false\u00a0"},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]
+    }
+  }
 }
