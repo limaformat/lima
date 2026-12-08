@@ -2,14 +2,9 @@
   "id": "references-error-position-flow-whitespace-before-comment",
   "specVersion": "2.0",
   "rules": ["9.1/step-2/in-each-eligible-span"],
+  "notes": "U+00A0 after the closing bracket is text (§1), so the hash starts no comment and the whole value is kept as text.",
   "from": ["references-2.error-position.flow-whitespace-before-comment"],
   "rewritten": true,
-  "input": "x: [a\\#b ${missing}] # c\n",
-  "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {
-      "result": {"x": ["a\\#b ${missing}"]},
-      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]
-    }
-  }
+  "input": "x: [a\\#b ${missing}]\u00a0# c\n",
+  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}}, "nonStrict": {"result": {"x": "[a\\#b ${missing}]\u00a0# c"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}}
 }

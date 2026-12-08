@@ -1,4 +1,4 @@
-import { lookAhead, skipSpace } from './chars.ts'
+import { lookAhead, skipPadding, skipSpace } from './chars.ts'
 import { blockKey, type Key } from './keys.ts'
 import { LimaError, lineMessage, quoteText } from './errors.ts'
 import { DOCUMENT_BYTES, TOP_ENTRIES, limit } from './limits.ts'
@@ -51,9 +51,9 @@ export function documentLines(input: string): Line[] {
 		const text = parts[i]
 		let indent = 0
 		while (lookAhead(text, indent) === ' ') indent++
-		const contentStart = skipSpace(text, indent, text.length)
+		const contentStart = skipPadding(text, indent, text.length)
 		// §2 step 4. Speed only: reuse the lexical key in the block reader.
-		const topKey = contentStart === 0 ? blockKey(text, 0) : undefined
+		const topKey = contentStart === 0 ? blockKey(text, skipSpace(text, 0, text.length), 0) : undefined
 		if (topKey?.valid && ++count > TOP_ENTRIES) limit('top-level entries', TOP_ENTRIES, 1)
 		lines.push({ topKey, text, number: lines.length + 1, indent, offset, contentStart })
 		if (i + 1 < parts.length) offset += text.length + parts[i + 1].length

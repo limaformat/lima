@@ -49,7 +49,10 @@ def test_a_wheel_of_the_package_passes(tmp_path):
 
 
 # pip's wording and the paths it names are its own, so the test asks only that the installation failed.
-@pytest.mark.parametrize('changes', [{'name': 'other', 'version': '9.9', 'metadata_files': False}, {'metadata_files': False}])
+@pytest.mark.parametrize('changes', [
+    {'name': 'other', 'version': '9.9', 'metadata_files': False},
+    {'metadata_files': False},
+])
 def test_a_wheel_pip_cannot_install_fails(tmp_path, changes):
     [found] = check_wheel.problems(wheel(tmp_path, **changes))
     assert found.startswith('pip could not install the wheel')

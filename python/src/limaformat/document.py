@@ -4,7 +4,7 @@ import codecs
 import re
 from dataclasses import dataclass
 
-from .chars import skip_space
+from .chars import skip_padding, skip_space
 from .errors import Diagnostic, LimaError, line_message, quote_text
 from .keys import Key, block_key
 from .limits import DOCUMENT_BYTES, TOP_ENTRIES, limit
@@ -73,9 +73,9 @@ def document_lines(source: str | bytes) -> list[Line]:
     for text in _LINE_BREAK.split(document_text(source)):
         # Structural readers trim their slices. Literal bodies need the physical text.
         indent = len(text) - len(text.lstrip(' '))
-        content_start = skip_space(text, indent, len(text))
+        content_start = skip_padding(text, indent, len(text))
         # §2 step 4. Speed only: reuse the lexical key in the block reader.
-        top_key = block_key(text, 0) if content_start == 0 else None
+        top_key = block_key(text, skip_space(text, 0, len(text)), 0) if content_start == 0 else None
         if top_key is not None and top_key.valid:
             count += 1
             if count > TOP_ENTRIES:

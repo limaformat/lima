@@ -2,15 +2,10 @@
   "id": "core-lines-blank-and-comment-lines-3",
   "specVersion": "2.0",
   "rules": ["5.1/step-1/an-open-block-scalar"],
+  "notes": "U+00A0 before a hash makes no comment line (§1). The line is an other line.",
   "from": ["core.lines.blank-and-comment-lines-3"],
   "api": "parseCore",
-  "input": "a: 1\n # c\nb: 2\n",
+  "input": "a: 1\n\u00a0# c\nb: 2\n",
   "rewritten": true,
-  "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}},
-    "nonStrict": {
-      "result": {"a": 1, "b": 2},
-      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}]
-    }
-  }
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 2}}, "nonStrict": {"result": {"a": 1, "b": 2}}}
 }

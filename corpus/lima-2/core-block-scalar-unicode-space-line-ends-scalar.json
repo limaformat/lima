@@ -2,15 +2,10 @@
   "id": "core-block-scalar-unicode-space-line-ends-scalar",
   "specVersion": "2.0",
   "rules": ["5.3/step-1/starting-on-the-line"],
+  "notes": "The line of U+00A0 is not empty (§1). At offset zero it ends the scalar as an other line.",
   "from": ["core.block-scalar.unicode-space-line-ends-scalar"],
   "api": "parseCore",
-  "input": "x: |\n  a\n \n  b\ny: z\n",
-  "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 3}},
-    "nonStrict": {
-      "result": {"x": "a\n", "y": "z"},
-      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 3}]
-    }
-  },
+  "input": "x: |\n  a\n\u00a0\n  b\ny: z\n",
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 3}}, "nonStrict": {"result": {"x": "a\n", "y": "z"}}},
   "rewritten": true
 }

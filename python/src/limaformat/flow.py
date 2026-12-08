@@ -48,14 +48,11 @@ class Scan:
     has_comment: bool
 
 
-# Plain text retains wide whitespace on recovery. A delimited value keeps its closing boundary, so padding there
-# cannot change its value.
+# §4.1 step 4. Trimming removes padding only. Other whitespace at the edge is reported and stays text (§1).
 def _value_end(text: str, start: int, end: int, ctx: Reader, line: int) -> int:
     last = trim_padding(text, start, end)
-    unpadded = trim_end(text, start, last)
-    check_padding(text[unpadded:last], ctx, line)
-    c = look_ahead(text, start)
-    return unpadded if quote(c) or c == '[' or c == '{' else last
+    check_padding(text[trim_end(text, start, last):last], ctx, line)
+    return last
 
 
 # §4.1. Only a leading quote or flow opener can protect a hash in a value. A caller that has already diagnosed
@@ -76,12 +73,8 @@ def scan_inline(line: Line, start: int, ctx: Reader, checked: int | None = None)
         flow = _match_collection(text, start, scan)
         end = flow.end
     else:
-        from_ = start
         # An unclosed quote runs to the line end, so no hash follows it.
-        if quote(opener):
-            scan.close = quote_end(text, start, len(text))
-            from_ = scan.close + 1
-        end = comment_start(text, scan, from_)
+        end = comment_start(text, scan, quote_end(text, start, len(text)) + 1 if quote(opener) else start)
     return Scan(start=start, end=_value_end(text, start, end, ctx, line.number), flow=flow,
                 has_comment=end < len(text))
 
@@ -116,13 +109,11 @@ def _match_collection(text: str, start: int, scan: CommentScan) -> Match:
             i = quote_end(text, i, len(text))
             if i == len(text):
                 break
-            scan.close = i
         elif c == '[' or c == '{':
             _open(text, stack, frames, i, at_start and (top.closer == ']' or top.colon >= 0))
         elif c == ']' or c == '}':
             if c != top.closer:
                 break
-            scan.close = i
             top.close = i
             if top.collection:
                 top.items.append(Item(top.item_start, i, top.colon))

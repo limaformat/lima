@@ -88,8 +88,9 @@ test("front matter tokens count from the start of the Markdown document", () => 
   expect(documentSemanticTokens("plaintext", "title: Hello\n")).toEqual([]);
 });
 
-test("a leading byte order mark prevents the first key and shifts its comment", () => {
+test("a leading byte order mark belongs to the first key but shifts its token and comment", () => {
   expect(documentSemanticTokens("lima", "\uFEFFa: 1 # c\nb: 2\n")).toEqual([
+    { line: 0, character: 1, length: 1, type: "property" },
     { line: 0, character: 6, length: 3, type: "comment" },
     { line: 1, character: 0, length: 1, type: "property" },
   ]);

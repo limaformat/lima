@@ -1,0 +1,11 @@
+{
+  "id": "core-comment-whitespace-boundary-feff-after-flow",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region"],
+  "notes": "U+FEFF after the closing bracket is text (§1), so the hash starts no comment and the collection has trailing text.",
+  "from": ["core.comments.whitespace-boundary.feff-keeps-flow"],
+  "api": "parseCore",
+  "input": "x: [a, b]\ufeff# c\n",
+  "rewritten": true,
+  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}}, "nonStrict": {"result": {"x": "[a, b]\ufeff# c"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}]}}
+}

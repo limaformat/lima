@@ -18,14 +18,11 @@ type Frame = {
 	items: Item[]
 }
 
-// Plain text retains wide whitespace on recovery. A delimited value keeps
-// its closing boundary, so padding there cannot change its value.
+// §4.1 step 4. Trimming removes padding only. Other whitespace at the edge is reported and stays text (§1).
 function valueEnd(text: string, start: number, end: number, ctx: Reader, line: number): number {
 	const last = trimPadding(text, start, end)
-	const unpadded = trimEnd(text, start, last)
-	checkPadding(text.slice(unpadded, last), ctx, line)
-	const c = text[start]
-	return quote(c) || c === '[' || c === '{' ? unpadded : last
+	checkPadding(text.slice(trimEnd(text, start, last), last), ctx, line)
+	return last
 }
 
 // §4.1. Only a leading quote or flow opener can protect a hash in a value. A caller that has already
@@ -41,13 +38,8 @@ export function scanInline(line: Line, start: number, ctx: Reader, checked = sta
 		flow = matchCollection(text, start, scan)
 		end = flow.end
 	} else {
-		let from = start
 		// An unclosed quote runs to the line end, so no hash follows it.
-		if (quote(opener)) {
-			scan.close = quoteEnd(text, start, text.length)
-			from = scan.close + 1
-		}
-		end = commentStart(text, scan, from)
+		end = commentStart(text, scan, quote(opener) ? quoteEnd(text, start, text.length) + 1 : start)
 	}
 	const hasComment = end < text.length
 	if (hasComment) ctx.editor?.comment(line, end)
@@ -79,12 +71,10 @@ function matchCollection(text: string, start: number, scan: CommentScan) {
 		if (atStart && quote(c)) {
 			i = quoteEnd(text, i, text.length)
 			if (i === text.length) break
-			scan.close = i
 		} else if (c === '[' || c === '{') {
 			open(text, stack, frames, i, atStart && (top.closer === ']' || top.colon >= 0))
 		} else if (c === ']' || c === '}') {
 			if (c !== top.closer) break
-			scan.close = i
 			top.close = i
 			if (top.collection) top.items.push({ start: top.itemStart, end: i, colon: top.colon })
 			stack.pop()

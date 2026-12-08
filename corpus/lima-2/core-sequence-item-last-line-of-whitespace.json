@@ -2,15 +2,10 @@
   "id": "core-sequence-item-last-line-of-whitespace",
   "specVersion": "2.0",
   "rules": ["5.1/step-5/at-b-an-entry"],
+  "notes": "The final line of U+00A0 is not empty (§1). It is an other line.",
   "from": ["core.lines.sequence-item-last-line-of-whitespace"],
   "api": "parseCore",
-  "input": "r:\n- m: a\n ",
+  "input": "r:\n- m: a\n\u00a0",
   "rewritten": true,
-  "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 3}},
-    "nonStrict": {
-      "result": {"r": [{"m": "a"}]},
-      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 3}]
-    }
-  }
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 3}}, "nonStrict": {"result": {"r": [{"m": "a"}]}}}
 }

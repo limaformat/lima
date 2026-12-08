@@ -2,15 +2,10 @@
   "id": "core-block-scalar-nested-unicode-space-line-ends-scalar",
   "specVersion": "2.0",
   "rules": ["5.3/step-1/starting-on-the-line"],
+  "notes": "The line of U+00A0 is not empty (§1). At offset zero it ends the scalar and the outer mapping as an other line, and the deeper entry after it is skipped.",
   "from": ["core.block-scalar.nested-unicode-space-line-ends-scalar"],
   "api": "parseCore",
-  "input": "outer:\n  m: |\n    a\n \n  n: v\n",
-  "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 4}},
-    "nonStrict": {
-      "result": {"outer": {"m": "a\n", "n": "v"}},
-      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 4}]
-    }
-  },
+  "input": "outer:\n  m: |\n    a\n\u00a0\n  n: v\n",
+  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 4}}, "nonStrict": {"result": {"outer": {"m": "a\n"}}}},
   "rewritten": true
 }

@@ -72,9 +72,11 @@ export function outline(input: string): LimaOutline {
 	// Keep editor spans relative to the BOM-free buffer, while the reader
 	// still sees the BOM when recognising keys and reporting diagnostics.
 	const origin = input.startsWith('\uFEFF') ? 1 : 0
-	function point(line: Line, units: number): LimaPoint {
-		const start = line.offset
-		return { line: line.number, column: units + 1 - (line.number === 1 ? origin : 0), offset: start + units - origin }
+	// A position inside the byte order mark, which the editor's buffer lacks, is the buffer's start.
+	function point(line: Line, at: number): LimaPoint {
+		const lead = line.number === 1 ? origin : 0
+		const units = Math.max(at, lead)
+		return { line: line.number, column: units + 1 - lead, offset: line.offset + units - origin }
 	}
 	const editor: EditorEvents = {
 		path: [],

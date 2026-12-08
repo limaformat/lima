@@ -11,8 +11,14 @@ import { mapping, nil, sequence, type Mapping, type Sequence, type Value } from 
 import { blockScalarHint } from './scalars.ts'
 import type { Token } from './tokens.ts'
 
+// §1. An item dash is followed by padding or the line end. Other whitespace after it is text.
 const dash = (text: string, i: number): boolean =>
-	lookAhead(text, i) === '-' && (i + 1 === text.length || white(text, i + 1))
+	lookAhead(text, i) === '-' && (i + 1 === text.length || padding(text, i + 1))
+
+// §1. Where an item could begin, other whitespace after a dash is reported. It stays text, so no item begins.
+function checkDashGap(text: string, i: number, ctx: Reader, line: number) {
+	if (text[i] === '-' && white(text, i + 1) && !padding(text, i + 1)) checkPadding(text[i + 1], ctx, line)
+}
 
 export function readDocument(input: string, ctx: Reader) {
 	const lines = documentLines(input)
@@ -53,7 +59,6 @@ function peek(state: BlockReader): Line | undefined {
 		const line = state.lines[state.lineIndex]
 		const first = line.contentStart
 		if (first === line.text.length || line.text[first] === '#') {
-			checkPadding(line.text.slice(line.indent, first), ctx, line.number)
 			if (line.text[first] === '#') ctx.editor?.comment(line, first)
 		} else {
 			if (line.text[line.indent] !== '\t') return line
@@ -109,7 +114,9 @@ function skipped(state: BlockReader, line: Line, unrecognised = false, key?: Key
 function mappingMember(state: BlockReader, line: Line, parent?: Mapping): Mapping | undefined {
 	const { ctx } = state
 	if (explicitKey(line.text, line.indent, line.text.length, ctx, line.number)) return parent
-	const key = line.indent === 0 ? line.topKey : blockKey(line.text, line.indent)
+	const keyStart = skipSpace(line.text, line.indent, line.text.length)
+	const key = line.indent === 0 ? line.topKey : blockKey(line.text, keyStart, line.indent)
+	if (key) checkPadding(line.text.slice(line.indent, keyStart), ctx, line.number)
 	if (!key || !checkKey(line.text, key, ctx, line.number)) {
 		skipped(state, line, line.indent === 0 || key !== undefined || quote(line.text[line.indent]), key)
 		return parent
@@ -141,9 +148,7 @@ function objectItem(state: BlockReader, line: Line, firstKey: Key): Mapping {
 function item(state: BlockReader, line: Line): Value | undefined {
 	const { ctx } = state
 	const text = line.text
-	const prefixEnd = line.indent + 1
-	const start = padding(text, prefixEnd)
-		? skipPadding(text, prefixEnd, text.length) : skipSpace(text, prefixEnd, text.length)
+	const start = skipPadding(text, line.indent + 1, text.length)
 	if (start === text.length) return nil(ctx)
 	const opener = lookAhead(text, start)
 	if (opener === '[' || opener === '{') {
@@ -152,8 +157,8 @@ function item(state: BlockReader, line: Line): Value | undefined {
 		recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `sequence inside block sequence: ${quotePreview(text.slice(scan.start, scan.end))}`)
 		return nil(ctx)
 	}
+	checkDashGap(text, start, ctx, line.number)
 	if (dash(text, start)) {
-		checkPadding(text.charAt(start + 1), ctx, line.number)
 		recover(ctx, 'INVALID_INDENTATION', line.number, `nested block sequence: ${quotePreview(text.trim())}`)
 		for (let next; (next = peek(state)) && next.indent > line.indent;) state.lineIndex++
 		return nil(ctx)
@@ -186,15 +191,17 @@ function block(state: BlockReader, base: number, parent?: Mapping | Sequence, co
 		state.lineIndex++
 		if (line.indent > base) skipped(state, line)
 		else if (isItem) {
-			checkPadding(line.text.charAt(line.indent + 1), ctx, line.number)
 			if (parent?.kind === 'mapping') { skipped(state, line, base === 0); continue }
 			parent ??= sequence(ctx)
 			ctx.editor?.path.push(String(parent.items.length))
 			const value = item(state, line)
 			if (value) parent.items.push(value)
 			ctx.editor?.path.pop()
-		} else if (parent?.kind === 'array') skipped(state, line)
-		else parent = mappingMember(state, line, parent)
+		} else {
+			checkDashGap(line.text, line.indent, ctx, line.number)
+			if (parent?.kind === 'array') skipped(state, line)
+			else parent = mappingMember(state, line, parent)
+		}
 	}
 	return parent ?? nil(ctx)
 }

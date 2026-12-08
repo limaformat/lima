@@ -1,0 +1,8 @@
+{
+  "id": "quoted-item-hash-after-wide-space",
+  "specVersion": "2.0",
+  "rules": ["4.1/step-3/outside-a-quoted-region", "5.2/step-3/otherwise-look-for-a"],
+  "notes": "The hash after the closing quote and U+00A0 starts no comment (§1). The item has text after its closing quote and is kept as text.",
+  "input": "s:\n- \"q\"\u00a0#n",
+  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}}, "nonStrict": {"result": {"s": ["\"q\"\u00a0#n"]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}]}}
+}

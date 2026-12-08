@@ -56,23 +56,15 @@ def trim(text: str) -> str:
     return text.strip(WHITESPACE_CHARACTERS)
 
 
-# §4.1 step 3. The comment boundary of one slice, found from left to right. A hash starts a comment at the start of the
-# slice, after padding, or after a genuine close followed solely by whitespace: the quote that ended a quoted region,
-# or a closer that matched its opener. Other whitespace before a hash goes to on_wide. A scan asks about each hash
-# outside quoted regions in source order. The first hash after a close settles that close, so each run of whitespace
-# after a close is read once.
+# §4.1 step 3. The comment boundary of one slice, found from left to right: a hash outside quoted regions starts a
+# comment at the start of the slice or after padding. Other whitespace before a hash is text (§1), reported to on_wide.
 @dataclass
 class CommentScan:
     start: int
-    close: int | None = None
     on_wide: Callable[[int], None] | None = None
 
 
 def starts_comment(text: str, scan: CommentScan, i: int) -> bool:
-    close = scan.close
-    scan.close = None
-    if close is not None and i > close + 1 and skip_space(text, close + 1, i) == i:
-        return True
     if i == scan.start or padding(text, i - 1):
         return True
     if scan.on_wide is not None and white(text, i - 1):

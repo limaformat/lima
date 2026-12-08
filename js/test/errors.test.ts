@@ -86,7 +86,7 @@ describe('diagnostic messages', () => {
 		['UNRECOGNIZED_LINE', 'a：one', '"a：one" at line 1. Use U+003A'],
 		['UNRECOGNIZED_LINE', 'a.b: 1', '"a.b: 1" at line 1. Write "a:" with "b:"'],
 		['UNRECOGNIZED_LINE', '<<: *base', '"<<: *base" at line 1. YAML merge keys are unsupported'],
-		['UNRECOGNIZED_LINE', '\u00a0a: 1', '"a: 1" at line 1. U+00A0 before key'],
+		['UNSUPPORTED_YAML', '\u00a0a: 1', 'U+00A0 in structural whitespace at line 1'],
 		['UNRECOGNIZED_LINE', '%YAML 1.2', '"%YAML 1.2" at line 1. Remove the YAML directive'],
 		['UNRECOGNIZED_LINE', '---\t', '"---" at line 1. YAML document marker'],
 		['INVALID_QUOTE', 'a: "closed" trailing', 'text after closing quote: "\\"closed\\" trailing"'],

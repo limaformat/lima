@@ -15,8 +15,15 @@ from .tokens import Token
 from .value import Value, mapping, nil, sequence
 
 
+# §1. An item dash is followed by padding or the line end. Other whitespace after it is text.
 def _dash(text: str, i: int) -> bool:
-    return look_ahead(text, i) == '-' and (i + 1 == len(text) or white(text, i + 1))
+    return look_ahead(text, i) == '-' and (i + 1 == len(text) or padding(text, i + 1))
+
+
+# §1. Where an item could begin, other whitespace after a dash is reported. It stays text, so no item begins.
+def _check_dash_gap(text: str, i: int, ctx: Reader, line: int) -> None:
+    if look_ahead(text, i) == '-' and white(text, i + 1) and not padding(text, i + 1):
+        check_padding(text[i + 1], ctx, line)
 
 
 def read_document(source: str | bytes, ctx: Reader) -> tuple[Value, bool]:
@@ -56,9 +63,7 @@ def _peek(state: _BlockReader) -> Line | None:
     while state.line_index < len(state.lines):
         line = state.lines[state.line_index]
         first = line.content_start
-        if first == len(line.text) or line.text[first] == '#':
-            check_padding(line.text[line.indent:first], ctx, line.number)
-        else:
+        if first < len(line.text) and line.text[first] != '#':
             if line.text[line.indent] != '\t':
                 return line
             recover(ctx, 'INVALID_INDENTATION', line.number, f'U+0009 in indentation: {quote_preview(trim(line.text))}',
@@ -121,7 +126,10 @@ def _mapping_member(state: _BlockReader, line: Line, parent: Value | None, stack
     ctx = state.ctx
     if explicit_key(line.text, line.indent, len(line.text), ctx, line.number):
         return parent
-    key = line.top_key if line.indent == 0 else block_key(line.text, line.indent)
+    key_start = skip_space(line.text, line.indent, len(line.text))
+    key = line.top_key if line.indent == 0 else block_key(line.text, key_start, line.indent)
+    if key is not None:
+        check_padding(line.text[line.indent:key_start], ctx, line.number)
     if key is None or not check_key(line.text, key, ctx, line.number):
         _skipped(state, line, line.indent == 0 or key is not None or quote(look_ahead(line.text, line.indent)), key)
         return parent
@@ -143,9 +151,7 @@ def _object_item(state: _BlockReader, line: Line, first_key: Key, stack: list[_F
 def _item(state: _BlockReader, line: Line, stack: list[_Frame]) -> Value:
     ctx = state.ctx
     text = line.text
-    prefix_end = line.indent + 1
-    start = (skip_padding(text, prefix_end, len(text)) if padding(text, prefix_end)
-             else skip_space(text, prefix_end, len(text)))
+    start = skip_padding(text, line.indent + 1, len(text))
     if start == len(text):
         return nil(ctx)
     opener = text[start]
@@ -156,8 +162,8 @@ def _item(state: _BlockReader, line: Line, stack: list[_Frame]) -> Value:
         recover(ctx, 'INVALID_FLOW_SYNTAX', line.number,
                 f'sequence inside block sequence: {quote_preview(text[scan.start:scan.end])}')
         return nil(ctx)
+    _check_dash_gap(text, start, ctx, line.number)
     if _dash(text, start):
-        check_padding(look_ahead(text, start + 1), ctx, line.number)
         recover(ctx, 'INVALID_INDENTATION', line.number, f'nested block sequence: {quote_preview(trim(text))}')
         while (next_line := _peek(state)) is not None and next_line.indent > line.indent:
             state.line_index += 1
@@ -216,17 +222,18 @@ class _Block:
         if line.indent > self.base:
             _skipped(state, line)
         elif is_item:
-            check_padding(look_ahead(line.text, line.indent + 1), ctx, line.number)
             if self.parent is not None and self.parent.kind == 'mapping':
                 _skipped(state, line, self.base == 0)
             else:
                 if self.parent is None:
                     self.parent = sequence(ctx)
                 self.parent.items.append(_item(state, line, stack))
-        elif self.parent is not None and self.parent.kind == 'array':
-            _skipped(state, line)
         else:
-            self.parent = _mapping_member(state, line, self.parent, stack)
+            _check_dash_gap(line.text, line.indent, ctx, line.number)
+            if self.parent is not None and self.parent.kind == 'array':
+                _skipped(state, line)
+            else:
+                self.parent = _mapping_member(state, line, self.parent, stack)
         return True
 
     def close(self, ctx: Reader) -> None:

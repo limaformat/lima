@@ -11,6 +11,9 @@ function keyFromSpan(spelling: string) {
 	if (/^['"]/.test(spelling)) return Object.keys(parseCore(spelling + ':', { strict: false }))[0]
 	return spelling
 }
+// The byte order mark lies outside the editor's buffer, so a first key that begins with it shows without it.
+const shown = (source: string, key: { key: string; span: { start: { offset: number } } }) =>
+	source.startsWith('\uFEFF') && key.span.start.offset === 0 ? key.key.replace(/^\uFEFF/, '') : key.key
 const written = (source: string) => outline(source).keys.map((key) => buffer(source).slice(key.span.start.offset, key.span.end.offset))
 
 describe('outline', () => {
@@ -56,9 +59,10 @@ describe('outline', () => {
 	})
 	test('CRLF and BOM positions count UTF-16 units in physical input', () => {
 		const source = '\uFEFFfirst: 😀\r\nnext: x\r\n'
-		const key = outline(source).keys[0]
-		assert.deepStrictEqual(key.span.start, { line: 2, column: 1, offset: 11 })
-		assert.deepStrictEqual(written(source), ['next'])
+		const [first, next] = outline(source).keys
+		assert.deepStrictEqual([first.key, first.span.start], ['\uFEFFfirst', { line: 1, column: 1, offset: 0 }])
+		assert.deepStrictEqual(next.span.start, { line: 2, column: 1, offset: 11 })
+		assert.deepStrictEqual(written(source), ['first', 'next'])
 	})
 	test('an emoji before a flow key occupies two UTF-16 units', () => {
 		const source = 'a: {"😀": 1, next: 2}'
@@ -313,7 +317,7 @@ for (const c of corpusInputs) {
 			if (target && target !== 'needs-partials') assert.ok(result.keys.includes(target.key))
 		}
 		for (const key of result.keys) {
-			assert.strictEqual(keyFromSpan(physical.slice(key.span.start.offset, key.span.end.offset)), key.key)
+			assert.strictEqual(keyFromSpan(physical.slice(key.span.start.offset, key.span.end.offset)), shown(input, key))
 		}
 		const visit = (node: unknown, path: string[]) => {
 			if (Array.isArray(node)) { node.forEach((item, i) => visit(item, [...path, String(i)])); return }
@@ -361,7 +365,7 @@ test('seeded corpus edits never throw and retain valid physical spans', () => {
 			const result = outline(edited)
 			const physical = buffer(edited)
 			for (const key of result.keys) {
-				assert.strictEqual(keyFromSpan(physical.slice(key.span.start.offset, key.span.end.offset)), key.key, context)
+				assert.strictEqual(keyFromSpan(physical.slice(key.span.start.offset, key.span.end.offset)), shown(edited, key), context)
 			}
 			for (const span of [...result.keys.flatMap((key) => [key.span, key.separator]), ...result.comments]) {
 				assert.strictEqual(Number.isInteger(span.start.offset) && Number.isInteger(span.end.offset), true, context)

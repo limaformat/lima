@@ -101,20 +101,22 @@ class Key:
 
 
 def key_at(text: str, start: int, colon: int, raw_start: int) -> Key:
+    # Recognition sets aside whitespace other than padding at either edge. The spelling keeps it (§1).
     end = trim_end(text, start, colon)
     quoted = quote(look_ahead(text, start))
-    last = end if quoted and start == raw_start else trim_padding(text, raw_start, colon)
+    last = trim_padding(text, raw_start, colon)
     candidate = text[start:end]
     typed = TYPED_PREFIX.match(candidate) is not None and key_requires_quotes(candidate)
     has_wide_edge = raw_start < start or end < last
-    valid = (quote_end(text, start, end) == end - 1 if quoted
+    # A delimited key ends at its closing quote: whitespace after it is text that the quote does not cover.
+    valid = (quote_end(text, start, end) == end - 1 and (start > raw_start or end == last) if quoted
              else typed or is_valid_unquoted_key(candidate) or start == end and raw_start < start)
     return Key(start=raw_start, end=last, colon=colon, valid=valid, padding_start=end,
                spelling=text[raw_start:last] if has_wide_edge else candidate, typed=typed and not has_wide_edge)
 
 
 # §3 step 1. The separator search stops at the comment boundary of the line's slice (§4.1 step 3), which starts at
-# raw_start, before any whitespace the key candidate skips. The closing quote of a delimited key is a genuine close.
+# raw_start, before any whitespace the key candidate sets aside.
 def block_key(text: str, start: int, raw_start: int | None = None) -> Key | None:
     if raw_start is None:
         raw_start = start
@@ -124,7 +126,6 @@ def block_key(text: str, start: int, raw_start: int | None = None) -> Key | None
         close = quote_end(text, start, len(text))
         if close == len(text):
             return None
-        scan.close = close
         from_ = close + 1
     end = comment_start(text, scan, from_)
     i = text.find(':', from_, end)

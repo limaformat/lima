@@ -140,10 +140,11 @@ def test_without_a_callback_warnings_go_nowhere(capsys):
 def test_bytes_are_strict_utf8_and_read_like_text():
     text = 'title: Zoë\r\nlist:\r\n  - 樹\n'
     assert parse(text.encode()) == parse(text) == {'title': 'Zoë', 'list': ['樹']}
-    # A byte order mark stays U+FEFF, which prevents recognising the first key.
+    # A byte order mark stays U+FEFF: wide whitespace before the first key, reported and kept in its spelling.
     with pytest.raises(LimaError) as raised:
         parse('\ufeffa: 1'.encode())
-    assert (raised.value.code, raised.value.line) == ('UNRECOGNIZED_LINE', 1)
+    assert (raised.value.code, raised.value.line) == ('UNSUPPORTED_YAML', 1)
+    assert parse('\ufeffa: 1'.encode(), strict=False) == {'\ufeffa': 1}
 
 
 @pytest.mark.parametrize('source, line', [

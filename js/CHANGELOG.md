@@ -12,17 +12,13 @@ The package's major version follows the Lima language's major version.
   and non-strict mode keeps the text before the comment.
 - A sequence item with an invalid key and whitespace other than padding before it warns about that whitespace
   once, not again when the item is kept as text.
-- Inside a flow collection, a hash separated from a closing quote or a matched closer by whitespace other than
-  padding starts a comment in non-strict mode, as it already did after the whole value. `k: ["a"\u00a0#c]` now
-  falls back to the text `["a"` with one warning. A mismatched closer still keeps the rest of the line as text.
-  Strict results are unchanged.
 - A sequence item whose key candidate starts with a hash after whitespace other than padding, as in
   `- \u00a0#c: v`, reports its invalid key. The hash starts no comment there, so the separator stays visible.
-- Key recognition stops at the same comment boundary as the value, found by one scan. A colon inside a recovery
-  comment after a quoted sequence item no longer makes the item an invalid key: `- "q"\u00a0#n: v` reads as
-  `- "q"\u00a0#n` does, in both modes.
-- Finding a comment after a closing quote or closer reads the whitespace after it once. Every later hash read it
-  again, which took quadratic time on valid documents such as a balancing pair followed by text and many hashes.
+- Non-strict mode reads whitespace other than space and tab as text, as YAML does (Lima 2.0.1, §1 and §12.2). It
+  starts no comment after a closing quote or bracket, is not trimmed after a quoted value or key, opens no item after
+  a dash, makes no line empty or a comment line, and no longer keeps a key from being recognised: `\u00a0k: v` reads
+  `{"\u00a0k":"v"}` with one warning. Each place where strict mode reports it still warns. Strict mode refuses the
+  same documents, some with another error code.
 - The specification's example tables give the entry point, the options, the strictness and the warnings their own
   columns instead of stacking them in one cell with HTML line breaks, so they read the same in every renderer.
 

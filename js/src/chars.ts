@@ -41,17 +41,11 @@ export function trimPadding(text: string, start: number, end: number): number {
 	return end
 }
 
-// §4.1 step 3. The comment boundary of one slice, found from left to right. A hash starts a comment at the start of
-// the slice, after padding, or after a genuine close followed solely by whitespace: the quote that ended a quoted
-// region, or a closer that matched its opener. Other whitespace before a hash goes to onWide. A scan asks about each
-// hash outside quoted regions in source order. The first hash after a close settles that close, so each run of
-// whitespace after a close is read once.
-export type CommentScan = { start: number; close?: number; onWide?: (i: number) => void }
+// §4.1 step 3. The comment boundary of one slice, found from left to right: a hash outside quoted regions starts a
+// comment at the start of the slice or after padding. Other whitespace before a hash is text (§1), reported to onWide.
+export type CommentScan = { start: number; onWide?: (i: number) => void }
 
 export function startsComment(text: string, scan: CommentScan, i: number): boolean {
-	const { close } = scan
-	scan.close = undefined
-	if (close !== undefined && i > close + 1 && skipSpace(text, close + 1, i) === i) return true
 	if (i === scan.start || padding(text, i - 1)) return true
 	if (white(text, i - 1)) scan.onWide?.(i - 1)
 	return false

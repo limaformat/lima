@@ -1,9 +1,0 @@
-{
-  "id": "core-key-leading-nbsp-invalid",
-  "specVersion": "2.0",
-  "rules": ["3/step-2/take-the-source-before", "10.1/source-1/indentation-tab-or-another"],
-  "from": ["core.keys.top-level.leading-nbsp-invalid", "core.keys.indentation-nbsp-hint"],
-  "api": "parseCore",
-  "input": " key: value\n",
-  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 1}}, "nonStrict": {"result": {}}}
-}

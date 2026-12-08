@@ -2,18 +2,10 @@
   "id": "core-block-sequence-unicode-whitespace-after-dash",
   "specVersion": "2.0",
   "rules": ["5.2/step-1/after-the-dash-pass"],
-  "from": [
-    "core.block-sequence.unicode-whitespace-after-dash.strict",
-    "core.block-sequence.unicode-whitespace-after-dash"
-  ],
+  "notes": "A dash before U+00A0 begins no item (§1). The whitespace is reported and the line is skipped.",
+  "from": ["core.block-sequence.unicode-whitespace-after-dash.strict", "core.block-sequence.unicode-whitespace-after-dash"],
   "api": "parseCore",
-  "input": "l:\n  - a\n",
+  "input": "l:\n  -\u00a0a\n",
   "rewritten": true,
-  "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}},
-    "nonStrict": {
-      "result": {"l": ["a"]},
-      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}]
-    }
-  }
+  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}}, "nonStrict": {"result": {"l": null}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}]}}
 }

@@ -2,14 +2,9 @@
   "id": "core-indentation-unicode-whitespace-first-line-of-block",
   "specVersion": "2.0",
   "rules": ["5.1/step-5/at-b-an-entry"],
-  "from": [
-    "core.indentation.unicode-whitespace.first-line-of-block.strict",
-    "core.indentation.unicode-whitespace.first-line-of-block"
-  ],
+  "notes": "Wide whitespace before a key is reported and belongs to the key's spelling (§§1, 3).",
+  "from": ["core.indentation.unicode-whitespace.first-line-of-block.strict", "core.indentation.unicode-whitespace.first-line-of-block"],
   "api": "parseCore",
-  "input": "parent:\n   child: value\n",
-  "expect": {
-    "strict": {"error": {"line": 2, "code": "UNRECOGNIZED_LINE"}},
-    "nonStrict": {"result": {"parent": null}}
-  }
+  "input": "parent:\n  \u00a0child: value\n",
+  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}}, "nonStrict": {"result": {"parent": {"\u00a0child": "value"}}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}]}}
 }

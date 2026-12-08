@@ -2,18 +2,10 @@
   "id": "core-indentation-unicode-whitespace-blank-and-comment",
   "specVersion": "2.0",
   "rules": ["5.1/step-1/an-open-block-scalar"],
-  "from": [
-    "core.indentation.unicode-whitespace.blank-and-comment.strict",
-    "core.indentation.unicode-whitespace.blank-and-comment"
-  ],
+  "notes": "Lines of U+00A0, or of U+00A0 before a hash, are neither empty nor comment lines (§1). They are skipped as invalid indentation.",
+  "from": ["core.indentation.unicode-whitespace.blank-and-comment.strict", "core.indentation.unicode-whitespace.blank-and-comment"],
   "api": "parseCore",
-  "input": "a:\n  b: 1\n   # note\n   \n  c: 2\n",
+  "input": "a:\n  b: 1\n  \u00a0# note\n  \u00a0\n  c: 2\n",
   "rewritten": true,
-  "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 3}},
-    "nonStrict": {
-      "result": {"a": {"b": 1, "c": 2}},
-      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 3}, {"code": "UNSUPPORTED_YAML", "line": 4}]
-    }
-  }
+  "expect": {"strict": {"error": {"code": "INVALID_INDENTATION", "line": 3}}, "nonStrict": {"result": {"a": {"b": 1, "c": 2}}}}
 }

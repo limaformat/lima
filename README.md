@@ -22,10 +22,10 @@ The dated front matter survey records which documents both readers accepted and 
 
 | Measurement | Lima | YAML comparison |
 | --- | ---: | ---: |
-| Reader code, in words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->6,373<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
-| Complete implementation, in code words | <!-- facts:typescript_2.implementation_words.code -->9,870<!-- /facts --> including References and editor outline | |
+| Reader code, in words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->6,335<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
+| Complete implementation, in code words | <!-- facts:typescript_2.implementation_words.code -->9,837<!-- /facts --> including References and editor outline | |
 | Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->46.5<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
-| Specification, in words | Lima <!-- facts:word_counts.specifications.lima_2 -->17,296<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
+| Specification, in words | Lima <!-- facts:word_counts.specifications.lima_2 -->17,334<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 The reader comparison counts source code separately from comments and excludes generated Unicode data.
 The tarballs include everything shipped. [Counting method](js/scripts/wordcount.md) · [Generated facts](docs/facts.lima)
@@ -47,7 +47,7 @@ const page = parse('country: NO\npublished: 2026-12-07\ntitle: Notes from ${coun
 
 ## Implementations and editors
 
-The TypeScript package implements Lima <!-- facts:language.version -->2.0.0<!-- /facts -->. [Package](js/) · [Final specification](docs/lima-spec.md)
+The TypeScript package implements Lima <!-- facts:language.version -->2.0.1<!-- /facts -->. [Package](js/) · [Final specification](docs/lima-spec.md)
 The Python package `limaformat` implements Lima 2.0 too. [Package](python/)
 [Rust](rust/) and [Go](go/) implement Core <!-- facts:language.core_version -->1.3<!-- /facts --> and References <!-- facts:language.references_version -->2.1<!-- /facts -->. Their Lima 2.0 ports follow.
 Editor support ships as a [VS Code extension](editors/vscode/) and a [Language Server Protocol server](editors/lsp/).

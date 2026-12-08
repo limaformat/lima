@@ -83,27 +83,28 @@ export interface Key {
 }
 
 export function keyAt(text: string, start: number, colon: number, rawStart = start): Key {
+	// Recognition sets aside whitespace other than padding at either edge. The spelling keeps it (§1).
 	const end = trimEnd(text, start, colon)
 	const quoted = quote(lookAhead(text, start))
-	const last = quoted && start === rawStart ? end : trimPadding(text, rawStart, colon)
+	const last = trimPadding(text, rawStart, colon)
 	const candidate = text.slice(start, end)
 	const typed = typedPrefix.test(candidate) && keyRequiresQuotes(candidate)
 	const hasWideEdge = rawStart < start || end < last
-	const valid = quoted ? quoteEnd(text, start, end) === end - 1
+	// A delimited key ends at its closing quote: whitespace after it is text that the quote does not cover.
+	const valid = quoted ? quoteEnd(text, start, end) === end - 1 && (start > rawStart || end === last)
 		: typed || isValidUnquotedKey(candidate) || (start === end && rawStart < start)
 	return { start: rawStart, end: last, colon, valid, paddingStart: end,
 		spelling: hasWideEdge ? text.slice(rawStart, last) : candidate, typed: typed && !hasWideEdge }
 }
 
 // §3 step 1. The separator search stops at the comment boundary of the line's slice (§4.1 step 3), which starts at
-// rawStart, before any whitespace the key candidate skips. The closing quote of a delimited key is a genuine close.
+// rawStart, before any whitespace the key candidate sets aside.
 export function blockKey(text: string, start: number, rawStart = start): Key | undefined {
 	const scan: CommentScan = { start: rawStart }
 	let from = start
 	if (quote(lookAhead(text, rawStart))) {
 		const close = quoteEnd(text, start, text.length)
 		if (close === text.length) return
-		scan.close = close
 		from = close + 1
 	}
 	const end = commentStart(text, scan, from)
