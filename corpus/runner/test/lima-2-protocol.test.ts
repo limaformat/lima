@@ -134,7 +134,8 @@ test('requests and responses stay within the wire nesting bound, and a case that
 	const request = (levels: number): Request => ({ id: 'x', entry: 'parse', text: '', options: { partials: { p: nested(levels) } } })
 	assert.ok(JSON.stringify(wireRequest(request(17))))
 	assert.throws(() => wireRequest(request(43)), new RegExp(`x: the request nests deeper than ${WIRE_DEPTH}.*named host fixture`))
-	assert.throws(() => fixture({ both: { result: {} } }, { options: { partials: { p: nested(43) } } }), /nests deeper/)
+	const deepCase = fixture({ both: { result: {} } }, { options: { partials: { p: nested(43) } } })
+	assert.throws(() => runCorpus([deepCase], faulty()), /nests deeper/)
 	let deep: unknown = { type: 'null' }
 	for (let i = 0; i < 32; i++) deep = { type: 'sequence', value: [deep] }
 	assert.throws(() => validResponse({ id: 'x', result: mapping(['a', deep as Tagged]), warnings: [] }, request(0)),

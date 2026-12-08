@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { runGenerator } from '../generators/index.ts'
 import { exampleOptions } from './options.ts'
-import { caseCalls, wireRequest } from './protocol.ts'
+import { readTagged, tagMapping } from './wire.ts'
 import { validate } from './schema.ts'
 import { readSpec, type Example } from './spec.ts'
 import type { CorpusValue } from '../corpus-values.ts'
@@ -105,10 +105,9 @@ function materializeFixture(directory: string, c: CaseFile): Case {
 		}
 	}
 	if (c.jsOptions !== undefined) exampleOptions(c.jsOptions)
-	// Every call goes on the probe wire as the protocol reads it back, within its nesting bound.
-	const loaded: Case = { ...c, input, options }
-	for (const { request } of caseCalls(loaded)) wireRequest(request)
-	return loaded
+	// The options read back under the probe wire's grammar, so the case data and the encoder agree.
+	if (options !== undefined) readTagged(tagMapping(options, 'float'), 'case.options', true)
+	return { ...c, input, options }
 }
 
 export function checkCoverage(cases: Case[], spec: ReturnType<typeof readSpec>) {
