@@ -48,7 +48,7 @@ The ordinary gate checks the mutant inventory. [Campaign report](docs/typescript
 ## Releasing
 
 The major version of the TypeScript package, the Go module, the language server and the VS Code extension follows the
-language. Rust keeps its own package version until its port follows. The maintainer versions, tags and pushes each
+language. Rust keeps its own package version until its port is released. The maintainer versions, tags and pushes each
 package when its release is ready.
 
 ### npm packages

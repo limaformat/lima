@@ -5,8 +5,8 @@ through a small probe program of that implementation. The probe reads one JSON r
 input and writes one JSON response per line on standard output, in request order. Both streams are UTF-8 with
 LF line ends. A probe may answer each line as it arrives or after reading all of them. The TypeScript reference
 runs through the same protocol. [TypeScript probe](../runner/src/lima-2/typescript-probe.ts) ·
-[Python probe](../../python/tests/probe.py) · [Go probe](../../go/internal/probe/main.go) ·
-[Runner](../runner/src/lima-2/protocol.ts)
+[Python probe](../../python/tests/probe.py) · [Rust probe](../../rust/examples/probe.rs) ·
+[Go probe](../../go/internal/probe/main.go) · [Runner](../runner/src/lima-2/protocol.ts)
 
 From `corpus/runner`, run `bun src/lima-2.ts --probe <command> [arguments...]`. It lists the calls the binding
 cannot express and every failure, and exits 1 on any failure.

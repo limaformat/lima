@@ -1,9 +1,9 @@
 # Lima Conformance Corpus – Design Package
 
-TypeScript runs the [Lima 2.0 suite](../../corpus/lima-2/), and Python and
-Rust run it through their probes. Go reads the earlier Core and References
-suites directly until it implements Lima 2.0, and runs the frozen References
-1.0 regression suite.
+TypeScript runs the [Lima 2.0 suite](../../corpus/lima-2/), and Python, Rust
+and Go run it through their probes. The earlier Core and References suites
+and the frozen References 1.0 suite stay as a record: no implementation in
+this repository reads them any more.
 
 The earlier corpus includes a byte-frozen <!-- facts:corpus.suites.core_1_0.baseline_cases -->149<!-- /facts -->-case Core 1.0.0 baseline with
 additive Core errata through <!-- facts:corpus.suites.core_1_0.latest_errata_version -->1.0.10<!-- /facts --> on top (<!-- facts:corpus.suites.core_1_0.cases -->218<!-- /facts --> Core 1.0 cases total), a
@@ -455,8 +455,8 @@ lines, shifted indentation, tabs, U+00A0 and other whitespace after the
 indentation, CR and CRLF line ends), half random lines in
 random order, and rarely one at a resource limit of §9, just below, at or
 above it — and parses each with TypeScript in-process and with a Rust
-and a Go probe (`rust/examples/differential.rs`; the Go probe of this
-comparison left with the module's Core 1.3 reader), in both modes. It compares the value, the lines of the warnings, and the
+and a Go probe (both left with the Core 1.3 readers of the crate and the
+module), in both modes. It compares the value, the lines of the warnings, and the
 error code and line. Values keep every type apart (a mapping, a date, an
 integer and a float are each tagged); TypeScript has one number type, so it is
 compared by value, while Rust and Go must also agree on integer or float. A
