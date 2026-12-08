@@ -1,0 +1,78 @@
+"""§10: a message names its subject. The corpus runner compares the structured fields of a diagnostic and not its
+text, so this binding checks its own messages here."""
+import json
+
+import pytest
+
+from limaformat import LimaError, parse, parse_core
+
+DEEP = ''.join(' ' * (2 * level) + 'k:\n' for level in range(17)) + ' ' * 34 + 'k: 1'
+LONG_INTEGER = '9' * 121
+
+
+def quoted(text):
+    return json.dumps(text, ensure_ascii=False)
+
+
+@pytest.mark.parametrize('call, code, subjects', [
+    # A document diagnostic names its line, and a date, number or escape its offending spelling.
+    (lambda: parse('a: 1\nd: 2024-00-01'), 'INVALID_DATE', ['at line 2', quoted('2024-00-01')]),
+    (lambda: parse('d: 2024-01-01 10:00\nx: 1'), 'INVALID_DATE', ['at line 1', quoted('2024-01-01 10:00')]),
+    (lambda: parse('n: 18446744073709551616'), 'INVALID_NUMBER', ['at line 1', quoted('18446744073709551616')]),
+    (lambda: parse('n: [1, -2e-324]'), 'INVALID_NUMBER', ['at line 1', quoted('-2e-324')]),
+    (lambda: parse('a: "ok\\n \\a"'), 'INVALID_ESCAPE', ['at line 1', quoted('\\a')]),
+    (lambda: parse('a: 1\n\na: 2'), 'DUPLICATE_KEY', ['at line 3', quoted('a')]),
+    (lambda: parse('junk line'), 'UNRECOGNIZED_LINE', ['at line 1', quoted('junk line')]),
+    (lambda: parse('a:\n  - x\n  k: 1'), 'INVALID_INDENTATION', ['at line 3', quoted('k: 1')]),
+    (lambda: parse('x: [a, [b]'), 'INVALID_FLOW_SYNTAX', ['at line 1', quoted('[a, [b]')]),
+    (lambda: parse('x: "open'), 'INVALID_QUOTE', ['at line 1', quoted('"open')]),
+    (lambda: parse('x: True'), 'UNSUPPORTED_YAML', ['at line 1', quoted('True')]),
+    (lambda: parse('x: a\u00a0'), 'UNSUPPORTED_YAML', ['at line 1', 'U+00A0']),
+    # A spelling longer than 120 code points is shown by its first 120 and an ellipsis.
+    (lambda: parse('n: ' + LONG_INTEGER), 'INVALID_NUMBER', ['at line 1', quoted(LONG_INTEGER[:120] + '…')]),
+    # A reference diagnostic names its token.
+    (lambda: parse('a: 1\nb: see ${missing}'), 'UNRESOLVED_REFERENCE', ['at line 2', quoted('${missing}')]),
+    (lambda: parse('a: ${'), 'INVALID_REFERENCE_SYNTAX', ['at line 1', '${']),
+    (lambda: parse('m: {}\na: see ${m}'), 'INVALID_INTERPOLATION', ['at line 2', quoted('${m}')]),
+    (lambda: parse('a: [1]\nl:\n  - ${a}'), 'INVALID_REFERENCE_SHAPE', ['at line 3', quoted('${a}')]),
+    # A limit names its quantity and its maximum.
+    (lambda: parse_core(DEEP), 'RESOURCE_LIMIT', ['at line 1', 'depth', '16']),
+    (lambda: parse_core('#' + 'x' * 65536), 'RESOURCE_LIMIT', ['at line 1', 'bytes', '65536']),
+    (lambda: parse_core('\n'.join(f'k{i}: 0' for i in range(129))), 'RESOURCE_LIMIT', ['at line 1', 'entries', '128']),
+    (lambda: parse_core('k: 1\nv: ' + 'x' * 16385), 'RESOURCE_LIMIT', ['at line 2', 'string length', '16384']),
+    (lambda: parse_core('k' * 129 + ': 1'), 'RESOURCE_LIMIT', ['at line 1', 'key length', '128']),
+    (lambda: parse_core('k: |\n  ' + 'x' * 16385), 'RESOURCE_LIMIT',
+     ['at line 1', 'block scalar length', '16384', quoted('k: |')]),
+    (lambda: parse('x: $(p)$(p)', partials={'p': 'y' * 9000}), 'RESOURCE_LIMIT',
+     ['at line 1', '16384', quoted('$(p)')]),
+    # A partial diagnostic names the partial, the path or the quantity.
+    (lambda: parse('', partials={'p': [0.0] * 4096}), 'INVALID_PARTIAL', ['nodes', '4096']),
+    (lambda: parse('', partials={'bad.name': 1}), 'INVALID_PARTIAL', [quoted('bad.name')]),
+    (lambda: parse('', partials={'p': {'k': float('nan')}}), 'INVALID_PARTIAL', [quoted('p.k')]),
+])
+def test_a_message_names_its_subject(call, code, subjects):
+    with pytest.raises(LimaError) as raised:
+        call()
+    assert raised.value.code == code
+    for subject in subjects:
+        assert subject in str(raised.value), (subject, str(raised.value))
+
+
+def test_a_warning_carries_the_message_its_error_would():
+    for source in ['d: 2024-00-01', 'n: 18446744073709551616', 'a: "\\a"', 'a: 1\na: 2', 'junk line', 'x: True']:
+        warnings = []
+        parse(source, strict=False, on_warning=warnings.append)
+        with pytest.raises(LimaError) as raised:
+            parse(source)
+        assert warnings[0].message == str(raised.value) and warnings[0].message.strip()
+
+
+def test_a_call_error_names_the_option():
+    with pytest.raises(TypeError, match="'Strict'"):
+        parse('a: 1', Strict=False)
+    with pytest.raises(TypeError, match="''"):
+        parse('a: 1', **{'': 1})
+    with pytest.raises(ValueError, match="mode must be 'references' or 'core', not 'x'"):
+        parse('a: 1', mode='x')
+    with pytest.raises(TypeError, match='strict must be a bool, not str'):
+        parse('a: 1', strict='yes')

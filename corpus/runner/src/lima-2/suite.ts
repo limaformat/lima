@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { runGenerator } from '../generators/index.ts'
 import { exampleOptions } from './options.ts'
-import { readTagged, recordSpelling, tagMapping } from './wire.ts'
+import { integerToken, readJson, readTagged, tagMapping } from './wire.ts'
 import { validate } from './schema.ts'
 import { readSpec, type Example } from './spec.ts'
 import type { CorpusValue } from '../corpus-values.ts'
@@ -21,7 +21,6 @@ export interface Case extends Metadata, Omit<Example, 'input'> {
 	specVersion: '2.1'
 	examples?: string[]
 	input: string | null
-	messageIncludes?: string[]
 	rawBytes?: string
 	repeatPartials?: Record<string, number>
 }
@@ -104,6 +103,13 @@ function materializeFixture(directory: string, c: CaseFile): Case {
 			}
 		}
 	}
+	// A coordinate or a count is an integer token: JSON.parse rounds 1.0000000000000001 to 1 before the schema sees it.
+	for (const [mode, outcome] of Object.entries(c.expect)) {
+		for (const d of [outcome.error, ...(outcome.warnings ?? [])])
+			if (d) for (const coordinate of ['line', 'column']) integerToken(d, coordinate, `case.expect.${mode}: ${coordinate}`)
+	}
+	for (const name of Object.keys(c.repeatPartials ?? {})) integerToken(c.repeatPartials!, name, `case.repeatPartials.${name}`)
+	for (const name of Object.keys(c.generator?.parameters ?? {})) integerToken(c.generator!.parameters, name, `case.generator.parameters.${name}`)
 	if (c.jsOptions !== undefined) exampleOptions(c.jsOptions)
 	// The options and each result read back under the probe wire's grammar, so the case data and the encoder agree
 	// however the case came in.
@@ -135,15 +141,7 @@ export function checkCoverage(cases: Case[], spec: ReturnType<typeof readSpec>) 
 
 // A case file as JSON. JSON.parse rounds a number before any check sees it, so each number keeps its spelling for the
 // check that knows its role (wire.ts).
-export function readCaseFile(text: string): unknown {
-	return JSON.parse(text, function (this: object, key: string, value: unknown, context?: { source?: string }) {
-		if (typeof value === 'number') {
-			if (context?.source === undefined) throw new Error('reading a case file needs the source text of its numbers')
-			recordSpelling(this, key, context.source)
-		}
-		return value
-	})
-}
+export const readCaseFile = readJson
 
 export function loadSuite(corpusRoot: string) {
 	const spec = readSpec(readFileSync(join(corpusRoot, '..', 'docs', 'lima-spec.md'), 'utf8'))

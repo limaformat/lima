@@ -206,12 +206,6 @@ rejects('lima#/properties/repeatPartials', { ...base, repeatPartials: { p: 2 } }
 	['additionalProperties/maximum', 'p', 65537, 'above maximum'],
 ], 'repeatPartials')
 
-rejects('lima#/properties/messageIncludes', { ...base, messageIncludes: ['65536'] }, [
-	['type', '', '65536', 'expected array'],
-	['minItems', '', [], 'too few items'],
-	['items/type', '0', 65536, 'expected string'],
-], 'messageIncludes')
-
 const expectation = 'lima#/$defs/expect'
 const result = { result: {} }
 rejects(expectation, base, [['oneOf', '', {}, alternative]], 'expect')

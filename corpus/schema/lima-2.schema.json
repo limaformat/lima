@@ -94,13 +94,6 @@
         "minimum": 0,
         "maximum": 65536
       }
-    },
-    "messageIncludes": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-        "type": "string"
-      }
     }
   },
   "required": [

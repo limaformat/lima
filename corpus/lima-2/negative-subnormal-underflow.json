@@ -18,8 +18,5 @@
       },
       "warnings": [{"code": "INVALID_NUMBER", "line": 1}]
     }
-  },
-  "messageIncludes": [
-    "-2e-324"
-  ]
+  }
 }

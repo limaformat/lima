@@ -2,11 +2,10 @@
  * The probe protocol: the runner executes each case through a small program of any implementation, speaking JSON
  * lines over standard input and output. [Protocol](../../../lima-2/protocol.md)
  */
-import { isUtf8 } from 'node:buffer'
 import { spawnSync } from 'node:child_process'
 import { isDeepStrictEqual } from 'node:util'
 import type { CorpusValue } from '../corpus-values.ts'
-import { callErrorProblem, declaredOptions, messageProblem, modeName, modes, unknownOptions } from './execute.ts'
+import { declaredOptions, modeName, modes } from './execute.ts'
 import type { Diagnostic, Outcome } from './spec.ts'
 import type { Case } from './suite.ts'
 import { canonical, intTag, readTagged, stringOf, tagMapping, WIRE_DEPTH, wireDepth, wellFormed, wireString, type Tagged } from './wire.ts'
@@ -39,7 +38,7 @@ export interface WireRequest extends Omit<Request, 'text' | 'options' | 'inherit
 	inheritedMode?: Tagged
 }
 
-/** A diagnostic as a probe reports it: its message and the §10 fields that apply. */
+/** A diagnostic as a probe reports it: the §10 fields that apply, compared, and the binding's message, shown only. */
 export type WireDiagnostic = Partial<Diagnostic> & { message: string }
 
 export type Response = { id: string } & (
@@ -201,38 +200,23 @@ export function validResponse(value: unknown, request: Request): Response {
 	}
 }
 
-// The document of a request as text: its string, or its bytes when they are well-formed UTF-8.
-function requestDocument(request: Request): string | null | undefined {
-	if (request.bytes === undefined) return request.text
-	const bytes = Buffer.from(request.bytes, 'hex')
-	return isUtf8(bytes) ? bytes.toString('utf8') : undefined
-}
-
 /**
- * The checks every response passes before it is compared, in the corpus run and in the differential: each message
- * describes its subject, a call error names an unknown option of the call, and text that is not well-formed comes
- * back only from a call that supplied some. Returns a failure, or undefined.
+ * The checks every response passes before it is compared, in the corpus run and in the differential: it is no
+ * exception, and a result or a diagnostic field holds text that is not well-formed only for a call that supplied
+ * some. A message is the binding's own text and is not examined. Returns a failure, or undefined.
  */
-export function responseProblem(response: Response, request: Request, messageIncludes?: string[]): string | undefined {
+export function responseProblem(response: Response, request: Request): string | undefined {
 	if ('exception' in response) return `exception: ${response.exception}`
 	const diagnostics = 'error' in response ? [...response.warnings, response.error] : response.warnings
-	for (const d of diagnostics) {
-		const problem = messageProblem(fields(d), d.message, messageIncludes, requestDocument(request))
-		if (problem) return problem
-	}
-	if ('callError' in response) {
-		const problem = callErrorProblem(response.callError, request.text === null ? [] : unknownOptions(request.entry, effectiveOptions(request)))
-		if (problem) return problem
-	}
-	const illFormed = diagnostics.some(d => Object.values(d).some(value => typeof value === 'string' && !value.isWellFormed()))
-		|| 'callError' in response && !response.callError.isWellFormed() || 'result' in response && !wellFormed(response.result)
+	const illFormed = diagnostics.some(d => Object.values(fields(d)).some(value => typeof value === 'string' && !value.isWellFormed()))
+		|| 'result' in response && !wellFormed(response.result)
 	if (illFormed && !requirements(request).includes('lone-surrogate')) return 'text that is not well-formed, from a call that supplied none'
 }
 
 /** Compare one response with the case outcome. Returns a failure, or undefined. */
 export function checkResponse(c: Case, call: Call, response: Response): string | undefined {
 	const { request, expected } = call
-	const problem = responseProblem(response, request, c.messageIncludes)
+	const problem = responseProblem(response, request)
 	if (problem || 'exception' in response) return problem
 	const expectedWarnings = request.strict === undefined ? [] : expected.warnings ?? []
 	const warnings = response.warnings.map(fields)
@@ -241,8 +225,9 @@ export function checkResponse(c: Case, call: Call, response: Response): string |
 		return expected.callError ? undefined : `call error ${JSON.stringify(response.callError)}; expected ${JSON.stringify(expected.error ?? 'a mapping')}`
 	if ('error' in response) {
 		const actual = fields(response.error)
+		const wanted = expected.error ? JSON.stringify(expected.error) : expected.callError ? 'call error' : 'a mapping'
 		return isDeepStrictEqual(actual, expected.error) ? undefined
-			: `threw ${JSON.stringify(actual)}; expected ${expected.error ? JSON.stringify(expected.error) : expected.callError ? 'call error' : 'a mapping'}`
+			: `threw ${JSON.stringify(actual)} (${response.error.message}); expected ${wanted}`
 	}
 	if (!expected.result) return `returned a value; expected ${JSON.stringify(expected.error ?? 'call error')}`
 	const actual = canonical(response.result)

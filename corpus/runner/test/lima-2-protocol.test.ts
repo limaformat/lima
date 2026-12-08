@@ -8,6 +8,7 @@ import {
 } from '../src/lima-2/protocol.ts'
 import type { CorpusValue } from '../src/corpus-values.ts'
 import { loadFixture, loadSuite, readCaseFile } from '../src/lima-2/suite.ts'
+import caseSchema from '../../schema/lima-2.schema.json' with { type: 'json' }
 import { encode, typedResult } from '../src/lima-2/typescript.ts'
 import { hostValue, intTag, readTagged, tagMapping, WIRE_DEPTH, type Tagged } from '../src/lima-2/wire.ts'
 
@@ -186,6 +187,58 @@ test('a number of a case is checked by its role, however the case comes in', () 
 	assert.throws(() => fixture({ both: { result: { x: { $type: 0 } } } }), /case\.expect/)
 })
 
+// A coordinate or a count is an integer token. JSON.parse rounds 1.0000000000000001 to 1 before the schema's integer
+// check sees it, so the loader reads the token itself.
+test('a fixture spells its coordinates and counts as canonical integer tokens', () => {
+	const file = (members: string) => loadFixture('.', readCaseFile(
+		`{"specVersion": "2.1", "id": "probe-case", "rules": ["2/step-1/check-the-call-contract"], ${members}}`))
+	const junk = (strictLine: string, warningLine: string) => file(`"input": "junk", "expect": {"strict": {"error": `
+		+ `{"code": "UNRECOGNIZED_LINE", "line": ${strictLine}}}, "nonStrict": {"result": {}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": ${warningLine}}]}}`)
+	const token = (column: string) => file('"input": "a: ${x}", "expect": {"both": {"error": '
+		+ `{"code": "INVALID_INTERPOLATION", "line": 1, "column": ${column}, "token": "\${x}"}}}`)
+	const repeated = (count: string) => file(`"input": "", "options": {"partials": {"p": "x"}}, "repeatPartials": {"p": ${count}}, "expect": {"both": {"result": {}}}`)
+	const generated = (depth: string) => file(`"generator": {"name": "nested-mappings", "parameters": {"depth": ${depth}, "key": "x"}}, "expect": {"both": {"result": {}}}`)
+	assert.equal(junk('1', '1').id, 'probe-case')
+	assert.equal(token('4').id, 'probe-case')
+	assert.equal(repeated('2').options!.partials && Reflect.get(repeated('2').options!.partials as object, 'p'), 'xx')
+	assert.match(generated('3').input!, /^x:/)
+	for (const spelling of ['1.0000000000000001', '1.0', '1e0', '10e-1']) {
+		const shown = spelling.replace('.', '\\.')
+		assert.throws(() => junk(spelling, '1'), new RegExp(`case\\.expect\\.strict: line is spelled ${shown}, not as an integer`))
+		assert.throws(() => junk('1', spelling), new RegExp(`case\\.expect\\.nonStrict: line is spelled ${shown}, not as an integer`))
+	}
+	assert.throws(() => token('4.0'), /case\.expect\.both: column is spelled 4\.0, not as an integer/)
+	assert.throws(() => repeated('2.0'), /case\.repeatPartials\.p is spelled 2\.0, not as an integer/)
+	assert.throws(() => generated('3.0'), /case\.generator\.parameters\.depth is spelled 3\.0, not as an integer/)
+	// The same case built in memory has no tokens, and its numbers are what they are.
+	assert.equal(fixture({ strict: { error: { code: 'UNRECOGNIZED_LINE', line: 1.0 } }, nonStrict: { result: {},
+		warnings: [{ code: 'UNRECOGNIZED_LINE', line: 1 }] } }, { input: 'junk' }).id, 'probe-case')
+})
+
+// The loader checks the token of every integer field of the schema. A new one needs its check there, or in the tagging
+// of result and call values (wire.ts).
+test('the integer fields of the case schema are those whose tokens are checked', () => {
+	const integers: string[] = []
+	const visit = (node: unknown, path: string) => {
+		if (node === null || typeof node !== 'object') return
+		if (Reflect.get(node, 'type') === 'integer') integers.push(path)
+		for (const [key, member] of Object.entries(node)) visit(member, `${path}/${key}`)
+	}
+	visit(caseSchema, '')
+	assert.deepEqual(integers.map(path => path.replace(/\/oneOf\/[0-9]+/g, '')).filter((path, i, all) => all.indexOf(path) === i).sort(), [
+		'/$defs/callValue/properties/value',
+		'/$defs/diagnostic/properties/column',
+		'/$defs/diagnostic/properties/line',
+		'/$defs/generator/properties/parameters/additionalProperties',
+		'/$defs/generator/properties/parameters/properties/depth',
+		'/$defs/value',
+		'/$defs/value/properties/value',
+		'/$defs/warning/properties/column',
+		'/$defs/warning/properties/line',
+		'/properties/repeatPartials/additionalProperties',
+	])
+})
+
 test('case options read back under the wire grammar when the case loads', () => {
 	const load = (p: CorpusValue) => fixture({ both: { result: {} } }, { input: '', options: { partials: { p } } })
 	assert.throws(() => load({ $type: 'int', value: 1e30 }), /case\.options/)
@@ -213,7 +266,7 @@ test('results compare by value: kinds of collections and numbers apart, mappings
 	assert.match(respond({ m: mapping(['z', { type: 'sequence', value: [int(1)] }]) })!, /returned/)
 })
 
-test('diagnostics compare their fields and warnings their order, and messages describe their subject', () => {
+test('diagnostics compare their fields and warnings their order, whatever their messages say', () => {
 	const warning = { code: 'DUPLICATE_KEY', line: 2, key: 'a' }
 	const c = fixture({ strict: { error: { code: 'UNRECOGNIZED_LINE', line: 1 } },
 		nonStrict: { result: {}, warnings: [warning, warning] } }, { input: 'a: 1\na: 2' })
@@ -223,11 +276,16 @@ test('diagnostics compare their fields and warnings their order, and messages de
 	const warnings = [{ ...warning, ...message }, { ...warning, ...message }]
 	assert.equal(check(nonStrict, { result: empty, warnings }), undefined)
 	assert.match(check(nonStrict, { result: empty, warnings: warnings.slice(1) })!, /^warnings/)
-	assert.match(check(nonStrict, { result: empty, warnings: [{ ...warning, message: 'duplicate' }, warnings[1]] })!, /omits line 2/)
+	// A message is the binding's own text: it is not examined, whatever it names and even when it is empty.
+	for (const text of ['duplicate', 'duplicate key "b" at line 9', ''])
+		assert.equal(check(nonStrict, { result: empty, warnings: [{ ...warning, message: text }, warnings[1]] }), undefined)
 	assert.match(check(asCalled, { result: empty, warnings })!, /^warnings/)
 	const error = { code: 'UNRECOGNIZED_LINE', line: 1, message: 'unrecognised line at line 1' }
 	assert.equal(check(strict, { error, warnings: [] }), undefined)
-	assert.match(check(strict, { error: { ...error, column: 1 }, warnings: [] })!, /^threw/)
+	assert.match(check(strict, { error: { ...error, column: 1 }, warnings: [] })!,
+		/^threw \{"code":"UNRECOGNIZED_LINE","line":1,"column":1\} \(unrecognised line at line 1\); expected/)
+	assert.match(check(strict, { error: { ...error, line: 2 }, warnings: [] })!, /^threw/)
+	assert.match(check(strict, { error: { ...error, code: 'INVALID_INDENTATION' }, warnings: [] })!, /^threw/)
 	assert.match(check(strict, { callError: 'bad call', warnings: [] })!, /^call error/)
 	assert.match(check(strict, { exception: 'boom' })!, /exception: boom/)
 })
@@ -235,48 +293,25 @@ test('diagnostics compare their fields and warnings their order, and messages de
 test('every response passes the common checks before it is compared', () => {
 	const request: Request = { id: 'x', entry: 'parse', text: 'x: [' }
 	const error = (message: string, extra = {}) => ({ id: 'x', error: { code: 'INVALID_FLOW_SYNTAX', line: 1, message, ...extra }, warnings: [] })
-	assert.equal(responseProblem(error('unclosed flow at line 1'), request), undefined)
-	assert.match(responseProblem(error(''), request)!, /no descriptive message/)
-	assert.match(responseProblem(error('unclosed flow'), request)!, /omits line 1/)
-	// Text that is not well-formed comes back only from a call that supplied some.
-	assert.match(responseProblem(error('unclosed flow at line 1 \ud800'), request)!, /not well-formed/)
-	assert.match(responseProblem({ id: 'x', callError: 'bad \udc00', warnings: [] }, request)!, /not well-formed/)
+	for (const message of ['unclosed flow at line 1', 'unclosed flow', '']) assert.equal(responseProblem(error(message), request), undefined)
+	assert.match(responseProblem({ id: 'x', exception: 'boom' }, request)!, /exception: boom/)
+	// Text that is not well-formed comes back in a result or a field only from a call that supplied some.
+	assert.match(responseProblem(error('unclosed flow at line 1', { token: '\ud800' }), request)!, /not well-formed/)
 	assert.match(responseProblem({ id: 'x', result: mapping(['a', units('d800')]), warnings: [] }, request)!, /not well-formed/)
-	// §10. A date, number or escape message names the offending spelling of its line, read as text or as bytes.
-	const number: Request = { id: 'x', entry: 'parse', text: 'a: 1\nn: -9007199254740992' }
-	const numberError = (message: string) => ({ id: 'x', error: { code: 'INVALID_NUMBER', line: 2, message }, warnings: [] })
-	assert.equal(responseProblem(numberError('integer outside safe range: "-9007199254740992" at line 2'), number), undefined)
-	assert.equal(responseProblem(numberError('integer -9007199254740992 out of range at line 2'), number), undefined)
-	assert.match(responseProblem(numberError('at line 2'), number)!, /names no offending spelling of line 2/)
-	// The field name is on the line and is not the subject, nor is the number without its sign.
-	assert.match(responseProblem(numberError('"n" at line 2'), number)!, /names no offending spelling/)
-	assert.match(responseProblem(numberError('"9007199254740992" at line 2'), number)!, /names no offending spelling/)
-	assert.match(responseProblem(numberError('at line 2'), { id: 'x', entry: 'parse', bytes: Buffer.from(number.text!).toString('hex') })!,
-		/names no offending spelling/)
 	const named: Request = { id: 'x', entry: 'parse', text: '', options: { partials: { '\ud800': 0 } } }
 	const partial = { id: 'x', error: { code: 'INVALID_PARTIAL', partial: '\ud800', message: 'invalid partial "\\ud800"' }, warnings: [] }
 	assert.equal(responseProblem(partial, named), undefined)
 	assert.match(responseProblem(partial, { ...named, options: { partials: { ok: 0 } } })!, /not well-formed/)
 })
 
-test('a call error describes itself and names an unknown option', () => {
+test('a call error is compared by its kind alone', () => {
 	const c = fixture({ asCalled: { callError: true } }, { api: 'parseCore', options: { mode: 'references' } })
 	const [call] = caseCalls(c)
-	const check = (callError: string, request: Partial<Request> = {}) =>
-		checkResponse(c, { ...call, request: { ...call.request, ...request } }, { id: call.request.id, callError, warnings: [] })
-	assert.equal(check('Lima: unknown option "mode"'), undefined)
-	assert.match(check('')!, /no descriptive message/)
-	assert.match(check(' ')!, /no descriptive message/)
-	assert.match(check('Lima: unknown option')!, /omits the unknown option "mode"/)
-	assert.match(check('Lima: unknown option mode')!, /omits the unknown option "mode"/)
-	assert.equal(check('Lima: unknown option ""', { options: { '': 0 } }), undefined)
-	assert.match(check('entirely unrelated', { options: { '': 0 } })!, /omits the unknown option ""/)
-	// The input type is checked first.
-	assert.equal(check('Lima: input must be a string', { text: null }), undefined)
-	assert.equal(check('got an unexpected keyword argument \'\ud800\'', { options: { '\ud800': 0 } }), undefined)
-	assert.equal(check('Lima: strict must be boolean', { options: { strict: 'yes' } }), undefined)
-	// An explicit strictness replaces a supplied one, which then cannot be the unknown option.
-	assert.match(check('Lima: unknown option', { entry: 'parse', options: { Strict: 0 }, strict: true })!, /"Strict"/)
+	const check = (response: object) => checkResponse(c, call, { id: call.request.id, ...response } as Response)
+	for (const callError of ['Lima: unknown option "mode"', 'entirely unrelated', ''])
+		assert.equal(check({ callError, warnings: [] }), undefined)
+	assert.match(check({ result: empty, warnings: [] })!, /returned a value; expected "call error"/)
+	assert.match(check({ error: { code: 'INVALID_PARTIAL', message: 'm' }, warnings: [] })!, /^threw .* expected call error/)
 })
 
 test('a response must carry its request id and exactly one well-formed variant, tagged throughout', () => {
@@ -453,11 +488,8 @@ test('the differential compares outcomes without messages and fails on every dif
 	const tally = compareProbes(faulty(), [3], 100)
 	assert.ok(tally.differences.length > 0 && tally.requests === 1200)
 	assert.equal(compareProbes(faulty('exception'), [3], 10).differences.length, 120)
-	// Messages stay out of the comparison but must still describe their subject.
-	const blank = compareProbes(altered('blank-messages'), [3], 100)
-	assert.ok(blank.differences.length > 0 && blank.differences.every(difference => /no descriptive message/.test(difference)))
-	const bare = compareProbes(altered('bare-spellings'), [3], 100)
-	assert.ok(bare.differences.length > 0 && bare.differences.every(difference => /names no offending spelling of line/.test(difference)))
+	// Messages stay out of the comparison altogether: a probe that says something else in each agrees.
+	assert.deepEqual(compareProbes(altered('other-messages'), [3], 100).differences, [])
 	// Each response is checked on its own, so the same malformed result on both sides cannot compare equal.
 	assert.throws(() => compareProbes(faulty('malformed-instant'), [3], 10), /result for "3\/0 parse strict"\.m\.d: expected a whole-second/)
 	assert.throws(() => compareProbes(faulty('year-zero'), [3], 10), /years 0001 to 9999/)

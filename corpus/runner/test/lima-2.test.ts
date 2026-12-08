@@ -7,7 +7,6 @@ import { readSpec } from '../src/lima-2/spec.ts'
 import type { SpecForms } from '../src/lima-2/spec-forms.ts'
 import { checkCoverage, loadFixture, loadSuite } from '../src/lima-2/suite.ts'
 import { runModes, type Binding } from '../src/lima-2/execute.ts'
-import { namesSpelling, PREVIEW_CODE_POINTS, refusedSpellings } from '../src/lima-2/subjects.ts'
 
 const isCallError = (error: unknown) => error instanceof TypeError
 
@@ -391,6 +390,16 @@ test('printed number kinds are independent of document and partial values', () =
 	assert.deepEqual(c.expect, { both: { result: { x: [1, float(1), float(1), float(0.25)], p: { n: float(1) }, '1.0': '1e0' } } })
 })
 
+test('a coordinate in a specification cell is an integer token', () => {
+	const columns = ['Document (JSON string)', 'Strictness', 'Result', 'Warnings']
+	const rows = (line: string, warningLine: string) => readFixtureSpec(withExamples(columns,
+		['`"junk"`', 'Strict', `Error \`{"code":"UNRECOGNIZED_LINE","line":${line}}\``, ''],
+		['', 'Non-strict', '`{}`', `\`{"code":"UNRECOGNIZED_LINE","line":${warningLine}}\``])).examples
+	assert.equal(loadFixture('.', supplement, rows('1', '1')).input, 'junk')
+	assert.throws(() => loadFixture('.', supplement, rows('1.0', '1')), /case\.expect\.strict: line is spelled 1\.0, not as an integer/)
+	assert.throws(() => loadFixture('.', supplement, rows('1', '1.0000000000000001')), /case\.expect\.nonStrict: line is spelled 1\.0000000000000001/)
+})
+
 test('report malformed result cells and diagnostic positions at the example', () => {
 	assert.throws(() => readFixtureSpec(markdown.replace('{"k":"x"}', '[]')), /specification line 8: expected a result mapping/)
 	const invalid = readFixtureSpec(markdown.replace('`{"k":"x"}`', 'Error `{"code":"INVALID_NUMBER","line":2}`'))
@@ -417,20 +426,25 @@ test('a different host exception cannot satisfy a call-error case', () => {
 	assert.deepEqual(runModes(c, binding), [])
 })
 
-test('a call error describes itself and names the unknown option of a call with a string input', () => {
-	const c = loadFixture('.', { ...fixture, options: { Strict: false }, expect: { asCalled: { callError: true } } })
-	const binding = (message: string): Binding => ({
+test('a call error is compared by its kind, and a diagnostic by its fields, whatever the message says', () => {
+	const call = loadFixture('.', { ...fixture, options: { Strict: false }, expect: { asCalled: { callError: true } } })
+	const refused = (message: string): Binding => ({
 		parse() { throw new TypeError(message) }, parseCore: assert.fail, parseReferences: assert.fail, isCallError: () => true,
 	})
-	assert.deepEqual(runModes(c, binding('unknown option "Strict"')), [])
-	assert.deepEqual(runModes(c, binding('got an unexpected keyword argument \'Strict\'')), [])
-	assert.match(runModes(c, binding('')).join(), /no descriptive message/)
-	assert.match(runModes(c, binding('unknown option')).join(), /omits the unknown option "Strict"/)
-	assert.match(runModes(c, binding('unknown option Strict')).join(), /omits the unknown option "Strict"/)
-	const empty = { ...c, options: { '': false } }
-	assert.deepEqual(runModes(empty, binding('unknown option ""')), [])
-	assert.match(runModes(empty, binding('entirely unrelated')).join(), /omits the unknown option ""/)
-	assert.deepEqual(runModes({ ...c, input: null }, binding('input must be a string')), [])
+	for (const message of ['unknown option "Strict"', 'entirely unrelated', '']) assert.deepEqual(runModes(call, refused(message)), [])
+	const error = { code: 'INVALID_NUMBER', line: 1 }
+	const c = loadFixture('.', { ...fixture, input: 'n: -9007199254740992', expect: { both: { error } } })
+	const binding = (message: string, fields: object = error): Binding => ({
+		// Bun gives an Error its own throw-site column, which a reader's diagnostic masks.
+		parse() { throw Object.assign(new Error(message), { column: undefined }, fields) },
+		parseCore: assert.fail, parseReferences: assert.fail, isCallError,
+	})
+	for (const message of ['integer outside safe range: "-9007199254740992" at line 1', '"n" at line 7', ''])
+		assert.deepEqual(runModes(c, binding(message)), [])
+	// A wrong field fails, and the failure shows the binding's message.
+	const failures = runModes(c, binding('integer outside safe range at line 2', { code: 'INVALID_NUMBER', line: 2 }))
+	assert.equal(failures.length, 3)
+	assert.match(failures[0], /threw \{"code":"INVALID_NUMBER","line":2\} \(integer outside safe range at line 2\); expected \{"code":"INVALID_NUMBER","line":1\}/)
 })
 
 test('repeated result text and number spellings are scanned outside quoted strings', () => {
@@ -454,56 +468,6 @@ test('the reference binding distinguishes numeric kinds through pure copies', as
 	for (const [source, expected] of [['1.0', 1], ['1', { $type: 'float', value: 1 }], ['$(p)', { $type: 'float', value: 1 }], ['$(q)', { $type: 'int', value: 1 }]]) {
 		const c = loadFixture('.', { ...fixture, input: 'k: ' + source, options, expect: { both: { result: { k: expected } } } })
 		assert.throws(() => runModes(c, binding), /read .*"(int|float)".*expected .*"(int|float)"/)
-	}
-})
-
-test('a number diagnostic names the offending spelling of its line', () => {
-	const error = { code: 'INVALID_NUMBER', line: 1 }
-	const c = loadFixture('.', { ...fixture, input: 'n: -9007199254740992', expect: { both: { error } } })
-	const binding = (message: string): Binding => ({
-		// Bun gives an Error its own throw-site column, which a reader's diagnostic masks.
-		parse() { throw Object.assign(new Error(message), error, { column: undefined }) },
-		parseCore: assert.fail, parseReferences: assert.fail, isCallError,
-	})
-	assert.deepEqual(runModes(c, binding('integer outside safe range: "-9007199254740992" at line 1')), [])
-	assert.match(runModes(c, binding('at line 1')).join('\n'), /names no offending spelling of line 1/)
-	assert.match(runModes(c, binding('"n" at line 1')).join('\n'), /names no offending spelling of line 1/)
-})
-
-// §10. The runner reads the line itself for the spellings a code can mean, so a message that names another spelling
-// of the line, such as a valid date beside the invalid one, does not pass.
-test('the offending spellings of a line are those its rule refuses', () => {
-	assert.deepEqual(refusedSpellings('INVALID_NUMBER', 'x: [1, -2.5, 1e400, 2e-324, 0e999, 9007199254740992, -9007199254740991]'),
-		['1e400', '2e-324', '9007199254740992'])
-	assert.deepEqual(refusedSpellings('INVALID_DATE', 'x: [2024-02-29, 2023-02-29, 2024-03-01T09:00:00+14:00, 2024-03-01T09:00:00+14:01, 2024-03-01 09:00:00 +0100]'),
-		['2023-02-29', '2024-03-01T09:00:00+14:01', '2024-03-01 09:00:00 +0100'])
-	assert.deepEqual(refusedSpellings('INVALID_DATE', 'x: [0000-01-01, 0001-01-01T00:00:00+00:01, 9999-12-31T23:59:59-00:01, 2024-13-01, 2024-03-01T24:00:00Z, 2024-03-01T09:00]'),
-		['0000-01-01', '0001-01-01T00:00:00+00:01', '9999-12-31T23:59:59-00:01', '2024-13-01', '2024-03-01T24:00:00Z', '2024-03-01T09:00'])
-	assert.deepEqual(refusedSpellings('INVALID_ESCAPE', 'x: "\\\\ \\n \\q \\x4 \\u00e9 \\uD800 \\U0010FFFF \\U00110000 \\😀"'),
-		['\\q', '\\x4', '\\uD800', '\\U00110000', '\\😀'])
-	assert.equal(refusedSpellings('UNSUPPORTED_YAML', 'x: 1e400'), undefined)
-})
-
-test('a message names a spelling as it stands, in a JSON string, or as the preview of a long one', () => {
-	assert.ok(namesSpelling('number 1e400 too large at line 1', '1e400'))
-	assert.ok(namesSpelling('invalid escape: "\\\\q" at line 1', '\\q'))
-	assert.ok(!namesSpelling('number "1e40" too large at line 1', '1e400'))
-	const long = '9'.repeat(PREVIEW_CODE_POINTS + 1)
-	assert.ok(namesSpelling(`integer outside safe range: "${long}" at line 1`, long))
-	assert.ok(namesSpelling(`integer outside safe range: "${long.slice(0, PREVIEW_CODE_POINTS)}…" at line 1`, long))
-	assert.ok(namesSpelling(`integer ${long}… out of range at line 1`.replace(long, long.slice(0, -1)), long))
-	// A preview keeps at least the first 120 code points and ends at the ellipsis. A short spelling has no preview.
-	assert.ok(!namesSpelling(`integer "${long.slice(0, PREVIEW_CODE_POINTS - 1)}…" at line 1`, long))
-	assert.ok(!namesSpelling(`integer "${long.slice(0, PREVIEW_CODE_POINTS)}" at line 1`, long))
-	assert.ok(!namesSpelling('number "1e4…" too large at line 1', '1e400'))
-})
-
-test('a document diagnostic identifies its line, subject and occurrence', () => {
-	const error = { code: 'INVALID_ESCAPE', line: 1 }
-	const c = loadFixture('.', { ...fixture, messageIncludes: ['\\q'], expect: { both: { error } } })
-	for (const message of ['', 'invalid escape at line 1', 'invalid \\q at line 10']) {
-		const parse = () => { throw Object.assign(new Error(message), error) }
-		assert.equal(runModes(c, { parse, parseCore: assert.fail, parseReferences: assert.fail, isCallError }).length, 3)
 	}
 })
 

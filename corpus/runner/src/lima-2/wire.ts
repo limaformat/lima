@@ -38,14 +38,34 @@ export const stringOf = (value: WireString): string => value.type === 'string' ?
 // int marker holds it, any number in a call or a float marker, and text of its own in a literal mapping.
 const spellings = new WeakMap<object, Map<string, string>>()
 
-/** Keep the source spelling of a number for the check that knows its role. */
-export function recordSpelling(holder: object, key: string, spelling: string) {
+// Keep the source spelling of a number for the check that knows its role.
+function recordSpelling(holder: object, key: string, spelling: string) {
 	let known = spellings.get(holder)
 	if (!known) spellings.set(holder, known = new Map())
 	known.set(key, spelling)
 }
 
 const spellingIn = (holder: object, key: string | number): string | undefined => spellings.get(holder)?.get(String(key))
+
+/** JSON text as its value, with the spelling of each number kept for the check that knows its role. */
+export function readJson(text: string): unknown {
+	return JSON.parse(text, function (this: object, key: string, value: unknown, context?: { source?: string }) {
+		if (typeof value === 'number') {
+			if (context?.source === undefined) throw new Error('reading a fixture needs the source text of its numbers')
+			recordSpelling(this, key, context.source)
+		}
+		return value
+	})
+}
+
+// An integer token in its one spelling: no fraction, no exponent, no negative zero.
+const CANONICAL_INTEGER = /^(?:0|-?[1-9][0-9]*)$/
+
+/** A coordinate or a count of a fixture is an integer, spelled as one where a file or a specification cell gave it. */
+export function integerToken(holder: object, key: string, where: string) {
+	const spelling = spellingIn(holder, key)
+	if (spelling !== undefined && !CANONICAL_INTEGER.test(spelling)) throw new Error(`${where} is spelled ${spelling}, not as an integer`)
+}
 
 /** Members as a tagged mapping, as a root result or the options give them: a $type member is an ordinary member. */
 export const tagMapping = (members: Record<string, CorpusValue>, numbers: 'int' | 'float'): Tagged => ({ type: 'mapping',
@@ -56,7 +76,7 @@ export const intTag = (value: number): Tagged => ({ type: 'int', value: String(v
 
 // An integer of a case is a safe integer, spelled as one where a case file gave it.
 function integer(value: unknown, spelling: string | undefined, where: string): Tagged {
-	if (spelling !== undefined && !/^-?(?:0|[1-9][0-9]*)$/.test(spelling)) throw new Error(`${where} holds ${spelling}, which is not spelled as an integer`)
+	if (spelling !== undefined && !CANONICAL_INTEGER.test(spelling)) throw new Error(`${where} holds ${spelling}, which is not spelled as an integer`)
 	if (!Number.isSafeInteger(value)) throw new Error(`${where} holds ${JSON.stringify(value)}, which is no safe integer`)
 	return intTag(value as number)
 }

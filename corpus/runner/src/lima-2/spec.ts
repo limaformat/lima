@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { readResult } from './result-cell.ts'
 import { readOptions, type Options } from './options.ts'
 import { specForms, type FormKind, type SpecForms } from './spec-forms.ts'
+import { readJson } from './wire.ts'
 
 export interface Diagnostic {
 	code: string
@@ -39,10 +40,10 @@ function literal(cell: string): string {
 // An outcome cell and the warnings cell beside it, a list of code spans.
 function outcome(text: string, warnings: string): Outcome {
 	const read: Outcome = text === 'Call error' ? { callError: true }
-		: text.startsWith('Error ') ? { error: JSON.parse(literal(text.slice(6))) } : { result: readResult(literal(text)) }
+		: text.startsWith('Error ') ? { error: readJson(literal(text.slice(6))) as Diagnostic } : { result: readResult(literal(text)) }
 	if (warnings === '') return read
 	if (!/^`[^`]+`(?:, `[^`]+`)*$/.test(warnings)) throw new Error(`expected warnings as code spans in ${warnings}`)
-	read.warnings = warnings.match(/`[^`]+`/g)!.map(span => JSON.parse(literal(span)))
+	read.warnings = warnings.match(/`[^`]+`/g)!.map(span => readJson(literal(span)) as Diagnostic)
 	return read
 }
 

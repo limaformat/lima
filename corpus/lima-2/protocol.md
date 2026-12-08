@@ -87,20 +87,22 @@ also reads each well-formed document as its UTF-8 bytes, and a case's `rawBytes`
 `result` is the returned mapping as a tagged value and `callError` a tagged string. `error` and each warning are
 objects with `code`, `message` and every §10 field that applies: `line`, `column`, `token`, `key`, `partial` and
 `path`. Each member is a tagged value: the code, message and text fields strings, the line and column integers. An
-absent field is omitted. Warnings are listed in delivery order, and as called no callback receives them. A response
-holds text that is not well-formed only for a call that supplied some. `exception` is the probe's own report, plain
-text.
+absent field is omitted. Warnings are listed in delivery order, and as called no callback receives them. A result or
+a field holds text that is not well-formed only for a call that supplied some. `message` and `callError` carry the
+binding's own text: the runner shows it with a failure and never compares it. `exception` is the probe's own
+report, plain text.
 
 ## Comparison
 
 The runner decodes the output as strict UTF-8 and checks each response on its own before comparing anything: it
 must name each member of an object once, repeat its request's `id`, have exactly one of the forms above, and be
 tagged and valid at every level. The capabilities response holds exactly its `id` and `capabilities`. A
-malformed response fails the run. Every response then passes the common checks: each message describes its subject
-as the corpus README specifies, a call error has a message that quotes the option's name when the call had an
-unknown one, and text that is not well-formed comes back only from a call that supplied some. The runner compares
-the fields of each diagnostic and the warning list exactly, and a result by value: mapping entries in any order,
-strings by their code units, and numbers with their kind.
+malformed response fails the run. Every response then passes the common checks: it is no exception, and text that is
+not well-formed comes back in a result or a field only from a call that supplied some. The runner compares the code
+and fields of each diagnostic and the warning list exactly, a call error by its being one, and a result by value:
+mapping entries in any order, strings by their code units, and numbers with their kind. It does not compare message
+text, as toml-test and the YAML test suite do not. §10 of the specification requires a message to name its subject,
+and each binding's own tests check that.
 
 ## Differential run
 
