@@ -73,7 +73,7 @@ rows of the table above recover differently from YAML or not at all, and each wa
 rejects, where an empty line before the first line of text has more spaces than that line, is not read: the header
 stays the text `>` and each line of text under it is skipped with its own warning. A date-time without a
 zone stays text. So does a pair whose key is outside Lima's key grammar, such as `[two words: 1]`, or whose colon
-has no space after it. The pair supplies the mapping, and Lima still reads its key and value: `[a: True]` holds the
+has no space or tab after it. The pair supplies the mapping, and Lima still reads its key and value: `[a: True]` holds the
 text `True` and `[0x10: 1]` the key `0x10`, each with a second warning. [YAML boundary](lima-spec.md#11-versions-and-the-yaml-boundary)
 
 ## Measured front matter
