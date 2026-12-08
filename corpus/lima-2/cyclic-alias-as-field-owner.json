@@ -4,7 +4,7 @@
   "rules": ["9.2/step-2/track-unfinished-demands-on"],
   "input": "alias: ${alias}\nfield: ${alias.x}",
   "expect": {
-    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 8, "token": "${alias}"}},
-    "nonStrict": {"result": {"alias": "${alias}", "field": "${alias.x}"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 8, "token": "${alias}"}, {"code": "UNRESOLVED_REFERENCE", "line": 2, "column": 8, "token": "${alias.x}"}]}
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "8", "token": "${alias}"}},
+    "nonStrict": {"result": {"alias": "${alias}", "field": "${alias.x}"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "8", "token": "${alias}"}, {"code": "UNRESOLVED_REFERENCE", "line": "2", "column": "8", "token": "${alias.x}"}]}
   }
 }

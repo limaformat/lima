@@ -31,6 +31,16 @@ export const selectTarballBytes = (
 	}
 }
 
+/** The words of a text, separated by whitespace. */
+export const countWords = (text: string): number => text.trim() === '' ? 0 : text.trim().split(/\s+/).length
+
+/**
+ * The words of a specification's Markdown. The marker lines around its example tables render as nothing and are no
+ * words of the specification, so they are not counted.
+ */
+export const countSpecificationWords = (markdown: string, markers: readonly string[]): number =>
+	countWords(markdown.split('\n').filter(line => !markers.includes(line)).join('\n'))
+
 export interface MarkerDifference {
 	key: string
 	actual: string

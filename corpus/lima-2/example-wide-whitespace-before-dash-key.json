@@ -1,6 +1,21 @@
 {
   "id": "example-wide-whitespace-before-dash-key",
-  "examples": ["12.2/example-12"],
+  "specVersion": "2.1",
   "rules": ["3/step-2/take-the-source-before", "10/core-12/at-root-offset-zero"],
-  "notes": "YAML reads the key \"\\u00a0-x\". Lima refuses that key candidate (\u00a73) and skips the line."
+  "examples": [
+    {
+      "at": "12.2/example-12",
+      "change": "Wide whitespace before a dash belongs to an invalid key candidate (§3)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{}`"}
+    }
+  ],
+  "notes": "YAML reads the key \"\\u00a0-x\". Lima refuses that key candidate (§3) and skips the line.",
+  "input": "\u00a0-x: 2",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "UNRECOGNIZED_LINE", "line": "1"}]
+    }
+  }
 }

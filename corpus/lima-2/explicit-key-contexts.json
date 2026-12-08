@@ -9,7 +9,7 @@
     "strict": {
       "error": {
         "code": "UNSUPPORTED_YAML",
-        "line": 1
+        "line": "1"
       }
     },
     "nonStrict": {
@@ -35,35 +35,35 @@
       "warnings": [
         {
           "code": "UNSUPPORTED_YAML",
-          "line": 1
+          "line": "1"
         },
         {
           "code": "UNSUPPORTED_YAML",
-          "line": 3
+          "line": "3"
         },
         {
           "code": "UNSUPPORTED_YAML",
-          "line": 4
+          "line": "4"
         },
         {
           "code": "UNSUPPORTED_YAML",
-          "line": 6
+          "line": "6"
         },
         {
           "code": "UNSUPPORTED_YAML",
-          "line": 6
+          "line": "6"
         },
         {
           "code": "UNSUPPORTED_YAML",
-          "line": 7
+          "line": "7"
         },
         {
           "code": "UNSUPPORTED_YAML",
-          "line": 7
+          "line": "7"
         },
         {
           "code": "UNSUPPORTED_YAML",
-          "line": 8
+          "line": "8"
         }
       ]
     }

@@ -5,10 +5,10 @@
   "notes": "The whitespace after the item's padding is diagnosed once, before the invalid key, and kept in the recovered text.",
   "input": "s:\n- \u00a0bad key: v",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}},
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},
     "nonStrict": {
       "result": {"s": ["\u00a0bad key: v"]},
-      "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}, {"code": "UNRECOGNIZED_LINE", "line": 2}]
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}, {"code": "UNRECOGNIZED_LINE", "line": "2"}]
     }
   }
 }

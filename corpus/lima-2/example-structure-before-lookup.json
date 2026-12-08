@@ -1,5 +1,17 @@
 {
   "id": "example-structure-before-lookup",
-  "examples": ["2/example-2"],
-  "rules": ["2/step-6/for-a-core-call", "10/core-13/any-remaining-unrecognised-line"]
+  "specVersion": "2.1",
+  "rules": ["2/step-6/for-a-core-call", "10/core-13/any-remaining-unrecognised-line"],
+  "examples": [{"at": "2/example-2"}],
+  "input": "a: ${missing}\njunk",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "2"}},
+    "nonStrict": {
+      "result": {"a": "${missing}"},
+      "warnings": [
+        {"code": "UNRECOGNIZED_LINE", "line": "2"},
+        {"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "4", "token": "${missing}"}
+      ]
+    }
+  }
 }

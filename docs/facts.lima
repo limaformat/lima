@@ -57,7 +57,7 @@ corpus:
     references_cases: 156
 word_counts:
   specifications:
-    lima_2: 20237
+    lima_2: 20259
     lima_core: 12312
     lima_references: 3293
     json_rfc_8259: 3998
@@ -95,7 +95,7 @@ compatibility_samples:
   diverging: 2
 typescript_2:
   corpus:
-    cases: 1024
+    cases: 1027
     rules: 211
     examples: 221
   limits:

@@ -5,5 +5,5 @@
   "from": ["core.separator.tab-block-contexts.strict", "core.separator.tab-block-contexts"],
   "api": "parseCore",
   "input": "m:\n  n:\t4\ns:\n  - o:\t5\n    p:\t6\n",
-  "expect": {"both": {"result": {"m": {"n": 4}, "s": [{"o": 5, "p": 6}]}}}
+  "expect": {"both": {"result": {"m": {"n": {"$type": "int", "value": "4"}}, "s": [{"o": {"$type": "int", "value": "5"}, "p": {"$type": "int", "value": "6"}}]}}}
 }

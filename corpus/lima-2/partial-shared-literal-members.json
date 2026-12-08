@@ -4,5 +4,5 @@
   "rules": ["8.1/step-5/copy-every-accepted-value"],
   "input": "x: 4\ncopy: $(p)",
   "jsOptions": "shared-partial",
-  "expect": {"both": {"result": {"x": 4, "copy": [{"text": "${x}"}, {"text": "${x}"}]}}}
+  "expect": {"both": {"result": {"x": {"$type": "int", "value": "4"}, "copy": [{"text": "${x}"}, {"text": "${x}"}]}}}
 }

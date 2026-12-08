@@ -4,5 +4,5 @@
   "rules": ["2/step-6/for-a-core-call"],
   "from": ["references-2.scope.includes-core-behavior"],
   "input": "a: 42\nb: true\nc: hello\nd: [1, 2, 3]\n",
-  "expect": {"both": {"result": {"a": 42, "b": true, "c": "hello", "d": [1, 2, 3]}}}
+  "expect": {"both": {"result": {"a": {"$type": "int", "value": "42"}, "b": true, "c": "hello", "d": [{"$type": "int", "value": "1"}, {"$type": "int", "value": "2"}, {"$type": "int", "value": "3"}]}}}
 }

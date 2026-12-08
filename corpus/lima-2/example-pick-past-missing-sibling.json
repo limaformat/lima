@@ -1,5 +1,25 @@
 {
   "id": "example-pick-past-missing-sibling",
-  "examples": ["9.2/example-8"],
-  "rules": ["9.2/step-1/select-the-first-component", "9.2/step-3/for-interpolation-check-the"]
+  "specVersion": "2.1",
+  "rules": ["9.2/step-1/select-the-first-component", "9.2/step-3/for-interpolation-check-the"],
+  "examples": [{"at": "9.2/example-8"}],
+  "input": "copy: ${record}\nrecord:\n  number: 7\n  label: ${copy.number}\n  missing: ${absent}\npicked: ${copy.number}",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "7", "token": "${record}"}},
+    "nonStrict": {
+      "result": {
+        "copy": "${record}",
+        "record": {
+          "number": {"$type": "int", "value": "7"},
+          "label": {"$type": "int", "value": "7"},
+          "missing": "${absent}"
+        },
+        "picked": {"$type": "int", "value": "7"}
+      },
+      "warnings": [
+        {"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "7", "token": "${record}"},
+        {"code": "UNRESOLVED_REFERENCE", "line": "5", "column": "12", "token": "${absent}"}
+      ]
+    }
+  }
 }

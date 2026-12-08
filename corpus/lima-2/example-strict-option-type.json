@@ -1,5 +1,16 @@
 {
   "id": "example-strict-option-type",
-  "examples": ["12.1/example-7"],
-  "rules": ["2/step-1/check-the-call-contract"]
+  "specVersion": "2.1",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "examples": [
+    {
+      "at": "12.1/example-7",
+      "change": "Option type is checked before reading the document (§2)",
+      "earlier": {"asCalled": "`{\"a\":1}`"}
+    }
+  ],
+  "api": "parseCore",
+  "input": "a: 1",
+  "options": {"strict": "yes"},
+  "expect": {"asCalled": {"callError": true}}
 }

@@ -5,7 +5,7 @@
   "notes": "An unquoted pair value is active, a key and a quoted value are not, and an item kept as text is one plain string.",
   "input": "n: 2\nx: [a: ${n}, ${n}: b, c: \"${n}\"]",
   "expect": {
-    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 2}},
-    "nonStrict": {"result": {"n": 2, "x": [{"a": 2}, "2: b", {"c": "${n}"}]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 2}, {"code": "INVALID_FLOW_SYNTAX", "line": 2}, {"code": "INVALID_FLOW_SYNTAX", "line": 2}]}
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "2"}},
+    "nonStrict": {"result": {"n": {"$type": "int", "value": "2"}, "x": [{"a": {"$type": "int", "value": "2"}}, "2: b", {"c": "${n}"}]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "2"}, {"code": "INVALID_FLOW_SYNTAX", "line": "2"}, {"code": "INVALID_FLOW_SYNTAX", "line": "2"}]}
   }
 }

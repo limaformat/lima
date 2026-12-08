@@ -13,8 +13,8 @@ This directory is a separate Go module. Its dependencies never enter
 The YAML reference is `go.yaml.in/yaml/v3 v3.0.4`. It is the maintained,
 canonical successor to the archived `gopkg.in/yaml.v3` repository and keeps
 the v3 API. The comparison calls `yaml.Unmarshal` into `any`, while Lima calls
-`ParseCore(document, false)`. References are never compared with YAML because
-YAML has no equivalent feature.
+`ParseCore(document, CoreOptions{})`, its strict default. References are never
+compared with YAML because YAML has no equivalent feature.
 
 ## Go benchmark output
 
@@ -63,7 +63,10 @@ node compare.mjs go.json rust.json js.json
 The six Go-vs-YAML documents are identical to `js/bench/vs-yaml.ts` and
 `rust/benches/vs_yaml.rs`. The cross-language scripts share names, document
 construction, warm-up, seven or more independent samples, median/p95 output,
-and the Core/References/scaling scenarios requested for this port.
+and the Core/References/scaling scenarios. A scenario reads in strict mode,
+the default, unless its name pairs it with a strict one: `core typical`,
+`references no references` and `core front matter with blocks` read in
+non-strict mode, as they do in `js/bench/cross-language.ts`.
 
 Use release/optimized execution (`go test`, Rust's `cargo bench`, and Bun).
 Run all languages on the same machine under the same CPU governor and quiet
@@ -73,7 +76,7 @@ warm-up differ. Rust's consuming `ReferencesOptions` API takes ownership of
 the partials, so the cross-language benchmark clones them on every call just
 to keep reusing the same input across samples — on top of the deep copy
 `parse_references` already makes internally (the same deep copy Go's
-`ParseReferences` and JS's `parseReferences` also make). Reference-heavy
+`Parse` and JS's `parseReferences` also make). Reference-heavy
 Rust numbers in this benchmark therefore reflect two copies, not one; Go and
 JavaScript pass a reusable option value into the harness and only pay the
 one internal copy.
@@ -100,6 +103,8 @@ Cross-language Lima:
 - maximum permitted nesting and 128 top-level keys
 - wide block array and interpolation-heavy input
 - repeated copies of a large partial
+- Go only: one direct reference, a path into a partial mapping, and a
+  reference on a joined line of a block scalar
 - key-count and reference-count scaling sweeps
 - strict mode: the typical document through Core and References, and a front
   matter with a mapping, a list, object items and a `|` scalar, strict and

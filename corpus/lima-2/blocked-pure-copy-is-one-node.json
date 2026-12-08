@@ -42,8 +42,8 @@
     "both": {
       "error": {
         "code": "INVALID_INTERPOLATION",
-        "line": 4,
-        "column": 13,
+        "line": "4",
+        "column": "13",
         "token": "${m}"
       }
     }

@@ -10,7 +10,7 @@
   "api": "parseCore",
   "input": "k:\n  - 'a\\'b': x # c\n",
   "expect": {
-    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 2}},
-    "nonStrict": {"result": {"k": ["'a\\'b': x"]}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 2}]}
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "2"}},
+    "nonStrict": {"result": {"k": ["'a\\'b': x"]}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "2"}]}
   }
 }

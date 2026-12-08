@@ -1,9 +1,14 @@
 {
   "id": "tab-led-comment-after-literal",
-  "rules": [
-    "5.3/step-1/starting-on-the-line"
-  ],
+  "specVersion": "2.1",
+  "rules": ["5.3/step-1/starting-on-the-line"],
   "examples": [
-    "12/example-73"
-  ]
+    {
+      "at": "12/example-73",
+      "change": "Tab-led comment after a literal (§5.1, §5.3)",
+      "earlier": {"both": "`{\"d\":\"first\\n# c\"}`"}
+    }
+  ],
+  "input": "d: |\n  first\n\t# c",
+  "expect": {"both": {"result": {"d": "first\n"}}}
 }

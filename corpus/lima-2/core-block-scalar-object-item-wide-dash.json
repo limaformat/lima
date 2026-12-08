@@ -5,6 +5,6 @@
   "from": ["core.block-scalar.object-item-wide-dash.strict", "core.block-scalar.object-item-wide-dash"],
   "api": "parseCore",
   "input": "list:\n  -   a: |\n       text\n      b: 2\n",
-  "expect": {"both": {"result": {"list": [{"a": "text\n", "b": 2}]}}},
+  "expect": {"both": {"result": {"list": [{"a": "text\n", "b": {"$type": "int", "value": "2"}}]}}},
   "rewritten": true
 }

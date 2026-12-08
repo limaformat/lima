@@ -1,5 +1,24 @@
 {
   "id": "depth-participant-before-shape-site",
-  "examples": ["12.1/example-23"],
-  "rules": ["9.2/step-4/a-successful-pure-reference", "9.4/step-3/examine-the-logical-result", "9.4/step-4/check-final-depth-and", "9.4/step-5/put-these-errors-and"]
+  "specVersion": "2.1",
+  "rules": [
+    "9.2/step-4/a-successful-pure-reference",
+    "9.4/step-3/examine-the-logical-result",
+    "9.4/step-4/check-final-depth-and",
+    "9.4/step-5/put-these-errors-and"
+  ],
+  "examples": [
+    {
+      "at": "12.1/example-23",
+      "change": "The array inserted at the invalid element site brings final depth to 17 (§9.4 step 3)",
+      "earlier": {"both": "Error `{\"code\":\"INVALID_REFERENCE_SHAPE\",\"line\":3,\"column\":3,\"token\":\"${x}\"}`"}
+    }
+  ],
+  "input": "x: $(p)\ns:\n- ${x}",
+  "options": {
+    "partials": {
+      "p": [{"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {}}}}}}}}}}}}}}}]
+    }
+  },
+  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": "1", "column": "4", "token": "$(p)"}}}
 }

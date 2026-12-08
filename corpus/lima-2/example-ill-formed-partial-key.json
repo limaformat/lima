@@ -1,5 +1,9 @@
 {
   "id": "example-ill-formed-partial-key",
-  "examples": ["12.1/example-9"],
-  "rules": ["8.1/step-2/visit-values-in-that"]
+  "specVersion": "2.1",
+  "rules": ["8.1/step-2/visit-values-in-that"],
+  "examples": [{"at": "12.1/example-9", "change": "Ill-formed partial key (§8.1)", "earlier": {"both": "`{}`"}}],
+  "input": "",
+  "options": {"partials": {"p": {"\ud800": {"$type": "float", "value": "0.0"}}}},
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p"}}}
 }

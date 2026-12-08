@@ -8,7 +8,7 @@
 
 ## Specifications
 
-- `docs/lima-spec.md` specifies Lima 2.1, implemented in TypeScript, Python and Rust.
+- `docs/lima-spec.md` specifies Lima 2.1, implemented in TypeScript, Python, Rust and Go.
 - `docs/lima-core-1.0-spec.md` and `docs/lima-references-2.0-spec.md` are
   normative for the earlier Core and References implementations.
 - `docs/lima-references-1.0-spec.md` is frozen; it is normative only for the
@@ -62,8 +62,9 @@
 - In `js/`, `corpus/runner/` and `compat/`, use `node:test` and `node:assert/strict` in
   `<package>/test/**/*.test.ts`. The gate reports dot-prefixed test files, test files in dot directories, and
   directory symlinks under the test roots. Run `bun run test` for Bun and `bun run test:node` for Node.
-- In `python/`, use pytest in `python/tests/test_*.py` and run `python -m pytest`. Other implementations run the
-  conformance corpus through a probe program (`corpus/lima-2/protocol.md`).
+- In `python/`, use pytest in `python/tests/test_*.py` and run `python -m pytest`. In `go/`, use the `testing`
+  package in `go/**/*_test.go` and run `go test ./...`. Implementations other than TypeScript run the conformance
+  corpus through a probe program (`corpus/lima-2/protocol.md`).
 - Run relevant tests after every meaningful change.
 
 ## Git

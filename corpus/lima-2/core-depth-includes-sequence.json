@@ -10,7 +10,7 @@
     "both": {
       "error": {
         "code": "RESOURCE_LIMIT",
-        "line": 1
+        "line": "1"
       }
     }
   }

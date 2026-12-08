@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "tags: [a, b,]\n",
   "expect": {
-    "strict": {"error": {"line": 1, "code": "INVALID_FLOW_SYNTAX"}},
-    "nonStrict": {"result": {"tags": ["a", "b"]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}]}
+    "strict": {"error": {"line": "1", "code": "INVALID_FLOW_SYNTAX"}},
+    "nonStrict": {"result": {"tags": ["a", "b"]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
   }
 }

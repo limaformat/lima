@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "x: [a: b, \"q k\": 2, 'it''s': true, c:, d: , e: \"x, y] #\", 01: 2024-03-01]",
   "expect": {
-    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
-    "nonStrict": {"result": {"x": [{"a": "b"}, {"q k": 2}, {"it's": true}, "c:", {"d": null}, {"e": "x, y] #"}, {"01": {"$type": "instant", "value": "2024-03-01T00:00:00Z"}}]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 1}]}
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {"result": {"x": [{"a": "b"}, {"q k": {"$type": "int", "value": "2"}}, {"it's": true}, "c:", {"d": null}, {"e": "x, y] #"}, {"01": {"$type": "instant", "value": "2024-03-01T00:00:00Z"}}]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "1"}]}
   }
 }

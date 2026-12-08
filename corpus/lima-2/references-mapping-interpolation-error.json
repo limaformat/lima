@@ -5,6 +5,6 @@
   "from": ["references-2.interpolation.mapping.error.strict", "references-2.interpolation.mapping.error"],
   "input": "person:\n  name: Alice\nlabel: Person: ${person}\n",
   "expect": {
-    "both": {"error": {"line": 3, "token": "${person}", "code": "INVALID_INTERPOLATION", "column": 16}}
+    "both": {"error": {"line": "3", "token": "${person}", "code": "INVALID_INTERPOLATION", "column": "16"}}
   }
 }

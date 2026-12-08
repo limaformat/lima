@@ -1,5 +1,20 @@
 {
   "id": "example-key-hash-after-wide-whitespace",
-  "examples": ["12.2/example-9"],
-  "rules": ["3/step-2/take-the-source-before", "10/core-39/whitespace-other-than-padding"]
+  "specVersion": "2.1",
+  "rules": ["3/step-2/take-the-source-before", "10/core-39/whitespace-other-than-padding"],
+  "examples": [
+    {
+      "at": "12.2/example-9",
+      "change": "A recognised block key reports wide whitespace before a hash (§3)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{}`"}
+    }
+  ],
+  "input": "\u00a0\"k\u2009#h\": 1",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"\u00a0\"k\u2009#h\"": {"$type": "int", "value": "1"}},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "1"}]
+    }
+  }
 }

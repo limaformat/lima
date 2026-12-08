@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "outer:\n  a.b: value\n",
   "expect": {
-    "strict": {"error": {"line": 2, "code": "UNRECOGNIZED_LINE"}},
-    "nonStrict": {"result": {"outer": null}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 2}]}
+    "strict": {"error": {"line": "2", "code": "UNRECOGNIZED_LINE"}},
+    "nonStrict": {"result": {"outer": null}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "2"}]}
   }
 }

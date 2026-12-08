@@ -6,10 +6,10 @@
   "api": "parseCore",
   "input": "title: First\ntitle: Second\n",
   "expect": {
-    "strict": {"error": {"line": 2, "key": "title", "code": "DUPLICATE_KEY"}},
+    "strict": {"error": {"line": "2", "key": "title", "code": "DUPLICATE_KEY"}},
     "nonStrict": {
       "result": {"title": "Second"},
-      "warnings": [{"line": 2, "key": "title", "code": "DUPLICATE_KEY"}]
+      "warnings": [{"line": "2", "key": "title", "code": "DUPLICATE_KEY"}]
     }
   }
 }

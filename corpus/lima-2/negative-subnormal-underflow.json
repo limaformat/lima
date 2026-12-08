@@ -9,14 +9,14 @@
     "strict": {
       "error": {
         "code": "INVALID_NUMBER",
-        "line": 1
+        "line": "1"
       }
     },
     "nonStrict": {
       "result": {
         "x": "-2e-324"
       },
-      "warnings": [{"code": "INVALID_NUMBER", "line": 1}]
+      "warnings": [{"code": "INVALID_NUMBER", "line": "1"}]
     }
   }
 }

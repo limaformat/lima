@@ -1,5 +1,8 @@
 {
   "id": "example-trailing-ideographic-space",
-  "examples": ["5.3/example-10"],
-  "rules": ["5.3/step-2/remove-the-body-indentation"]
+  "specVersion": "2.1",
+  "rules": ["5.3/step-2/remove-the-body-indentation"],
+  "examples": [{"at": "5.3/example-10"}],
+  "input": "k: |\n  one\n  \u3000",
+  "expect": {"both": {"result": {"k": "one\n\u3000\n"}}}
 }

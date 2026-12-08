@@ -5,5 +5,5 @@
   "from": ["core.separator.tab-flow-mapping.strict", "core.separator.tab-flow-mapping"],
   "api": "parseCore",
   "input": "k: {a:\t1}\n",
-  "expect": {"both": {"result": {"k": {"a": 1}}}}
+  "expect": {"both": {"result": {"k": {"a": {"$type": "int", "value": "1"}}}}}
 }

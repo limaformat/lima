@@ -5,5 +5,5 @@
   "from": ["core.block-scalar.empty-nested.strict", "core.block-scalar.empty-nested"],
   "api": "parseCore",
   "input": "m:\n  a: |\n  b: 1\n",
-  "expect": {"both": {"result": {"m": {"a": "", "b": 1}}}}
+  "expect": {"both": {"result": {"m": {"a": "", "b": {"$type": "int", "value": "1"}}}}}
 }

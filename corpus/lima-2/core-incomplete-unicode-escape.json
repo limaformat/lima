@@ -9,7 +9,7 @@
   "api": "parseCore",
   "input": "v: \"a\\u12b\"",
   "expect": {
-    "strict": {"error": {"line": 1, "code": "INVALID_ESCAPE"}},
-    "nonStrict": {"result": {"v": "a\\u12b"}, "warnings": [{"code": "INVALID_ESCAPE", "line": 1}]}
+    "strict": {"error": {"line": "1", "code": "INVALID_ESCAPE"}},
+    "nonStrict": {"result": {"v": "a\\u12b"}, "warnings": [{"code": "INVALID_ESCAPE", "line": "1"}]}
   }
 }

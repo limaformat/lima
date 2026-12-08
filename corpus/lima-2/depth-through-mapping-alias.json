@@ -4,5 +4,5 @@
   "rules": ["9.4/step-4/check-final-depth-and"],
   "input": "through: ${data}\ndata:\n  part: $(p)\nwrapper:\n  middle:\n    child: ${through.part}",
   "options": {"partials": {"p": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {}}}}}}}}}}}}}}}}},
-  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": 1, "column": 10, "token": "${data}"}}}
+  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": "1", "column": "10", "token": "${data}"}}}
 }

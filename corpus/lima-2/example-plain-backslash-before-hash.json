@@ -1,5 +1,14 @@
 {
   "id": "example-plain-backslash-before-hash",
-  "examples": ["12/example-13"],
-  "rules": ["4.1/step-3/outside-a-quoted-region"]
+  "specVersion": "2.1",
+  "rules": ["4.1/step-3/outside-a-quoted-region"],
+  "examples": [
+    {
+      "at": "12/example-13",
+      "change": "Unquoted backslash before a hash (§4.1)",
+      "earlier": {"both": "`{\"a\":\"part#one\"}`"}
+    }
+  ],
+  "input": "a: part\\#one",
+  "expect": {"both": {"result": {"a": "part\\#one"}}}
 }

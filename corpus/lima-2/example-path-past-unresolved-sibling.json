@@ -1,5 +1,30 @@
 {
   "id": "example-path-past-unresolved-sibling",
-  "examples": ["12/example-40"],
-  "rules": ["9.2/step-1/select-the-first-component"]
+  "specVersion": "2.1",
+  "rules": ["9.2/step-1/select-the-first-component"],
+  "examples": [
+    {
+      "at": "12/example-40",
+      "change": "A path through a pure reference can pass an unresolved sibling (§9.2)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"UNRESOLVED_REFERENCE\",\"line\":3,\"column\":6,\"token\":\"${absent}\"}`",
+        "nonStrict": "`{\"r\":{\"n\":7,\"m\":\"${absent}\"},\"c\":\"${r}\",\"x\":\"${c.n}\"}`"
+      }
+    }
+  ],
+  "input": "r:\n  n: 7\n  m: ${absent}\nc: ${r}\nx: ${c.n}",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": "3", "column": "6", "token": "${absent}"}},
+    "nonStrict": {
+      "result": {
+        "r": {"n": {"$type": "int", "value": "7"}, "m": "${absent}"},
+        "c": "${r}",
+        "x": {"$type": "int", "value": "7"}
+      },
+      "warnings": [
+        {"code": "UNRESOLVED_REFERENCE", "line": "3", "column": "6", "token": "${absent}"},
+        {"code": "UNRESOLVED_REFERENCE", "line": "4", "column": "4", "token": "${r}"}
+      ]
+    }
+  }
 }

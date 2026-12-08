@@ -4,5 +4,5 @@
   "rules": ["9.2/step-4/a-successful-pure-reference"],
   "from": ["references-2.pure.document-number.backward"],
   "input": "total: 42\ncount: ${total}\n",
-  "expect": {"both": {"result": {"total": 42, "count": 42}}}
+  "expect": {"both": {"result": {"total": {"$type": "int", "value": "42"}, "count": {"$type": "int", "value": "42"}}}}
 }

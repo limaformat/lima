@@ -13,19 +13,19 @@
       "result": {
         "small": {
           "$type": "float",
-          "value": 1e-06
+          "value": "1e-06"
         },
         "tiny": {
           "$type": "float",
-          "value": 1e-07
+          "value": "1e-07"
         },
         "large": {
           "$type": "float",
-          "value": 100000000000000000000
+          "value": "100000000000000000000.0"
         },
         "huge": {
           "$type": "float",
-          "value": 1e+21
+          "value": "1e+21"
         },
         "label": "0.000001|1e-7|1e20|1e21"
       }

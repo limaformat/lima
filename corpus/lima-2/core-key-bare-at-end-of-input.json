@@ -5,5 +5,5 @@
   "from": ["core.keys.bare.end-of-input.strict", "core.keys.bare.end-of-input"],
   "api": "parseCore",
   "input": "a: 1\nb:",
-  "expect": {"both": {"result": {"a": 1, "b": null}}}
+  "expect": {"both": {"result": {"a": {"$type": "int", "value": "1"}, "b": null}}}
 }

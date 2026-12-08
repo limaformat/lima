@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "x: \"a\\#b\" # real comment\n",
   "expect": {
-    "strict": {"error": {"code": "INVALID_ESCAPE", "line": 1}},
-    "nonStrict": {"result": {"x": "a\\#b"}, "warnings": [{"code": "INVALID_ESCAPE", "line": 1}]}
+    "strict": {"error": {"code": "INVALID_ESCAPE", "line": "1"}},
+    "nonStrict": {"result": {"x": "a\\#b"}, "warnings": [{"code": "INVALID_ESCAPE", "line": "1"}]}
   }
 }

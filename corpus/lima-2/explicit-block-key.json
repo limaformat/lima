@@ -1,9 +1,17 @@
 {
   "id": "explicit-block-key",
-  "rules": [
-    "10/core-36/explicit-yaml-key-indicator"
-  ],
+  "specVersion": "2.1",
+  "rules": ["10/core-36/explicit-yaml-key-indicator"],
   "examples": [
-    "12/example-68"
-  ]
+    {
+      "at": "12/example-68",
+      "change": "Explicit block key (§3)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{}`"}
+    }
+  ],
+  "input": "? page: value",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+  }
 }

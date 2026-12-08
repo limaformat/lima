@@ -1,5 +1,18 @@
 {
   "id": "example-hard-dependency-origin",
-  "examples": ["9.2/example-6", "12/example-41"],
-  "rules": ["9.2/step-5/an-invalid-interpolation-or"]
+  "specVersion": "2.1",
+  "rules": ["9.2/step-5/an-invalid-interpolation-or"],
+  "examples": [
+    {"at": "9.2/example-6"},
+    {
+      "at": "12/example-41",
+      "change": "A hard failure blocks a dependent token (§9.2)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"UNRESOLVED_REFERENCE\",\"line\":1,\"column\":4,\"token\":\"${b}\"}`",
+        "nonStrict": "Error `{\"code\":\"INVALID_INTERPOLATION\",\"line\":2,\"column\":8,\"token\":\"${m}\"}`"
+      }
+    }
+  ],
+  "input": "a: ${b}\nb: see ${m}\nm:\n  k: 1\n",
+  "expect": {"both": {"error": {"code": "INVALID_INTERPOLATION", "line": "2", "column": "8", "token": "${m}"}}}
 }

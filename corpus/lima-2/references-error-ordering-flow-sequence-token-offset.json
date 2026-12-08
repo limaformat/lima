@@ -5,7 +5,7 @@
   "from": ["references-2.error-ordering.flow-sequence-token-offset"],
   "input": "items: [prefix ${missA}, ${missB}]\n",
   "expect": {
-    "strict": {"error": {"line": 1, "token": "${missA}", "code": "UNRESOLVED_REFERENCE", "column": 16}},
-    "nonStrict": {"result": {"items": ["prefix ${missA}", "${missB}"]}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 16, "token": "${missA}"}, {"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 26, "token": "${missB}"}]}
+    "strict": {"error": {"line": "1", "token": "${missA}", "code": "UNRESOLVED_REFERENCE", "column": "16"}},
+    "nonStrict": {"result": {"items": ["prefix ${missA}", "${missB}"]}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "16", "token": "${missA}"}, {"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "26", "token": "${missB}"}]}
   }
 }

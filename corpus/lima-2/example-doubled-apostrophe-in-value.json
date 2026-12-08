@@ -1,5 +1,14 @@
 {
   "id": "example-doubled-apostrophe-in-value",
-  "examples": ["12/example-9"],
-  "rules": ["3.1/step-2/decode-only-a-complete"]
+  "specVersion": "2.1",
+  "rules": ["3.1/step-2/decode-only-a-complete"],
+  "examples": [
+    {
+      "at": "12/example-9",
+      "change": "Doubled apostrophes in values (§3.1)",
+      "earlier": {"strict": "Error `{\"code\":\"INVALID_QUOTE\",\"line\":1}`", "nonStrict": "`{\"x\":\"'it''s'\"}`"}
+    }
+  ],
+  "input": "x: 'it''s'",
+  "expect": {"both": {"result": {"x": "it's"}}}
 }

@@ -1,5 +1,26 @@
 {
   "id": "example-loose-date-times-in-sequence",
-  "examples": ["6/example-11"],
-  "rules": ["6/step-5/for-a-value-matching", "6/loose-date-time", "6/loose-zone", "10/core-31/other-timestamp-shape-6"]
+  "specVersion": "2.1",
+  "rules": ["6/step-5/for-a-value-matching", "6/loose-date-time", "6/loose-zone", "10/core-31/other-timestamp-shape-6"],
+  "examples": [{"at": "6/example-11"}],
+  "input": "x: [2024-01-01 10:00:00 +01:00, 2024-01-01T10:00:00.5-0130, 2024-01-01 10:00:00, 2024-1-1 10:00:00 Z]",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_DATE", "line": "1"}},
+    "nonStrict": {
+      "result": {
+        "x": [
+          {"$type": "instant", "value": "2024-01-01T09:00:00Z"},
+          {"$type": "instant", "value": "2024-01-01T11:30:00Z"},
+          "2024-01-01 10:00:00",
+          "2024-1-1 10:00:00 Z"
+        ]
+      },
+      "warnings": [
+        {"code": "INVALID_DATE", "line": "1"},
+        {"code": "INVALID_DATE", "line": "1"},
+        {"code": "INVALID_DATE", "line": "1"},
+        {"code": "INVALID_DATE", "line": "1"}
+      ]
+    }
+  }
 }

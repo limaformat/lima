@@ -1,5 +1,14 @@
 {
   "id": "example-plain-key-padding",
-  "examples": ["12/example-4"],
-  "rules": ["3/step-2/take-the-source-before"]
+  "specVersion": "2.1",
+  "rules": ["3/step-2/take-the-source-before"],
+  "examples": [
+    {
+      "at": "12/example-4",
+      "change": "Padding before an unquoted key separator (§3)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{}`"}
+    }
+  ],
+  "input": "a : b",
+  "expect": {"both": {"result": {"a": "b"}}}
 }

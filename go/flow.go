@@ -1,300 +1,308 @@
 package lima
 
-import (
-	"fmt"
-	"strings"
-	"unicode/utf8"
-)
+import "strings"
 
-// flowPart is one comma-separated element of a flow container: its trimmed
-// text and the byte offset of that trimmed text within the container's
-// inner string. The offset feeds References §5 error ordering — a token's
-// position must reflect its real place across a flow collection's
-// elements, not an offset local to one element's own scalar text.
-type flowPart struct {
-	text  string
+type flowItem struct {
 	start int
+	end   int
+	colon int
 }
 
-// rawOffsetOf maps a byte offset in the decoded flow container `val` to the
-// corresponding offset in the physical container `raw`. The two differ only
-// by `\#` → `#` collapses outside quoted strings (stripComment keeps `\#`
-// inside quotes). A `#` in `val` outside a quote is such a collapse where
-// `raw` has `\#` at that place; any other `#` — one after text, which Core
-// 1.3 §4 keeps — is written as it is. `#`, `\`, `"`, `'` are ASCII, so byte
-// scanning is safe (continuation bytes of a multi-byte rune are all >= 0x80).
-func rawOffsetOf(raw, val string, valOffset int) int {
-	ri, vi := 0, 0
-	q := byte(0)
-	for vi < valOffset && vi < len(val) {
-		c := val[vi]
-		if q != 0 {
-			if c == '\\' {
-				vi += 2
-				ri += 2
-				continue
-			}
-			if c == q {
-				q = 0
-			}
-			vi++
-			ri++
-			continue
-		}
-		if c == '"' || c == '\'' {
-			q = c
-		} else if c == '#' && ri < len(raw) && raw[ri] == '\\' {
-			vi++
-			ri += 2 // '#' in the decoded container <= '\#' in raw
-			continue
-		}
-		vi++
-		ri++
-	}
-	if ri > len(raw) {
-		ri = len(raw)
-	}
-	return ri
+type frame struct {
+	closing    int
+	closer     byte
+	collection bool
+	atStart    bool
+	itemStart  int
+	colon      int
+	items      []flowItem
 }
 
-// elementSource is the referenceSource for a flow element spanning bytes
-// [byteStart, byteEnd) of the decoded container `dec` — src.col (the column
-// of the container's opening `[`/`{`) plus the codepoint distance to the
-// element's start in the physical text, plus the physical element slice as
-// raw. So a token's reported position (§2.4) and §5 ordering are right even
-// when an earlier `\#` widened the source.
-func elementSource(src *referenceSource, dec string, byteStart, byteEnd int) *referenceSource {
-	if src == nil {
+// §4.1 step 4. Trimming removes padding only. Other whitespace at the edge is reported and stays text (§1).
+func valueEnd(text string, start, end int, ctx *reader, line int) int {
+	last := trimPadding(text, start, end)
+	checkPadding(text[trimEnd(text, start, last):last], ctx, line)
+	return last
+}
+
+// The extent of an inline value, with the collections matched in it when it opens one.
+type inlineScan struct {
+	start      int
+	end        int
+	flow       *flowMatch
+	hasComment bool
+}
+
+// §4.1. Only a leading quote or flow opener can protect a hash in a value. A caller that has already diagnosed
+// leading whitespace passes the end of that run as checked.
+func scanInline(line *line, start int, ctx *reader, checked int) *inlineScan {
+	text := line.text
+	scan := &commentScan{start: start, onWide: func(offset int) {
+		checkPadding(text[offset:offset+whiteAt(text, offset)], ctx, line.number)
+	}}
+	checkPadding(text[checked:skipSpace(text, checked, len(text))], ctx, line.number)
+	opener := lookAhead(text, start)
+	var flow *flowMatch
+	var end int
+	if opener == '[' || opener == '{' {
+		flow = matchCollection(text, start, scan, !ctx.strict)
+		end = flow.end
+	} else {
+		// An unclosed quote runs to the line end, so no hash follows it.
+		from := start
+		if quote(opener) {
+			from = quoteEnd(text, start, len(text)) + 1
+		}
+		end = commentStart(text, scan, from)
+	}
+	return &inlineScan{start: start, end: valueEnd(text, start, end, ctx, line.number), flow: flow,
+		hasComment: end < len(text)}
+}
+
+func open(text string, stack []*frame, frames map[int]*frame, i int, collection bool) []*frame {
+	closer := byte('}')
+	if text[i] == '[' {
+		closer = ']'
+	}
+	frame := &frame{closing: -1, closer: closer, collection: collection, atStart: collection, itemStart: i + 1, colon: -1}
+	if collection {
+		frames[i] = frame
+	}
+	return append(stack, frame)
+}
+
+// The collections of one inline value by the offset of their opener, and the comment boundary after them.
+type flowMatch struct {
+	frames map[int]*frame
+	end    int
+}
+
+// §4.2. Match once, recording each collection's item and separator boundaries, and find the comment boundary.
+// Balancing pairs inside plain text never introduce item starts. After the outer close, a mismatched closer or the
+// line end, the rest of the line is plain text. On recovery the value of a pair in a sequence can start with a quote.
+func matchCollection(text string, start int, scan *commentScan, pairValues bool) *flowMatch {
+	frames := map[int]*frame{}
+	stack := open(text, nil, frames, start, true)
+	i := start + 1
+scanning:
+	for ; i < len(text); i = nextCodePoint(text, i) {
+		c := text[i]
+		if padding(text, i) {
+			continue
+		}
+		if c == '#' && startsComment(text, scan, i) {
+			return &flowMatch{frames: frames, end: i}
+		}
+		top := stack[len(stack)-1]
+		atStart := top.atStart
+		top.atStart = false
+		switch {
+		case atStart && quote(c):
+			i = quoteEnd(text, i, len(text))
+			if i == len(text) {
+				break scanning
+			}
+		case c == '[' || c == '{':
+			// A collection starts a sequence item or follows a mapping member's separator.
+			stack = open(text, stack, frames, i, atStart && (top.closer == ']') == (top.colon < 0))
+		case c == ']' || c == '}':
+			if c != top.closer {
+				break scanning
+			}
+			top.closing = i
+			if top.collection {
+				top.items = append(top.items, flowItem{start: top.itemStart, end: i, colon: top.colon})
+			}
+			stack = stack[:len(stack)-1]
+			if len(stack) == 0 {
+				break scanning
+			}
+		case top.collection && c == ',':
+			top.items = append(top.items, flowItem{start: top.itemStart, end: i, colon: top.colon})
+			top.itemStart = i + 1
+			top.colon = -1
+			top.atStart = true
+		case top.collection && c == ':' && top.colon < 0:
+			if separator(text, i) {
+				top.colon = i
+				top.atStart = top.closer == '}' || pairValues
+			} else if top.closer == ']' && strings.IndexByte(",[]{}", lookAhead(text, i+1)) >= 0 {
+				top.colon = i
+			}
+		}
+	}
+	return &flowMatch{frames: frames, end: commentStart(text, scan, i)}
+}
+
+type flowReader struct {
+	ctx  *reader
+	line *line
+	scan *inlineScan
+}
+
+func read(state *flowReader, start, end, level int, mappingAllowed bool) *value {
+	ctx, line, scan := state.ctx, state.line, state.scan
+	text := line.text
+	if start == end {
+		return ctx.null()
+	}
+	if quote(text[start]) {
+		closing := quoteEnd(text, start, end)
+		if closing != end-1 {
+			detail := "text after closing quote"
+			if closing == end {
+				detail = "unclosed quoted value"
+			}
+			refuseOrWarn(ctx, InvalidQuote, line.number, detail+": "+quotePreview(text[start:end]),
+				"Close quoted values on the same line. Use a mapping key with | or |- for multiline text")
+			return plain(ctx, line, start, end)
+		}
+		value := decode(text, start, end-1, ctx, line.number)
+		if tooLong(value, maxStringLength) {
+			limitOf("string length", maxStringLength, line.number, text[start:end])
+		}
+		return ctx.string(value)
+	}
+	var frame *frame
+	if scan.flow != nil {
+		frame = scan.flow.frames[start]
+	}
+	if frame == nil {
+		spelling := text[start:end]
+		if explicitKey(text, start, end, ctx, line.number) {
+			return plain(ctx, line, start, end)
+		}
+		if level > 0 && (spelling == "|" || spelling == "|-") {
+			refuseOrWarn(ctx, UnsupportedYAML, line.number, "block scalar header in flow collection", blockScalarHint)
+		}
+		if converted := convert(spelling, ctx, line.number); converted != nil {
+			return converted
+		}
+		return plain(ctx, line, start, end)
+	}
+	if frame.closing != end-1 {
+		spelling := quotePreview(text[start:end])
+		if frame.closing < 0 {
+			refuseOrWarn(ctx, InvalidFlowSyntax, line.number, "unclosed or mismatched flow collection: "+spelling,
+				"Close the collection on the same line. For multiple lines, use dash items or indented mapping entries")
+		} else {
+			refuseOrWarn(ctx, InvalidFlowSyntax, line.number, "text after closing flow collection: "+spelling,
+				"Quote the entire value to keep the trailing text")
+		}
+		return plain(ctx, line, start, end)
+	}
+	return readCollection(state, frame, start, end, level, mappingAllowed)
+}
+
+// §4.2 steps 5–6. Read the value after a valid key's separator and add the member. The value ends at bound, the
+// item's end, or at checkedEnd when the caller has already checked the item's trailing edge.
+func readMember(state *flowReader, parent *value, key *key, bound, level int, checkedEnd bool) {
+	ctx, line := state.ctx, state.line
+	text := line.text
+	name := memberName(text, key, parent, ctx, line.number)
+	start := skipPadding(text, key.colon+1, bound)
+	checkPadding(text[start:skipSpace(text, start, trimPadding(text, start, bound))], ctx, line.number)
+	end := bound
+	if !checkedEnd {
+		end = valueEnd(text, start, bound, ctx, line.number)
+	}
+	parent.set(name, read(state, start, end, level+1, false))
+}
+
+// §4.2 step 5. On recovery, a sequence item with a valid key, Lima's separator and no collection as its value is the
+// mapping YAML reads: that one pair. Its key and value are read as any member's. Any other item stays text, and
+// readPair then returns nil.
+func readPair(state *flowReader, item flowItem, first, keyStart, end, level int) *value {
+	ctx, line := state.ctx, state.line
+	text := line.text
+	key := keyAt(text, keyStart, item.colon, first)
+	opener := lookAhead(text, skipPadding(text, item.colon+1, end))
+	if !separator(text, item.colon) || !key.valid || opener == '[' || opener == '{' {
 		return nil
 	}
-	raw := src.raw
-	if raw == "" {
-		raw = dec
-	}
-	rs := rawOffsetOf(raw, dec, byteStart)
-	re := rawOffsetOf(raw, dec, byteEnd)
-	return &referenceSource{
-		line:      src.line,
-		col:       src.col + utf8.RuneCountInString(raw[:rs]),
-		raw:       raw[rs:re],
-		tabAdjust: src.tabAdjust,
-	}
+	checkKey(text, key, ctx, line.number)
+	pair := ctx.mapping()
+	readMember(state, pair, key, end, level, true)
+	return pair
 }
 
-// innerByteOffset is the byte offset of the trimmed inner string within the
-// flow container `raw` (past `[`/`{` and any leading whitespace).
-func innerByteOffset(raw string) int {
-	body := raw[1 : len(raw)-1]
-	return 1 + len(body) - len(trimLeftWhitespace(body))
-}
-
-func flowParts(s string) []flowPart {
-	var out []flowPart
-	seg := 0
-	emit := func(end int) {
-		raw := s[seg:end]
-		out = append(out, flowPart{
-			text:  trimWhitespace(raw),
-			start: seg + len(raw) - len(trimLeftWhitespace(raw)),
-		})
+// §4.2 steps 4–6. Read members of the matched frame in source order.
+func readCollection(state *flowReader, frame *frame, start, end, level int, mappingAllowed bool) *value {
+	ctx, line := state.ctx, state.line
+	text := line.text
+	isMap := frame.closer == '}'
+	if level > 0 && !(mappingAllowed && isMap) {
+		refuse(Diagnostic{Code: InvalidFlowSyntax, Line: line.number,
+			Message: lineMessage(line.number, "forbidden nested collection: "+quotePreview(text[start:end]), "")})
 	}
-	q := byte(0)
-	esc := false
-	depth := 0
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if esc {
-			esc = false
-			continue
-		}
-		if q != 0 {
-			if c == '\\' {
-				esc = true
-			} else if c == q {
-				q = 0
+	var parent *value
+	if isMap {
+		parent = ctx.mapping()
+	} else {
+		parent = ctx.sequence()
+	}
+	for _, item := range frame.items {
+		first := skipPadding(text, item.start, item.end)
+		last := trimPadding(text, first, item.end)
+		keyStart := skipSpace(text, first, last)
+		checkPadding(text[first:keyStart], ctx, line.number)
+		if first == last {
+			if len(frame.items) > 1 {
+				trailing := item.end == frame.closing
+				detail := "empty flow item"
+				if trailing {
+					detail = "trailing comma"
+				}
+				refuseOrWarn(ctx, InvalidFlowSyntax, line.number, detail+" in "+quotePreview(text[start:end]), "")
+				if !isMap && !trailing {
+					parent.items = append(parent.items, ctx.null())
+				}
 			}
 			continue
 		}
-		if c == '"' || c == '\'' {
-			q = c
-		} else if c == '[' || c == '{' {
-			depth++
-		} else if c == ']' || c == '}' {
-			depth--
-		} else if c == ',' && depth == 0 {
-			emit(i)
-			seg = i + 1
+		if isMap {
+			explicit := explicitKey(text, first, last, ctx, line.number)
+			if item.colon < 0 {
+				// The item's trailing edge is checked before the whole mapping becomes text.
+				valueEnd(text, first, item.end, ctx, line.number)
+				if !explicit {
+					refuseOrWarn(ctx, InvalidFlowSyntax, line.number,
+						"missing flow mapping separator: "+quotePreview(text[first:last]), "")
+				}
+				return plain(ctx, line, start, end)
+			}
+			if explicit {
+				continue
+			}
+			key := keyAt(text, keyStart, item.colon, first)
+			if !checkKey(text, key, ctx, line.number) {
+				refuseOrWarn(ctx, InvalidFlowSyntax, line.number, "invalid flow mapping key: "+quotePreview(key.spelling),
+					keyHint(key.spelling, true))
+				continue
+			}
+			readMember(state, parent, key, item.end, level, false)
+		} else {
+			end := valueEnd(text, first, item.end, ctx, line.number)
+			var child *value
+			if item.colon >= 0 {
+				explicit := explicitKey(text, first, last, ctx, line.number)
+				if !explicit {
+					refuseOrWarn(ctx, InvalidFlowSyntax, line.number, "implicit mapping in flow sequence",
+						"Quote the item or write {key: value}")
+					child = readPair(state, item, first, keyStart, end, level)
+				}
+				if child == nil {
+					child = plain(ctx, line, first, end)
+				}
+			} else {
+				child = read(state, first, end, level+1, true)
+			}
+			parent.items = append(parent.items, child)
 		}
 	}
-	emit(len(s))
-	return out
+	return parent
 }
 
-// findSep is the byte index of the colon of the key-value separator: the
-// first colon outside quotes followed by a space or a tab (§5.1), or -1. The
-// text starts with the key, so quotes are read by the key rules (§5.2): a
-// single-quoted key has no escape, and its first `'` after the opening one
-// closes it, as in `'a\': 1`.
-func findSep(s string) int {
-	q := byte(0)
-	esc := false
-	for i := 0; i+1 < len(s); i++ {
-		c := s[i]
-		if esc {
-			esc = false
-			continue
-		}
-		if q != 0 {
-			if c == '\\' && q == '"' {
-				esc = true
-			} else if c == q {
-				q = 0
-			}
-			continue
-		}
-		if c == '"' || c == '\'' {
-			q = c
-		} else if c == ':' && (s[i+1] == ' ' || s[i+1] == '\t') {
-			return i
-		}
-	}
-	return -1
-}
-
-// flowItemSeparator is the byte index of the key-value separator of a flow
-// mapping item (§5.1, §7.5), or -1: a leading quoted key is skipped by the
-// key rules (§5.2), so a single-quoted key's first `'` after the opening one
-// closes it, and then the first colon that a space or a tab follows
-// separates. An unclosed quoted key has no separator.
-func flowItemSeparator(item string) int {
-	scan := 0
-	if item[0] == '"' || item[0] == '\'' {
-		closing := closingQuoteIndex(item, false)
-		if closing < 0 {
-			return -1
-		}
-		scan = closing + 1
-	}
-	for i := scan; i+1 < len(item); i++ {
-		if item[i] == ':' && (item[i+1] == ' ' || item[i+1] == '\t') {
-			return i
-		}
-	}
-	return -1
-}
-
-func parseFlowOrScalar(raw string, strict bool, line int, onWarning func(Diagnostic), captureReferences bool, src *referenceSource) (*pvalue, error) {
-	if strings.HasPrefix(raw, "[") {
-		if !strings.HasSuffix(raw, "]") {
-			if strict {
-				return nil, limaError(InvalidFlowSyntax, line, fmt.Sprintf("Lima: unclosed flow sequence at line %d%s", line, unclosedSequenceHint))
-			}
-			return parseScalar(raw, strict, line, captureReferences, src)
-		}
-		innerOff := innerByteOffset(raw)
-		inner := trimWhitespace(raw[1 : len(raw)-1])
-		a := []*pvalue{}
-		if inner != "" {
-			parts := flowParts(inner)
-			for partIndex, fp := range parts {
-				part := fp.text
-				if part == "" {
-					if strict {
-						return nil, limaError(InvalidFlowSyntax, line, fmt.Sprintf("Lima: empty element in flow sequence at line %d", line))
-					}
-					// Non-strict flow sequences preserve leading/consecutive empty
-					// elements as null, but ignore a single trailing comma.
-					if partIndex != len(parts)-1 || !strings.HasSuffix(inner, ",") {
-						a = append(a, pv(Null{}, line))
-					}
-					continue
-				}
-				if strings.HasPrefix(part, "[") {
-					return nil, limaError(InvalidFlowSyntax, line, fmt.Sprintf("Lima: invalid flow nesting at line %d: %q", line, part))
-				}
-				es := elementSource(src, raw, innerOff+fp.start, innerOff+fp.start+len(part))
-				v, e := parseFlowOrScalar(part, strict, line, onWarning, captureReferences, es)
-				if e != nil {
-					return nil, e
-				}
-				a = append(a, v)
-			}
-		}
-		return &pvalue{line: line, array: a}, nil
-	}
-	if strings.HasPrefix(raw, "{") {
-		if !strings.HasSuffix(raw, "}") {
-			if strict {
-				return nil, limaError(InvalidFlowSyntax, line, fmt.Sprintf("Lima: unclosed flow mapping at line %d%s", line, unclosedMappingHint))
-			}
-			return parseScalar(raw, strict, line, captureReferences, src)
-		}
-		innerOff := innerByteOffset(raw)
-		inner := trimWhitespace(raw[1 : len(raw)-1])
-		m := []pentry{}
-		if inner != "" {
-			for _, fp := range flowParts(inner) {
-				part := fp.text
-				if part == "" {
-					if strict {
-						return nil, limaError(InvalidFlowSyntax, line, fmt.Sprintf("Lima: empty element in flow mapping at line %d", line))
-					}
-					continue
-				}
-				// Core 1.3 §7.5: the separator is found before the item is
-				// trimmed, so the byte after the item counts: `{k: }` is
-				// `{k: null}`. raw ends with `}`, so that byte exists.
-				itemStart := innerOff + fp.start
-				sep := flowItemSeparator(raw[itemStart : itemStart+len(part)+1])
-				if sep < 0 {
-					if strict {
-						return nil, limaError(InvalidFlowSyntax, line, fmt.Sprintf("Lima: invalid flow mapping item (missing \": \") at line %d: %q", line, part))
-					}
-					return parseScalar(raw, strict, line, captureReferences, src)
-				}
-				keyRaw := trimWhitespace(part[:sep])
-				if !isValidKey(keyRaw) {
-					// §5.1: not a usable key — the item is skipped in both
-					// modes (§10's strict list is closed and does not cover
-					// this), the same as at the top level.
-					continue
-				}
-				key, e := stripKeyQuotes(keyRaw, strict, line)
-				if e != nil {
-					return nil, e
-				}
-				if e := checkKeyLength(key, line); e != nil {
-					return nil, e
-				}
-				idx := -1
-				for i := range m {
-					if m[i].key == key {
-						idx = i
-					}
-				}
-				if e := checkDuplicate(idx >= 0, key, line, strict, onWarning); e != nil {
-					return nil, e
-				}
-				valuePart := part[min(sep+2, len(part)):]
-				rv := trimWhitespace(valuePart)
-				if strings.HasPrefix(rv, "[") || strings.HasPrefix(rv, "{") {
-					return nil, limaError(InvalidFlowSyntax, line, fmt.Sprintf("Lima: invalid flow nesting at line %d: %q", line, rv))
-				}
-				// the trimmed value ends where the part ends
-				vStart := innerOff + fp.start + len(part) - len(trimLeftWhitespace(valuePart))
-				es := elementSource(src, raw, vStart, vStart+len(rv))
-				v, e := parseScalar(rv, strict, line, captureReferences, es)
-				if e != nil {
-					return nil, e
-				}
-				if idx >= 0 {
-					m[idx].value = v
-				} else {
-					m = append(m, pentry{key, v})
-				}
-			}
-		}
-		return &pvalue{line: line, mapping: m}, nil
-	}
-	return parseScalar(raw, strict, line, captureReferences, src)
+func readInline(ctx *reader, line *line, scan *inlineScan) *value {
+	return read(&flowReader{ctx: ctx, line: line, scan: scan}, scan.start, scan.end, 0, false)
 }

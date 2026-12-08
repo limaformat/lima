@@ -1,5 +1,20 @@
 {
   "id": "example-invalid-flow-key",
-  "examples": ["12/example-5"],
-  "rules": ["4.2/step-5/for-each-nonempty-sequence"]
+  "specVersion": "2.1",
+  "rules": ["4.2/step-5/for-each-nonempty-sequence"],
+  "examples": [
+    {
+      "at": "12/example-5",
+      "change": "Invalid flow key (§4.2)",
+      "earlier": {"strict": "`{\"x\":{\"b\":2}}`", "nonStrict": "`{\"x\":{\"b\":2}}`"}
+    }
+  ],
+  "input": "x: {x.y: 1, b: 2}",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {
+      "result": {"x": {"b": {"$type": "int", "value": "2"}}},
+      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]
+    }
+  }
 }

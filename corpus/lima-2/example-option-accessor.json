@@ -1,5 +1,15 @@
 {
   "id": "example-option-accessor",
-  "examples": ["12.1/example-19"],
-  "rules": ["2/step-1/check-the-call-contract"]
+  "specVersion": "2.1",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "examples": [
+    {
+      "at": "12.1/example-19",
+      "change": "An accessor for a declared option is a call error before document processing (§2 step 1)",
+      "earlier": {"asCalled": "`{}`, after invoking the getter"}
+    }
+  ],
+  "input": "junk",
+  "jsOptions": "{get strict() { return false }}",
+  "expect": {"asCalled": {"callError": true}}
 }

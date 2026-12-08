@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "x: [two words: 1, a.b: 2, a: [1, 2], b: {c: 1}, ? k: v, -x: 3]",
   "expect": {
-    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": 1}},
-    "nonStrict": {"result": {"x": ["two words: 1", "a.b: 2", "a: [1, 2]", "b: {c: 1}", "? k: v", "-x: 3"]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}]}
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {"result": {"x": ["two words: 1", "a.b: 2", "a: [1, 2]", "b: {c: 1}", "? k: v", "-x: 3"]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
   }
 }

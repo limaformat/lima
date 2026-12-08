@@ -1,9 +1,17 @@
 {
   "id": "leading-tab-before-body",
-  "rules": [
-    "10/core-40/tab-on-an-empty"
-  ],
+  "specVersion": "2.1",
+  "rules": ["10/core-40/tab-on-an-empty"],
   "examples": [
-    "12/example-67"
-  ]
+    {
+      "at": "12/example-67",
+      "change": "Tab on a whitespace-only literal body line (§5.3)",
+      "earlier": {"strict": "`{\"note\":\"\\nnorth\"}`", "nonStrict": "`{\"note\":\"\\nnorth\"}`"}
+    }
+  ],
+  "input": "note: |\n  \t\n    north",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": "2"}},
+    "nonStrict": {"result": {"note": "\nnorth\n"}, "warnings": [{"code": "INVALID_INDENTATION", "line": "2"}]}
+  }
 }

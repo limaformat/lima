@@ -4,5 +4,5 @@
   "rules": ["2/step-1/check-the-call-contract"],
   "from": ["references-2.api.parse.default-enables-references"],
   "input": "copy: ${source}\nsource: 42\n",
-  "expect": {"both": {"result": {"copy": 42, "source": 42}}}
+  "expect": {"both": {"result": {"copy": {"$type": "int", "value": "42"}, "source": {"$type": "int", "value": "42"}}}}
 }

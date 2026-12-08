@@ -1,5 +1,15 @@
 {
   "id": "example-default-strict",
-  "examples": ["12/example-8"],
-  "rules": ["2/step-1/check-the-call-contract"]
+  "specVersion": "2.1",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "examples": [
+    {
+      "at": "12/example-8",
+      "change": "Omitted strictness selects strict mode (§2)",
+      "earlier": {"asCalled": "`{}`"}
+    }
+  ],
+  "input": "stray",
+  "options": {},
+  "expect": {"asCalled": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}}}
 }

@@ -9,27 +9,27 @@
   "options": {
     "partials": {
       "p": [
-        0
+        {"$type": "float", "value": "0.0"}
       ]
     }
   },
   "repeatPartials": {
-    "p": 4094
+    "p": "4094"
   },
   "expect": {
     "strict": {
       "error": {
         "code": "UNRESOLVED_REFERENCE",
-        "line": 1,
-        "column": 8,
+        "line": "1",
+        "column": "8",
         "token": "${record}"
       }
     },
     "nonStrict": {
       "error": {
         "code": "RESOURCE_LIMIT",
-        "line": 1,
-        "column": 8,
+        "line": "1",
+        "column": "8",
         "token": "${record}"
       }
     }

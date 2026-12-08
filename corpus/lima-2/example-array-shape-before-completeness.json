@@ -1,5 +1,18 @@
 {
   "id": "example-array-shape-before-completeness",
-  "examples": ["9.3/example-1", "12/example-44"],
-  "rules": ["9.3/step-2/for-an-array-examine", "10/references-5/mapping-or-nonscalar-array"]
+  "specVersion": "2.1",
+  "rules": ["9.3/step-2/for-an-array-examine", "10/references-5/mapping-or-nonscalar-array"],
+  "examples": [
+    {"at": "9.3/example-1"},
+    {
+      "at": "12/example-44",
+      "change": "Array interpolation checks every element's shape first (§9.3)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"UNRESOLVED_REFERENCE\",\"line\":1,\"column\":8,\"token\":\"${arr}\"}`",
+        "nonStrict": "`{\"x\":\"see ${arr}\",\"arr\":[\"${missing}\",{\"a\":1}]}`"
+      }
+    }
+  ],
+  "input": "x: see ${arr}\narr: [${missing}, {a: 1}]\n",
+  "expect": {"both": {"error": {"code": "INVALID_INTERPOLATION", "line": "1", "column": "8", "token": "${arr}"}}}
 }

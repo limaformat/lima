@@ -7,7 +7,7 @@
   "api": "parseCore",
   "input": "a: 2024-03-01\nb: 2024-03-01T09:00\nc: 2024-03-01T09:00:00\nd: 2024-03-01T09:00:00Z\ne: 2024-03-01T09:00+02:00\nf: 2024-03-01T09:00:00+02:00\n",
   "expect": {
-    "strict": {"error": {"code": "INVALID_DATE", "line": 2}},
+    "strict": {"error": {"code": "INVALID_DATE", "line": "2"}},
     "nonStrict": {
       "result": {
         "a": {"$type": "instant", "value": "2024-03-01T00:00:00Z"},
@@ -17,7 +17,7 @@
         "e": "2024-03-01T09:00+02:00",
         "f": {"$type": "instant", "value": "2024-03-01T07:00:00Z"}
       },
-      "warnings": [{"code": "INVALID_DATE", "line": 2}, {"code": "INVALID_DATE", "line": 3}, {"code": "INVALID_DATE", "line": 5}]
+      "warnings": [{"code": "INVALID_DATE", "line": "2"}, {"code": "INVALID_DATE", "line": "3"}, {"code": "INVALID_DATE", "line": "5"}]
     }
   }
 }

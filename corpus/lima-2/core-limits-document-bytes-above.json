@@ -8,6 +8,6 @@
   ],
   "from": ["core.limits.document-bytes.above"],
   "api": "parseCore",
-  "generator": {"name": "document-bytes", "parameters": {"length": 65537}},
-  "expect": {"both": {"error": {"line": 1, "code": "RESOURCE_LIMIT"}}}
+  "generator": {"name": "document-bytes", "parameters": {"length": "65537"}},
+  "expect": {"both": {"error": {"line": "1", "code": "RESOURCE_LIMIT"}}}
 }

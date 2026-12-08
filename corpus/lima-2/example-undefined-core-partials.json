@@ -1,5 +1,16 @@
 {
   "id": "example-undefined-core-partials",
-  "examples": ["2/example-6", "12.1/example-5"],
-  "rules": ["2/step-1/check-the-call-contract"]
+  "specVersion": "2.1",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "examples": [
+    {"at": "2/example-6"},
+    {
+      "at": "12.1/example-5",
+      "change": "An undefined property counts as omitted (§2)",
+      "earlier": {"both": "Call error"}
+    }
+  ],
+  "input": "a: 1",
+  "jsOptions": "{mode: \"core\", partials: undefined}",
+  "expect": {"both": {"result": {"a": {"$type": "int", "value": "1"}}}}
 }

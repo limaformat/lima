@@ -9,11 +9,11 @@
     "partials": {
       "i": {
         "$type": "int",
-        "value": 42
+        "value": "42"
       },
       "f": {
         "$type": "float",
-        "value": 42
+        "value": "42.0"
       }
     }
   },
@@ -22,11 +22,11 @@
       "result": {
         "i": {
           "$type": "int",
-          "value": 42
+          "value": "42"
         },
         "f": {
           "$type": "float",
-          "value": 42
+          "value": "42.0"
         },
         "s": "42 42"
       }

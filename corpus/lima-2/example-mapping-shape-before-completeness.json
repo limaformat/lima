@@ -1,5 +1,21 @@
 {
   "id": "example-mapping-shape-before-completeness",
-  "examples": ["9.3/example-2", "12/example-43"],
-  "rules": ["9.3/step-1/expose-the-selected-value", "10/references-5/mapping-or-nonscalar-array"]
+  "specVersion": "2.1",
+  "rules": ["9.3/step-1/expose-the-selected-value", "10/references-5/mapping-or-nonscalar-array"],
+  "examples": [
+    {"at": "9.3/example-2"},
+    {
+      "at": "12/example-43",
+      "change": "Mapping interpolation checks shape first (§9.3)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"UNRESOLVED_REFERENCE\",\"line\":2,\"column\":6,\"token\":\"${missing}\"}`",
+        "nonStrict": "`{\"m\":{\"a\":\"${missing}\"},\"x\":\"see ${m}\"}`"
+      }
+    }
+  ],
+  "input": "m:\n  a: ${missing}\nx: see ${m}\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": "2", "column": "6", "token": "${missing}"}},
+    "nonStrict": {"error": {"code": "INVALID_INTERPOLATION", "line": "3", "column": "8", "token": "${m}"}}
+  }
 }

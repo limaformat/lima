@@ -1,9 +1,17 @@
 {
   "id": "wide-hash-boundary",
-  "rules": [
-    "10/core-39/whitespace-other-than-padding"
-  ],
+  "specVersion": "2.1",
+  "rules": ["10/core-39/whitespace-other-than-padding"],
   "examples": [
-    "12/example-62"
-  ]
+    {
+      "at": "12/example-62",
+      "change": "Whitespace before a hash (§4.1)",
+      "earlier": {"strict": "`{\"name\":\"hill\"}`", "nonStrict": "`{\"name\":\"hill\"}`"}
+    }
+  ],
+  "input": "name: hill\u3000#east",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"name": "hill\u3000#east"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+  }
 }

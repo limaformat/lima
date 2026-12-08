@@ -4,6 +4,6 @@
   "rules": ["8.1/step-3/accept-null-booleans-finite", "9.2/step-4/a-successful-pure-reference"],
   "notes": "The decimal 1e-23 lies close to the midpoint of two binary64 values. A decoder that does not round it correctly reads the neighbouring float.",
   "input": "x: $(p)",
-  "options": {"partials": {"p": {"$type": "float", "value": 1e-23}}},
-  "expect": {"both": {"result": {"x": {"$type": "float", "value": 1e-23}}}}
+  "options": {"partials": {"p": {"$type": "float", "value": "1e-23"}}},
+  "expect": {"both": {"result": {"x": {"$type": "float", "value": "1e-23"}}}}
 }

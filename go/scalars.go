@@ -1,571 +1,343 @@
 package lima
 
 import (
-	"fmt"
+	"errors"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
-	"unicode/utf8"
+	"time"
 )
 
-func pv(v Value, line int) *pvalue { return &pvalue{value: v, line: line} }
-func pstr(s string, line int, quoted bool, captureReferences bool, src *referenceSource) *pvalue {
-	p := &pvalue{value: String(s), line: line, quoted: quoted}
-	if captureReferences && !quoted {
-		setReferenceTokens2(p, scanReferenceTokens2(s, line, src))
-	}
-	return p
+// §6. The patterns transcribe complete lexical productions. Numeric conversion is reached only after the decimal
+// grammar accepts the spelling.
+var (
+	number         = regexp.MustCompile(`^-?(?:(?:0|[1-9][0-9]*)(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$`)
+	date           = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:Z|[+-][0-9]{2}:[0-9]{2}))?$`)
+	timestampShape = regexp.MustCompile(`^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[Tt]|[ \t]+)[0-9]{1,2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]*)?)?(?:[ \t]*(?:[Zz]|[+-](?:[0-9]{1,2}(?::[0-9]{2})?|[0-9]{4})))?$`)
+	// §6 step 5. A date-time with a space for T, a fraction after the seconds, a space before the zone or an offset
+	// without its colon. The groups are the day, the clock, the fraction and the zone.
+	looseDateTime = regexp.MustCompile(`^([0-9]{4}-[0-9]{2}-[0-9]{2})[T ]([0-9]{2}:[0-9]{2}:[0-9]{2})(\.[0-9]*)? ?(Z|[+-][0-9]{2}:?[0-9]{2})$`)
+	// YAML 1.2.2 §10.3.2, after Lima's null, boolean and decimal conversions.
+	yamlScalar  = regexp.MustCompile(`^(?:True|TRUE|False|FALSE|Null|NULL|0o[0-7]+|0x[0-9a-fA-F]+|[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|[+-]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$`)
+	unsupported = regexp.MustCompile(`^(?:[&*!]|(?:>[+-]?|\|\+|[|>](?:[+-]?[1-9]|[1-9][+-]))$)`)
+	// Prefix test for §6, including the three words true, false and null.
+	typedPrefix = regexp.MustCompile(`(?i)^(?:[0-9+.~-]|tr|fa|nu)`)
+)
+
+const blockScalarHint = "Use a mapping key with | or |- for multiline text and ^^ to join lines, or quote a one-line string"
+
+func daysBeforeYear(year int) int {
+	y := year - 1
+	return 365*y + y/4 - y/100 + y/400
 }
 
-func parseDateUTC(s string, strict bool, line int) (*Instant, error) {
-	invalid := func() (*Instant, error) {
-		if strict {
-			return nil, limaError(InvalidDate, line, fmt.Sprintf("Lima: invalid date %q at line %d", s, line))
-		}
-		return nil, nil
+var epoch = daysBeforeYear(1970)
+
+// The UTC years 0001 through 9999 as seconds since the Unix epoch: the first instant, and the end of the last year.
+var (
+	firstInstant  = int64(-epoch) * 86400
+	endOfInstants = int64(daysBeforeYear(10000)-epoch) * 86400
+)
+
+var monthStart = [...]int{0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365}
+
+func daysBeforeMonth(year, month int) int {
+	leap := year%4 == 0 && (year%100 != 0 || year%400 == 0)
+	if month > 2 && leap {
+		return monthStart[month-1] + 1
 	}
-	date, timePart := s, ""
-	separator := byte(0)
-	if i := strings.IndexAny(s, "T "); i >= 0 {
-		separator = s[i]
-		date, timePart = s[:i], s[i+1:]
-	}
-	var y, mo, d int64
-	shape := false
-	if len(date) == 10 && date[4] == '-' && date[7] == '-' && digitsOnly(date[:4]) && digitsOnly(date[5:7]) && digitsOnly(date[8:]) {
-		y, _ = strconv.ParseInt(date[:4], 10, 64)
-		mo, _ = strconv.ParseInt(date[5:7], 10, 64)
-		d, _ = strconv.ParseInt(date[8:], 10, 64)
-		shape = true
-	} else if p := strings.Split(date, "/"); len(p) == 3 && len(p[0]) == 4 && len(p[1]) == 2 && len(p[2]) == 2 && digitsOnly(p[0]) && digitsOnly(p[1]) && digitsOnly(p[2]) {
-		y, _ = strconv.ParseInt(p[0], 10, 64)
-		mo, _ = strconv.ParseInt(p[1], 10, 64)
-		d, _ = strconv.ParseInt(p[2], 10, 64)
-		shape = true
-	} else if p := strings.Split(date, "."); len(p) == 3 && len(p[0]) <= 2 && len(p[1]) <= 2 && len(p[2]) == 4 && digitsOnly(p[0]) && digitsOnly(p[1]) && digitsOnly(p[2]) {
-		d, _ = strconv.ParseInt(p[0], 10, 64)
-		mo, _ = strconv.ParseInt(p[1], 10, 64)
-		y, _ = strconv.ParseInt(p[2], 10, 64)
-		shape = true
-	}
-	if !shape {
-		return nil, nil
-	}
-	// ISO datetimes require T and alone may name an offset; the space form is only valid for the German and slash
-	// date grammars (Core §15.9).
-	iso := len(date) == 10 && date[4] == '-'
-	if iso && separator == ' ' || !iso && separator == 'T' {
-		return nil, nil
-	}
-	var h, mi, sec, offset int64
-	if timePart != "" {
-		if iso && strings.HasSuffix(timePart, "Z") {
-			timePart = strings.TrimSuffix(timePart, "Z")
-		} else if iso && len(timePart) >= 6 {
-			i := len(timePart) - 6
-			if (timePart[i] == '+' || timePart[i] == '-') && timePart[i+3] == ':' {
-				if !digitsOnly(timePart[i+1:i+3]) || !digitsOnly(timePart[i+4:]) {
-					return nil, nil
-				}
-				oh, _ := strconv.ParseInt(timePart[i+1:i+3], 10, 64)
-				om, _ := strconv.ParseInt(timePart[i+4:], 10, 64)
-				if oh > 14 || om > 59 || (oh == 14 && om != 0) {
-					return invalid()
-				}
-				offset = oh*60 + om
-				if timePart[i] == '-' {
-					offset = -offset
-				}
-				timePart = timePart[:i]
-			}
-		}
-		parts := strings.Split(timePart, ":")
-		if len(parts) < 2 || len(parts) > 3 {
-			return nil, nil
-		}
-		for _, part := range parts {
-			if len(part) != 2 || !digitsOnly(part) {
-				return nil, nil
-			}
-		}
-		h, _ = strconv.ParseInt(parts[0], 10, 64)
-		mi, _ = strconv.ParseInt(parts[1], 10, 64)
-		if len(parts) == 3 {
-			sec, _ = strconv.ParseInt(parts[2], 10, 64)
-		}
-	}
-	leap := y%400 == 0 || (y%4 == 0 && y%100 != 0)
-	md := []int64{31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31}
-	if leap {
-		md[1] = 29
-	}
-	if y < 1 || y > 9999 || mo < 1 || mo > 12 || d < 1 || d > md[mo-1] || h > 23 || mi > 59 || sec > 59 {
-		return invalid()
-	}
-	i := Instant{EpochSeconds: daysFromCivil(y, int(mo), int(d))*86400 + h*3600 + mi*60 + sec - offset*60}
-	ry, _, _ := civilFromDays(floorDiv(i.EpochSeconds, 86400))
-	if ry < 1 || ry > 9999 {
-		return invalid()
-	}
-	return &i, nil
-}
-func floorDiv(a, b int64) int64 { q, _ := divModFloor(a, b); return q }
-func digitsOnly(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
+	return monthStart[month-1]
 }
 
-func numberGrammar(s string) bool {
-	if s == "" {
-		return false
-	}
-	i := 0
-	if s[0] == '-' {
-		i++
-		if i == len(s) {
-			return false
-		}
-	}
-	if i < len(s) && s[i] == '0' {
-		i++
-	} else if i < len(s) && s[i] >= '1' && s[i] <= '9' {
-		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-			i++
-		}
-	} else if i >= len(s) || s[i] != '.' {
-		return false
-	}
-	if i < len(s) && s[i] == '.' {
-		i++
-		start := i
-		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-			i++
-		}
-		if i == start {
-			return false
-		}
-	}
-	if i < len(s) && (s[i] == 'e' || s[i] == 'E') {
-		i++
-		if i < len(s) && (s[i] == '+' || s[i] == '-') {
-			i++
-		}
-		start := i
-		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-			i++
-		}
-		if i == start {
-			return false
-		}
-	}
-	return i == len(s)
-}
-func zeroLiteral(s string) bool {
-	s = strings.TrimPrefix(s, "-")
-	if i := strings.IndexAny(s, "eE"); i >= 0 {
-		s = s[:i]
-	}
-	s = strings.ReplaceAll(s, ".", "")
-	return s != "" && strings.Trim(s, "0") == ""
+// The lexical production has already checked these ASCII digits.
+func twoDigits(text string, offset int) int {
+	return int(text[offset]-'0')*10 + int(text[offset+1]-'0')
 }
 
-func buildTyped(s string, strict bool, line int, captureReferences bool, src *referenceSource) (*pvalue, error) {
-	switch s {
-	case "", "null", "~":
-		return pv(Null{}, line), nil
-	case "true":
-		return pv(Bool(true), line), nil
-	case "false":
-		return pv(Bool(false), line), nil
-	}
-	if len(s) > 2 && s[0] == '0' && strings.ContainsRune("xXoObB", rune(s[1])) {
-		if e := checkStringLimit(s, line); e != nil {
-			return nil, e
-		}
-		return pstr(s, line, false, captureReferences, src), nil
-	}
-	if numberGrammar(s) {
-		if strings.ContainsAny(s, ".eE") {
-			n, _ := strconv.ParseFloat(s, 64)
-			if !math.IsNaN(n) {
-				if math.IsInf(n, 0) {
-					if strict {
-						return nil, limaError(InvalidNumber, line, fmt.Sprintf("Lima: float value overflows to a non-finite value at line %d: %q", line, s))
-					}
-				} else if n == 0 && !zeroLiteral(s) {
-					if strict {
-						return nil, limaError(InvalidNumber, line, fmt.Sprintf("Lima: non-zero float value underflows to zero at line %d: %q", line, s))
-					}
-				} else {
-					if n == 0 {
-						n = 0
-					}
-					return pv(Float64(n), line), nil
-				}
-			}
-		} else if n, e := strconv.ParseInt(s, 10, 64); e == nil && n >= -9007199254740991 && n <= 9007199254740991 {
-			return pv(Int64(n), line), nil
+// The instant a date spelling names, when its components and its UTC year are in range.
+func epochSeconds(text string) (seconds int64, valid bool) {
+	year := twoDigits(text, 0)*100 + twoDigits(text, 2)
+	month, day := twoDigits(text, 5), twoDigits(text, 8)
+	hour, minute, second, zoneHour, zoneMinute := 0, 0, 0, 0, 0
+	sign := byte('Z')
+	if len(text) > 10 {
+		hour = twoDigits(text, 11)
+		minute = twoDigits(text, 14)
+		second = twoDigits(text, 17)
+		sign = text[19]
+		if sign != 'Z' {
+			zoneHour = twoDigits(text, 20)
+			zoneMinute = twoDigits(text, 23)
 		}
 	}
-	if !strings.Contains(s, "@") {
-		if d, e := parseDateUTC(s, strict, line); e != nil {
-			return nil, e
-		} else if d != nil {
-			return pv(*d, line), nil
-		}
+	if year == 0 || month < 1 || month > 12 || day < 1 ||
+		day > daysBeforeMonth(year, month+1)-daysBeforeMonth(year, month) ||
+		hour > 23 || minute > 59 || second > 59 || zoneHour > 14 || zoneMinute > 59 || zoneHour == 14 && zoneMinute != 0 {
+		return 0, false
 	}
-	if e := checkStringLimit(s, line); e != nil {
-		return nil, e
+	days := daysBeforeYear(year) - epoch + daysBeforeMonth(year, month) + day - 1
+	offset := zoneHour*60 + zoneMinute
+	if sign == '-' {
+		offset = -offset
 	}
-	return pstr(s, line, false, captureReferences, src), nil
+	seconds = (int64(days*24+hour)*60+int64(minute-offset))*60 + int64(second)
+	return seconds, seconds >= firstInstant && seconds < endOfInstants
 }
 
-func unescapeDQ(s string, strict bool, line int) (string, error) {
-	var b strings.Builder
-	rr := []rune(s)
-	for i := 0; i < len(rr); i++ {
-		if rr[i] != '\\' || i+1 >= len(rr) {
-			b.WriteRune(rr[i])
-			continue
+type scalarForm uint8
+
+const (
+	formNone scalarForm = iota
+	formNull
+	formBool
+	formInt
+	formFloat
+	formDate
+	formTimestamp
+	formYAML
+)
+
+// The same scalar productions apply to values and unquoted key candidates.
+func formOf(text string) scalarForm {
+	switch {
+	case text == "null" || text == "~":
+		return formNull
+	case text == "true" || text == "false":
+		return formBool
+	case number.MatchString(text):
+		if strings.ContainsAny(text, ".eE") {
+			return formFloat
 		}
-		k := rr[i+1]
-		n := 1
-		hexN := 0
-		if k == 'u' {
-			hexN = 4
-		} else if k == 'U' {
-			hexN = 8
-		} else if k == 'x' {
-			hexN = 2
-		}
-		token := string(k)
-		if hexN > 0 {
-			j := i + 2
-			for j < len(rr) && j < i+2+hexN && strings.ContainsRune("0123456789abcdefABCDEF", rr[j]) {
-				j++
-			}
-			token = string(rr[i+1 : j])
-			n = j - i - 1
-		}
-		valid := strings.ContainsRune("\"\\/bfnrt", k) && len([]rune(token)) == 1
-		var cp int64
-		if hexN > 0 && len([]rune(token)) == hexN+1 {
-			cp, _ = strconv.ParseInt(token[1:], 16, 32)
-			valid = !(k == 'u' && cp >= 0xd800 && cp <= 0xdfff) && cp <= 0x10ffff
-		}
-		if !valid {
-			if strict {
-				return "", limaError(InvalidEscape, line, fmt.Sprintf("Lima: unknown escape sequence %q at line %d", "\\"+token, line))
-			}
-			b.WriteRune('\\')
-			b.WriteString(token)
-			i += n
-			continue
-		}
-		switch k {
-		case '"', '\\', '/':
-			b.WriteRune(k)
-		case 'b':
-			b.WriteByte(8)
-		case 'f':
-			b.WriteByte(12)
-		case 'n':
-			b.WriteByte('\n')
-		case 'r':
-			b.WriteByte('\r')
-		case 't':
-			b.WriteByte('\t')
-		default:
-			b.WriteRune(rune(cp))
-		}
-		i += n
+		return formInt
+	case date.MatchString(text):
+		return formDate
+	case timestampShape.MatchString(text):
+		return formTimestamp
+	case yamlScalar.MatchString(text):
+		return formYAML
 	}
-	return b.String(), nil
+	return formNone
 }
 
-// closingQuoteIndex returns the byte index of the quote that closes a
-// quoted scalar opening at s[0], or -1 if it is never closed. Escape-aware,
-// so `"a\""` closes at its last byte rather than the escaped inner `"`:
-//   - double quotes: a backslash escapes the next byte (§6.1.2);
-//   - single-quoted *values* (§6.1.3 "Backslash pairing"): scanning left
-//     to right, `\\` (two literal backslashes) and `\'` (an escaped quote)
-//     are each consumed as a two-character unit, so a lone `\` is literal
-//     and a closing `'` after an even backslash run closes the string.
-//     Pass singleQuoteEscape = false for single-quoted *keys*, which are
-//     fully literal (§5.2), where the first `'` closes.
-//
-// s[0] is assumed to be `'` or `"`. Byte-indexed: safe because `'`, `"`,
-// `\` are all single-byte ASCII and never a UTF-8 continuation byte.
-func closingQuoteIndex(s string, singleQuoteEscape bool) int {
-	q := s[0]
-	i := 1
-	for i < len(s) {
-		c := s[i]
-		if q == '"' {
-			if c == '\\' {
-				i += 2
-				continue
-			}
-			if c == '"' {
-				return i
-			}
-		} else {
-			if singleQuoteEscape && c == '\\' && i+1 < len(s) && (s[i+1] == '\\' || s[i+1] == '\'') {
-				i += 2
-				continue
-			}
-			if c == '\'' {
-				return i
-			}
-		}
-		i++
-	}
-	return -1
+// §6 step 3. The integer a decimal spelling names, when it is in the safe range.
+func safeInteger(text string) (integer int64, safe bool) {
+	integer, err := strconv.ParseInt(text, 10, 64)
+	return integer, err == nil && integer >= -maxSafeInteger && integer <= maxSafeInteger
 }
 
-// isValidKey reports whether raw (a key candidate as written, before quote
-// stripping) is a usable Lima key: a properly-closed quoted string, or an
-// unquoted token matching the Core §5.1 grammar
-// [a-zA-Z0-9_][a-zA-Z0-9_:\-]*.
-//
-// §5.1 is a closed pattern: a key with a space, a dot, a slash, a paren, or
-// any other byte outside [a-zA-Z0-9_:\-] (a surviving NBSP included) is not
-// an unquoted key. Per §4 such a line/item is unrecognised and skipped in
-// both modes — §10's strict list stays closed. The three mapping contexts
-// (top level, block-nested, flow) share this one check; docs/decisions/
-// structural-indentation-unicode-whitespace.md governs only whether Unicode
-// whitespace counts as indentation, not whether it may appear in a key.
-func isValidKey(raw string) bool {
-	if raw == "" {
-		return false
-	}
-	if raw[0] == '"' || raw[0] == '\'' {
-		return closingQuoteIndex(raw, false) == len(raw)-1
-	}
-	return isValidUnquotedKey(raw, false)
-}
-
-// stripKeyQuotes strips a key's surrounding quotes — unescaping a
-// double-quoted key (§6.1.2 escapes, strict-checked), taking a
-// single-quoted key literally (§5.2). Returns s unchanged when it is not a
-// properly-closed quoted string. Callers gate on isValidKey first, so an
-// unterminated or trailing-content key never reaches here as a real key.
-func stripKeyQuotes(s string, strict bool, line int) (string, error) {
-	if len(s) >= 1 && (s[0] == '\'' || s[0] == '"') && closingQuoteIndex(s, false) == len(s)-1 {
-		if s[0] == '"' {
-			return unescapeDQ(s[1:len(s)-1], strict, line)
-		}
-		return s[1 : len(s)-1], nil
-	}
-	return s, nil
-}
-
-// isCommentHash reports whether the unquoted, unescaped `#` at byte i of s
-// begins a comment (Core 1.3 §4): as the first character of the value, which
-// s starts with, or after whitespace (§1). Any other `#` is text.
-func isCommentHash(s string, i int) bool {
-	if i == 0 {
+func keyRequiresQuotes(text string) bool {
+	switch formOf(text) {
+	case formNull:
+		return text != "null"
+	case formInt:
+		integer, safe := safeInteger(text)
+		return !safe || strconv.FormatInt(integer, 10) != text
+	case formFloat, formDate, formTimestamp, formYAML:
 		return true
-	}
-	r, _ := utf8.DecodeLastRuneInString(s[:i])
-	return isTrimWhitespace(r)
-}
-
-// isYAMLHeader reports a YAML block scalar header other than "|" (Core 1.3
-// §6.1.6, Appendix D yaml-header): ">", or "|" or ">" followed by a chomping
-// indicator ("-", "+") and an indentation digit ("1"–"9"), one or both, in
-// either order.
-func isYAMLHeader(s string) bool {
-	if s == "" || (s[0] != '>' && s[0] != '|') {
-		return false
-	}
-	chomping := func(c byte) bool { return c == '-' || c == '+' }
-	digit := func(c byte) bool { return c >= '1' && c <= '9' }
-	switch len(s) {
-	case 1:
-		return s[0] == '>'
-	case 2:
-		return chomping(s[1]) || digit(s[1])
-	case 3:
-		return (chomping(s[1]) && digit(s[2])) || (digit(s[1]) && chomping(s[2]))
 	}
 	return false
 }
 
-// yamlNodeProperty names what YAML reads a value starting with "&", "*" or
-// "!" as.
-var yamlNodeProperty = map[byte]string{'&': "an anchor", '*': "an alias", '!': "a tag"}
-
-// checkYAMLValue rejects, in strict mode, an unquoted value that starts with
-// "&", "*" or "!", or that is a YAML block scalar header other than "|"
-// (Core 1.3 §6.1.1, §6.1.6, §10.1); the message names what Lima writes
-// instead (§10.2, Appendix E). Mirrors js checkYamlValue.
-func checkYAMLValue(raw string, line int) error {
-	if raw == "" {
-		return nil
+// An unconverted spelling remains a source string under §4.1: convert then returns nil.
+func convert(text string, ctx *reader, line int) *value {
+	form := formNone
+	if typedPrefix.MatchString(text) {
+		form = formOf(text)
 	}
-	// the common case, a value that starts with neither, costs two byte tests
-	if c := raw[0]; c != '&' && c != '*' && c != '!' && c != '>' && c != '|' {
-		return nil
-	}
-	if property, ok := yamlNodeProperty[raw[0]]; ok {
-		return limaError(UnsupportedYAML, line, fmt.Sprintf(`Lima: unquoted value starting with "%c" at line %d (YAML reads it as %s; Lima has no anchors, aliases or tags: quote the value)`, raw[0], line, property))
-	}
-	if isYAMLHeader(raw) {
-		return limaError(UnsupportedYAML, line, fmt.Sprintf(`Lima: YAML block scalar header "%s" at line %d (Lima writes "|", and "^^" to join lines)`, raw, line))
+	switch {
+	case unsupported.MatchString(text):
+		hint := "Quote the value to keep its text"
+		if text[0] == '|' || text[0] == '>' {
+			hint = blockScalarHint
+		}
+		refuseOrWarn(ctx, UnsupportedYAML, line, "unsupported YAML spelling: "+quotePreview(text), hint)
+	case form == formNull:
+		return ctx.null()
+	case form == formBool:
+		v := ctx.node(kindBool)
+		v.boolean = text == "true"
+		return v
+	case form == formFloat:
+		if float, inRange := binary64(text); inRange {
+			v := ctx.node(kindFloat)
+			v.spelling = text
+			v.float = float
+			return v
+		}
+		refuseOrWarn(ctx, InvalidNumber, line, "number outside binary64 range: "+quotePreview(text), "")
+	case form == formInt:
+		if integer, safe := safeInteger(text); safe {
+			v := ctx.node(kindInt)
+			v.spelling = text
+			v.integer = integer
+			return v
+		}
+		refuseOrWarn(ctx, InvalidNumber, line, "integer outside safe range: "+quotePreview(text),
+			"Quote the value to keep its text")
+	case form == formDate:
+		if seconds, valid := epochSeconds(text); valid {
+			return ctx.instant(seconds, text)
+		}
+		refuseOrWarn(ctx, InvalidDate, line, "invalid date: "+quotePreview(text), "")
+	case form == formTimestamp:
+		hint := "Use T and a zone such as Z or +01:00. Add seconds (:00) if omitted, or quote the value"
+		var seconds int64
+		valid := false
+		if loose := looseDateTime.FindStringSubmatch(text); loose != nil {
+			day, clock, fraction, zone := loose[1], loose[2], loose[3], loose[4]
+			if len(zone) == 5 {
+				zone = zone[:3] + ":" + zone[3:]
+			}
+			spelling := day + "T" + clock + zone
+			seconds, valid = epochSeconds(spelling)
+			switch {
+			case !valid:
+				hint = "A component of the date, time or offset is out of range. Correct it, or quote the value"
+			case fraction == "":
+				hint = "Lima's spelling is " + spelling
+			default:
+				hint = "Lima's spelling is " + spelling + ", in whole seconds: the fraction is dropped"
+			}
+		}
+		refuseOrWarn(ctx, InvalidDate, line, "timestamp outside Lima's date grammar: "+quotePreview(text), hint)
+		if valid {
+			return ctx.instant(seconds, text)
+		}
+	case form == formYAML:
+		refuseOrWarn(ctx, UnsupportedYAML, line, "unsupported YAML scalar: "+quotePreview(text),
+			"Quote the value or use Lima's spelling")
 	}
 	return nil
 }
 
-// Appendix E: what a message names in place of a YAML form.
-const (
-	unterminatedHint     = ` (a quoted value ends on its line; write "|" for a value of several lines)`
-	doubledQuoteHint     = ` (YAML doubles the quote; Lima writes 'It\'s' or "It's")`
-	unclosedSequenceHint = ` (a flow sequence ends on its line; write a block sequence with "- ")`
-	unclosedMappingHint  = ` (a flow mapping ends on its line; write a block mapping)`
-	multilineValueHint   = ` (a value spans lines only after "|")`
-)
+// An exponent of this size decides whether a value is in range whatever its digits are: a document holds a
+// hundredth as many (§7).
+const farExponent = 100 * maxDocumentBytes
 
-// stripComment removes a trailing `#` comment and collapses each `\#`
-// *outside* a quoted string to `#` (Core §6.1.4 — the escaped-hash rule is
-// for unquoted values only). Inside `"..."` / `'...'` the backslash is left
-// intact: `\#` there is an unknown double-quoted escape (§6.1.2) or a
-// literal backslash in a single-quoted string (§6.1.3). Finds the same
-// comment boundary as stripCommentKeepEscapes. The whitespace between the
-// value and the `#` is stripped with the project set (isTrimWhitespace),
-// not just ASCII space/tab — so a U+00A0 or FEFF before a comment does not
-// stay attached to the value, matching js `.trimEnd()`. Mirrors js
-// stripComment.
-func stripComment(s string) string {
-	q := byte(0)
-	esc := false
-	var out []byte
-	seg := 0
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if esc {
-			esc = false
-			continue
-		}
-		if q != 0 {
-			if c == '\\' {
-				esc = true
-			} else if c == q {
-				q = 0
-			}
-			continue
-		}
-		if c == '"' || c == '\'' {
-			q = c
-		} else if c == '\\' && i+1 < len(s) && s[i+1] == '#' {
-			out = append(out, s[seg:i]...)
-			out = append(out, '#')
-			i++
-			seg = i + 1
-		} else if c == '#' && isCommentHash(s, i) {
-			out = append(out, s[seg:i]...)
-			return trimRightWhitespace(string(out))
-		}
+// The exponent of a decimal spelling, from the text after its e: an optional sign and digits, of which there can
+// be more than an int counts. Counting stops at farExponent, where only the direction matters.
+func decimalExponent(text string) int {
+	digits := strings.TrimLeft(text, "+-")
+	exponent := 0
+	for i := 0; i < len(digits) && exponent < farExponent; i++ {
+		exponent = exponent*10 + int(digits[i]-'0')
 	}
-	return string(append(out, s[seg:]...))
+	if strings.HasPrefix(text, "-") {
+		return -exponent
+	}
+	return exponent
 }
 
-// stripCommentKeepEscapes removes a trailing `#` comment but leaves `\#`
-// escapes as written — the physical form a References 2.0 token's column
-// is measured against (§2.4). The comment is not part of the value (so its
-// `${…}`-shaped text must not be scanned as a token), but a `\#` before a
-// token still occupies its two source columns. Mirrors
-// js/src/scalars.ts's stripCommentKeepEscapes.
-func stripCommentKeepEscapes(s string) string {
-	q := byte(0)
-	esc := false
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if esc {
-			esc = false
-			continue
-		}
-		if q != 0 {
-			if c == '\\' {
-				esc = true
-			} else if c == q {
-				q = 0
-			}
-			continue
-		}
-		if c == '"' || c == '\'' {
-			q = c
-		} else if c == '\\' && i+1 < len(s) && s[i+1] == '#' {
-			i++
-		} else if c == '#' && isCommentHash(s, i) {
-			return trimRightWhitespace(s[:i])
-		}
+// §6 step 3. The binary64 value nearest to the exact value of a decimal spelling, ties to even, and whether it is
+// in range: no infinity, and no zero for a value that is not zero. The number production has accepted the text.
+//
+// strconv.ParseFloat rounds correctly within two limits of its own: it stops counting an exponent at 10,000, and
+// it places the point of a spelling that has none after at most 800 digits. So the text is first reduced to its
+// significant digits and the power of ten that multiplies them as a fraction. That power alone decides a value far
+// outside the range, and every other value is handed over with its point written and an exponent of three digits.
+func binary64(text string) (float float64, inRange bool) {
+	negative := text[0] == '-'
+	if negative {
+		text = text[1:]
 	}
-	return s
+	mantissa, exponent := text, ""
+	if e := strings.IndexAny(text, "eE"); e >= 0 {
+		mantissa, exponent = text[:e], text[e+1:]
+	}
+	whole, fraction, _ := strings.Cut(mantissa, ".")
+	digits := strings.TrimLeft(whole+fraction, "0")
+	// The value is 0.digits × 10^point. Zeros at the end of the digits add nothing to it.
+	point := len(digits) - len(fraction) + decimalExponent(exponent)
+	digits = strings.TrimRight(digits, "0")
+	if digits == "" {
+		// Lima reads no negative zero.
+		return 0, true
+	}
+	// The value is at least 10^(point-1) and less than 10^point. The greatest binary64 value is below 10^309,
+	// and every value below 10^-324 is nearer to zero than to the least one.
+	if point > 309 || point < -323 {
+		return 0, false
+	}
+	float, err := strconv.ParseFloat("0."+digits+"e"+strconv.Itoa(point), 64)
+	if err != nil && !errors.Is(err, strconv.ErrRange) {
+		panic("lima: unexpected decimal spelling: " + err.Error())
+	}
+	if err != nil || float == 0 {
+		return 0, false
+	}
+	if negative {
+		float = -float
+	}
+	return float, true
 }
 
-// physicalRaw is the physical `raw` form for a References 2.0 token's
-// column: a trailing comment removed, `\#` kept. Mirrors js physicalRaw.
-func physicalRaw(s string) string {
-	if strings.ContainsRune(s, '#') {
-		return stripCommentKeepEscapes(s)
+// Lima reads no negative zero (§6).
+func positiveZero(float float64) float64 {
+	if float == 0 {
+		return 0
 	}
-	return s
+	return float
 }
 
-// parseScalar is the shared quoted-or-typed scalar parser — every value
-// position (top-level inline values, flow items, block-array/map scalar
-// items) builds on this. §10.1's two quoted-string strict checks —
-// "unterminated quoted string" and "non-whitespace content after closing
-// quote in an inline value" — apply in every one of those positions, so
-// they are enforced here unconditionally rather than gated to the top level.
-func parseScalar(raw string, strict bool, line int, captureReferences bool, src *referenceSource) (*pvalue, error) {
-	if len(raw) > 0 && (raw[0] == '"' || raw[0] == '\'') {
-		q := raw[0]
-		close := closingQuoteIndex(raw, true)
-		if close == len(raw)-1 {
-			inner := raw[1 : len(raw)-1]
-			var v string
-			var e error
-			if q == '"' {
-				v, e = unescapeDQ(inner, strict, line)
-			} else {
-				v = strings.ReplaceAll(inner, "\\'", "'")
-			}
-			if e != nil {
-				return nil, e
-			}
-			if e = checkStringLimit(v, line); e != nil {
-				return nil, e
-			}
-			return pstr(v, line, true, captureReferences, nil), nil
+// §9.3. The text a scalar interpolates as: the source spelling of a number or an instant read from the document,
+// and a canonical spelling of a supplied one.
+func scalarText(s *value) string {
+	switch s.kind {
+	case kindBool:
+		if s.boolean {
+			return "true"
 		}
-		if strict {
-			if close < 0 {
-				return nil, limaError(InvalidQuote, line, fmt.Sprintf("Lima: unterminated quoted string at line %d%s", line, unterminatedHint))
-			}
-			hint := ""
-			if q == '\'' && raw[close+1] == '\'' {
-				hint = doubledQuoteHint
-			}
-			return nil, limaError(InvalidQuote, line, fmt.Sprintf("Lima: non-whitespace content after closing quote at line %d%s", line, hint))
+		return "false"
+	case kindString:
+		return s.text
+	case kindInstant:
+		if s.spelling != "" {
+			return s.spelling
 		}
-		// Non-strict: §6.1.2/§6.1.3 + §10.1 — the entire value falls back to
-		// a literal string (opening quote included), handled below.
-	} else if strict {
-		if e := checkYAMLValue(raw, line); e != nil {
-			return nil, e
+		return time.Unix(s.epochSeconds, 0).UTC().Format("2006-01-02T15:04:05Z")
+	case kindFloat:
+		if s.spelling != "" {
+			return s.spelling
 		}
+		return floatText(s.float)
+	case kindInt:
+		if s.spelling != "" {
+			return s.spelling
+		}
+		return strconv.FormatInt(s.integer, 10)
 	}
-	if utf8.RuneCountInString(raw) > scalarLengthLimit {
-		return nil, checkStringLimit(raw, line)
+	return ""
+}
+
+// §9.3 specifies ECMAScript's Number::toString: the shortest digits that read back as the same binary64 value, in
+// positional notation for a decimal exponent from -7 up to 21 and in exponent notation, with no plus sign, beyond.
+func floatText(float float64) string {
+	if float == 0 {
+		return "0"
 	}
-	return buildTyped(raw, strict, line, captureReferences, src)
+	sign := ""
+	if float < 0 {
+		sign = "-"
+	}
+	// Go writes the same shortest digits as d[.ddd]e±xx.
+	mantissa, exponent, _ := strings.Cut(strconv.FormatFloat(math.Abs(float), 'e', -1, 64), "e")
+	digits := strings.Replace(mantissa, ".", "", 1)
+	scale, err := strconv.Atoi(exponent)
+	if err != nil {
+		panic("lima: unexpected float format: " + exponent)
+	}
+	// The value is 0.digits × 10^point.
+	point := scale + 1
+	switch {
+	case len(digits) <= point && point <= 21:
+		return sign + digits + strings.Repeat("0", point-len(digits))
+	case 0 < point && point <= 21:
+		return sign + digits[:point] + "." + digits[point:]
+	case -6 < point && point <= 0:
+		return sign + "0." + strings.Repeat("0", -point) + digits
+	case len(digits) == 1:
+		return sign + digits + "e" + strconv.Itoa(point-1)
+	}
+	return sign + digits[:1] + "." + digits[1:] + "e" + strconv.Itoa(point-1)
 }

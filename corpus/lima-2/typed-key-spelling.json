@@ -1,11 +1,21 @@
 {
   "id": "typed-key-spelling",
+  "specVersion": "2.1",
   "rules": [
     "10/core-38/typed-unquoted-key-requiring",
     "10.1/source-15/typed-unquoted-key",
     "3/step-3/decode-a-quoted-key"
   ],
   "examples": [
-    "12/example-60"
-  ]
+    {
+      "at": "12/example-60",
+      "change": "Unquoted typed key (§3)",
+      "earlier": {"strict": "`{\"01\":\"page\"}`", "nonStrict": "`{\"01\":\"page\"}`"}
+    }
+  ],
+  "input": "01: page",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"01": "page"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+  }
 }

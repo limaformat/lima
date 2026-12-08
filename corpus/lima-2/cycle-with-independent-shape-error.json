@@ -14,13 +14,13 @@
     "both": {
       "error": {
         "code": "INVALID_INTERPOLATION",
-        "line": 2,
-        "column": 9,
+        "line": "2",
+        "column": "9",
         "token": "${m}"
       }
     }
   },
   "repeatPartials": {
-    "p": 16384
+    "p": "16384"
   }
 }

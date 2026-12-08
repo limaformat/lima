@@ -8,14 +8,14 @@
   "options": {
     "partials": {
       "n": [
-        -1e+21,
-        -1e-07,
-        1.5e+21,
-        1.25e-07,
-        5e-324,
-        1e-06,
-        1e+20,
-        0.30000000000000004
+        {"$type": "float", "value": "-1e+21"},
+        {"$type": "float", "value": "-1e-07"},
+        {"$type": "float", "value": "1.5e+21"},
+        {"$type": "float", "value": "1.25e-07"},
+        {"$type": "float", "value": "5e-324"},
+        {"$type": "float", "value": "1e-06"},
+        {"$type": "float", "value": "1e+20"},
+        {"$type": "float", "value": "0.30000000000000004"}
       ]
     }
   },

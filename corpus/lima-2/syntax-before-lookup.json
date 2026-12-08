@@ -4,10 +4,10 @@
   "rules": ["2/step-6/for-a-core-call", "9.1/step-2/in-each-eligible-span"],
   "input": "a: ${absent}\nb: $(missing end",
   "expect": {
-    "strict": {"error": {"code": "INVALID_REFERENCE_SYNTAX", "line": 2, "column": 4, "token": "$("}},
+    "strict": {"error": {"code": "INVALID_REFERENCE_SYNTAX", "line": "2", "column": "4", "token": "$("}},
     "nonStrict": {
       "result": {"a": "${absent}", "b": "$(missing end"},
-      "warnings": [{"code": "INVALID_REFERENCE_SYNTAX", "line": 2, "column": 4, "token": "$("}, {"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 4, "token": "${absent}"}]
+      "warnings": [{"code": "INVALID_REFERENCE_SYNTAX", "line": "2", "column": "4", "token": "$("}, {"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "4", "token": "${absent}"}]
     }
   }
 }

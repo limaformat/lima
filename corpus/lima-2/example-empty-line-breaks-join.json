@@ -1,5 +1,14 @@
 {
   "id": "example-empty-line-breaks-join",
-  "examples": ["12/example-38"],
-  "rules": ["5.3/step-3/start-an-empty-list"]
+  "specVersion": "2.1",
+  "rules": ["5.3/step-3/start-an-empty-list"],
+  "examples": [
+    {
+      "at": "12/example-38",
+      "change": "An empty line interrupts a join (§5.3)",
+      "earlier": {"both": "`{\"d\":\"one\\n two\"}`"}
+    }
+  ],
+  "input": "d: |\n  one\n\n  ^^two",
+  "expect": {"both": {"result": {"d": "one\n\ntwo\n"}}}
 }

@@ -12,7 +12,7 @@
           "$type": "host-number",
           "value": "nan"
         },
-        "\ud800": 0
+        "\ud800": {"$type": "float", "value": "0.0"}
       }
     }
   },

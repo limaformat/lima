@@ -1,5 +1,17 @@
 {
   "id": "example-backslash-before-apostrophe",
-  "examples": ["12/example-11"],
-  "rules": ["3.1/step-1/start-immediately-after-the", "10/core-19/unclosed-value-quote-or"]
+  "specVersion": "2.1",
+  "rules": ["3.1/step-1/start-immediately-after-the", "10/core-19/unclosed-value-quote-or"],
+  "examples": [
+    {
+      "at": "12/example-11",
+      "change": "Backslash before an apostrophe in a single-quoted value (§3.1)",
+      "earlier": {"strict": "`{\"x\":\"it's\"}`", "nonStrict": "`{\"x\":\"it's\"}`"}
+    }
+  ],
+  "input": "x: 'it\\'s'",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}},
+    "nonStrict": {"result": {"x": "'it\\'s'"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}]}
+  }
 }

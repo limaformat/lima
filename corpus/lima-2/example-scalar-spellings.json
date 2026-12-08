@@ -1,5 +1,8 @@
 {
   "id": "example-scalar-spellings",
-  "examples": ["6/example-9"],
-  "rules": ["6/step-7/return-all-remaining-text"]
+  "specVersion": "2.1",
+  "rules": ["6/step-7/return-all-remaining-text"],
+  "examples": [{"at": "6/example-9"}],
+  "input": "x: [yes, no, on, 2024-03, 09:00, 2024]",
+  "expect": {"both": {"result": {"x": ["yes", "no", "on", "2024-03", "09:00", {"$type": "int", "value": "2024"}]}}}
 }

@@ -14,7 +14,7 @@
     "strict": {
       "error": {
         "code": "UNSUPPORTED_YAML",
-        "line": 3
+        "line": "3"
       }
     },
     "nonStrict": {
@@ -29,11 +29,11 @@
       "warnings": [
         {
           "code": "UNSUPPORTED_YAML",
-          "line": 3
+          "line": "3"
         },
         {
           "code": "UNSUPPORTED_YAML",
-          "line": 4
+          "line": "4"
         }
       ]
     }

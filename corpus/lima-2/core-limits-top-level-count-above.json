@@ -4,6 +4,6 @@
   "rules": ["2/step-4/count-all-lexically-recognised", "7/quantity-2/top-level-entries"],
   "from": ["core.limits.top-level-count.above"],
   "api": "parseCore",
-  "generator": {"name": "repeated-key", "parameters": {"count": 129}},
-  "expect": {"both": {"error": {"line": 1, "code": "RESOURCE_LIMIT"}}}
+  "generator": {"name": "repeated-key", "parameters": {"count": "129"}},
+  "expect": {"both": {"error": {"line": "1", "code": "RESOURCE_LIMIT"}}}
 }

@@ -1,5 +1,19 @@
 {
   "id": "example-folded-pure-reference-at-end-of-input",
-  "examples": ["5.3/example-17"],
-  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or", "9.1/step-3/if-one-active-token"]
+  "specVersion": "2.1",
+  "rules": [
+    "4.1/step-1/at-a-block-mapping",
+    "5.3/step-5/a-folded-body-is",
+    "10/core-41/keyed-folded-header-or",
+    "9.1/step-3/if-one-active-token"
+  ],
+  "examples": [{"at": "5.3/example-17"}],
+  "input": "n: 2\nk: >\n  ${n}",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},
+    "nonStrict": {
+      "result": {"n": {"$type": "int", "value": "2"}, "k": {"$type": "int", "value": "2"}},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}]
+    }
+  }
 }

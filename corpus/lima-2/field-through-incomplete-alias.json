@@ -43,16 +43,16 @@
     "strict": {
       "error": {
         "code": "UNRESOLVED_REFERENCE",
-        "line": 1,
-        "column": 10,
+        "line": "1",
+        "column": "10",
         "token": "${data}"
       }
     },
     "nonStrict": {
       "error": {
         "code": "RESOURCE_LIMIT",
-        "line": 1,
-        "column": 10,
+        "line": "1",
+        "column": "10",
         "token": "${data}"
       }
     }

@@ -1,13 +1,30 @@
 {
   "id": "wide-dash-gap",
+  "specVersion": "2.1",
   "rules": [
     "10/core-39/whitespace-other-than-padding",
     "5.2/step-1/after-the-dash-pass",
     "10/core-14/remaining-other-line-at"
   ],
-  "notes": "YAML continues the plain scalar: it reads the text \"-\\u00a0east\". Lima has no continued plain text, so the line is skipped.",
   "examples": [
-    "12/example-64",
-    "12.2/example-11"
-  ]
+    {
+      "at": "12/example-64",
+      "change": "Whitespace after an item dash (§1)",
+      "earlier": {"strict": "`{\"tags\":[\"east\"]}`", "nonStrict": "`{\"tags\":[\"east\"]}`"}
+    },
+    {
+      "at": "12.2/example-11",
+      "change": "Wide whitespace after a dash begins no item (§1, §5.1)",
+      "earlier": {"strict": "Error `{\"code\":\"UNSUPPORTED_YAML\",\"line\":2}`", "nonStrict": "`{\"tags\":[\"east\"]}`"}
+    }
+  ],
+  "notes": "YAML continues the plain scalar: it reads the text \"-\\u00a0east\". Lima has no continued plain text, so the line is skipped.",
+  "input": "tags:\n  -\u00a0east",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},
+    "nonStrict": {
+      "result": {"tags": null},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}, {"code": "INVALID_INDENTATION", "line": "2"}]
+    }
+  }
 }

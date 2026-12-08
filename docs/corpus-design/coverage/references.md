@@ -1,6 +1,6 @@
 # Coverage Matrix: Lima References 1.0
-This matrix complements the full Core matrix. Go reads this frozen
-suite directly as a regression test for its internal References 1.0 reader.
+This matrix complements the full Core matrix. The frozen suite is kept as a
+record; no implementation in this repository reads it any more.
 ## Legend
 - **positive**: valid success case
 - **fallback**: tolerant non-strict behavior

@@ -4,8 +4,8 @@
   "rules": ["9.2/step-4/a-successful-pure-reference", "9.3/step-3/after-the-shape-passes"],
   "input": "a: [-0, -0.0, .50, 1E+02, null, false, 0050-03-01T11:00:00+02:00]\nb: ${a}\ns: values ${b}",
   "expect": {"both": {"result": {
-    "a": [0, {"$type": "float", "value": 0}, {"$type": "float", "value": 0.5}, {"$type": "float", "value": 100}, null, false, {"$type": "instant", "value": "0050-03-01T09:00:00Z"}],
-    "b": [0, {"$type": "float", "value": 0}, {"$type": "float", "value": 0.5}, {"$type": "float", "value": 100}, null, false, {"$type": "instant", "value": "0050-03-01T09:00:00Z"}],
+    "a": [{"$type": "int", "value": "0"}, {"$type": "float", "value": "0.0"}, {"$type": "float", "value": "0.5"}, {"$type": "float", "value": "100.0"}, null, false, {"$type": "instant", "value": "0050-03-01T09:00:00Z"}],
+    "b": [{"$type": "int", "value": "0"}, {"$type": "float", "value": "0.0"}, {"$type": "float", "value": "0.5"}, {"$type": "float", "value": "100.0"}, null, false, {"$type": "instant", "value": "0050-03-01T09:00:00Z"}],
     "s": "values -0, -0.0, .50, 1E+02, , false, 0050-03-01T11:00:00+02:00"
   }}}
 }

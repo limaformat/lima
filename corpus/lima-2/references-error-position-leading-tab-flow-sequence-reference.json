@@ -6,7 +6,7 @@
   "rewritten": true,
   "input": "outer:\n\tinner: [${missing}]\n",
   "expect": {
-    "strict": {"error": {"code": "INVALID_INDENTATION", "line": 2}},
-    "nonStrict": {"result": {"outer": null}, "warnings": [{"code": "INVALID_INDENTATION", "line": 2}]}
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": "2"}},
+    "nonStrict": {"result": {"outer": null}, "warnings": [{"code": "INVALID_INDENTATION", "line": "2"}]}
   }
 }

@@ -4,7 +4,7 @@
   "rules": ["2/step-5/read-core-structure-5", "7/quantity-4/string"],
   "from": ["core.limits.scalar.allowed"],
   "api": "parseCore",
-  "generator": {"name": "repeated-scalar", "parameters": {"key": "value", "codePoint": "x", "length": 16384}},
+  "generator": {"name": "repeated-scalar", "parameters": {"key": "value", "codePoint": "x", "length": "16384"}},
   "expect": {
     "both": {
       "result": {

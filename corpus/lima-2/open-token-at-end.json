@@ -9,8 +9,8 @@
     "strict": {
       "error": {
         "code": "INVALID_REFERENCE_SYNTAX",
-        "line": 1,
-        "column": 4,
+        "line": "1",
+        "column": "4",
         "token": "${"
       }
     },
@@ -21,8 +21,8 @@
       "warnings": [
         {
           "code": "INVALID_REFERENCE_SYNTAX",
-          "line": 1,
-          "column": 4,
+          "line": "1",
+          "column": "4",
           "token": "${"
         }
       ]

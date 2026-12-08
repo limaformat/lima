@@ -1,5 +1,15 @@
 {
   "id": "example-array-partial-set",
-  "examples": ["12.1/example-6"],
-  "rules": ["2/step-1/check-the-call-contract"]
+  "specVersion": "2.1",
+  "rules": ["2/step-1/check-the-call-contract"],
+  "examples": [
+    {
+      "at": "12.1/example-6",
+      "change": "A defined partial set must be a plain mapping (§2)",
+      "earlier": {"both": "`{}`"}
+    }
+  ],
+  "input": "",
+  "options": {"partials": []},
+  "expect": {"both": {"callError": true}}
 }

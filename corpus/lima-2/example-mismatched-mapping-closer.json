@@ -1,5 +1,15 @@
 {
   "id": "example-mismatched-mapping-closer",
-  "examples": ["4.2/example-5"],
-  "rules": ["4.2/step-3/a-closer-must-match", "10/core-21/mismatched-or-missing-flow", "10.1/source-7/unclosed-inline-collection"]
+  "specVersion": "2.1",
+  "rules": [
+    "4.2/step-3/a-closer-must-match",
+    "10/core-21/mismatched-or-missing-flow",
+    "10.1/source-7/unclosed-inline-collection"
+  ],
+  "examples": [{"at": "4.2/example-5"}],
+  "input": "x: [{k: 1]",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {"result": {"x": "[{k: 1]"}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
+  }
 }

@@ -18,8 +18,8 @@
         null,
         true,
         false,
-        {"$type": "int", "value": -42},
-        {"$type": "float", "value": 1e21},
+        {"$type": "int", "value": "-42"},
+        {"$type": "float", "value": "1e21"},
         {"$type": "instant", "value": "0050-03-01T09:00:00Z"}
       ],
       "empty": []

@@ -4,7 +4,7 @@
   "rules": ["2/step-6/for-a-core-call", "3/step-3/decode-a-quoted-key"],
   "input": "x: ${missing}\nx: 3\ny: ${x}",
   "expect": {
-    "strict": {"error": {"code": "DUPLICATE_KEY", "line": 2, "key": "x"}},
-    "nonStrict": {"result": {"x": 3, "y": 3}, "warnings": [{"code": "DUPLICATE_KEY", "line": 2, "key": "x"}]}
+    "strict": {"error": {"code": "DUPLICATE_KEY", "line": "2", "key": "x"}},
+    "nonStrict": {"result": {"x": {"$type": "int", "value": "3"}, "y": {"$type": "int", "value": "3"}}, "warnings": [{"code": "DUPLICATE_KEY", "line": "2", "key": "x"}]}
   }
 }

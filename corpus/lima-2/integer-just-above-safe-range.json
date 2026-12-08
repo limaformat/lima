@@ -1,10 +1,17 @@
 {
   "id": "integer-just-above-safe-range",
-  "rules": [
-    "6/step-3/for-number-without-fraction",
-    "10/core-32/integer-outside-the-safe"
-  ],
+  "specVersion": "2.1",
+  "rules": ["6/step-3/for-number-without-fraction", "10/core-32/integer-outside-the-safe"],
   "examples": [
-    "12/example-48"
-  ]
+    {
+      "at": "12/example-48",
+      "change": "Integer outside the safe range (§6)",
+      "earlier": {"strict": "`{\"n\":\"9007199254740992\"}`", "nonStrict": "`{\"n\":\"9007199254740992\"}`"}
+    }
+  ],
+  "input": "n: 9007199254740992",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_NUMBER", "line": "1"}},
+    "nonStrict": {"result": {"n": "9007199254740992"}, "warnings": [{"code": "INVALID_NUMBER", "line": "1"}]}
+  }
 }

@@ -1,5 +1,21 @@
 {
   "id": "example-hard-and-unresolved-dependencies",
-  "examples": ["9.2/example-5", "12/example-42"],
-  "rules": ["9.2/step-5/an-invalid-interpolation-or"]
+  "specVersion": "2.1",
+  "rules": ["9.2/step-5/an-invalid-interpolation-or"],
+  "examples": [
+    {"at": "9.2/example-5"},
+    {
+      "at": "12/example-42",
+      "change": "A hard failure also blocks a token with an unresolved dependency (§9.2)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"UNRESOLVED_REFERENCE\",\"line\":1,\"column\":4,\"token\":\"${b}\"}`",
+        "nonStrict": "Error `{\"code\":\"INVALID_INTERPOLATION\",\"line\":4,\"column\":10,\"token\":\"${m}\"}`"
+      }
+    }
+  ],
+  "input": "a: ${b}\nb:\n  x: ${missing}\n  y: see ${m}\nm:\n  k: 1\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": "3", "column": "6", "token": "${missing}"}},
+    "nonStrict": {"error": {"code": "INVALID_INTERPOLATION", "line": "4", "column": "10", "token": "${m}"}}
+  }
 }

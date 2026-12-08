@@ -10,14 +10,14 @@
         "s": "hello",
         "b": true,
         "n": null,
-        "i": 42,
-        "f": {"$type": "float", "value": 3.14},
+        "i": {"$type": "int", "value": "42"},
+        "f": {"$type": "float", "value": "3.14"},
         "d": {"$type": "instant", "value": "2024-03-01T00:00:00Z"},
         "cs": "hello",
         "cb": true,
         "cn": null,
-        "ci": 42,
-        "cf": {"$type": "float", "value": 3.14},
+        "ci": {"$type": "int", "value": "42"},
+        "cf": {"$type": "float", "value": "3.14"},
         "cd": {"$type": "instant", "value": "2024-03-01T00:00:00Z"}
       }
     }

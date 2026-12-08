@@ -8,10 +8,10 @@
   "options": {
     "partials": {
       "a": [
-        0
+        {"$type": "float", "value": "0.0"}
       ],
       "b": [
-        0
+        {"$type": "float", "value": "0.0"}
       ]
     }
   },
@@ -23,7 +23,7 @@
     }
   },
   "repeatPartials": {
-    "a": 2500,
-    "b": 2500
+    "a": "2500",
+    "b": "2500"
   }
 }

@@ -7,5 +7,5 @@
     "references-2.core-1-3.mapping-token-before-hash"
   ],
   "input": "m: {x: 1}\nb: ${m}#x\n",
-  "expect": {"both": {"error": {"code": "INVALID_INTERPOLATION", "line": 2, "token": "${m}", "column": 4}}}
+  "expect": {"both": {"error": {"code": "INVALID_INTERPOLATION", "line": "2", "token": "${m}", "column": "4"}}}
 }

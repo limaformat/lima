@@ -1,5 +1,18 @@
 {
   "id": "example-tab-at-header-offset",
-  "examples": ["5.3/example-6", "12/example-15"],
-  "rules": ["5.3/step-1/starting-on-the-line"]
+  "specVersion": "2.1",
+  "rules": ["5.3/step-1/starting-on-the-line"],
+  "examples": [
+    {"at": "5.3/example-6"},
+    {
+      "at": "12/example-15",
+      "change": "Tab before text in a scalar body (§5.3)",
+      "earlier": {"strict": "`{\"d\":\"first\\nsecond\"}`", "nonStrict": "`{\"d\":\"first\\nsecond\"}`"}
+    }
+  ],
+  "input": "d: |\n  first\n\tsecond",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": "3"}},
+    "nonStrict": {"result": {"d": "first\n"}, "warnings": [{"code": "INVALID_INDENTATION", "line": "3"}]}
+  }
 }

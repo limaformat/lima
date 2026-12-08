@@ -5,7 +5,8 @@ through a small probe program of that implementation. The probe reads one JSON r
 input and writes one JSON response per line on standard output, in request order. Both streams are UTF-8 with
 LF line ends. A probe may answer each line as it arrives or after reading all of them. The TypeScript reference
 runs through the same protocol. [TypeScript probe](../runner/src/lima-2/typescript-probe.ts) ·
-[Python probe](../../python/tests/probe.py) · [Runner](../runner/src/lima-2/protocol.ts)
+[Python probe](../../python/tests/probe.py) · [Go probe](../../go/internal/probe/main.go) ·
+[Runner](../runner/src/lima-2/protocol.ts)
 
 From `corpus/runner`, run `bun src/lima-2.ts --probe <command> [arguments...]`. It lists the calls the binding
 cannot express and every failure, and exits 1 on any failure.
@@ -56,7 +57,8 @@ nothing needs escaping.
 | Exceptional host value, in a call only | `{"type": "host-number", "value": "nan"}` for `nan`, `infinity`, `-infinity` or `-0`, and `{"type": "host-date", "value": "invalid"}` for `invalid`, `year-underflow` or `year-overflow`, as the [corpus README](README.md) describes them |
 
 A string is `code-units` exactly when it is not well-formed, so every JSON decoder reads every request intact. A
-number in a case's options or partials without a marker supplies a float. No request or response nests JSON arrays
+case writes each number of its options with an `int` or a `float` marker, which the runner decodes into these forms
+([Numbers](README.md#numbers)). No request or response nests JSON arrays
 and objects more than 64 deep: common decoders bound their recursion, serde_json's default at 128. A case that needs
 deeper input supplies it through a named host fixture.
 

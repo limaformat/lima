@@ -13,7 +13,7 @@
     "strict": {
       "error": {
         "code": "INVALID_NUMBER",
-        "line": 1
+        "line": "1"
       }
     },
     "nonStrict": {
@@ -23,7 +23,7 @@
       "warnings": [
         {
           "code": "INVALID_NUMBER",
-          "line": 1
+          "line": "1"
         }
       ]
     }

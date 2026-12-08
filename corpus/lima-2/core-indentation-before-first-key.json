@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "  stray\ntitle: A\n",
   "expect": {
-    "strict": {"error": {"line": 1, "code": "INVALID_INDENTATION"}},
-    "nonStrict": {"result": {"title": "A"}, "warnings": [{"code": "INVALID_INDENTATION", "line": 1}]}
+    "strict": {"error": {"line": "1", "code": "INVALID_INDENTATION"}},
+    "nonStrict": {"result": {"title": "A"}, "warnings": [{"code": "INVALID_INDENTATION", "line": "1"}]}
   }
 }

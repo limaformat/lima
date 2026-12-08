@@ -18,10 +18,8 @@ const rejectionRules = new Set<Address>()
 const overlappingRules = new Set<Address>()
 
 const base = { id: 'schema-case', specVersion: '2.1', rules: ['one'], input: '', expect: { both: { result: {} } } }
-const supplement = { id: base.id, rules: base.rules, examples: ['3/example-1'] }
 const withExpect = (expect: unknown) => ({ ...base, expect })
 const withOutcome = (outcome: unknown) => withExpect({ both: outcome })
-const withResult = (x: unknown) => withOutcome({ result: { x } })
 const withError = (error: unknown) => withOutcome({ error })
 const withWarning = (warning: unknown) => withOutcome({ result: {}, warnings: [warning] })
 
@@ -140,42 +138,41 @@ rejects('lima#', base, [
 	['properties/jsOptions/type', 'jsOptions', false, 'expected string'],
 	['properties/inheritedMode/const', 'inheritedMode', 'references', 'expected core'],
 	['properties/specVersion/const', 'specVersion', '1.0', 'expected 2.1'],
-	...['id', 'rules'].map((key): Rejection => [`required/${key}`, key, omit, `missing ${key}`, '']),
-	['oneOf', 'input', omit, alternative, ''],
-])
-
-rejects('lima#/oneOf/0', base, [
-	...['specVersion', 'expect'].map((key): Rejection => [`required/${key}`, key, omit, `missing ${key}`, '']),
-	['not', 'examples', supplement.examples, forbidden, ''],
-	['not/required/examples', 'examples', supplement.examples, forbidden, ''],
+	['properties/notes/type', 'notes', false, 'expected string'],
+	...['id', 'specVersion', 'rules', 'expect'].map((key): Rejection => [`required/${key}`, key, omit, `missing ${key}`, '']),
 	['oneOf', 'inputFile', 'source.lima', alternative, ''],
 	['oneOf', 'input', omit, alternative, ''],
 	...['input', 'inputFile', 'generator'].map((key, index): Rejection =>
 		[`oneOf/${index}/required/${key}`, 'input', omit, `missing ${key}`, '']),
 ])
 
-rejects('lima#/oneOf/1', supplement, [
-	['required/examples', 'examples', omit, 'missing examples', ''],
-	...Object.entries({ input: '', inputFile: 'x.lima', generator: { name: 'nested-mappings', parameters: { depth: 1 } },
-		api: 'parse', options: {}, jsOptions: 'null', inheritedMode: 'core', expect: base.expect, specVersion: '2.1',
-	}).map(([key, value]): Rejection => ['additionalProperties', key, value, 'unknown field']),
-])
-
-rejects('lima#', supplement, [
-	['properties/notes/type', 'notes', false, 'expected string'],
-	['properties/examples/items/pattern', 'examples.0', '3/example-0', 'invalid spelling'],
-])
-
-for (const key of ['rules', 'examples', 'from']) {
-	const valid = key === 'examples' ? supplement : { ...base, [key]: ['one'] }
-	const item = key === 'examples' ? supplement.examples[0] : 'one'
-	rejects(`lima#/properties/${key}`, valid, [
+for (const key of ['rules', 'from']) {
+	rejects(`lima#/properties/${key}`, { ...base, [key]: ['one'] }, [
 		['type', '', 'one', 'expected array'],
 		['items/type', '0', false, 'expected string'],
 		['minItems', '', [], 'too few items'],
-		['uniqueItems', '', [item, item], 'duplicate item'],
+		['uniqueItems', '', ['one', 'one'], 'duplicate item'],
 	], key)
 }
+
+// A position at which the specification shows the case, with what a table of changed readings shows beside it.
+const shown = { ...base, examples: [{ at: '12/example-1', change: 'Keys (§3)', earlier: { both: '`{}`' } }] }
+rejects('lima#/properties/examples', shown, [
+	['type', '', 'one', 'expected array'],
+	['minItems', '', [], 'too few items'],
+], 'examples')
+rejects('lima#/$defs/example', shown, [
+	['type', '', '12/example-1', 'expected object'],
+	['additionalProperties', 'extra', true, 'unknown field'],
+	['required/at', 'at', omit, 'missing at', ''],
+	['properties/at/type', 'at', 3, 'expected string'],
+	['properties/at/pattern', 'at', '3/example-0', 'invalid spelling'],
+	['properties/change/type', 'change', false, 'expected string'],
+	['properties/earlier/type', 'earlier', false, 'expected object'],
+	['properties/earlier/propertyNames', 'earlier.all', '`{}`', invalidKey],
+	['properties/earlier/propertyNames/enum', 'earlier.all', '`{}`', invalidKey],
+	['properties/earlier/additionalProperties/type', 'earlier.both', false, 'expected string'],
+], 'examples.0')
 
 const { input, ...withoutInput } = base
 rejects('lima#/properties/inputFile', { ...withoutInput, inputFile: 'source.lima' }, [
@@ -199,11 +196,8 @@ rejects('lima#/properties/rawBytes', { ...base, rawBytes: 'ff' }, [
 	['maxLength', '', 'ff'.repeat(65537), 'string too long'],
 ], 'rawBytes')
 
-rejects('lima#/properties/repeatPartials', { ...base, repeatPartials: { p: 2 } }, [
+rejects('lima#/properties/repeatPartials', { ...base, repeatPartials: { p: '2' } }, [
 	['type', '', false, 'expected object'],
-	['additionalProperties/type', 'p', false, 'expected integer'],
-	['additionalProperties/minimum', 'p', -1, 'below minimum'],
-	['additionalProperties/maximum', 'p', 65537, 'above maximum'],
 ], 'repeatPartials')
 
 const expectation = 'lima#/$defs/expect'
@@ -231,7 +225,7 @@ rejects(outcome, withOutcome({ callError: true }), [
 	['properties/callError/const', 'callError', false, 'expected true'],
 ], 'expect.both')
 
-const generator = { name: 'nested-mappings', parameters: { depth: 3, key: 'x' } }
+const generator = { name: 'nested-mappings', parameters: { depth: '3', key: 'x' } }
 const generatorCase = { ...withoutInput, generator }
 rejects('shared#/$defs/generator', generatorCase, [
 	['type', '', false, 'expected object'],
@@ -241,29 +235,21 @@ rejects('shared#/$defs/generator', generatorCase, [
 	['properties/name/enum', 'name', 'unknown', enumeration],
 ], 'generator')
 
-const parameters = 'lima#/$defs/generator/properties/parameters'
-rejects(parameters, generatorCase, [
-	['properties/depth/type', 'depth', 1.5, 'expected integer'],
-	['properties/depth/maximum', 'depth', 257, 'above maximum'],
-	['additionalProperties/oneOf', 'key', false, alternative],
-	['additionalProperties/oneOf/0/type', 'key', false, 'expected integer'],
-	['additionalProperties/oneOf/0/minimum', 'key', -1, 'below minimum'],
-	['additionalProperties/oneOf/0/maximum', 'key', 131073, 'above maximum'],
-	['additionalProperties/oneOf/1/type', 'key', false, 'expected string'],
-	['additionalProperties/oneOf/1/maxLength', 'key', 'x'.repeat(257), 'string too long'],
+rejects('lima#/$defs/parameter', generatorCase, [
+	['maxLength', 'key', 'x'.repeat(257), 'string too long'],
 ], 'generator.parameters')
 
-const duplicateKey = { code: 'DUPLICATE_KEY', line: 1, key: 'x' }
+const duplicateKey = { code: 'DUPLICATE_KEY', line: '1', key: 'x' }
 const diagnostic = [
-	{ code: 'INVALID_NUMBER', line: 1 },
+	{ code: 'INVALID_NUMBER', line: '1' },
 	duplicateKey,
-	{ code: 'UNRESOLVED_REFERENCE', line: 1, column: 1, token: 'x' },
+	{ code: 'UNRESOLVED_REFERENCE', line: '1', column: '1', token: 'x' },
 	{ code: 'INVALID_PARTIAL' },
 	{ code: 'INVALID_PARTIAL', partial: 'x' },
 	{ code: 'INVALID_PARTIAL', partial: 'x', path: 'x.y' },
 ]
-const warning = [duplicateKey, { code: 'INVALID_INDENTATION', line: 1 },
-	{ code: 'INVALID_REFERENCE_SYNTAX', line: 1, column: 1, token: '${' }]
+const warning = [duplicateKey, { code: 'INVALID_INDENTATION', line: '1' },
+	{ code: 'INVALID_REFERENCE_SYNTAX', line: '1', column: '1', token: '${' }]
 
 function assertOverlap(address: Address, valid: unknown, reportedPath: string) {
 	overlappingRules.add(address)
@@ -295,120 +281,11 @@ for (const [name, samples, wrap, scope] of [
 			} else {
 				examples.push([`required/${key}`, key, omit, `missing ${key}`, ''])
 			}
-			if (key === 'code') continue
-			if (typeof value === 'number') {
-				examples.push([`properties/${key}/type`, key, 1.5, 'expected integer'])
-				examples.push([`properties/${key}/minimum`, key, 0, 'below minimum'])
-			} else {
-				examples.push([`properties/${key}/type`, key, 3, 'expected string'])
-			}
+			// A line and a column are integers, which the decoder reads.
+			if (key !== 'code' && key !== 'line' && key !== 'column') examples.push([`properties/${key}/type`, key, 3, 'expected string'])
 		}
 		rejects(branch, wrap(sample), examples, scope)
 	}
-}
-
-const resultValue = 'lima#/$defs/value'
-const optionValue = 'lima#/$defs/callValue'
-const resultScope = 'expect.both.result.x'
-const optionScope = 'options.partials'
-const withOption = (partials: unknown) => ({ ...base, options: { partials } })
-const unknownMarker = { $type: 'unknown', value: 'x' }
-const instant = '2024-01-01T00:00:00Z'
-
-for (const [prefix, wrap, scope, samples, invalid] of [
-	[resultValue, withResult, resultScope, ['x', null, 1, true, []], 1.5],
-	[optionValue, withOption, optionScope, [null, true, 1.5, 'x', []], unknownMarker],
-] as const) {
-	rejects(prefix, wrap('x'), [['oneOf', '', invalid, alternative]], scope)
-	for (const [index, sample] of samples.entries()) {
-		const type = sample === null ? 'null' : Array.isArray(sample) ? 'array' : typeof sample
-		const reason = prefix === resultValue && index === 2 ? 'expected integer' : `expected ${type}`
-		rejects(prefix, wrap(sample), [[`oneOf/${index}/type`, '', invalid, reason]], scope)
-	}
-}
-
-rejects(resultValue, withResult(1), [
-	['oneOf/2/minimum', '', Number.MIN_SAFE_INTEGER - 1, 'below minimum'],
-	['oneOf/2/maximum', '', Number.MAX_SAFE_INTEGER + 1, 'above maximum'],
-], resultScope)
-
-type Marker = [tag: string, value: unknown, tests: Rejection[]]
-const resultMarkers: Marker[] = [
-	['instant', instant, [
-		['properties/value/type', 'value', false, 'expected string'],
-		['properties/value/pattern', 'value', '0000-01-01T00:00:00Z', 'invalid spelling'],
-	]],
-	['float', 1.5, [['properties/value/type', 'value', false, 'expected number']]],
-	['int', 1, [
-		['properties/value/type', 'value', 1.5, 'expected integer'],
-		['properties/value/minimum', 'value', Number.MIN_SAFE_INTEGER - 1, 'below minimum'],
-		['properties/value/maximum', 'value', Number.MAX_SAFE_INTEGER + 1, 'above maximum'],
-	]],
-	['mapping', { $type: 'literal' }, [['properties/value/type', 'value', false, 'expected object']]],
-]
-const optionMarkers: Marker[] = [
-	['instant', instant, [
-		['properties/value/type', 'value', false, 'expected string'],
-		['properties/value/pattern', 'value', 'Monday', 'invalid spelling'],
-	]],
-	['int', 1, [
-		['properties/value/type', 'value', 1.5, 'expected integer'],
-		['properties/value/minimum', 'value', Number.MIN_SAFE_INTEGER - 1, 'below minimum'],
-		['properties/value/maximum', 'value', Number.MAX_SAFE_INTEGER + 1, 'above maximum'],
-	]],
-	['float', 1.5, [['properties/value/type', 'value', false, 'expected number']]],
-	['host-number', 'nan', [['properties/value/enum', 'value', 'unknown', enumeration]]],
-	['host-date', 'invalid', [['properties/value/enum', 'value', 'unknown', enumeration]]],
-	['mapping', { $type: 'literal' }, [['properties/value/type', 'value', false, 'expected object']]],
-]
-
-for (const [prefix, wrap, scope, markers, badObject] of [
-	[resultValue, withResult, resultScope, resultMarkers, 1.5],
-	[optionValue, withOption, optionScope, optionMarkers, [unknownMarker]],
-] as const) {
-	for (const [index, [tag, value, tests]] of markers.entries()) {
-		const branch: Address = `${prefix}/oneOf/${index + 5}`
-		const examples: Rejection[] = [
-			['type', '', badObject, 'expected object'],
-			['additionalProperties', 'extra', true, 'unknown field'],
-			['properties/$type/const', '$type', 'unknown', `expected ${tag}`],
-			['required/value', 'value', omit, 'missing value', ''],
-			...tests,
-		]
-		if (tag === 'mapping' || prefix === resultValue && tag === 'float') {
-			// A bare fraction or a nested reserved key also rules out the plain mapping.
-			examples.push(['required/$type', '$type', omit, 'missing $type', ''])
-		} else {
-			assertOverlap(`${branch}/required/$type`, wrap({ value }), caseLocation(scope))
-		}
-		rejects(branch, wrap({ $type: tag, value }), examples, scope)
-	}
-
-	const mapping: Address = `${prefix}/oneOf/${markers.length + 5}`
-	rejects(mapping, wrap({ name: 'x' }), [
-		['type', '', badObject, 'expected object'],
-		['propertyNames', '$type', 'unknown', invalidKey],
-		['propertyNames/not', '$type', 'unknown', invalidKey],
-		['propertyNames/not/const', '$type', 'unknown', invalidKey],
-	], scope)
-
-	// These invalid children reach the recursive definition through both containers.
-	const badChild = prefix === resultValue ? 1.5 : unknownMarker
-	rejects(prefix, wrap(['x']), [['oneOf', '0', badChild, alternative]], scope)
-	rejects(prefix, wrap({ child: 'x' }), [['oneOf', 'child', badChild, alternative]], scope)
-}
-
-rejects(resultValue, withResult({ $type: 'mapping', value: { child: 'x' } }), [
-	['oneOf', 'value.child', 1.5, alternative],
-], resultScope)
-rejects(optionValue, withOption({ $type: 'mapping', value: { child: 'x' } }), [
-	['oneOf', 'value.child', unknownMarker, alternative],
-], optionScope)
-
-for (const option of ['mode', 'strict', 'onWarning']) {
-	rejects(optionValue, { ...base, options: { [option]: 'x' } }, [
-		['oneOf', '', unknownMarker, alternative],
-	], `options.${option}`)
 }
 
 // The remaining object type checks share their rejection with a sibling rule.
@@ -433,7 +310,7 @@ function schemaRules(): Set<Address> {
 	const visited = new Set<Address>()
 	const nonValidating = new Set(['$schema', '$id', '$defs', 'title', 'description', 'default'])
 	const constraints = new Set([
-		'type', 'enum', 'const', 'pattern', 'minimum', 'maximum', 'maxLength', 'minItems', 'oneOf', 'not', 'propertyNames',
+		'type', 'enum', 'const', 'pattern', 'maxLength', 'minItems', 'oneOf', 'not', 'propertyNames',
 	])
 
 	function visit(address: Address) {
@@ -487,17 +364,4 @@ test('every reachable Lima 2.0 schema rule has a rejecting case or a checked ove
 		stale: [...covered].filter(rule => !rules.has(rule)),
 		both: [...rejectionRules].filter(rule => overlappingRules.has(rule)),
 	}, { uncovered: [], stale: [], both: [] })
-})
-
-// Each nested level could match the wrapped and the plain mapping alternative. Checking member names first rules the
-// plain one out before it descends, so validation reads the innermost partial once however deep the nesting.
-test('nested alternatives read a value a bounded number of times', () => {
-	for (const depth of [4, 10]) {
-		let reads = 0
-		const leaf = Object.defineProperty({}, 'z', { enumerable: true, get() { reads++; return 0 } })
-		let p: object = leaf
-		for (let i = 0; i < depth; i++) p = { value: { k: p, $type: 'literal' }, $type: 'mapping' }
-		validate({ ...base, options: { partials: { p } } })
-		assert.equal(reads, 1, `depth ${depth}`)
-	}
 })

@@ -1,9 +1,17 @@
 {
   "id": "lowercase-zone",
-  "rules": [
-    "6/zone-shape"
-  ],
+  "specVersion": "2.1",
+  "rules": ["6/zone-shape"],
   "examples": [
-    "12/example-49"
-  ]
+    {
+      "at": "12/example-49",
+      "change": "Lowercase UTC zone (§6)",
+      "earlier": {"strict": "`{\"d\":\"2024-01-01T10:00:00z\"}`", "nonStrict": "`{\"d\":\"2024-01-01T10:00:00z\"}`"}
+    }
+  ],
+  "input": "d: 2024-01-01T10:00:00z",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_DATE", "line": "1"}},
+    "nonStrict": {"result": {"d": "2024-01-01T10:00:00z"}, "warnings": [{"code": "INVALID_DATE", "line": "1"}]}
+  }
 }

@@ -1,7 +1,7 @@
 # Coverage Matrix: Lima References 2.0
 
-**Status:** final corpus with <!-- facts:corpus.suites.references_2_0.cases -->136<!-- /facts --> cases. Go reads this suite directly
-until it implements Lima 2.0.
+**Status:** final corpus with <!-- facts:corpus.suites.references_2_0.cases -->136<!-- /facts --> cases, kept as a record;
+no implementation in this repository reads it any more.
 **Normative basis:** `docs/lima-references-2.0-spec.md` Final.
 
 A References 2.0 implementation must additionally pass the unchanged Core 1.0

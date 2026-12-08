@@ -1,0 +1,202 @@
+package lima_test
+
+import (
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+	"testing"
+
+	lima "github.com/limaformat/lima/go/v2"
+)
+
+// §10: a message names its subject, and §10.1 lists the hints. The corpus runner compares the structured fields of
+// a diagnostic and not its text, so this binding checks its own messages here.
+
+func deep(levels int) string {
+	var document strings.Builder
+	for level := 0; level < levels; level++ {
+		document.WriteString(strings.Repeat(" ", 2*level) + "k:\n")
+	}
+	return document.String() + strings.Repeat(" ", 2*levels) + "k: 1"
+}
+
+func entries(count int) string {
+	lines := make([]string, count)
+	for i := range lines {
+		lines[i] = fmt.Sprintf("k%d: 0", i)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// The first diagnostic of a strict call, which must refuse the document.
+func strictError(t *testing.T, document string, partials map[string]any) lima.Diagnostic {
+	t.Helper()
+	_, err := lima.Parse(document, lima.ParseOptions{Partials: partials})
+	return refusal(t, err).Diagnostic
+}
+
+func TestAMessageNamesItsSubject(t *testing.T) {
+	longInteger := strings.Repeat("9", 121)
+	cases := []struct {
+		document string
+		partials map[string]any
+		code     lima.LimaDiagnosticCode
+		subjects []string
+	}{
+		// A document diagnostic names its line, and a date, number or escape its offending spelling.
+		{"a: 1\nd: 2024-00-01", nil, lima.InvalidDate, []string{"at line 2", `"2024-00-01"`}},
+		{"d: 2024-01-01 10:00\nx: 1", nil, lima.InvalidDate, []string{"at line 1", `"2024-01-01 10:00"`}},
+		{"n: 18446744073709551616", nil, lima.InvalidNumber, []string{"at line 1", `"18446744073709551616"`}},
+		{"n: [1, -2e-324]", nil, lima.InvalidNumber, []string{"at line 1", `"-2e-324"`}},
+		{`a: "ok\n \a"`, nil, lima.InvalidEscape, []string{"at line 1", `"\\a"`}},
+		{"a: 1\n\na: 2", nil, lima.DuplicateKey, []string{"at line 3", `"a"`}},
+		{"\"k\\u00e9\": 1\nké: 2", nil, lima.DuplicateKey, []string{"at line 2", `"ké"`}},
+		{"junk line", nil, lima.UnrecognizedLine, []string{"at line 1", `"junk line"`}},
+		{"a:\n  - x\n  k: 1", nil, lima.InvalidIndentation, []string{"at line 3", `"k: 1"`}},
+		{"x: [a, [b]", nil, lima.InvalidFlowSyntax, []string{"at line 1", `"[a, [b]"`}},
+		{"x: [a, [b]]", nil, lima.InvalidFlowSyntax, []string{"at line 1", `"[b]"`}},
+		{`x: "open`, nil, lima.InvalidQuote, []string{"at line 1", `"\"open"`}},
+		{"x: True", nil, lima.UnsupportedYAML, []string{"at line 1", `"True"`}},
+		{"x: a\u00a0", nil, lima.UnsupportedYAML, []string{"at line 1", "U+00A0"}},
+		{"\u3000k: 1", nil, lima.UnsupportedYAML, []string{"at line 1", "U+3000"}},
+		{"a: \xff", nil, lima.InvalidDocument, []string{"at line 1", "0xFF"}},
+		// A spelling longer than 120 code points is shown by its first 120 and an ellipsis.
+		{"n: " + longInteger, nil, lima.InvalidNumber, []string{"at line 1", `"` + longInteger[:120] + `…"`}},
+		// A reference diagnostic names its token.
+		{"a: 1\nb: see ${missing}", nil, lima.UnresolvedReference, []string{"at line 2", `"${missing}"`}},
+		{"a: ${", nil, lima.InvalidReferenceSyntax, []string{"at line 1", "${"}},
+		{"m: {}\na: see ${m}", nil, lima.InvalidInterpolation, []string{"at line 2", `"${m}"`}},
+		{"a: [1]\nl:\n  - ${a}", nil, lima.InvalidReferenceShape, []string{"at line 3", `"${a}"`}},
+		// A limit names its quantity and its maximum.
+		{deep(17), nil, lima.ResourceLimit, []string{"at line 1", "depth", "16"}},
+		{"#" + strings.Repeat("x", 65536), nil, lima.ResourceLimit, []string{"at line 1", "bytes", "65536"}},
+		{entries(129), nil, lima.ResourceLimit, []string{"at line 1", "entries", "128"}},
+		{"k: 1\nv: " + strings.Repeat("x", 16385), nil, lima.ResourceLimit, []string{"at line 2", "string length", "16384"}},
+		{strings.Repeat("k", 129) + ": 1", nil, lima.ResourceLimit, []string{"at line 1", "key length", "128"}},
+		{"k: |\n  " + strings.Repeat("x", 16385), nil, lima.ResourceLimit, []string{"at line 1", "block scalar length", "16384", `"k: |"`}},
+		{"x: $(p)$(p)", map[string]any{"p": strings.Repeat("y", 9000)}, lima.ResourceLimit, []string{"at line 1", "16384", `"$(p)"`}},
+		// A partial diagnostic names the partial, the path or the quantity.
+		{"", map[string]any{"p": make([]float64, 4096)}, lima.InvalidPartial, []string{"nodes", "4096"}},
+		{"", map[string]any{"bad.name": 1}, lima.InvalidPartial, []string{`"bad.name"`}},
+		{"", map[string]any{"p": map[string]any{"k": math.NaN()}}, lima.InvalidPartial, []string{`"p.k"`, "NaN"}},
+		{"", map[string]any{"p": []any{struct{}{}}}, lima.InvalidPartial, []string{`"p[0]"`, "struct {}"}},
+		{"", map[string]any{"p": map[int]string{}}, lima.InvalidPartial, []string{`"p"`, "int"}},
+		{"", map[string]any{"p": nested(16, map[string]any{})}, lima.InvalidPartial, []string{"depth", "16", `"p.k.k`}},
+	}
+	for _, c := range cases {
+		refused := strictError(t, c.document, c.partials)
+		if refused.Code != c.code {
+			t.Errorf("%q: got %s, want %s", c.document, refused.Code, c.code)
+		}
+		for _, subject := range c.subjects {
+			if !strings.Contains(refused.Message, subject) {
+				t.Errorf("%q: the message %q does not name %s", c.document, refused.Message, subject)
+			}
+		}
+		if !strings.HasPrefix(refused.Message, "Lima: ") {
+			t.Errorf("%q: the message %q does not start with the format's name", c.document, refused.Message)
+		}
+	}
+}
+
+func TestAMessageCarriesItsHint(t *testing.T) {
+	// The rows of §10.1, each with words its message must carry: in its hint, or before it where the message
+	// names the character.
+	cases := []struct {
+		document string
+		code     lima.LimaDiagnosticCode
+		hint     []string
+	}{
+		{"a:\n\tb: 1", lima.InvalidIndentation, []string{"U+0009", "spaces"}},
+		{"\u00a0k: 1", lima.UnsupportedYAML, []string{"U+00A0", "space or tab"}},
+		{"\u2003junk", lima.UnrecognizedLine, []string{"U+2003", "spaces for indentation"}},
+		{"key：value", lima.UnrecognizedLine, []string{"U+003A", "space, tab or line end"}},
+		{"my key: 1", lima.UnrecognizedLine, []string{"Quote a key containing whitespace"}},
+		{"seo.title: x", lima.UnrecognizedLine, []string{`"seo:"`, `"title:"`, "indented below"}},
+		{"<<: x", lima.UnrecognizedLine, []string{"merge keys are unsupported"}},
+		{"%YAML 1.2", lima.UnrecognizedLine, []string{"directive", "front matter delimiters"}},
+		{"---", lima.UnrecognizedLine, []string{"document marker", "front matter delimiters"}},
+		{"...", lima.UnrecognizedLine, []string{"document marker", "front matter delimiters"}},
+		{"a: text\n  more text", lima.InvalidIndentation, []string{"| or |-", "multiline"}},
+		{`a: "open`, lima.InvalidQuote, []string{"same line", "| or |-"}},
+		{"a: [x] y", lima.InvalidFlowSyntax, []string{"Quote the entire value"}},
+		{"a: {k: [x] y}", lima.InvalidFlowSyntax, []string{"Quote the entire value"}},
+		{"a: [x", lima.InvalidFlowSyntax, []string{"Close the collection", "dash items", "indented mapping entries"}},
+		{"a: &anchor", lima.UnsupportedYAML, []string{"Quote the value"}},
+		{"a: *alias", lima.UnsupportedYAML, []string{"Quote the value"}},
+		{"a: !tag", lima.UnsupportedYAML, []string{"Quote the value"}},
+		{"a: >\n  folded", lima.UnsupportedYAML, []string{"| or |-", "^^"}},
+		{"a: |+\n  kept", lima.UnsupportedYAML, []string{"| or |-", "^^"}},
+		{"a: |2\n  indented", lima.UnsupportedYAML, []string{"| or |-", "^^"}},
+		{"a: | # note\n  text", lima.UnsupportedYAML, []string{"| or |-", "^^"}},
+		{"a:\n  - |\n    text", lima.UnsupportedYAML, []string{"under a mapping key", "quote a one-line string"}},
+		{"a:\n  - >-", lima.UnsupportedYAML, []string{"| or |-", "quote a one-line string"}},
+		{"a: [|]", lima.UnsupportedYAML, []string{"| or |-", "quote a one-line string"}},
+		{`a: "\ud83d\ude00"`, lima.InvalidEscape, []string{`\U`, "literally"}},
+		{`a: "\udc00"`, lima.InvalidEscape, []string{`\U`, "literally"}},
+		{`a: "\0"`, lima.InvalidEscape, []string{`\u0000`}},
+		{"a: 2024-01-01 10:00", lima.InvalidDate, []string{"T", "Z or +01:00", ":00", "quote"}},
+		{"a: 2024-01-01 10:00:00.5 +0100", lima.InvalidDate, []string{"2024-01-01T10:00:00+01:00", "fraction is dropped"}},
+		{"a: 2024-01-01 10:00:00Z", lima.InvalidDate, []string{"2024-01-01T10:00:00Z"}},
+		{"a: 2024-02-30 10:00:00 +0100", lima.InvalidDate, []string{"out of range", "quote"}},
+		{"a: [k: v]", lima.InvalidFlowSyntax, []string{"Quote the item", "{key: value}"}},
+		{"1.5: x", lima.UnsupportedYAML, []string{"Quote the key"}},
+		{"a: ${", lima.InvalidReferenceSyntax, []string{"$$", "literal dollar"}},
+		{"? a", lima.UnsupportedYAML, []string{"ordinary mapping entry"}},
+		{"n: 9007199254740992", lima.InvalidNumber, []string{"Quote the value"}},
+		{"x: True", lima.UnsupportedYAML, []string{"Quote the value", "Lima's spelling"}},
+	}
+	for _, c := range cases {
+		refused := strictError(t, c.document, nil)
+		if refused.Code != c.code {
+			t.Errorf("%q: got %s, want %s: %s", c.document, refused.Code, c.code, refused.Message)
+			continue
+		}
+		at := fmt.Sprintf(" at line %d. ", refused.Line)
+		_, hint, found := strings.Cut(refused.Message, at)
+		if !found {
+			t.Errorf("%q: the message %q has no hint after its line", c.document, refused.Message)
+			continue
+		}
+		if strings.TrimSpace(hint) == "" {
+			t.Errorf("%q: the message %q has an empty hint", c.document, refused.Message)
+		}
+		for _, words := range c.hint {
+			if !strings.Contains(refused.Message, words) {
+				t.Errorf("%q: the message %q lacks %q", c.document, refused.Message, words)
+			}
+		}
+	}
+}
+
+func TestADiagnosticWithoutAHintEndsAtItsLine(t *testing.T) {
+	for _, document := range []string{"a: 1\na: 2", "a: 2024-13-01", "a: 1e999", "a:\n  - - x", "a: [x, , y]", "a: {k}"} {
+		refused := strictError(t, document, nil)
+		if !strings.HasSuffix(refused.Message, " at line "+strconv.Itoa(refused.Line)) {
+			t.Errorf("%q: the message %q does not end at its line", document, refused.Message)
+		}
+	}
+}
+
+func TestAWarningCarriesTheMessageItsErrorWould(t *testing.T) {
+	for _, document := range []string{"d: 2024-00-01", "n: 18446744073709551616", `a: "\a"`, "a: 1\na: 2", "junk line", "x: True",
+		"x: ${gone}", "x: ${", "x: >\n  folded"} {
+		var warnings []lima.Diagnostic
+		parsed(t, document, lenient(&warnings))
+		equal(t, warnings[0], strictError(t, document, nil))
+	}
+}
+
+func TestAMessageShowsControlAndFormatCharactersEscaped(t *testing.T) {
+	// A message is one line that a terminal shows as written: a line break, a bidirectional control and a byte
+	// that is not UTF-8 appear as escapes.
+	refused := strictError(t, "\"a\\n\u202eb\": 1\n\"a\\n\u202eb\": 2", nil)
+	if !strings.Contains(refused.Message, `"a\n\u202eb"`) {
+		t.Errorf("unexpected message %q", refused.Message)
+	}
+	_, err := lima.Parse("", lima.ParseOptions{Partials: map[string]any{"p\xff": 1}})
+	if message := refusal(t, err).Message; !strings.Contains(message, `"p\xff"`) {
+		t.Errorf("unexpected message %q", message)
+	}
+}

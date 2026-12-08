@@ -5,7 +5,7 @@
   "notes": "Core warns as it reads, invalid openers are reported before lookup, and kept tokens when the value is returned.",
   "input": "x: ${gone}\njunk\ny: ${",
   "expect": {
-    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": 2}},
-    "nonStrict": {"result": {"x": "${gone}", "y": "${"}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": 2}, {"code": "INVALID_REFERENCE_SYNTAX", "line": 3, "column": 4, "token": "${"}, {"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 4, "token": "${gone}"}]}
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "2"}},
+    "nonStrict": {"result": {"x": "${gone}", "y": "${"}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "2"}, {"code": "INVALID_REFERENCE_SYNTAX", "line": "3", "column": "4", "token": "${"}, {"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "4", "token": "${gone}"}]}
   }
 }

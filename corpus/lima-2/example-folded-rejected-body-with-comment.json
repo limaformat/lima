@@ -1,5 +1,17 @@
 {
   "id": "example-folded-rejected-body-with-comment",
-  "examples": ["5.3/example-20"],
-  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or", "6/step-1/if-the-first-character", "5.1/step-1/an-open-block-scalar"]
+  "specVersion": "2.1",
+  "rules": [
+    "4.1/step-1/at-a-block-mapping",
+    "5.3/step-5/a-folded-body-is",
+    "10/core-41/keyed-folded-header-or",
+    "6/step-1/if-the-first-character",
+    "5.1/step-1/an-open-block-scalar"
+  ],
+  "examples": [{"at": "5.3/example-20"}],
+  "input": "x: >\n   \n  # tail\nnext: field\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"x": ">", "next": "field"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+  }
 }

@@ -9,14 +9,14 @@
     "strict": {
       "error": {
         "code": "INVALID_DATE",
-        "line": 1
+        "line": "1"
       }
     },
     "nonStrict": {
       "result": {
         "d": "2024-00-01"
       },
-      "warnings": [{"code": "INVALID_DATE", "line": 1}]
+      "warnings": [{"code": "INVALID_DATE", "line": "1"}]
     }
   }
 }

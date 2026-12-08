@@ -1,9 +1,17 @@
 {
   "id": "shorter-text-after-body",
-  "rules": [
-    "5.3/step-1/starting-on-the-line"
-  ],
+  "specVersion": "2.1",
+  "rules": ["5.3/step-1/starting-on-the-line"],
   "examples": [
-    "12/example-71"
-  ]
+    {
+      "at": "12/example-71",
+      "change": "Less-indented text after a literal (§5.3)",
+      "earlier": {"strict": "`{\"a\":\"  ^^next\\nend\"}`", "nonStrict": "`{\"a\":\"  ^^next\\nend\"}`"}
+    }
+  ],
+  "input": "a: |\n    ^^next\n  end",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": "3"}},
+    "nonStrict": {"result": {"a": "next\n"}, "warnings": [{"code": "INVALID_INDENTATION", "line": "3"}]}
+  }
 }

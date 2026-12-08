@@ -1,5 +1,12 @@
 {
   "id": "example-pure-block-after-joining",
-  "examples": ["9.1/example-3"],
-  "rules": ["9.1/step-3/if-one-active-token"]
+  "specVersion": "2.1",
+  "rules": ["9.1/step-3/if-one-active-token"],
+  "examples": [{"at": "9.1/example-3"}],
+  "input": "count: 2\npure: |-\n  ${count}\ntext: |\n  ${count}",
+  "expect": {
+    "both": {
+      "result": {"count": {"$type": "int", "value": "2"}, "pure": {"$type": "int", "value": "2"}, "text": "2\n"}
+    }
+  }
 }

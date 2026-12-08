@@ -3,7 +3,8 @@ export type FormKind = 'numbered list' | 'table' | 'ebnf fence'
 type Form =
 	| { kind: FormKind; use: 'rules' }
 	| { kind: FormKind; use: 'excluded'; reason: string; examples?: false }
-	| { kind: 'table'; use: 'excluded'; reason: string; examples: true }
+	// A table of examples, rendered from the cases. Earlier names its column of earlier readings, if it has one.
+	| { kind: 'table'; use: 'excluded'; reason: string; examples: true; earlier?: string }
 
 export type SpecForms = Readonly<Record<string, readonly Form[]>>
 
@@ -11,10 +12,11 @@ const steps = { kind: 'numbered list', use: 'rules' } as const
 const grammar = { kind: 'ebnf fence', use: 'rules' } as const
 const ruleTable = { kind: 'table', use: 'rules' } as const
 const examples = { kind: 'table', use: 'excluded', examples: true, reason: 'Shows example calls and outcomes.' } as const
-const migration = { kind: 'table', use: 'excluded', examples: true, reason: 'Compares earlier readings with Lima 2.1 examples.' } as const
+const changed = (earlier: string) =>
+	({ kind: 'table', use: 'excluded', examples: true, earlier, reason: 'Compares earlier readings with Lima 2.1 examples.' }) as const
 
-// Each section lists its forms in source order. Example tables supply cases,
-// so they are excluded from rule extraction even though the reader uses them.
+// Each section lists its forms in source order. Example tables show cases,
+// so they are excluded from rule extraction.
 export const specForms: SpecForms = {
 	'2': [steps, examples],
 	'3': [grammar, steps, examples],
@@ -40,7 +42,7 @@ export const specForms: SpecForms = {
 		{ kind: 'numbered list', use: 'excluded', reason: 'Describes release decisions.' },
 		{ kind: 'table', use: 'excluded', reason: 'Summarises differences from the YAML baseline.' },
 	],
-	'12': [migration],
-	'12.1': [migration],
-	'12.2': [migration],
+	'12': [changed('Earlier reading')],
+	'12.1': [changed('Earlier reading')],
+	'12.2': [changed('Lima 2.0')],
 }

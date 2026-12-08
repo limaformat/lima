@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "a: {\u00a0k}\nb: {k\u00a0}\nc: {? k\u00a0}",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {"result": {"a": "{\u00a0k}", "b": "{k\u00a0}", "c": "{? k\u00a0}"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "INVALID_FLOW_SYNTAX", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 2}, {"code": "INVALID_FLOW_SYNTAX", "line": 2}, {"code": "UNSUPPORTED_YAML", "line": 3}, {"code": "UNSUPPORTED_YAML", "line": 3}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"a": "{\u00a0k}", "b": "{k\u00a0}", "c": "{? k\u00a0}"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "2"}, {"code": "INVALID_FLOW_SYNTAX", "line": "2"}, {"code": "UNSUPPORTED_YAML", "line": "3"}, {"code": "UNSUPPORTED_YAML", "line": "3"}]}
   }
 }

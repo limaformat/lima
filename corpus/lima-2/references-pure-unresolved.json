@@ -5,7 +5,7 @@
   "from": ["references-2.pure.unresolved.non-strict"],
   "input": "b: ${missing}\n",
   "expect": {
-    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": 1, "token": "${missing}", "column": 4}},
-    "nonStrict": {"result": {"b": "${missing}"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": 1, "column": 4, "token": "${missing}"}]}
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": "1", "token": "${missing}", "column": "4"}},
+    "nonStrict": {"result": {"b": "${missing}"}, "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "4", "token": "${missing}"}]}
   }
 }

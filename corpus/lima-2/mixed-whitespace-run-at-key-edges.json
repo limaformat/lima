@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "\u00a0 \t\u3000a: 1\nm:\n  \u2003 b \u00a0\t: 2\nf: {\u00a0 c: 3}\ns:\n  - \u00a0 d: 4\n",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 1}},
-    "nonStrict": {"result": {"\u00a0 \t\u3000a": 1, "m": {"\u2003 b \u00a0": 2}, "f": {"\u00a0 c": 3}, "s": [{"\u00a0 d": 4}]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 1}, {"code": "UNSUPPORTED_YAML", "line": 3}, {"code": "UNSUPPORTED_YAML", "line": 3}, {"code": "UNSUPPORTED_YAML", "line": 4}, {"code": "UNSUPPORTED_YAML", "line": 6}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"\u00a0 \t\u3000a": {"$type": "int", "value": "1"}, "m": {"\u2003 b \u00a0": {"$type": "int", "value": "2"}}, "f": {"\u00a0 c": {"$type": "int", "value": "3"}}, "s": [{"\u00a0 d": {"$type": "int", "value": "4"}}]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "3"}, {"code": "UNSUPPORTED_YAML", "line": "3"}, {"code": "UNSUPPORTED_YAML", "line": "4"}, {"code": "UNSUPPORTED_YAML", "line": "6"}]}
   }
 }

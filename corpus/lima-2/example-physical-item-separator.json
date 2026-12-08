@@ -1,5 +1,11 @@
 {
   "id": "example-physical-item-separator",
-  "examples": ["5.2/example-2"],
-  "rules": ["5.2/step-3/otherwise-look-for-a", "5.2/step-4/without-a-separator-read"]
+  "specVersion": "2.1",
+  "rules": ["5.2/step-3/otherwise-look-for-a", "5.2/step-4/without-a-separator-read"],
+  "examples": [{"at": "5.2/example-2"}],
+  "input": "s:\n  - k:\u00a0# note\n  - text # note: x",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},
+    "nonStrict": {"result": {"s": ["k:\u00a0# note", "text"]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}]}
+  }
 }

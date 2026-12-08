@@ -9,7 +9,7 @@
     "strict": {
       "error": {
         "code": "DUPLICATE_KEY",
-        "line": 2,
+        "line": "2",
         "key": "a"
       }
     },
@@ -20,7 +20,7 @@
       "warnings": [
         {
           "code": "DUPLICATE_KEY",
-          "line": 2,
+          "line": "2",
           "key": "a"
         }
       ]

@@ -4,10 +4,10 @@
   "rules": ["3/step-3/decode-a-quoted-key", "5.1/step-3/in-an-object-item"],
   "input": "s:\n- name: first\n  \"na\\x6de\": second\nx: ${s}",
   "expect": {
-    "strict": {"error": {"code": "DUPLICATE_KEY", "line": 3, "key": "name"}},
+    "strict": {"error": {"code": "DUPLICATE_KEY", "line": "3", "key": "name"}},
     "nonStrict": {
       "result": {"s": [{"name": "second"}], "x": [{"name": "second"}]},
-      "warnings": [{"code": "DUPLICATE_KEY", "line": 3, "key": "name"}]
+      "warnings": [{"code": "DUPLICATE_KEY", "line": "3", "key": "name"}]
     }
   }
 }

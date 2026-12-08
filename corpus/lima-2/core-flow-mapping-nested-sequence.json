@@ -5,5 +5,5 @@
   "from": ["core.flow-mapping.nesting-forbidden.strict"],
   "api": "parseCore",
   "input": "a: {b: [1, 2]}",
-  "expect": {"both": {"error": {"line": 1, "code": "INVALID_FLOW_SYNTAX"}}}
+  "expect": {"both": {"error": {"line": "1", "code": "INVALID_FLOW_SYNTAX"}}}
 }

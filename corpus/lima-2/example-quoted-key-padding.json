@@ -1,5 +1,14 @@
 {
   "id": "example-quoted-key-padding",
-  "examples": ["12/example-3"],
-  "rules": ["3/step-2/take-the-source-before"]
+  "specVersion": "2.1",
+  "rules": ["3/step-2/take-the-source-before"],
+  "examples": [
+    {
+      "at": "12/example-3",
+      "change": "Padding before the separator is allowed at every key (§3)",
+      "earlier": {"strict": "Error `{\"code\":\"INVALID_QUOTE\",\"line\":1}`", "nonStrict": "`{}`"}
+    }
+  ],
+  "input": "\"long name\" : 2",
+  "expect": {"both": {"result": {"long name": {"$type": "int", "value": "2"}}}}
 }

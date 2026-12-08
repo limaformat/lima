@@ -4,8 +4,9 @@
  * finds where the three read an unforeseen input differently — each such input is either an implementation defect or a
  * place the specification leaves open.
  *
- * The Rust and Go sides are small probes over the public Core API (`rust/examples/differential.rs`,
- * `go/internal/differential`): a JSON array of documents on stdin, two outcomes per document on stdout.
+ * The Rust and Go sides are small probes over the public Core API (`rust/examples/differential.rs`; Go's left with
+ * its Core 1.3 reader, and Lima 2.1 for Go is compared by `lima-2/differential.ts`): a JSON array of documents on
+ * stdin, two outcomes per document on stdout.
  *
  *   bun src/differential.ts --rust <probe> --go <probe> [--seeds 1,2,3] [--docs 25000] [--show 10]
  *

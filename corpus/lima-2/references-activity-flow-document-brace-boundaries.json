@@ -9,7 +9,7 @@
       "result": {
         "a": "hello",
         "b": "world",
-        "items": ["helloworld", {"nested": 1}, "hello"],
+        "items": ["helloworld", {"nested": {"$type": "int", "value": "1"}}, "hello"],
         "map": {"joined": "helloworld", "tail": "world"}
       }
     }

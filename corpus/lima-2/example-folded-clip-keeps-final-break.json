@@ -1,5 +1,11 @@
 {
   "id": "example-folded-clip-keeps-final-break",
-  "examples": ["5.3/example-16"],
-  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or"]
+  "specVersion": "2.1",
+  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or"],
+  "examples": [{"at": "5.3/example-16"}],
+  "input": "k: >\n  a\n\n\n  b\n   c\n\n  d\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"k": "a\n\nb\n c\n\nd\n"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+  }
 }

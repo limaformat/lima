@@ -9,7 +9,7 @@
     "strict": {
       "error": {
         "code": "UNSUPPORTED_YAML",
-        "line": 1
+        "line": "1"
       }
     },
     "nonStrict": {
@@ -23,7 +23,7 @@
         ],
         "map": {
           "name": " 1",
-          "　": 2,
+          "　": {"$type": "int", "value": "2"},
           "key ": "x"
         },
         "end": "ok"
@@ -31,23 +31,23 @@
       "warnings": [
         {
           "code": "UNSUPPORTED_YAML",
-          "line": 1
+          "line": "1"
         },
         {
           "code": "UNSUPPORTED_YAML",
-          "line": 1
+          "line": "1"
         },
         {
           "code": "UNSUPPORTED_YAML",
-          "line": 1
+          "line": "1"
         },
         {
           "code": "UNSUPPORTED_YAML",
-          "line": 2
+          "line": "2"
         },
         {
           "code": "UNSUPPORTED_YAML",
-          "line": 2
+          "line": "2"
         }
       ]
     }

@@ -8,7 +8,7 @@
   ],
   "generator": {
     "name": "result-node-expansion",
-    "parameters": {"topLevelKeys": 16, "partialNodes": 4096, "referenceSyntax": "2.0"}
+    "parameters": {"topLevelKeys": "16", "partialNodes": "4096", "referenceSyntax": "2.0"}
   },
-  "expect": {"both": {"error": {"line": 1, "code": "RESOURCE_LIMIT", "token": "$(big)", "column": 5}}}
+  "expect": {"both": {"error": {"line": "1", "code": "RESOURCE_LIMIT", "token": "$(big)", "column": "5"}}}
 }

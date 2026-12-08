@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "s:\n- \u00a0k: x\n  b: y",
   "expect": {
-    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}},
-    "nonStrict": {"result": {"s": [{"\u00a0k": "x", "b": "y"}]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},
+    "nonStrict": {"result": {"s": [{"\u00a0k": "x", "b": "y"}]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}]}
   }
 }

@@ -6,7 +6,7 @@
   "api": "parseCore",
   "input": "s:\n  - x\n    - y\n  - z\n",
   "expect": {
-    "strict": {"error": {"code": "INVALID_INDENTATION", "line": 3}},
-    "nonStrict": {"result": {"s": ["x", "z"]}, "warnings": [{"code": "INVALID_INDENTATION", "line": 3}]}
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": "3"}},
+    "nonStrict": {"result": {"s": ["x", "z"]}, "warnings": [{"code": "INVALID_INDENTATION", "line": "3"}]}
   }
 }

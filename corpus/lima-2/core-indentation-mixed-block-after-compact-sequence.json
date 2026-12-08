@@ -9,7 +9,7 @@
   "api": "parseCore",
   "input": "m:\n  tags:\n  - a\n  b: 1\n  - c\n",
   "expect": {
-    "strict": {"error": {"line": 5, "code": "INVALID_INDENTATION"}},
-    "nonStrict": {"result": {"m": {"tags": ["a"], "b": 1}}, "warnings": [{"code": "INVALID_INDENTATION", "line": 5}]}
+    "strict": {"error": {"line": "5", "code": "INVALID_INDENTATION"}},
+    "nonStrict": {"result": {"m": {"tags": ["a"], "b": {"$type": "int", "value": "1"}}}, "warnings": [{"code": "INVALID_INDENTATION", "line": "5"}]}
   }
 }

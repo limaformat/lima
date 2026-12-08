@@ -2,75 +2,54 @@ package lima
 
 import "unicode/utf8"
 
-func isASCIIKeyInitial(b byte) bool {
-	return b == '_' || b >= '0' && b <= '9' || b >= 'A' && b <= 'Z' || b >= 'a' && b <= 'z'
-}
-
-func isASCIIKeyCharacter(b byte) bool {
-	return isASCIIKeyInitial(b) || b == ':' || b == '-' || b == '*'
-}
-
+// The general category of a code point beyond ASCII as the key grammar needs it: 1 for a letter, 2 for a mark,
+// 4 for a number and 0 for any other. The table holds the first and last code point of each range and its category.
 func unicodeKeyCategory(codePoint rune) uint32 {
 	low, high := 0, len(unicodeKeyRanges)/3
 	for low < high {
 		mid := (low + high) / 2
 		offset := mid * 3
-		if uint32(codePoint) < unicodeKeyRanges[offset] {
+		switch {
+		case uint32(codePoint) < unicodeKeyRanges[offset]:
 			high = mid
-		} else if uint32(codePoint) > unicodeKeyRanges[offset+1] {
+		case uint32(codePoint) > unicodeKeyRanges[offset+1]:
 			low = mid + 1
-		} else {
+		default:
 			return unicodeKeyRanges[offset+2]
 		}
 	}
 	return 0
 }
 
-func isKeyInitial(r rune) bool {
-	if r <= 0x7f {
-		return isASCIIKeyInitial(byte(r))
+func isKeyInitialCodePoint(c rune) bool {
+	if c <= 0x7f {
+		return c == '_' || c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
 	}
-	return unicodeKeyCategory(r)&5 != 0
+	return unicodeKeyCategory(c)&5 != 0 // L or N
 }
 
-func isKeyCharacter(r rune) bool {
-	if r <= 0x7f {
-		return isASCIIKeyCharacter(byte(r))
+func isKeyCharacterCodePoint(c rune) bool {
+	if c <= 0x7f {
+		return isKeyInitialCodePoint(c) || c == ':' || c == '-' || c == '*'
 	}
-	return r == '·' || unicodeKeyCategory(r) != 0
+	return c == 0xb7 || unicodeKeyCategory(c) != 0 // L, M or N
 }
 
-func isValidUnquotedKey(raw string, allowSlash bool) bool {
-	if raw == "" {
+// §3. A partial name also takes a slash after its first character (§8.1).
+func isValidUnquotedKey(name string, allowSlash bool) bool {
+	if len(name) == 0 {
 		return false
 	}
-	i := 0
-	if raw[0] < utf8.RuneSelf {
-		if !isASCIIKeyInitial(raw[0]) {
-			return false
-		}
-		i = 1
-	} else {
-		r, size := utf8.DecodeRuneInString(raw)
-		if r == utf8.RuneError && size == 1 || !isKeyInitial(r) {
-			return false
-		}
-		i = size
-	}
-	for i < len(raw) {
-		if raw[i] < utf8.RuneSelf {
-			b := raw[i]
-			if !(isASCIIKeyCharacter(b) || allowSlash && b == '/') {
+	for offset := 0; offset < len(name); {
+		c, size := utf8.DecodeRuneInString(name[offset:])
+		if offset == 0 {
+			if !isKeyInitialCodePoint(c) {
 				return false
 			}
-			i++
-			continue
-		}
-		r, size := utf8.DecodeRuneInString(raw[i:])
-		if r == utf8.RuneError && size == 1 || !(isKeyCharacter(r) || allowSlash && r == '/') {
+		} else if !isKeyCharacterCodePoint(c) && !(allowSlash && c == '/') {
 			return false
 		}
-		i += size
+		offset += size
 	}
 	return true
 }
