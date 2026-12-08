@@ -28,7 +28,7 @@ core = parse_core(text)
 
 | Entry point | Options | Reading |
 | --- | --- | --- |
-| `parse(text, *, mode="references", partials=None, strict=True, on_warning=None)` | All keyword-only | A lone token copies its value. A token embedded in text interpolates it. `mode="core"` reads Core. |
+| `parse(text, *, mode="references", partials=<omitted>, strict=True, on_warning=None)` | All keyword-only | A lone token copies its value. A token embedded in text interpolates it. `mode="core"` reads Core. |
 | `parse_core(text, *, strict=True, on_warning=None)` | All keyword-only | Reads Core directly. Token spellings and `$$` stay literal. |
 
 `text` is a `str`, or `bytes` decoded as strict UTF-8. A byte order mark stays U+FEFF, as the specification
@@ -64,8 +64,9 @@ warnings = []
 parse('a: 1\na: 2', strict=False, on_warning=warnings.append)  # {'a': 2}, one DUPLICATE_KEY warning
 ```
 
-A bad call raises `TypeError` for a wrong type, including an unknown keyword or a non-`dict` partial set,
-and `ValueError` for a wrong value: an unknown `mode`, or `partials` together with `mode="core"`.
+A bad call raises `TypeError` for a wrong type, including an unknown keyword or a partial set that is not a
+`dict`, `None` among them, and `ValueError` for a wrong value: an unknown `mode`, or a `dict` of partials together
+with `mode="core"`.
 
 ## Partials
 
@@ -84,7 +85,7 @@ The specification leaves these to the binding (§2).
 | Choice | Python's reading |
 | --- | --- |
 | Names | `parse_core` and `on_warning` in snake case. Options are keyword-only, so an unknown option is the interpreter's `TypeError`. |
-| Omitted options | `partials=None` and `on_warning=None` mean the option is left out, Python's idiom for an omitted keyword. A supplied `null` partial set, a JavaScript call error in §12.1, therefore has no Python spelling. |
+| Omitted options | Leave `partials` out for no partials. `partials=None` is a supplied null partial set, a call error (`TypeError`) in both modes, as §12.1 requires. `on_warning=None` means no callback, Python's idiom for an omitted keyword. |
 | Error mechanism | `LimaError(ValueError)`. Call errors are `TypeError` or `ValueError` without a Lima `code`. |
 | Text | Code points, as §1 counts them. A `str` holding a lone surrogate raises `INVALID_DOCUMENT` at its line, as do ill-formed `bytes`. |
 | Host values | Exact built-in types (above). Python has no accessors, holes or inherited members, so those checks of §8.1 have nothing to inspect. |

@@ -10,8 +10,9 @@ The package's major version follows the Lima language's major version.
 The first Python release implements Lima 2.0, Core and References, as
 [specified](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md).
 
-- `parse(text, *, mode="references", partials=None, strict=True, on_warning=None)` and
-  `parse_core(text, *, strict=True, on_warning=None)` read `str`, or `bytes` as strict UTF-8.
+- `parse(text, *, mode="references", partials=<omitted>, strict=True, on_warning=None)` and
+  `parse_core(text, *, strict=True, on_warning=None)` read `str`, or `bytes` as strict UTF-8. Leave `partials`
+  out for none: `partials=None` is a supplied null partial set, a call error.
 - A refused document or partial raises `LimaError`, a `ValueError` with the diagnostic's `code`, `message`,
   `line`, `column`, `token`, `key`, `partial` and `path`. Warnings reach `on_warning` as `Diagnostic` values
   with the same fields. A bad call raises `TypeError` or `ValueError`.

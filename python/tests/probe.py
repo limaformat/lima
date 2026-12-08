@@ -39,14 +39,15 @@ def shared_node_budget():
 
 
 # The corpus's named JavaScript fixtures (corpus/lima-2/README.md) as Python calls: positional arguments and keyword
-# arguments, or the reason Python cannot express the call. A JavaScript number is a float and a symbol is a non-str key.
+# arguments, or the reason Python cannot express the call. A JavaScript number is a float, a symbol is a non-str key
+# and an undefined option is an omitted keyword.
 HOST_OPTIONS = {
     'null': lambda: ((), {}),
     'undefined': lambda: ((), {}),
     '[]': lambda: (([],), {}),
     'new (class Options {})()': lambda: ((object(),), {}),
-    '{mode: "core", partials: undefined}': lambda: ((), {'mode': 'core', 'partials': None}),
-    '{mode: "references", partials: undefined}': lambda: ((), {'mode': 'references', 'partials': None}),
+    '{mode: "core", partials: undefined}': lambda: ((), {'mode': 'core'}),
+    '{mode: "references", partials: undefined}': lambda: ((), {'mode': 'references'}),
     '{partials: {p: new Date(-100)}}': lambda: ((), {'partials': {'p': EPOCH - timedelta(milliseconds=100)}}),
     '{partials: {[Symbol()]: 0}}': lambda: ((), {'partials': {object(): 0.0}}),
     '{partials: {p: {[Symbol()]: 0}}}': lambda: ((), {'partials': {'p': {object(): 0.0}}}),
@@ -88,7 +89,7 @@ CAPABILITIES = {
     'inherited-option': 'Python keyword arguments have no inherited members',
     'null:strict': True,
     'null:mode': True,
-    'null:partials': 'None is the omitted partial set of parse in Python',
+    'null:partials': True,
     'null:onWarning': 'None is the omitted on_warning in Python',
     **{f'mistyped:{name}': True for name in ('strict', 'mode', 'partials', 'onWarning')},
     **{f'host:{expression}': True if callable(call) else call for expression, call in HOST_OPTIONS.items()},

@@ -15,11 +15,11 @@ from limaformat import Diagnostic, LimaError, parse, parse_core
 
 def test_options_are_keyword_only_with_the_specified_defaults():
     parameters = inspect.signature(parse).parameters
-    assert [(name, p.kind, p.default) for name, p in list(parameters.items())[1:]] == [
-        ('mode', inspect.Parameter.KEYWORD_ONLY, 'references'),
-        ('partials', inspect.Parameter.KEYWORD_ONLY, None),
-        ('strict', inspect.Parameter.KEYWORD_ONLY, True),
-        ('on_warning', inspect.Parameter.KEYWORD_ONLY, None),
+    assert [(name, p.kind, repr(p.default)) for name, p in list(parameters.items())[1:]] == [
+        ('mode', inspect.Parameter.KEYWORD_ONLY, "'references'"),
+        ('partials', inspect.Parameter.KEYWORD_ONLY, '<omitted>'),
+        ('strict', inspect.Parameter.KEYWORD_ONLY, 'True'),
+        ('on_warning', inspect.Parameter.KEYWORD_ONLY, 'None'),
     ]
     core = inspect.signature(parse_core).parameters
     assert [(name, p.kind, p.default) for name, p in list(core.items())[1:]] == [
@@ -45,6 +45,8 @@ def test_options_are_keyword_only_with_the_specified_defaults():
     lambda: parse('a: 1', mode=None),
     lambda: parse('a: 1', partials=[]),
     lambda: parse('a: 1', partials=OrderedDict()),
+    lambda: parse('a: 1', partials=None),
+    lambda: parse('a: 1', mode='core', partials=None),
 ])
 def test_a_wrong_argument_type_is_a_type_error(call):
     with pytest.raises(TypeError) as raised:
@@ -70,8 +72,8 @@ def test_the_call_is_checked_before_partials_and_the_document():
         parse('junk', mode='core', partials={'bad.name': 1})
 
 
-def test_an_omitted_or_none_option_takes_its_default():
-    assert parse('x: ${y}\ny: 1', partials=None, on_warning=None) == {'x': 1, 'y': 1}
+def test_an_omitted_option_takes_its_default_and_no_callback_is_none():
+    assert parse('x: ${y}\ny: 1', on_warning=None) == {'x': 1, 'y': 1}
     assert parse('x: ${y}', mode='core') == {'x': '${y}'}
     with pytest.raises(LimaError) as raised:
         parse('junk')

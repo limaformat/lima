@@ -12,6 +12,17 @@ from .value import mapping, native
 WarningCallback = Callable[[Diagnostic], object]
 
 
+class _Omitted:
+    """The default of an omitted partial set. §2 makes a supplied null partial set a call error (§12.1), so None
+    cannot stand for omission."""
+
+    def __repr__(self) -> str:
+        return '<omitted>'
+
+
+_OMITTED: Any = _Omitted()
+
+
 # §2 step 1. Keyword-only options make an unknown option a TypeError from the interpreter itself. The checks below
 # raise TypeError for a wrong type and ValueError for a wrong value, before any document processing.
 def _reader(text: object, strict: object, on_warning: object, references: bool) -> Reader:
@@ -24,27 +35,27 @@ def _reader(text: object, strict: object, on_warning: object, references: bool) 
     return Reader(strict, on_warning, references)
 
 
-def parse(text: str | bytes, *, mode: str = 'references', partials: dict[str, Any] | None = None,
+def parse(text: str | bytes, *, mode: str = 'references', partials: dict[str, Any] = _OMITTED,
           strict: bool = True, on_warning: WarningCallback | None = None) -> dict[str, Any]:
     """Read a Lima document and resolve its references (§2).
 
     text is the front matter between its delimiters, as str or as UTF-8 bytes. mode is 'references' or 'core'.
-    partials maps partial names to values for $(…) references. strict=False applies the specified recoveries,
-    reporting each warning to on_warning. Raises LimaError for a refused document or partial.
+    partials maps partial names to values for $(…) references; leave it out for none. strict=False applies the
+    specified recoveries, reporting each warning to on_warning. Raises LimaError for a refused document or partial.
     """
     ctx = _reader(text, strict, on_warning, True)
     if not isinstance(mode, str):
         raise TypeError(f'mode must be a str, not {type(mode).__name__}')
+    if partials is not _OMITTED and type(partials) is not dict:
+        raise TypeError(f'partials must be a dict, not {type(partials).__name__}')
     if mode == 'core':
-        if partials is not None:
+        if partials is not _OMITTED:
             raise ValueError('Core mode has no partials')
         ctx.references = False
         return native(read_document(text, ctx)[0])
     if mode != 'references':
         raise ValueError(f"mode must be 'references' or 'core', not {mode!r}")
-    if partials is not None and type(partials) is not dict:
-        raise TypeError(f'partials must be a dict, not {type(partials).__name__}')
-    supplied = mapping(ctx) if partials is None else copy_partials(ctx, partials)
+    supplied = mapping(ctx) if partials is _OMITTED else copy_partials(ctx, partials)
     root, has_tokens = read_document(text, ctx)
     return native(evaluate(root, supplied, ctx, ctx.strict) if has_tokens else root)
 
