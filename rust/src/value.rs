@@ -230,6 +230,38 @@ impl<'a> Node<'a> {
     }
 }
 
+/// A document within the byte limit (§7) nests a few hundred levels deep before its depth is checked (§2 step 5).
+/// Releasing such a tree node by node would use the thread's stack once per level, so the last owner of a node
+/// releases what is below it from a list.
+impl Drop for Node<'_> {
+    fn drop(&mut self) {
+        let mut pending = Vec::new();
+        release_children(&mut self.kind, &mut pending);
+        while let Some(child) = pending.pop() {
+            if let Some(mut node) = Rc::into_inner(child) {
+                release_children(&mut node.kind, &mut pending);
+            }
+        }
+    }
+}
+
+/// Move the children of a collection that no copy shares to `pending`, leaving the collection empty.
+fn release_children<'a>(kind: &mut Kind<'a>, pending: &mut Vec<NodeRef<'a>>) {
+    match kind {
+        Kind::Mapping(entries) => {
+            if let Some(entries) = Rc::get_mut(entries) {
+                pending.extend(std::mem::take(&mut entries.members).into_values());
+            }
+        }
+        Kind::Array(items) => {
+            if let Some(items) = Rc::get_mut(items) {
+                pending.append(items);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// A number or instant read from a document keeps its spelling, which interpolation inserts (§9.3). One supplied
 /// in a partial has none.
 #[derive(Clone, Debug)]
