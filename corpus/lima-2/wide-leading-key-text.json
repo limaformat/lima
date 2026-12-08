@@ -1,0 +1,54 @@
+{
+  "id": "wide-leading-key-text",
+  "rules": [
+    "10/core-39/whitespace-other-than-padding"
+  ],
+  "specVersion": "2.0",
+  "input": "list:\n  -  \u00a0\"name\": x\n     next: y\nmap: {\u2009: three, \u00a001: two, 01\u00a0: one}\n'printed'\u00a0: yes",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNSUPPORTED_YAML",
+        "line": 2
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "list": [
+          {
+            "\u00a0\"name\"": "x",
+            "next": "y"
+          }
+        ],
+        "map": {
+          "\u2009": "three",
+          "\u00a001": "two",
+          "01\u00a0": "one"
+        },
+        "printed": "yes"
+      },
+      "warnings": [
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 2
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 4
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 4
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 4
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 5
+        }
+      ]
+    }
+  }
+}

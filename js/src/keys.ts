@@ -86,18 +86,18 @@ export function keyAt(text: string, start: number, colon: number, rawStart = sta
 	const end = trimEnd(text, start, colon)
 	const spelling = text.slice(start, end)
 	const quoted = quote(lookAhead(text, start))
-	const typed = !quoted && keyRequiresQuotes(spelling)
-	const valid = quoted ? quoteEnd(text, start, end) === end - 1
-		: typed || isValidUnquotedKey(spelling)
-	const first = quoted ? start : rawStart
-	const last = quoted ? end : trimPadding(text, end, colon)
-	return { start: first, end: last, colon, valid, paddingStart: end,
-		spelling: text.slice(first, last), typed: typed && first === start && last === end }
+	const typed = keyRequiresQuotes(spelling)
+	const last = quoted && start === rawStart ? end : trimPadding(text, end, colon)
+	const hasWideEdge = rawStart < start || end < last
+	const valid = hasWideEdge || (quoted ? quoteEnd(text, start, end) === end - 1
+		: typed || isValidUnquotedKey(spelling))
+	return { start: rawStart, end: last, colon, valid, paddingStart: end,
+		spelling: text.slice(rawStart, last), typed: typed && !hasWideEdge }
 }
 
 export function blockKey(text: string, start: number, rawStart = start): Key | undefined {
 	let from = start
-	if (quote(lookAhead(text, start))) {
+	if (quote(lookAhead(text, rawStart))) {
 		const close = quoteEnd(text, start, text.length)
 		if (close === text.length) return
 		from = close + 1

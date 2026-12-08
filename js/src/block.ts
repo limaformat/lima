@@ -52,13 +52,14 @@ function peek(state: BlockReader): Line | undefined {
 	while (state.lineIndex < state.lines.length) {
 		const line = state.lines[state.lineIndex]
 		const first = line.contentStart
-		if (lookAhead(line.text, first) === '#') ctx.editor?.comment(line, first)
-		else if (first < line.text.length) {
+		if (first === line.text.length || line.text[first] === '#') {
+			checkPadding(line.text.slice(line.indent, first), ctx, line.number)
+			if (line.text[first] === '#') ctx.editor?.comment(line, first)
+		} else {
 			if (line.text[line.indent] !== '\t') return line
 			recover(ctx, 'INVALID_INDENTATION', line.number, `U+0009 in indentation: ${quotePreview(line.text.trim())}`,
 				{ warn: true, hint: 'Indent with spaces' })
 		}
-		checkPadding(line.text.slice(line.indent, first), ctx, line.number)
 		state.lineIndex++
 	}
 }
@@ -120,10 +121,10 @@ function mappingMember(state: BlockReader, line: Line, parent?: Mapping): Mappin
 
 // §5.1 step 3. The first key's physical offset owns object-item siblings,
 // including after that first key takes a child or compact sequence.
-function objectItem(state: BlockReader, line: Line, firstKey: Key, keyStart: number): Mapping {
+function objectItem(state: BlockReader, line: Line, firstKey: Key): Mapping {
 	const { ctx } = state
 	const parent = mapping(ctx)
-	const column = codePointCount(line.text.slice(0, keyStart))
+	const column = codePointCount(line.text.slice(0, firstKey.start))
 	entry(state, parent, firstKey, line, column)
 	for (let next; (next = peek(state)) && next.indent > line.indent;) {
 		state.lineIndex++
@@ -160,7 +161,7 @@ function item(state: BlockReader, line: Line): Value | undefined {
 	const keyStart = skipSpace(text, start, text.length)
 	const key = blockKey(text, keyStart, start)
 	if (key) checkPadding(text.slice(start, keyStart), ctx, line.number)
-	if (key?.valid) return objectItem(state, line, key, keyStart)
+	if (key?.valid) return objectItem(state, line, key)
 	if (key) {
 		if (!explicitKey(text, start, text.length, ctx, line.number))
 			recover(ctx, 'UNRECOGNIZED_LINE', line.number, `invalid key in sequence item: ${quotePreview(text.trim())}`,

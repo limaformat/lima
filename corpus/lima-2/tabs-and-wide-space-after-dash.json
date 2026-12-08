@@ -6,7 +6,7 @@
   "expect": {
     "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": 2}},
     "nonStrict": {
-      "result": {"s": [{"b": 2, "\u3000a": 1}]},
+      "result": {"s": [{"　a": 1}]},
       "warnings": [{"code": "UNSUPPORTED_YAML", "line": 2}]
     }
   }

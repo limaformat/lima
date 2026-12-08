@@ -1,0 +1,55 @@
+{
+  "id": "wide-flow-item-edges",
+  "rules": [
+    "10/core-39/whitespace-other-than-padding"
+  ],
+  "specVersion": "2.0",
+  "input": "list: [plain,  leaf, tree　, a b, a　#tag]\nmap: {name:  1, \"　\": 2, key : x}\nend: ok",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNSUPPORTED_YAML",
+        "line": 1
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "list": [
+          "plain",
+          " leaf",
+          "tree　",
+          "a b",
+          "a　#tag"
+        ],
+        "map": {
+          "name": " 1",
+          "　": 2,
+          "key ": "x"
+        },
+        "end": "ok"
+      },
+      "warnings": [
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 1
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 2
+        },
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 2
+        }
+      ]
+    }
+  }
+}

@@ -35,7 +35,7 @@ The copy caps each indexed `for` or `while` loop at 131,072 iterations per invoc
 | A mapping inside a supplied array consumes a level of depth and reports the failing member path. | [partial-array-element-depth-excess](../corpus/lima-2/partial-array-element-depth-excess.json) |
 | Supplied instants accept both the first and the last permitted year. | [partial-instant-year-endpoints](../corpus/lima-2/partial-instant-year-endpoints.json) |
 | Keeping the spelling of a cycle in recovery can overflow a string at its successful substitution. | [retained-cycle-exceeds-string-limit](../corpus/lima-2/retained-cycle-exceeds-string-limit.json) |
-| Whitespace at the ends of the specified ranges trims away before boolean conversion. | [trim-whitespace-range-ends](../corpus/lima-2/trim-whitespace-range-ends.json) |
+| The endpoints of the specified whitespace ranges exercise the boundary around a boolean spelling. | [trim-whitespace-range-ends](../corpus/lima-2/trim-whitespace-range-ends.json) |
 | Uppercase Z can start and continue a key used in a reference. | [uppercase-ascii-key-range-end](../corpus/lima-2/uppercase-ascii-key-range-end.json) |
 
 ## JavaScript checks

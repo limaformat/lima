@@ -38,7 +38,7 @@ export function trimPadding(text: string, start: number, end: number): number {
 	return end
 }
 
-// §4.1. A hash starts a comment at the value start or after whitespace.
+// §4.1. A hash starts a comment at the value start or after space or tab.
 export function startsComment(text: string, start: number, i: number, onWide?: (i: number) => void): boolean {
 	if (text[i] !== '#') return false
 	if (i === start || padding(text, i - 1)) return true

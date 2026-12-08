@@ -1,0 +1,30 @@
+{
+  "id": "wide-nested-dash",
+  "rules": [
+    "10/core-39/whitespace-other-than-padding"
+  ],
+  "specVersion": "2.0",
+  "input": "list:\n  - - word\n  - end",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNSUPPORTED_YAML",
+        "line": 2
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "list": [
+          null,
+          "end"
+        ]
+      },
+      "warnings": [
+        {
+          "code": "UNSUPPORTED_YAML",
+          "line": 2
+        }
+      ]
+    }
+  }
+}
