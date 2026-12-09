@@ -1,0 +1,19 @@
+{
+  "id": "wide-dash-gap-at-mapping-base",
+  "specVersion": "2.1",
+  "rules": [
+    "10/core-39/whitespace-other-than-padding",
+    "5.1/step-5/at-b-an-entry",
+    "10/core-14/remaining-other-line-at"
+  ],
+  "examples": [{"at": "5.1/example-4"}],
+  "notes": "An item could begin at the base of a block, also of one that is a mapping already (§1, §5.1 step 5). The whitespace after the dash is reported first, and the line is then the other line it is.",
+  "input": "s:\n  a: 1\n  -\u00a0z",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "3"}},
+    "nonStrict": {
+      "result": {"s": {"a": {"$type": "int", "value": "1"}}},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "3"}, {"code": "INVALID_INDENTATION", "line": "3"}]
+    }
+  }
+}
