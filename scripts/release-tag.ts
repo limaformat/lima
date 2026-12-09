@@ -91,6 +91,20 @@ const VERSION_FORMS: Record<Kind, VersionForm> = { npm: SEMANTIC, python: PYTHON
 // golang.org/x/mod/module, for a version without build metadata.
 const GO_PSEUDO_VERSION = /^[0-9]+\.(?:0\.0-|[0-9]+\.[0-9]+-(?:.*\.)?0\.)[0-9]{14}-[A-Za-z0-9]+$/
 
+/**
+ * The parts of a version in the form that a release of its kind of package takes: the major version first, then the
+ * pre-release part where the version has one. Any other version is an error, which names where the version is stated.
+ */
+export function versionParts(kind: Kind, version: string, stated: string): RegExpExecArray {
+	const form = VERSION_FORMS[kind]
+	const parts = form.pattern.exec(version)
+	if (!parts) throw new Error(`the version ${version} of ${stated} is not ${form.description}`)
+	if (kind === 'go' && GO_PSEUDO_VERSION.test(version)) {
+		throw new Error(`the version ${version} of ${stated} is a pseudo-version to Go, which reads a commit from it and not the tag`)
+	}
+	return parts
+}
+
 /** The version a package.json states. */
 function packageJsonVersion(text: string, path: string): string {
 	let manifest: unknown
@@ -165,15 +179,10 @@ export function releaseOf(tag: string, read: ReadFile, workflow?: string): Relea
 	if (workflow !== undefined && workflow !== released.workflow) {
 		throw new Error(`the tag ${tag} is released by ${released.workflow}, not by ${workflow}`)
 	}
-	const form = VERSION_FORMS[kind]
 
 	if (kind === 'go') {
 		const version = tag.slice(prefix.length)
-		const parts = form.pattern.exec(version)
-		if (!parts) throw new Error(`the version ${version} of the tag ${tag} is not ${form.description}`)
-		if (GO_PSEUDO_VERSION.test(version)) {
-			throw new Error(`the version ${version} of the tag ${tag} is a pseudo-version to Go, which reads a commit from it and not the tag`)
-		}
+		const parts = versionParts(kind, version, `the tag ${tag}`)
 		const expected = released.name + goMajorSuffix(Number(parts[1]))
 		const manifest = `${directory}/go.mod`
 		const module = goModulePath(read(manifest), manifest)
@@ -183,8 +192,7 @@ export function releaseOf(tag: string, read: ReadFile, workflow?: string): Relea
 
 	const manifest = `${directory}/${MANIFESTS[kind].file}`
 	const version = MANIFESTS[kind].version(read(manifest), manifest)
-	const parts = form.pattern.exec(version)
-	if (!parts) throw new Error(`the version ${version} of ${manifest} is not ${form.description}`)
+	const parts = versionParts(kind, version, manifest)
 	if (tag !== prefix + version) throw new Error(`the tag ${tag} is not ${prefix}${version}, the version of ${manifest}`)
 	return { directory, name: released.name, title, latest, version, prerelease: parts[2] !== undefined }
 }
