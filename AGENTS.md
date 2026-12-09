@@ -14,9 +14,11 @@
 - `docs/lima-references-1.0-spec.md` is frozen; it is normative only for the
   frozen References 1.0 conformance corpus (`corpus/references/`). Its
   syntax is not a public API in any implementation.
-- The specifications are self-contained as of their Final status. No
-  design-history document is part of this repository — do not assume one
-  exists or search for one.
+- The specifications are self-contained as of their Final status, except
+  where one cites a named external specification at a fixed version
+  normatively, as `docs/lima-spec.md` cites YAML 1.2.2 for a folded body
+  (§5.3 step 5). No design-history document is part of this repository — do
+  not assume one exists or search for one.
 - Do not modify specification files unless explicitly requested.
 - Do not change language semantics merely to satisfy the current implementation.
 - Distinguish implementation defects, corpus defects, and specification
