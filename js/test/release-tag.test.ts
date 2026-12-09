@@ -1,37 +1,39 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { load } from 'js-yaml'
-import { outputLines, PACKAGES, releaseOf, type ReadFile, type Release } from '../../scripts/release-tag.ts'
+import { outputLines, PACKAGES, releaseOf, type ReadManifest, type Release } from '../../scripts/release-tag.ts'
 
 const root = join(import.meta.dirname, '../..')
-const repository: ReadFile = (path) => readFileSync(join(root, path), 'utf8')
+const repository = (path: string): string => readFileSync(join(root, path), 'utf8')
 
-const pyproject = (project: string): string =>
-	`[build-system]\nrequires = ["flit_core>=3.12,<4"]\n\n[project]\nname = "limaformat"\n${project}\n\n[tool.other]\nversion = "9.9.9"\n`
-const cargo = (version: string): string =>
-	`[package]\nname = "lima"\n${version}\nedition = "2021"\n\n[dev-dependencies]\nserde_json = { version = "1" }\n`
+// The manifests as their parsers read them: a TOML file as its tables, and go.mod as `go mod edit -json` prints it.
+const pyproject = (project: Record<string, unknown>) =>
+	({ 'build-system': { requires: ['flit_core>=3.12,<4'] }, project: { name: 'limaformat', ...project }, tool: { other: { version: '9.9.9' } } })
+const cargo = (version: unknown) =>
+	({ package: { name: 'lima', version, edition: '2021' }, 'dev-dependencies': { serde_json: { version: '1' } } })
+const goMod = (module: string) => ({ Module: { Path: module }, Go: '1.22' })
 
 /** The manifests of a repository whose packages are at 2.1.0, the language server and Python at a release candidate. */
-const manifests = (changed: Record<string, string> = {}): ReadFile => {
-	const files: Record<string, string> = {
-		'js/package.json': '{ "name": "@limaformat/lima", "version": "2.1.0" }',
-		'editors/lsp/package.json': '{ "name": "@limaformat/lima-language-server", "version": "2.1.0-rc.1" }',
-		'python/pyproject.toml': pyproject('version = "2.1.0rc1"'),
-		'rust/Cargo.toml': cargo('version = "2.1.0"'),
-		'go/go.mod': 'module github.com/limaformat/lima/go/v2\n\ngo 1.22\n',
+const manifests = (changed: Record<string, unknown> = {}): ReadManifest => {
+	const parsed: Record<string, unknown> = {
+		'js/package.json': { name: '@limaformat/lima', version: '2.1.0' },
+		'editors/lsp/package.json': { name: '@limaformat/lima-language-server', version: '2.1.0-rc.1' },
+		'python/pyproject.toml': pyproject({ version: '2.1.0rc1' }),
+		'rust/Cargo.toml': cargo('2.1.0'),
+		'go/go.mod': goMod('github.com/limaformat/lima/go/v2'),
 		...changed,
 	}
 	return (path) => {
-		const text = files[path]
-		if (text === undefined) throw new Error(`the test has no ${path}`)
-		return text
+		if (!(path in parsed)) throw new Error(`the test has no ${path}`)
+		return parsed[path]
 	}
 }
 
-const refuses = (tag: string, read: ReadFile, reason: string, workflow?: string) =>
+const refuses = (tag: string, read: ReadManifest, reason: string, workflow?: string) =>
 	assert.throws(() => releaseOf(tag, read, workflow), { message: reason }, tag)
 
 describe('a release tag', () => {
@@ -64,7 +66,7 @@ describe('a release tag', () => {
 		assert.strictEqual(releaseOf('go/v2.0.0-rc.1', manifests()).prerelease, true)
 
 		// Before major version 2 a module path has no suffix.
-		const unsuffixed = manifests({ 'go/go.mod': 'module github.com/limaformat/lima/go // the first path\r\n\r\ngo 1.22\r\n' })
+		const unsuffixed = manifests({ 'go/go.mod': goMod('github.com/limaformat/lima/go') })
 		for (const tag of ['go/v0.9.0', 'go/v1.0.0']) assert.strictEqual(releaseOf(tag, unsuffixed).name, 'github.com/limaformat/lima/go')
 		refuses('go/v2.0.0', unsuffixed,
 			'go/go.mod names the module github.com/limaformat/lima/go, but the tag go/v2.0.0 releases github.com/limaformat/lima/go/v2')
@@ -84,7 +86,7 @@ describe('a release tag', () => {
 				title: 'Lima for Go', latest: false, version, prerelease: true })
 		}
 		// Only Go reads a version this way.
-		const elsewhere = manifests({ 'js/package.json': JSON.stringify({ version: `2.0.0-${revision}` }), 'rust/Cargo.toml': cargo(`version = "2.0.0-${revision}"`) })
+		const elsewhere = manifests({ 'js/package.json': { version: `2.0.0-${revision}` }, 'rust/Cargo.toml': cargo(`2.0.0-${revision}`) })
 		for (const prefix of ['v', 'rust/v']) assert.strictEqual(releaseOf(`${prefix}2.0.0-${revision}`, elsewhere).prerelease, true)
 	})
 
@@ -115,56 +117,174 @@ describe('a release tag', () => {
 		const semantic = 'is not <major>.<minor>.<patch> with an optional -<prerelease>'
 		for (const version of ['2.1', '2.1.0.0', '02.1.0', '2.1.0-', '2.1.0-01', '2.1.0-rc..1', '2.1.0+build.5', 'v2.1.0',
 			'1234567890123456.0.0', '2.1.0rc1', '']) {
-			const npm = manifests({ 'js/package.json': JSON.stringify({ version }) })
+			const npm = manifests({ 'js/package.json': { version } })
 			refuses(`v${version}`, npm, `the version ${version} of js/package.json ${semantic}`)
-			const rust = manifests({ 'rust/Cargo.toml': cargo(`version = "${version}"`) })
+			const rust = manifests({ 'rust/Cargo.toml': cargo(version) })
 			refuses(`rust/v${version}`, rust, `the version ${version} of rust/Cargo.toml ${semantic}`)
 			refuses(`go/v${version}`, manifests(), `the version ${version} of the tag go/v${version} ${semantic}`)
 		}
 		for (const version of ['2.1', '02.1.0', '2.1.0-rc.1', '2.1.0rc', '2.1.0rc01', '2.1.0RC1', '2.1.0c1', '2.1.0.post1',
 			'2.1.0.dev1', '2.1.0+local', '1!2.1.0']) {
-			const python = manifests({ 'python/pyproject.toml': pyproject(`version = "${version}"`) })
+			const python = manifests({ 'python/pyproject.toml': pyproject({ version }) })
 			refuses(`python/v${version}`, python,
 				`the version ${version} of python/pyproject.toml is not <major>.<minor>.<patch> with an optional a<n>, b<n> or rc<n>`)
 		}
 		for (const [version, prerelease] of [['2.1.0', false], ['2.1.0a1', true], ['2.1.0b12', true], ['0.0.0rc0', true]] as const) {
-			const python = manifests({ 'python/pyproject.toml': pyproject(`version = "${version}"`) })
+			const python = manifests({ 'python/pyproject.toml': pyproject({ version }) })
 			assert.strictEqual(releaseOf(`python/v${version}`, python).prerelease, prerelease, version)
 		}
 		const longest = '123456789012345.0.0-0.a-b.1x'
-		assert.strictEqual(releaseOf(`v${longest}`, manifests({ 'js/package.json': JSON.stringify({ version: longest }) })).prerelease, true)
+		assert.strictEqual(releaseOf(`v${longest}`, manifests({ 'js/package.json': { version: longest } })).prerelease, true)
 	})
 
-	test('releases nothing from a manifest that states its version in another way', () => {
-		const stated = (path: string, text: string, tag: string, reason: string) => refuses(tag, manifests({ [path]: text }), reason)
-		stated('js/package.json', '{ "version": 2 }', 'v2', 'expected a string as the version of js/package.json')
-		stated('js/package.json', '[]', 'v2.1.0', 'expected a string as the version of js/package.json')
-		stated('editors/lsp/package.json', 'version: 2.1.0', 'lsp/v2.1.0', 'editors/lsp/package.json is not JSON')
+	test('releases nothing from a manifest that states no string as its version, and says what it found there', () => {
+		const stated = (path: string, manifest: unknown, tag: string, reason: string) => refuses(tag, manifests({ [path]: manifest }), reason)
+		stated('js/package.json', { version: 2 }, 'v2', 'expected a string as version in js/package.json, found 2')
+		stated('js/package.json', [], 'v2.1.0', 'expected a string as version in js/package.json, found nothing')
+		stated('editors/lsp/package.json', { name: '2.1.0' }, 'lsp/v2.1.0', 'expected a string as version in editors/lsp/package.json, found nothing')
 
-		const python = (found: number) => `expected one line version = "<string>" under [project] in python/pyproject.toml, found ${found}`
-		stated('python/pyproject.toml', pyproject('dynamic = ["version"]'), 'python/v2.1.0', python(0))
-		stated('python/pyproject.toml', pyproject("version = '2.1.0'"), 'python/v2.1.0', python(0))
-		stated('python/pyproject.toml', pyproject('version = "2.1.0"\nversion = "2.1.1"'), 'python/v2.1.0', python(2))
-		stated('python/pyproject.toml', '[tool.other]\nversion = "2.1.0"\n', 'python/v2.1.0', python(0))
-		stated('rust/Cargo.toml', cargo('version.workspace = true'), 'rust/v2.1.0',
-			'expected one line version = "<string>" under [package] in rust/Cargo.toml, found 0')
+		const python = (found: string) => `expected a string as project.version in python/pyproject.toml, found ${found}`
+		stated('python/pyproject.toml', pyproject({}), 'python/v2.1.0', python('nothing'))
+		stated('python/pyproject.toml', pyproject({ version: 2.1 }), 'python/v2.1', python('2.1'))
+		stated('python/pyproject.toml', pyproject({ version: ['2.1.0'] }), 'python/v2.1.0', python('["2.1.0"]'))
+		// The version of another table is not that of the project.
+		stated('python/pyproject.toml', { tool: { other: { version: '2.1.0' } } }, 'python/v2.1.0', python('nothing'))
+		stated('python/pyproject.toml', { project: 'limaformat', version: '2.1.0' }, 'python/v2.1.0', python('nothing'))
 
-		stated('go/go.mod', 'go 1.22\n', 'go/v2.1.0', 'expected one line module <path> in go/go.mod, found 0')
-		stated('go/go.mod', 'module a/v2\nmodule b/v2\n', 'go/v2.1.0', 'expected one line module <path> in go/go.mod, found 2')
+		const rust = (found: string) => `expected a string as package.version in rust/Cargo.toml, found ${found}`
+		stated('rust/Cargo.toml', cargo({ workspace: true }), 'rust/v2.1.0', rust('{"workspace":true}'))
+		stated('rust/Cargo.toml', cargo(undefined), 'rust/v2.1.0', rust('nothing'))
+		stated('rust/Cargo.toml', { workspace: { package: { version: '2.1.0' } } }, 'rust/v2.1.0', rust('nothing'))
+
+		// Go 1.27 prints a go.mod without a module line with an empty path.
+		stated('go/go.mod', goMod(''), 'go/v2.1.0', 'go/go.mod names the module , but the tag go/v2.1.0 releases github.com/limaformat/lima/go/v2')
+		stated('go/go.mod', { Go: '1.22' }, 'go/v2.1.0', 'expected a string as Module.Path in go/go.mod, found nothing')
 	})
 
-	test('is read from a manifest with either line ending and a comment after its version', () => {
-		const crlf = (text: string): string => text.replaceAll('\n', '\r\n')
-		const read = manifests({
-			'python/pyproject.toml': crlf(pyproject('version   =   "2.1.0"   # the release')),
-			'rust/Cargo.toml': crlf(cargo('version="2.1.0"')),
-		})
-		assert.strictEqual(releaseOf('python/v2.1.0', read).version, '2.1.0')
-		assert.strictEqual(releaseOf('rust/v2.1.0', read).version, '2.1.0')
+	test('releases nothing from a pyproject.toml that leaves its version to the build backend', () => {
+		const dynamic = (project: Record<string, unknown>, found: string) => refuses('python/v2.1.0', manifests({ 'python/pyproject.toml': pyproject(project) }),
+			`python/pyproject.toml does not state its version: project.dynamic is ${found}`)
+		dynamic({ dynamic: ['version'] }, '["version"]')
+		// A build backend refuses a version that is stated and dynamic at once.
+		dynamic({ version: '2.1.0', dynamic: ['description', 'version'] }, '["description","version"]')
+		dynamic({ version: '2.1.0', dynamic: 'version' }, '"version"')
+		const others = manifests({ 'python/pyproject.toml': pyproject({ version: '2.1.0', dynamic: ['description'] }) })
+		assert.strictEqual(releaseOf('python/v2.1.0', others).version, '2.1.0')
+	})
+
+	test('reads the manifest of its own package alone, so that only a tag of the Go module needs Go', () => {
+		const read: string[] = []
+		for (const tag of ['v2.1.0', 'lsp/v2.1.0-rc.1', 'python/v2.1.0rc1', 'rust/v2.1.0', 'go/v2.3.4']) {
+			releaseOf(tag, (path) => {
+				read.push(path)
+				return manifests()(path)
+			})
+		}
+		assert.deepStrictEqual(read, ['js/package.json', 'editors/lsp/package.json', 'python/pyproject.toml', 'rust/Cargo.toml', 'go/go.mod'])
 	})
 })
 
-describe('this repository', () => {
+/** What a script prints under Bun, whichever runtime runs this test: only Bun has the TOML parser of the script. */
+const bun = (script: string): string => {
+	const result = spawnSync('bun', ['-e', script], { encoding: 'utf8', timeout: 60_000 })
+	if (result.error) throw result.error
+	if (result.status !== 0) throw new Error(result.stderr)
+	return result.stdout
+}
+
+const reader = new URL('../../scripts/facts-sources.ts', import.meta.url)
+
+/** The manifests of the repository at a root as the script reads them: Bun parses each, and Go reads go.mod. */
+const manifestsIn = (root: string): ReadManifest => (path) => JSON.parse(bun(`
+	const { readManifest } = await import(${JSON.stringify(reader.href)});
+	console.log(JSON.stringify(readManifest(${JSON.stringify(root)}, ${JSON.stringify(path)})));
+`))
+
+// The script has Go read go.mod. A checkout without Go skips the tests that read one, as the gate says. CI and a
+// release require Go.
+const goVersion = spawnSync('go', ['version'], { timeout: 60_000 })
+const withoutGo = (goVersion.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT' ? 'Go is not installed' : false
+
+describe('a release tag of files, read as the script reads them', () => {
+	/** What the tag releases in a repository of its own, which has this one file. */
+	const releaseWith = (tag: string, path: string, text: string): Release => {
+		const root = mkdtempSync(join(tmpdir(), 'lima-release-tag-'))
+		try {
+			mkdirSync(dirname(join(root, path)), { recursive: true })
+			writeFileSync(join(root, path), text)
+			return releaseOf(tag, manifestsIn(root))
+		} finally {
+			rmSync(root, { recursive: true, force: true })
+		}
+	}
+	const python = (tag: string, text: string): Release => releaseWith(tag, 'python/pyproject.toml', text)
+	const rust = (tag: string, text: string): Release => releaseWith(tag, 'rust/Cargo.toml', text)
+	const go = (tag: string, text: string): Release => releaseWith(tag, 'go/go.mod', text)
+
+	const pyprojectToml = (project: string): string =>
+		`[build-system]\nrequires = ["flit_core>=3.12,<4"]\n\n[project]\nname = "limaformat"\n${project}\n\n[tool.other]\nversion = "9.9.9"\n`
+	const cargoToml = (version: string): string =>
+		`[package]\nname = "lima"\n${version}\nedition = "2021"\n\n[dev-dependencies]\nserde_json = { version = "1" }\n`
+	const crlf = (text: string): string => text.replaceAll('\n', '\r\n')
+
+	test('has the version of a manifest however TOML writes it', () => {
+		const written = ['version = "2.1.0"', 'version   =   "2.1.0"   # the release', "version = '2.1.0'", '"version" = "2.1.0"',
+			'  version = "2.1.0"', 'version = "2.1\\u002E0"']
+		for (const version of written) {
+			assert.strictEqual(python('python/v2.1.0', pyprojectToml(version)).version, '2.1.0', version)
+			assert.strictEqual(python('python/v2.1.0', crlf(pyprojectToml(version))).version, '2.1.0', version)
+			assert.strictEqual(rust('rust/v2.1.0', cargoToml(version)).version, '2.1.0', version)
+			assert.strictEqual(rust('rust/v2.1.0', crlf(cargoToml(version))).version, '2.1.0', version)
+		}
+		// A table has other spellings than a header on a line of its own.
+		assert.strictEqual(python('python/v2.1.0', 'project.version = "2.1.0"\n').version, '2.1.0')
+		assert.strictEqual(python('python/v2.1.0', 'project = { name = "limaformat", version = "2.1.0" }\n').version, '2.1.0')
+		assert.strictEqual(rust('rust/v2.1.0', '[package] # the crate\nversion = "2.1.0"\n').version, '2.1.0')
+	})
+
+	test('has no version from the text of a multi-line string', () => {
+		const readme = 'readme.content-type = "text/markdown"\nreadme.text = """\n[project]\nversion = "2.9.9"\n"""'
+		const stated = pyprojectToml(`version = "2.1.0"\n${readme}`)
+		assert.strictEqual(python('python/v2.1.0', stated).version, '2.1.0')
+		assert.throws(() => python('python/v2.9.9', stated), { message: 'the tag python/v2.9.9 is not python/v2.1.0, the version of python/pyproject.toml' })
+		// The package has no version 2.9.9 either where the build backend supplies its version, or where none is stated.
+		assert.throws(() => python('python/v2.9.9', pyprojectToml(`dynamic = ["version"]\n${readme}`)),
+			{ message: 'python/pyproject.toml does not state its version: project.dynamic is ["version"]' })
+		assert.throws(() => python('python/v2.9.9', pyprojectToml(readme)),
+			{ message: 'expected a string as project.version in python/pyproject.toml, found nothing' })
+		assert.throws(() => rust('rust/v2.9.9', cargoToml('version.workspace = true\ndescription = """\nversion = "2.9.9"\n"""')),
+			{ message: 'expected a string as package.version in rust/Cargo.toml, found {"workspace":true}' })
+	})
+
+	test('releases nothing from a manifest that its parser does not read, and gives the parser\'s message', () => {
+		const invalid = { 'python/pyproject.toml': pyprojectToml('version = "2.1.0"\nversion = "2.1.1"'), 'rust/Cargo.toml': '[package\nversion = "2.1.0"\n' }
+		for (const [path, text] of Object.entries(invalid)) {
+			const message = bun(`try { Bun.TOML.parse(${JSON.stringify(text)}) } catch (error) { console.log(error.message) }`).trim()
+			assert.notStrictEqual(message, '', path)
+			assert.throws(() => releaseWith(`${dirname(path)}/v2.1.0`, path, text),
+				(error: Error) => error.message.includes(`could not read ${path}: ${message}`), path)
+		}
+		assert.throws(() => releaseWith('lsp/v2.1.0', 'editors/lsp/package.json', 'version: 2.1.0'), /could not read editors\/lsp\/package\.json: \S/)
+		// Nor is a manifest read that is not there.
+		assert.throws(() => releaseWith('v2.1.0', 'editors/lsp/package.json', '{ "version": "2.1.0" }'), /could not read js\/package\.json: \S/)
+	})
+
+	test('has the module path that Go reads from go.mod', { skip: withoutGo }, () => {
+		const module = 'github.com/limaformat/lima/go/v2'
+		const written = [`module ${module}\n\ngo 1.22\n`, `module "${module}"\n\ngo 1.22\n`, `module ${module} // the path\r\n\r\ngo 1.22\r\n`]
+		for (const text of written) assert.strictEqual(go('go/v2.3.4', text).name, module, text)
+		assert.strictEqual(go('go/v1.0.0', 'module github.com/limaformat/lima/go\n').name, 'github.com/limaformat/lima/go')
+		// Go reads a comment from // on, also inside a path.
+		assert.throws(() => go('go/v2.3.4', 'module github.com/limaformat/lima//go/v2\n'),
+			{ message: 'go/go.mod names the module github.com/limaformat/lima, but the tag go/v2.3.4 releases github.com/limaformat/lima/go/v2' })
+		// A go.mod without a module line releases nothing, however Go prints that it names none.
+		assert.throws(() => go('go/v2.3.4', 'go 1.22\n'), /go\/go\.mod/)
+		// What Go does not read as a go.mod stops the release, with Go's message of the line.
+		assert.throws(() => go('go/v2.3.4', 'module a/v2\nmodule b/v2\n'), /could not read go\/go\.mod: [\s\S]*go\.mod:2: \S/)
+	})
+})
+
+describe('this repository', { skip: withoutGo }, () => {
 	// Each version by a reading of its own, which shares no code with the script.
 	const stated = (path: string, pattern: RegExp): string => {
 		const found = pattern.exec(repository(path))
@@ -179,24 +299,26 @@ describe('this repository', () => {
 		`rust/v${stated('rust/Cargo.toml', /^version = "([^"]+)"$/m)}`,
 		`go/v${goMajor}.0.0`,
 	]
+	const read = manifestsIn(root)
 
 	test('states every version where the script reads it, so the tag of each manifest as it stands is a release', () => {
-		assert.deepStrictEqual(tags.map((tag) => releaseOf(tag, repository).directory), PACKAGES.map((released) => released.directory))
-		refuses(`go/v${Number(goMajor) + 1}.0.0`, repository,
+		assert.deepStrictEqual(tags.map((tag) => releaseOf(tag, read).directory), PACKAGES.map((released) => released.directory))
+		refuses(`go/v${Number(goMajor) + 1}.0.0`, read,
 			`go/go.mod names the module github.com/limaformat/lima/go/v${goMajor}, but the tag go/v${Number(goMajor) + 1}.0.0 ` +
 			`releases github.com/limaformat/lima/go/v${Number(goMajor) + 1}`)
 	})
 
+	// The script reads the manifests under Bun, which the version job of a release runs it with.
 	const script = join(root, 'scripts/release-tag.ts')
 	const run = (...values: string[]) => {
-		const result = spawnSync(process.execPath, [script, ...values], { encoding: 'utf8', timeout: 60_000 })
+		const result = spawnSync('bun', [script, ...values], { encoding: 'utf8', timeout: 60_000 })
 		if (result.error) throw result.error
 		return { status: result.status, stdout: result.stdout.split(/\r?\n/), stderr: result.stderr.trim() }
 	}
 
 	test('gets the outputs of a version job from the script, and a refusal as a failed step', () => {
 		for (const [index, tag] of tags.entries()) {
-			const released = { status: 0, stdout: [...outputLines(releaseOf(tag, repository)), ''], stderr: '' }
+			const released = { status: 0, stdout: [...outputLines(releaseOf(tag, read)), ''], stderr: '' }
 			assert.deepStrictEqual(run(tag), released, tag)
 			assert.deepStrictEqual(run(tag, PACKAGES[index]!.workflow), released, tag)
 		}

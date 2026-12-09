@@ -13,9 +13,11 @@
  * its canonical form and a tag that differs from its manifest end with exit status 1 and the reason on standard error.
  * So does a tag of a package that the named workflow file does not release: each registry accepts one workflow file,
  * and a workflow publishes to its own registry alone.
+ *
+ * The parser of its format reads a manifest (facts-sources.ts): JSON, TOML, and Go itself for go.mod. So the script
+ * runs under Bun, and a tag of the Go module needs Go.
  */
-import { readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /** Where a package is published, which decides how its version is stated and written. */
@@ -54,8 +56,8 @@ export interface Release {
 	prerelease: boolean
 }
 
-/** The text of a file of the repository, by its path from the root. */
-export type ReadFile = (path: string) => string
+/** A manifest of the repository as the parser of its format reads it, by its path from the root. */
+export type ReadManifest = (path: string) => unknown
 
 // A number has no leading zero and at most 15 digits, which npm reads exactly. The other packages keep that bound.
 const NUMBER = '(?:0|[1-9][0-9]{0,14})'
@@ -108,48 +110,37 @@ export function versionParts(kind: Kind, version: string, stated: string): RegEx
 /** Go's rule for a module path: the suffix /v<major> from major version 2 on, and none before. */
 export const goMajorSuffix = (major: number): string => (major >= 2 ? `/v${major}` : '')
 
-/** The version a package.json states. */
-function packageJsonVersion(text: string, path: string): string {
-	let manifest: unknown
-	try {
-		manifest = JSON.parse(text)
-	} catch {
-		throw new Error(`${path} is not JSON`)
+const isTable = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** What a parsed manifest states under a path of keys, undefined where it has no such key. */
+const stated = (manifest: unknown, ...keys: string[]): unknown =>
+	keys.reduce<unknown>((table, key) => (isTable(table) ? table[key] : undefined), manifest)
+
+/** The string that a parsed manifest states under a path of keys. Anything else there stops the release. */
+function statedString(manifest: unknown, path: string, ...keys: string[]): string {
+	const value = stated(manifest, ...keys)
+	if (typeof value !== 'string') {
+		const found = value === undefined ? 'nothing' : JSON.stringify(value)
+		throw new Error(`expected a string as ${keys.join('.')} in ${path}, found ${found}`)
 	}
-	const version = typeof manifest === 'object' && manifest !== null ? (manifest as { version?: unknown }).version : undefined
-	if (typeof version !== 'string') throw new Error(`expected a string as the version of ${path}`)
-	return version
+	return value
 }
 
-/**
- * The string of one key in one table of a TOML manifest, read by line: the header of the table on a line of its own
- * and, before the next header, exactly one line `key = "<string>"`. This is no TOML reader, and anything else stops
- * the release. What the packaging tool itself read is checked later, in the archive it built.
- */
-function tomlString(text: string, table: string, key: string, path: string): string {
-	const entry = new RegExp(`^${key}\\s*=\\s*"([^"\\\\]*)"\\s*(?:#.*)?$`)
-	const found: string[] = []
-	let inTable = false
-	for (const line of text.split(/\r?\n/)) {
-		if (/^\s*\[/.test(line)) inTable = line.trim() === `[${table}]`
-		else if (inTable) found.push(...(entry.exec(line)?.slice(1) ?? []))
+/** The version a pyproject.toml states. One that `dynamic` names is left to the build backend, and so not stated. */
+function pyprojectVersion(manifest: unknown, path: string): string {
+	const dynamic = stated(manifest, 'project', 'dynamic') ?? []
+	if (!Array.isArray(dynamic) || dynamic.includes('version')) {
+		throw new Error(`${path} does not state its version: project.dynamic is ${JSON.stringify(dynamic)}`)
 	}
-	if (found.length !== 1) throw new Error(`expected one line ${key} = "<string>" under [${table}] in ${path}, found ${found.length}`)
-	return found[0]!
-}
-
-/** The module path a go.mod states, from its one module line. */
-function goModulePath(text: string, path: string): string {
-	const found = text.split(/\r?\n/).flatMap((line) => /^module\s+(\S+)\s*(?:\/\/.*)?$/.exec(line)?.slice(1) ?? [])
-	if (found.length !== 1) throw new Error(`expected one line module <path> in ${path}, found ${found.length}`)
-	return found[0]!
+	return statedString(manifest, path, 'project', 'version')
 }
 
 /** The manifest that states a package's version, in the package's directory. A Go module states none. */
-const MANIFESTS: Record<Exclude<Kind, 'go'>, { file: string; version: (text: string, path: string) => string }> = {
-	npm: { file: 'package.json', version: packageJsonVersion },
-	python: { file: 'pyproject.toml', version: (text, path) => tomlString(text, 'project', 'version', path) },
-	rust: { file: 'Cargo.toml', version: (text, path) => tomlString(text, 'package', 'version', path) },
+const MANIFESTS: Record<Exclude<Kind, 'go'>, { file: string; version: (manifest: unknown, path: string) => string }> = {
+	npm: { file: 'package.json', version: (manifest, path) => statedString(manifest, path, 'version') },
+	python: { file: 'pyproject.toml', version: pyprojectVersion },
+	rust: { file: 'Cargo.toml', version: (manifest, path) => statedString(manifest, path, 'package', 'version') },
 }
 
 /** The package a tag names, by the part before its last slash, so that vscode/v1 is no tag of the package v. */
@@ -167,7 +158,7 @@ function packageOf(tag: string): Package {
  * What the tag releases, or an error whose message says why it releases nothing. With a workflow file, nothing either
  * unless that file is the one that releases the tag's package.
  */
-export function releaseOf(tag: string, read: ReadFile, workflow?: string): Release {
+export function releaseOf(tag: string, read: ReadManifest, workflow?: string): Release {
 	const released = packageOf(tag)
 	const { prefix, kind, directory, title, latest } = released
 	if (workflow !== undefined && workflow !== released.workflow) {
@@ -179,7 +170,8 @@ export function releaseOf(tag: string, read: ReadFile, workflow?: string): Relea
 		const parts = versionParts(kind, version, `the tag ${tag}`)
 		const expected = released.name + goMajorSuffix(Number(parts[1]))
 		const manifest = `${directory}/go.mod`
-		const module = goModulePath(read(manifest), manifest)
+		// The module path as Go reads it, which `go mod edit -json` prints under Module.Path.
+		const module = statedString(read(manifest), manifest, 'Module', 'Path')
 		if (module !== expected) throw new Error(`${manifest} names the module ${module}, but the tag ${tag} releases ${expected}`)
 		return { directory, name: module, title, latest, version, prerelease: parts[2] !== undefined }
 	}
@@ -203,7 +195,9 @@ if (import.meta.main) {
 	}
 	const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 	try {
-		console.log(outputLines(releaseOf(tag, (path) => readFileSync(join(root, path), 'utf8'), workflow)).join('\n'))
+		// The readers run under Bun alone. Only the script loads them, so the rules above run under Node.js too.
+		const { readManifest } = await import('./facts-sources.ts')
+		console.log(outputLines(releaseOf(tag, (path) => readManifest(root, path), workflow)).join('\n'))
 	} catch (error) {
 		console.error(error instanceof Error ? error.message : error)
 		process.exitCode = 1
