@@ -30,10 +30,13 @@ available() {
 fatal=false
 available "gate" "$(missing_tools node tar mktemp)" || fatal=true
 js=true
-# Go reads go/go.mod for the facts, and for their tests among the JS tests.
-available "JS install/build/typecheck/tests and pack, runner and compat install/typecheck/tests, conformance, facts" \
-    "$(missing_tools bun npm git go)" || js=false
-if "$release" && ! "$js"; then fatal=true; fi
+available "JS install/build/typecheck/tests and pack, runner and compat install/typecheck/tests, conformance" \
+    "$(missing_tools bun npm git)" || js=false
+# Go reads go/go.mod for the facts. Their tests that read files are among the JS tests and skip themselves without Go.
+facts=true
+available "generated facts, and their tests that read the files of the packages" "$(missing_tools bun npm git go)" ||
+    facts=false
+if "$release" && ! { "$js" && "$facts"; }; then fatal=true; fi
 editors=true
 available "editor typechecks, tests, generated grammar and notices, builds and packages" "$(missing_tools bun go npm)" ||
     editors=false
@@ -187,7 +190,9 @@ if "$js"; then
         npm --ignore-scripts run test:node
     )
     bun corpus/runner/src/lima-2/examples.ts --check
-    bun scripts/facts.ts --check
+    if "$facts"; then
+        bun scripts/facts.ts --check
+    fi
     bun js/scripts/mutation.ts --baseline
 fi
 if "$python"; then

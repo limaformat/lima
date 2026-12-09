@@ -238,7 +238,12 @@ describe('package facts', () => {
 	})
 })
 
-describe('package facts of files, read as the script reads them', () => {
+// The script has Go read go.mod. A checkout without Go skips these tests, as the gate says of the facts. CI and a
+// release require Go.
+const goVersion = spawnSync('go', ['version'], { timeout: 60_000 })
+const withoutGo = (goVersion.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT' ? 'Go is not installed' : false
+
+describe('package facts of files, read as the script reads them', { skip: withoutGo }, () => {
 	const pyproject = (project: string): string =>
 		`[build-system]\nrequires = ["flit_core==3.12.0"]\n\n[project]\nname = "limaformat"\nversion = "2.3.1rc1"\nrequires-python = ">=3.11"\n${project}`
 	const goMod = (module: string, rest = ''): string => `module ${module}\n\ngo 1.22\n${rest}`
