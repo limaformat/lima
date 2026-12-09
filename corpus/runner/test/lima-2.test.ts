@@ -124,6 +124,7 @@ test('an example marker is the whole of its line', () => {
 		['starts at column 0', marker => ' ' + marker],
 		['has nothing before it', marker => 'See ' + marker],
 		['has nothing after it', marker => marker + ' and text'],
+		['has no space after it', marker => marker + ' '],
 		['closes on its line', marker => marker.replace(' -->', '\n-->')],
 	]
 	for (const [marker, line] of [[EXAMPLES_BEGIN, 7], [EXAMPLES_END, 13]] as const) for (const [rule, write] of broken) {
