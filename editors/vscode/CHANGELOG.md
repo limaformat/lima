@@ -12,8 +12,9 @@
   reads it as text.
 - The ranges of all findings on a line are computed in one pass over the line. Each finding read its line again from
   the start.
-- The VSIX holds the files that `package.json` lists and nothing else. A development build before packaging left
-  its source map in the archive.
+- Of the extension's directory, the VSIX holds the files that `package.json` lists, with `package.json` and the
+  README, which `vsce` packs beside its two manifests. A development build before packaging left its source map in
+  the archive.
 - The VSIX carries `LICENSE-UNICODE`, the license of the Unicode data behind the parser's key tables.
 
 ## [2.0.0] — 2026-12-08

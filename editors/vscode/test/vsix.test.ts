@@ -1,7 +1,8 @@
 /**
  * Packages the extension as a release does and reads the names in the VSIX.
- * The package.json "files" list is all that a VSIX holds, whatever an earlier
- * build left in dist/: a development build writes a source map there.
+ * Of the extension's directory a VSIX holds what the package.json "files" list
+ * names, with package.json and the README, which vsce packs unasked, whatever
+ * an earlier build left in dist/: a development build writes a source map there.
  *
  *   bun test
  */
@@ -50,7 +51,7 @@ function zipNames(archive: Buffer): string[] {
   return names;
 }
 
-test("the VSIX holds the listed files alone, with and without an earlier development build", () => {
+test("the VSIX holds the listed files and what vsce adds, with and without an earlier development build", () => {
   const directory = mkdtempSync(join(tmpdir(), "lima-vsix-"));
   try {
     const packaged = (name: string): string[] => {
@@ -63,7 +64,7 @@ test("the VSIX holds the listed files alone, with and without an earlier develop
     run("build");
     const afterDevelopmentBuild = packaged("after-development-build.vsix");
 
-    // vsce adds the two manifests, and renames the license, the README and the changelog.
+    // vsce adds its two manifests, package.json and the README, and renames the license, the README and the changelog.
     expect(clean).toEqual([
       "[Content_Types].xml",
       "extension.vsixmanifest",

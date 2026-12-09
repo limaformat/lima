@@ -48,13 +48,17 @@ over `$(key)` instead explains that the partial value is supplied by the
 caller; partial references have no definition target. The same behavior is
 available in Lima frontmatter in Markdown and MDX.
 
+## Read in non-strict mode only (and not highlighted)
+
+- `>` and `>-` folded block scalars under a key. Strict mode refuses the
+  header — use `|` or `|-`, where `^^` joins lines. With
+  `lima.diagnostics.strict` off, the diagnostics follow non-strict mode,
+  which reads such a scalar as YAML 1.2.2 defines it and warns at its
+  header. The grammar has no scope for the header and colours the lines
+  under it as any other lines.
+
 ## Not part of Lima (and so not highlighted)
 
-- `>` and `>-` folded block scalars. Strict mode refuses the header — use
-  `|` or `|-`, where `^^` joins lines. With `lima.diagnostics.strict` off, the
-  diagnostics follow non-strict mode, which reads a folded scalar under a
-  key as YAML 1.2.2 defines it and warns at its header. The grammar has no
-  scope for the header and colours the lines under it as any other lines.
 - YAML anchors, aliases, tags, merge keys, directives, multi-document
   streams.
 - References **1.0** `($key)` / `(%key)` syntax — in Lima 2 these

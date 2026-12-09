@@ -6,7 +6,8 @@ through 0.9.0.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The module's major version follows the Lima language's major version. The
-releases through 0.9.0 counted on their own, beside [Lima Core
+releases through 0.9.0 counted on their own. The last of them implemented
+[Lima Core
 1.3](https://github.com/limaformat/lima/blob/main/docs/lima-core-1.0-spec.md)
 and [Lima References
 2.1](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md).
