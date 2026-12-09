@@ -29,9 +29,10 @@ mode accepts the same documents with the same values. [Changes in 2.1](https://g
   The pair needs a space or tab after its colon, and its key and value are still read by Lima's rules, so
   `[a: True]` holds the text `True` and warns again. An item with an invalid key, a collection as its value or no
   padding after the colon stays text. Strict mode reports `INVALID_FLOW_SYNTAX` as before.
-- A literal block scalar reports a tab on an empty line, or a leading empty line that is too long, before the
-  length of the string: such a body over the string bound gives `INVALID_INDENTATION` in strict mode, and that
-  warning before the `RESOURCE_LIMIT` error in non-strict mode.
+- A literal block scalar reports a tab on an empty line before the length of the string, also where that line
+  comes after the one that takes the body over the string bound: strict mode gives `INVALID_INDENTATION` there, and
+  non-strict mode that warning before the `RESOURCE_LIMIT` error. The reader stopped at the bound before it read
+  such a line, where the specification measures a block scalar once it is read.
 - `onWarning` is called as a plain function with the diagnostic alone. A callback written as a method no longer
   receives the reader's state as `this`.
 - A flow mapping item without a separator reports whitespace other than padding at its trailing edge before the
