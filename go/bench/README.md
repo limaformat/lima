@@ -76,10 +76,11 @@ absolute language ranking: allocators, garbage collectors, APIs and runtime
 warm-up differ. The Rust and Go harnesses build each set of partials once and
 pass it to every call: Rust's `ParseMode::References` borrows the set, and Go
 puts the same map into the options of each call. The JavaScript harness
-writes its options and its set of partials inside the timed call, so each
-call builds both; only the large value of `references large partial copies`
-is built once. What a reader does with the partials on each call, validating
-and copying them, is part of what is measured in all three.
+builds its options and its set of partials inside the timed call in two
+scenarios, `references small document` and `references large partial copies`;
+the large value of the second is built once. What a reader does with the
+partials on each call, validating and copying them, is part of what is
+measured in all three.
 
 The JSON aggregator does not combine unlike scenario names and does not claim
 statistical significance. Preserve raw files with the runtime/compiler

@@ -4,8 +4,8 @@
 
 **Lima reads your YAML front matter the way YAML does — or tells you why not.**
 References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
-Not every difference from YAML has a diagnostic: where the last line of a `|` scalar's text ends the document without
-a line break, the value ends with one in Lima and with none in YAML 1.2.2. [Differences from the YAML baseline](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#11-versions-and-the-yaml-boundary)
+Not every difference from YAML has a diagnostic: for `"x: |\n  a"`, a `|` body that ends the input without a line
+break, Lima returns `"a\n"` where YAML 1.2.2 gives `"a"`. [Differences from the YAML baseline](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
 The name stands for *LIMA Is Metadata Annotation*.
 
