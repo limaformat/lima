@@ -102,8 +102,9 @@ jobs:
         run: |
           archives=$(mktemp -d)
           sh scripts/build-python.sh "$PYTHON" "$archives"
-          # The version as TOML reads it, with the standard library of the Python that builds the package.
-          version=$("$PYTHON" -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["project"]["version"])' python/pyproject.toml)
+          # The version as TOML reads it, with the standard library of the Python that builds the package. Written
+          # without a line end: on Windows print() ends the line with \r\n, and the shell takes off only the \n.
+          version=$("$PYTHON" -c 'import sys, tomllib; sys.stdout.write(tomllib.load(open(sys.argv[1], "rb"))["project"]["version"])' python/pyproject.toml)
           "$PYTHON" python/scripts/check_archives.py "$archives" limaformat "$version"
           "$PYTHON" python/scripts/check_notices.py python "$archives"/*
           "$PYTHON" python/scripts/check_wheel.py "$archives"/limaformat-*.whl
