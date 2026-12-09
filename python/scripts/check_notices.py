@@ -12,14 +12,16 @@ package:
     VSIX (.vsix)         extension/, where vsce names the license LICENSE.txt
     Go module (.zip)     <module>@<version>/, the module of go.mod and the version the file is named after
 
-The check guards against the project's own build omitting, misplacing or altering a notice. It is no validator of
-hostile archives.
+Go itself reads the go.mod of a module zip, so the check of one needs Go. The check guards against the project's own
+build omitting, misplacing or altering a notice. It is no validator of hostile archives.
 
     python python/scripts/check_notices.py <package directory> [<archive>...]
 """
+import json
+import os
 import posixpath
-import re
 import stat
+import subprocess
 import sys
 import tarfile
 import zipfile
@@ -29,6 +31,24 @@ REPOSITORY = Path(__file__).resolve().parents[2]
 ISC = 'LICENSE'
 UNICODE = 'LICENSE-UNICODE'
 BUNDLED = 'THIRD-PARTY-NOTICES.txt'
+GO_TIMEOUT_SECONDS = 60
+
+
+def module_path(manifest: Path) -> str:
+    """The module path that a go.mod names as Go reads the file, and an empty one for a file without a module line:
+    `go mod edit -json` prints it as Module.Path. A reading by line would keep the quotes of a quoted path and find
+    no module before a comment. Go reads the file that is named with the toolchain at hand and without a workspace,
+    as scripts/facts-sources.ts has it do. A file that Go does not read is an error with Go's message."""
+    where = f'{manifest.parent.name}/{manifest.name}'
+    try:
+        go = subprocess.run(['go', 'mod', 'edit', '-json', str(manifest)], stdin=subprocess.DEVNULL,
+                            capture_output=True, encoding='utf-8', timeout=GO_TIMEOUT_SECONDS,
+                            env={**os.environ, 'GOTOOLCHAIN': 'local', 'GOWORK': 'off'})
+    except (OSError, subprocess.TimeoutExpired) as failed:
+        raise ValueError(f'could not read {where}: {failed}') from failed
+    if go.returncode != 0:
+        raise ValueError(f'could not read {where}: {go.stderr.strip()}')
+    return json.loads(go.stdout)['Module']['Path']
 
 
 def top(archive: Path, package: Path) -> str:
@@ -46,10 +66,10 @@ def top(archive: Path, package: Path) -> str:
         return '-'.join(name.split('-')[:2]) + '.dist-info/licenses/'
     if name.endswith('.zip'):
         manifest = package / 'go.mod'
-        module = manifest.is_file() and re.search(r'^module[ \t]+(\S+)[ \t]*$', manifest.read_text('utf-8'), re.MULTILINE)
+        module = manifest.is_file() and module_path(manifest)
         if not module:
             raise ValueError(f'{name} is a module zip, but {package.name} has no go.mod that names a module')
-        return f'{module[1]}@{name.removesuffix(".zip")}/'
+        return f'{module}@{name.removesuffix(".zip")}/'
     raise ValueError(f'{name} is none of the archives this check reads: .tgz, .crate, .tar.gz, .whl, .vsix and .zip')
 
 

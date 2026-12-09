@@ -4,6 +4,7 @@ holds it elsewhere, holds other bytes, a link or a second member at the path fai
 package holds."""
 import importlib.util
 import io
+import shutil
 import stat
 import subprocess
 import sys
@@ -75,6 +76,10 @@ def zip_(directory: Path, file: str, members: Members) -> Path:
     return path
 
 
+# The check has Go read the go.mod of a module zip. A checkout without Go skips the cases of one, as the gate says. CI
+# and a release require Go.
+needs_go = pytest.mark.skipif(shutil.which('go') is None, reason='Go is not installed')
+
 # Each kind of archive: how it is built, a file name, where it holds the top of its package, and its name for LICENSE.
 ARCHIVES = [
     (tar, 'limaformat-lima-2.1.0.tgz', 'package/', 'LICENSE'),
@@ -82,7 +87,7 @@ ARCHIVES = [
     (tar, 'limaformat-2.1.0.tar.gz', 'limaformat-2.1.0/', 'LICENSE'),
     (zip_, 'limaformat-2.1.0-py3-none-any.whl', 'limaformat-2.1.0.dist-info/licenses/', 'LICENSE'),
     (zip_, 'vscode-lima-2.1.0.vsix', 'extension/', 'LICENSE.txt'),
-    (zip_, 'v2.1.0.zip', 'example.com/lima/go/v2@v2.1.0/', 'LICENSE'),
+    pytest.param(zip_, 'v2.1.0.zip', 'example.com/lima/go/v2@v2.1.0/', 'LICENSE', marks=needs_go),
 ]
 each_archive = pytest.mark.parametrize(('build', 'file', 'top', 'isc'), ARCHIVES)
 
@@ -186,6 +191,7 @@ def test_every_archive_is_checked_and_a_file_that_is_no_known_archive_fails(tmp_
         'lima-2.1.1.tgz is neither a zip nor a tar archive']
 
 
+@needs_go
 def test_a_module_zip_needs_the_module_of_the_package(tmp_path):
     directory = package(tmp_path)
     module = zip_(tmp_path, 'v2.1.0.zip', notices('example.com/lima/go/v2@v2.1.0/', 'LICENSE', None))
@@ -194,9 +200,36 @@ def test_a_module_zip_needs_the_module_of_the_package(tmp_path):
     assert check_notices.problems(directory, [other]) == [
         'v2.1.1.zip holds no example.com/lima/go/v2@v2.1.1/LICENSE',
         'v2.1.1.zip holds no example.com/lima/go/v2@v2.1.1/LICENSE-UNICODE']
+    # The module is the one that Go reads from go.mod, however the file writes it: in quotes, or before a comment.
+    for line in ['module "example.com/lima/go/v2"', 'module example.com/lima/go/v2 // the path']:
+        (directory / 'go.mod').write_text(f'{line}\n\ngo 1.22\n', 'utf-8')
+        assert check_notices.problems(directory, [module]) == [], line
+    # What Go does not read as a go.mod names no module, and the problem carries Go's message of the line.
+    (directory / 'go.mod').write_text('module example.com/lima/go/v2\nmodule example.com/lima/go/v3\n', 'utf-8')
+    [unread] = check_notices.problems(directory, [module])
+    assert unread.startswith('could not read lima/go.mod: ') and 'go.mod:2: ' in unread
+    absent = ['v2.1.0.zip is a module zip, but lima has no go.mod that names a module']
+    (directory / 'go.mod').write_text('go 1.22\n', 'utf-8')
+    assert check_notices.problems(directory, [module]) == absent
     (directory / 'go.mod').unlink()
-    assert check_notices.problems(directory, [module]) == [
-        'v2.1.0.zip is a module zip, but lima has no go.mod that names a module']
+    assert check_notices.problems(directory, [module]) == absent
+
+
+@needs_go
+def test_go_reads_the_go_mod_of_a_module_zip_whatever_the_environment_and_the_working_directory_name(
+        tmp_path, monkeypatch):
+    directory = package(tmp_path)
+    module = zip_(tmp_path, 'v2.1.0.zip', notices('example.com/lima/go/v2@v2.1.0/', 'LICENSE', None))
+    # Go stops at a GOWORK that is no absolute path before it reads go.mod. The check has it use no workspace.
+    monkeypatch.setenv('GOWORK', 'go.work')
+    assert check_notices.problems(directory, [module]) == []
+    # By default the go line of the module around the working directory has Go fetch that toolchain. The check has
+    # it use the one at hand, and Go reaches no network here.
+    monkeypatch.setenv('GOTOOLCHAIN', 'auto')
+    monkeypatch.setenv('GOPROXY', 'off')
+    (directory / 'go.mod').write_text('module example.com/lima/go/v2\n\ngo 9.99\n', 'utf-8')
+    monkeypatch.chdir(directory)
+    assert check_notices.problems(directory, [module]) == []
 
 
 def test_the_command_exits_by_what_it_found(tmp_path):

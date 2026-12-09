@@ -32,10 +32,10 @@ available "gate" "$(missing_tools node tar mktemp)" || fatal=true
 js=true
 available "JS install/build/typecheck/tests and pack, runner and compat install/typecheck/tests, conformance" \
     "$(missing_tools bun npm git)" || js=false
-# Go reads go/go.mod for the facts and for a release tag. The tests of both that have Go read one are among the JS
-# tests and skip themselves without Go.
+# Go reads go/go.mod for the facts and for a release tag, and the go.mod of a module zip for its notices. The
+# tests of these that have Go read one are among the JS and the Python tests and skip themselves without Go.
 facts=true
-available "generated facts, and the tests of the facts and of the release tag that have Go read go.mod" \
+available "generated facts, and the tests of the facts, the release tag and the notices that have Go read go.mod" \
     "$(missing_tools bun npm git go)" || facts=false
 if "$release" && ! { "$js" && "$facts"; }; then fatal=true; fi
 editors=true
