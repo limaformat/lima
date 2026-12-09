@@ -216,11 +216,23 @@ const bun = (script: string): string => {
 
 const reader = new URL('../../scripts/facts-sources.ts', import.meta.url)
 
-/** The manifests of the repository at a root as the script reads them: Bun parses each, and Go reads go.mod. */
-const manifestsIn = (root: string): ReadManifest => (path) => JSON.parse(bun(`
-	const { readManifest } = await import(${JSON.stringify(reader.href)});
-	console.log(JSON.stringify(readManifest(${JSON.stringify(root)}, ${JSON.stringify(path)})));
-`))
+/**
+ * The manifests of the repository at a root as the script reads them: Bun parses each, and Go reads go.mod. An error
+ * of the reader is thrown here with its own message, and not with all that Bun prints of an error nobody caught,
+ * which holds the paths of this checkout.
+ */
+const manifestsIn = (root: string): ReadManifest => (path) => {
+	const read: { manifest?: unknown; refusal?: string } = JSON.parse(bun(`
+		const { readManifest } = await import(${JSON.stringify(reader.href)});
+		try {
+			console.log(JSON.stringify({ manifest: readManifest(${JSON.stringify(root)}, ${JSON.stringify(path)}) }));
+		} catch (error) {
+			console.log(JSON.stringify({ refusal: error.message }));
+		}
+	`))
+	if (read.refusal !== undefined) throw new Error(read.refusal)
+	return read.manifest
+}
 
 /** What a use makes of a repository of its own, which has one file and is gone afterwards. */
 const inRepository = <Result>(path: string, text: string, use: (root: string) => Result): Result => {
@@ -353,7 +365,7 @@ describe('a release tag of files, read as the script reads them', () => {
 		for (const [tag, path, parse, text] of invalid) {
 			const message = bun(`try { ${parse}(${JSON.stringify(text)}) } catch (error) { console.log(error.message) }`).trim()
 			assert.notStrictEqual(message, '', path)
-			assert.throws(() => releaseWith(tag, path, text), (error: Error) => error.message.includes(`could not read ${path}: ${message}`), path)
+			assert.throws(() => releaseWith(tag, path, text), { message: `could not read ${path}: ${message}` }, path)
 		}
 		// Nor is a manifest read that is not there.
 		assert.throws(() => releaseWith('v2.1.0', 'editors/lsp/package.json', '{ "version": "2.1.0" }'), /could not read js\/package\.json: \S/)
@@ -362,7 +374,7 @@ describe('a release tag of files, read as the script reads them', () => {
 	test('reads no file as a manifest that has no parser by its name', () => {
 		// Cargo.lock is TOML too, and no manifest: a file is read by the parser of its name, not by one that could.
 		assert.throws(() => inRepository('rust/Cargo.lock', 'version = 4\n', (root) => manifestsIn(root)('rust/Cargo.lock')),
-			(error: Error) => error.message.includes('no parser reads rust/Cargo.lock') && !error.message.includes('could not read'))
+			{ message: 'no parser reads rust/Cargo.lock' })
 	})
 
 	test('has the module path that Go reads from go.mod', { skip: withoutGo }, () => {
