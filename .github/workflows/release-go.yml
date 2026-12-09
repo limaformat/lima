@@ -5,7 +5,7 @@
 # release-python.yml for PyPI and release-rust.yml for crates.io. release-go.yml releases the Go module, which has no
 # registry. An approval in one of them so gives no authority over the registry of another.
 #
-# scripts/release-tag.ts holds the rules of the tags, and the gate tests them. A tag that this file does not release
+# scripts/release-tag-lib.ts holds the rules of the tags, and the gate tests them. A tag that this file does not release
 # stops the run in its first job, and so does one that Go reads as a pseudo-version and not as a tag. The gate runs on
 # three systems (ci.yml). A Go module has no archive and no registry: the module proxy serves it from the tag, from
 # the moment the tag is pushed. So this workflow builds, attests and uploads nothing. Its one job after the gate, in

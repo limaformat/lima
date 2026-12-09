@@ -8,7 +8,7 @@
 # release-python.yml for PyPI and release-rust.yml for crates.io. release-go.yml releases the Go module, which has no
 # registry. An approval in one of them so gives no authority over the registry of another.
 #
-# scripts/release-tag.ts holds the rules of the tags, and the gate tests them. A tag that this file does not release
+# scripts/release-tag-lib.ts holds the rules of the tags, and the gate tests them. A tag that this file does not release
 # stops the run in its first job. The gate runs on three systems (ci.yml); then one Linux job builds the package
 # without any write permission and checks that the archive holds the tag's package and version. The language server
 # bundles the Lima source of the same checkout, the tagged commit. A job outside the environment release attests the
