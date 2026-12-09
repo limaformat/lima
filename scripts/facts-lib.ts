@@ -53,20 +53,27 @@ export const packageFacts = (sources: PackageSources, languageVersion: string) =
 		return { text: value, major: Number(versionParts(kind, value, path)[1]) }
 	}
 
-	/** How many entries the table or the array under these keys has. A file without the key declares none. */
-	const count = (shape: 'table' | 'array', path: Source, ...keys: string[]): number => {
+	/** The table that a file states under these keys. A file without the key states an empty one. */
+	const table = (path: Source, ...keys: string[]): Record<string, unknown> => {
 		const value = stated(path, ...keys)
-		if (value === undefined) return 0
-		if (shape === 'array' && Array.isArray(value)) return value.length
-		if (shape === 'table' && isTable(value)) return Object.keys(value).length
-		throw new Error(`expected ${shape === 'array' ? 'an array' : 'a table'} as ${keys.join('.')} in ${path}`)
+		if (value === undefined) return {}
+		if (!isTable(value)) throw new Error(`expected a table as ${keys.join('.')} in ${path}`)
+		return value
+	}
+
+	/** The array that a file states under these keys. A file without the key states an empty one. */
+	const array = (path: Source, ...keys: string[]): unknown[] => {
+		const value = stated(path, ...keys)
+		if (value === undefined) return []
+		if (!Array.isArray(value)) throw new Error(`expected an array as ${keys.join('.')} in ${path}`)
+		return value
 	}
 
 	const typescript = version('npm', stated('js/package.json', 'version'), 'js/package.json')
 	const python = version('python', stated('python/pyproject.toml', 'project', 'version'), 'python/pyproject.toml')
 	const rust = version('rust', stated('rust/Cargo.toml', 'package', 'version'), 'rust/Cargo.toml')
 	const go = version('go', latestRelease(sources['go/CHANGELOG.md'], 'go/CHANGELOG.md'), 'go/CHANGELOG.md')
-	for (const [path, { text, major }] of [['js/package.json', typescript], ['python/pyproject.toml', python]] as const) {
+	for (const [path, { text, major }] of [['js/package.json', typescript], ['python/pyproject.toml', python], ['rust/Cargo.toml', rust]] as const) {
 		if (major !== Number(languageVersion.split('.')[0]))
 			throw new Error(`the version ${text} of ${path} must follow Lima ${languageVersion}'s major version`)
 	}
@@ -84,12 +91,19 @@ export const packageFacts = (sources: PackageSources, languageVersion: string) =
 	const dynamic = stated('python/pyproject.toml', 'project', 'dynamic') ?? []
 	if (!Array.isArray(dynamic) || dynamic.includes('dependencies'))
 		throw new Error(`python/pyproject.toml does not state its dependencies: project.dynamic is ${JSON.stringify(dynamic)}`)
-	// The runtime dependencies each package declares: npm and Cargo in a table, Python and Go in an array.
+	// Cargo has the dependencies for every target in one table, and those for a single target in a table of that
+	// target. A name in several of these tables is one dependency.
+	const cargoTargets = Object.keys(table('rust/Cargo.toml', 'target'))
+	const cargoDependencies = [
+		...Object.keys(table('rust/Cargo.toml', 'dependencies')),
+		...cargoTargets.flatMap((target) => Object.keys(table('rust/Cargo.toml', 'target', target, 'dependencies'))),
+	]
+	// The runtime dependencies each package declares: npm and Cargo in tables, Python and Go in an array.
 	const dependencies = {
-		typescript: count('table', 'js/package.json', 'dependencies'),
-		python: count('array', 'python/pyproject.toml', 'project', 'dependencies'),
-		rust: count('table', 'rust/Cargo.toml', 'dependencies'),
-		go: count('array', 'go/go.mod', 'Require'),
+		typescript: Object.keys(table('js/package.json', 'dependencies')).length,
+		python: array('python/pyproject.toml', 'project', 'dependencies').length,
+		rust: new Set(cargoDependencies).size,
+		go: array('go/go.mod', 'Require').length,
 	}
 
 	return {

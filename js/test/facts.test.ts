@@ -107,7 +107,16 @@ describe('package facts', () => {
 				project: { ...project, dynamic: ['description'], dependencies: ['one>=1', 'two'], 'optional-dependencies': { fast: ['other'] } },
 				'dependency-groups': { test: ['pytest>=8'] },
 			},
-			'rust/Cargo.toml': { package: { version: '2.3.2' }, dependencies: { one: '1', two: '1', three: { version: '1' } }, 'dev-dependencies': { other: '1' } },
+			// Cargo has dependencies for a single target too. One that several of its tables name is one dependency.
+			'rust/Cargo.toml': {
+				package: { version: '2.3.2' },
+				dependencies: { one: '1', two: { version: '1' } },
+				'dev-dependencies': { other: '1' },
+				target: {
+					'cfg(windows)': { dependencies: { two: '1', three: '1' }, 'dev-dependencies': { other: '1', another: '1' } },
+					'cfg(unix)': { dependencies: { three: '1' }, 'build-dependencies': { other: '1' } },
+				},
+			},
 			'go/go.mod': { Module: { Path: 'example.com/lima/go/v2' }, Go: '1.22', Require: ['one', 'two', 'three', 'four'].map((name) => ({ Path: `example.com/${name}`, Version: 'v1.0.0' })) },
 		}), '2.1.0')
 		assert.strictEqual(counted.runtime_dependencies, 10)
@@ -174,9 +183,11 @@ describe('package facts', () => {
 		assert.deepStrictEqual(prereleases.versions, { typescript: '2.3.0-rc.1', python: '2.3.1b2', rust: '2.3.2-beta.1', go: '2.3.3' })
 	})
 
-	test('stop at a TypeScript or Python version of another major version than Lima\'s', () => {
+	test('stop at a TypeScript, Python or Rust version of another major version than Lima\'s', () => {
 		refuses(python({ version: '3.0.0' }), 'the version 3.0.0 of python/pyproject.toml must follow Lima 2.1.0\'s major version')
 		refuses(python({ version: '1.9.0' }), 'the version 1.9.0 of python/pyproject.toml must follow Lima 2.1.0\'s major version')
+		refuses({ 'rust/Cargo.toml': { package: { version: '1.1.0' } } }, 'the version 1.1.0 of rust/Cargo.toml must follow Lima 2.1.0\'s major version')
+		refuses({ 'rust/Cargo.toml': { package: { version: '3.0.0-rc.1' } } }, 'the version 3.0.0-rc.1 of rust/Cargo.toml must follow Lima 2.1.0\'s major version')
 		refuses({}, 'the version 2.3.0 of js/package.json must follow Lima 3.0.0\'s major version', '3.0.0')
 	})
 
@@ -216,6 +227,7 @@ describe('package facts', () => {
 		const at = (major: number, path: string): Partial<PackageSources> => ({
 			'js/package.json': { version: `${major}.0.0`, engines: { node: '>=24.18.0' } },
 			...python({ version: `${major}.0.0` }),
+			'rust/Cargo.toml': { package: { version: `${major}.0.0` } },
 			'go/CHANGELOG.md': changelog(`${major}.0.0`),
 			...module(path),
 		})
@@ -301,9 +313,10 @@ describe('package facts of files, read as the script reads them', () => {
 		}
 	})
 
-	test('count the dependencies of Cargo.toml under a table header with a comment', () => {
-		const cargo = '[package]\nname = "lima"\nversion = "2.3.2"\n\n[dependencies] # runtime\nonce_cell = "1"\n\n[dependencies.other]\nversion = "1"\n'
-		assert.strictEqual(dependencies({ 'rust/Cargo.toml': cargo }).rust, 2)
+	test('count the dependencies of Cargo.toml in every table that states them', () => {
+		const cargo = (tables: string): string => `[package]\nname = "lima"\nversion = "2.3.2"\n\n${tables}`
+		assert.strictEqual(dependencies({ 'rust/Cargo.toml': cargo('[dependencies] # runtime\nonce_cell = "1"\n\n[dependencies.other]\nversion = "1"\n') }).rust, 2)
+		assert.strictEqual(dependencies({ 'rust/Cargo.toml': cargo('[target.\'cfg(windows)\'.dependencies]\nexample = "1"\n') }).rust, 1)
 	})
 
 	test('stop at a file that its parser does not read', () => {
