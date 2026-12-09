@@ -1,0 +1,20 @@
+{
+  "id": "wide-dash-gap-key-edge-at-object-item-key",
+  "specVersion": "2.1",
+  "rules": [
+    "5.1/step-3/in-an-object-item",
+    "3/step-2/take-the-source-before",
+    "10/core-39/whitespace-other-than-padding",
+    "10/core-12/at-root-offset-zero"
+  ],
+  "examples": [{"at": "5.1/example-6"}],
+  "notes": "The dash-gap check does not run at the key offset of an object item, and the key checks do (§5.1 step 3, §3 step 2). The line has a separator, so U+00A0 is the trailing edge of the key candidate \"-\": that edge is reported, and the candidate is malformed.",
+  "input": "s:\n  - a: 1\n    -\u00a0: 2",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "3"}},
+    "nonStrict": {
+      "result": {"s": [{"a": {"$type": "int", "value": "1"}}]},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "3"}, {"code": "UNRECOGNIZED_LINE", "line": "3"}]
+    }
+  }
+}

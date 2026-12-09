@@ -4,7 +4,7 @@
   "rules": ["3/step-2/take-the-source-before", "10/core-12/at-root-offset-zero"],
   "examples": [
     {
-      "at": "12.2/example-12",
+      "at": "12.2/example-13",
       "change": "Wide whitespace before a dash belongs to an invalid key candidate (§3)",
       "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{}`"}
     }

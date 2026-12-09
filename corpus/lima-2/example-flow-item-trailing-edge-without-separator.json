@@ -8,7 +8,7 @@
   ],
   "examples": [
     {
-      "at": "12.2/example-13",
+      "at": "12.2/example-14",
       "change": "The trailing edge of a flow mapping item without a separator (§4.2)",
       "earlier": {
         "strict": "Error `{\"code\":\"INVALID_FLOW_SYNTAX\",\"line\":1}`",

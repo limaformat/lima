@@ -1,0 +1,28 @@
+{
+  "id": "wide-dash-gap-after-compact-sequence-in-object-item",
+  "specVersion": "2.1",
+  "rules": [
+    "5.1/step-4/in-any-other-block",
+    "5.1/step-3/in-an-object-item",
+    "10/core-14/remaining-other-line-at"
+  ],
+  "examples": [
+    {
+      "at": "12.2/example-12",
+      "change": "A dash before wide whitespace closes a compact sequence (§5.1)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"UNSUPPORTED_YAML\",\"line\":4}`",
+        "nonStrict": "`{\"s\":[{\"k\":[\"x\",\"z\"]}]}`"
+      }
+    }
+  ],
+  "notes": "A dash before U+00A0 is no item, so the compact sequence under k closes on the line (§5.1 step 4). The object item reads it at its key offset, where the dash-gap check does not run (§5.1 step 3): it is an other line there.",
+  "input": "s:\n- k:\n  - x\n  -\u00a0z",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": "4"}},
+    "nonStrict": {
+      "result": {"s": [{"k": ["x"]}]},
+      "warnings": [{"code": "INVALID_INDENTATION", "line": "4"}]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "id": "wide-dash-gap-after-compact-sequence-in-mapping",
+  "specVersion": "2.1",
+  "rules": [
+    "5.1/step-4/in-any-other-block",
+    "5.1/step-5/at-b-an-entry",
+    "10/core-39/whitespace-other-than-padding",
+    "10/core-14/remaining-other-line-at"
+  ],
+  "notes": "A dash before U+00A0 is no item, so the compact sequence under k closes on the line (§5.1 step 4). The mapping reads it at its base, where an item could begin: the dash-gap check reports the whitespace, and the line is an other line (§5.1 step 5).",
+  "input": "s:\n  k:\n  - x\n  -\u00a0z",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "4"}},
+    "nonStrict": {
+      "result": {"s": {"k": ["x"]}},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "4"}, {"code": "INVALID_INDENTATION", "line": "4"}]
+    }
+  }
+}

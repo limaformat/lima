@@ -3,7 +3,7 @@
   "specVersion": "2.1",
   "rules": ["5.1/step-3/in-an-object-item", "10/core-14/remaining-other-line-at"],
   "examples": [{"at": "5.1/example-5"}],
-  "notes": "No item could begin at the key offset of an object item (§1, §5.1 step 3). A dash before U+00A0 there is an other line, and the whitespace after it has no report of its own.",
+  "notes": "The dash-gap check does not run at the key offset of an object item (§1, §5.1 step 3). A dash before U+00A0 there is an other line, and without a separator the line has no key candidate whose edge the whitespace could be.",
   "input": "s:\n  - a: 1\n    -\u00a0z",
   "expect": {
     "strict": {"error": {"code": "INVALID_INDENTATION", "line": "3"}},
