@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { load } from 'js-yaml'
@@ -206,6 +206,36 @@ const manifestsIn = (root: string): ReadManifest => (path) => JSON.parse(bun(`
 	console.log(JSON.stringify(readManifest(${JSON.stringify(root)}, ${JSON.stringify(path)})));
 `))
 
+/** What a use makes of a repository of its own, which has one file and is gone afterwards. */
+const inRepository = <Result>(path: string, text: string, use: (root: string) => Result): Result => {
+	const root = mkdtempSync(join(tmpdir(), 'lima-release-tag-'))
+	try {
+		mkdirSync(dirname(join(root, path)), { recursive: true })
+		writeFileSync(join(root, path), text)
+		return use(root)
+	} finally {
+		rmSync(root, { recursive: true, force: true })
+	}
+}
+
+/** What a release-tag.ts says under Bun, which the version job of a release runs it with. */
+const runScript = (script: string, ...values: string[]) => {
+	const result = spawnSync('bun', [script, ...values], { encoding: 'utf8', timeout: 60_000 })
+	if (result.error) throw result.error
+	return { status: result.status, stdout: result.stdout.split(/\r?\n/), stderr: result.stderr.trim() }
+}
+
+/**
+ * What the script says of a tag in a repository of its own, which has one file and a copy of the scripts: the script
+ * reads the repository that it lies in. This is the program a release runs, not the rules and the reader as a test
+ * puts them together, and it reads a manifest that this repository does not have.
+ */
+const scriptWith = (tag: string, path: string, text: string) => inRepository(path, text, (copy) => {
+	cpSync(join(root, 'scripts'), join(copy, 'scripts'), { recursive: true })
+	return runScript(join(copy, 'scripts/release-tag.ts'), tag)
+})
+const refusal = (reason: string) => ({ status: 1, stdout: [''], stderr: reason })
+
 // The script has Go read go.mod. A checkout without Go skips the tests that read one, as the gate says. CI and a
 // release require Go.
 const goVersion = spawnSync('go', ['version'], { timeout: 60_000 })
@@ -213,16 +243,8 @@ const withoutGo = (goVersion.error as NodeJS.ErrnoException | undefined)?.code =
 
 describe('a release tag of files, read as the script reads them', () => {
 	/** What the tag releases in a repository of its own, which has this one file. */
-	const releaseWith = (tag: string, path: string, text: string): Release => {
-		const root = mkdtempSync(join(tmpdir(), 'lima-release-tag-'))
-		try {
-			mkdirSync(dirname(join(root, path)), { recursive: true })
-			writeFileSync(join(root, path), text)
-			return releaseOf(tag, manifestsIn(root))
-		} finally {
-			rmSync(root, { recursive: true, force: true })
-		}
-	}
+	const releaseWith = (tag: string, path: string, text: string): Release =>
+		inRepository(path, text, (root) => releaseOf(tag, manifestsIn(root)))
 	const python = (tag: string, text: string): Release => releaseWith(tag, 'python/pyproject.toml', text)
 	const rust = (tag: string, text: string): Release => releaseWith(tag, 'rust/Cargo.toml', text)
 	const go = (tag: string, text: string): Release => releaseWith(tag, 'go/go.mod', text)
@@ -262,6 +284,18 @@ describe('a release tag of files, read as the script reads them', () => {
 			{ message: 'expected a string as package.version in rust/Cargo.toml, found {"workspace":true}' })
 	})
 
+	test('is no release to the script itself where a multi-line string holds the only version', () => {
+		const readme = 'readme.content-type = "text/markdown"\nreadme.text = """\n[project]\nversion = "2.9.9"\n"""'
+		assert.deepStrictEqual(scriptWith('python/v2.9.9', 'python/pyproject.toml', pyprojectToml(`dynamic = ["version"]\n${readme}`)),
+			refusal('python/pyproject.toml does not state its version: project.dynamic is ["version"]'))
+		// The script reads this file: it releases the version that the table states.
+		assert.deepStrictEqual(scriptWith('python/v2.1.0', 'python/pyproject.toml', pyprojectToml(`version = "2.1.0"\n${readme}`)), {
+			status: 0,
+			stdout: ['directory=python', 'name=limaformat', 'title=Lima for Python', 'latest=false', 'version=2.1.0', 'prerelease=false', ''],
+			stderr: '',
+		})
+	})
+
 	test('releases nothing from a manifest that its parser does not read, and gives the parser\'s message', () => {
 		const invalid = { 'python/pyproject.toml': pyprojectToml('version = "2.1.0"\nversion = "2.1.1"'), 'rust/Cargo.toml': '[package\nversion = "2.1.0"\n' }
 		for (const [path, text] of Object.entries(invalid)) {
@@ -287,6 +321,16 @@ describe('a release tag of files, read as the script reads them', () => {
 		assert.throws(() => go('go/v2.3.4', 'go 1.22\n'), { message: /^expected a module path in go\/go\.mod, found / })
 		// What Go does not read as a go.mod stops the release, with Go's message of the line.
 		assert.throws(() => go('go/v2.3.4', 'module a/v2\nmodule b/v2\n'), /could not read go\/go\.mod: [\s\S]*go\.mod:2: \S/)
+	})
+
+	test('is a release to the script itself where go.mod quotes the module path', { skip: withoutGo }, () => {
+		assert.deepStrictEqual(scriptWith('go/v2.3.4', 'go/go.mod', 'module "github.com/limaformat/lima/go/v2"\n\ngo 1.22\n'), {
+			status: 0,
+			stdout: ['directory=go', 'name=github.com/limaformat/lima/go/v2', 'title=Lima for Go', 'latest=false', 'version=2.3.4', 'prerelease=false', ''],
+			stderr: '',
+		})
+		assert.deepStrictEqual(scriptWith('go/v2.3.4', 'go/go.mod', 'module "example.org/other/v2"\n\ngo 1.22\n'),
+			refusal('go/go.mod names the module example.org/other/v2, but the tag go/v2.3.4 releases github.com/limaformat/lima/go/v2'))
 	})
 })
 
@@ -316,11 +360,7 @@ describe('this repository', { skip: withoutGo }, () => {
 
 	// The script reads the manifests under Bun, which the version job of a release runs it with.
 	const script = join(root, 'scripts/release-tag.ts')
-	const run = (...values: string[]) => {
-		const result = spawnSync('bun', [script, ...values], { encoding: 'utf8', timeout: 60_000 })
-		if (result.error) throw result.error
-		return { status: result.status, stdout: result.stdout.split(/\r?\n/), stderr: result.stderr.trim() }
-	}
+	const run = (...values: string[]) => runScript(script, ...values)
 
 	test('gets the outputs of a version job from the script, and a refusal as a failed step', () => {
 		for (const [index, tag] of tags.entries()) {
