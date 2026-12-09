@@ -12,13 +12,9 @@ import {
 } from "vscode-languageserver/node.js";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import { DEBOUNCE_MS } from "../../shared/constants.js";
-import {
-  check,
-  type CheckOptions,
-  type LimaFinding,
-} from "../../shared/diagnostics.js";
+import { check, type CheckOptions } from "../../shared/diagnostics.js";
 import { limaDocumentText } from "../../shared/document-text.js";
-import { findingRange } from "../../shared/finding-range.js";
+import { findingRanges } from "../../shared/finding-range.js";
 import { ReferenceResolver } from "../../shared/references.js";
 import {
   SEMANTIC_TOKEN_TYPES,
@@ -60,13 +56,10 @@ export function createLimaLanguageServer(
   const semanticTokens = new SemanticTokenCache();
 
   const refresh = (document: TextDocument): void => {
-    const target = limaDocumentText(document.languageId, document.getText());
-    const diagnostics = target
-      ? check(target.text, config).map((finding) =>
-          toDiagnostic(finding, document, target.lineOffset),
-        )
-      : [];
-    void connection.sendDiagnostics({ uri: document.uri, diagnostics });
+    void connection.sendDiagnostics({
+      uri: document.uri,
+      diagnostics: diagnosticsOf(document, config),
+    });
   };
 
   const documents = new DocumentStore(
@@ -188,15 +181,18 @@ export function createLimaLanguageServer(
   };
 }
 
-function toDiagnostic(
-  finding: LimaFinding,
+function diagnosticsOf(
   document: TextDocument,
-  lineOffset: number,
-): Diagnostic {
-  return {
-    range: findingRange(finding, lineOffset, (line) =>
-      lspLineText(document, line),
-    ),
+  config: Required<CheckOptions>,
+): Diagnostic[] {
+  const target = limaDocumentText(document.languageId, document.getText());
+  if (!target) return [];
+  const findings = check(target.text, config);
+  const ranges = findingRanges(findings, target.lineOffset, (line) =>
+    lspLineText(document, line),
+  );
+  return findings.map((finding, index) => ({
+    range: ranges[index],
     severity:
       finding.severity === "error"
         ? DiagnosticSeverity.Error
@@ -204,7 +200,7 @@ function toDiagnostic(
     source: "lima",
     code: finding.code,
     message: finding.message,
-  };
+  }));
 }
 
 function lspLineText(document: TextDocument, line: number): string {

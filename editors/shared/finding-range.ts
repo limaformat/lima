@@ -6,30 +6,44 @@ export interface RangeLike {
 }
 
 /**
- * Maps a Lima finding's 1-based codepoint position to a 0-based UTF-16 range.
- * The caller supplies the source line because editor document APIs expose it
- * differently.
+ * Maps each Lima finding's 1-based codepoint position to a 0-based UTF-16
+ * range, in the order of the findings. The caller supplies the source line
+ * because editor document APIs expose it differently. A line is fetched once
+ * and read once from its start, whatever the number of findings on it: their
+ * columns are converted in ascending order.
  */
-export function findingRange(
-  finding: LimaFinding,
+export function findingRanges(
+  findings: readonly LimaFinding[],
   lineOffset: number,
   lineText: (line: number) => string,
-): RangeLike {
-  const line = Math.max(0, finding.line - 1 + lineOffset);
-  const text = lineText(line);
-  const startCodepoint = finding.column - 1;
-  let startCharacter = 0;
-  let codepoints = 0;
-  for (const character of text) {
-    if (codepoints === startCodepoint) break;
-    startCharacter += character.length;
-    codepoints++;
-  }
-  const endCharacter = finding.length === undefined
-    ? text.length : Math.min(text.length, startCharacter + finding.length);
+): RangeLike[] {
+  const onLine = new Map<number, number[]>();
+  findings.forEach((finding, index) => {
+    const line = Math.max(0, finding.line - 1 + lineOffset);
+    const indexes = onLine.get(line);
+    if (indexes) indexes.push(index);
+    else onLine.set(line, [index]);
+  });
 
-  return {
-    start: { line, character: startCharacter },
-    end: { line, character: endCharacter },
-  };
+  const ranges = new Array<RangeLike>(findings.length);
+  for (const [line, indexes] of onLine) {
+    const text = lineText(line);
+    indexes.sort((a, b) => findings[a].column - findings[b].column);
+    let character = 0;
+    let codepoints = 0;
+    for (const index of indexes) {
+      const { column, length } = findings[index];
+      while (codepoints < column - 1 && character < text.length) {
+        character += text.codePointAt(character)! > 0xffff ? 2 : 1;
+        codepoints++;
+      }
+      const end = length === undefined
+        ? text.length : Math.min(text.length, character + length);
+      ranges[index] = {
+        start: { line, character },
+        end: { line, character: end },
+      };
+    }
+  }
+  return ranges;
 }

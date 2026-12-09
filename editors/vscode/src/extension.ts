@@ -15,7 +15,7 @@ import { DEBOUNCE_MS, MARKDOWN_LANGS } from "../../shared/constants.js";
 import { KeyedDebouncer } from "../../shared/debounce.js";
 import { check, type LimaFinding } from "../../shared/diagnostics.js";
 import { limaDocumentText } from "../../shared/document-text.js";
-import { findingRange } from "../../shared/finding-range.js";
+import { findingRanges, type RangeLike } from "../../shared/finding-range.js";
 import { ReferenceResolver } from "../../shared/references.js";
 import {
   SEMANTIC_TOKEN_TYPES,
@@ -149,9 +149,12 @@ function refresh(
     ),
   });
 
+  const ranges = findingRanges(findings, target.lineOffset, (line) =>
+    safeLineText(document, line),
+  );
   collection.set(
     document.uri,
-    findings.map((f) => toVscode(f, document, target.lineOffset)),
+    findings.map((f, index) => toVscode(f, ranges[index])),
   );
 }
 
@@ -161,15 +164,7 @@ function documentStrict(document: vscode.TextDocument): boolean {
     .get<boolean>("diagnostics.strict", true);
 }
 
-function toVscode(
-  f: LimaFinding,
-  document: vscode.TextDocument,
-  lineOffset: number,
-): vscode.Diagnostic {
-  const range = findingRange(f, lineOffset, (line) =>
-    safeLineText(document, line),
-  );
-
+function toVscode(f: LimaFinding, range: RangeLike): vscode.Diagnostic {
   const d = new vscode.Diagnostic(
     toVscodeRange(range),
     f.message,
@@ -182,10 +177,7 @@ function toVscode(
   return d;
 }
 
-function toVscodeRange(range: {
-  start: { line: number; character: number };
-  end: { line: number; character: number };
-}): vscode.Range {
+function toVscodeRange(range: RangeLike): vscode.Range {
   return new vscode.Range(
     range.start.line,
     range.start.character,

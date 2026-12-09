@@ -375,3 +375,54 @@ test("semantic tokens mark keys and comments as outline() reads them", async () 
     server.dispose();
   }
 });
+
+test("findings on one line keep their order and ranges, and empty front matter has none", async () => {
+  const [clientStream, serverStream] = duplexPair();
+  const server = createLimaLanguageServer(serverStream, serverStream, { debounceMs: 0 });
+  const client = createProtocolConnection(clientStream, clientStream);
+  const published = new Map<string, (params: PublishDiagnosticsParams) => void>();
+  client.onNotification(PublishDiagnosticsNotification.type, (params) =>
+    published.get(params.uri)?.(params),
+  );
+  client.listen();
+  const diagnosticsOf = (uri: string, languageId: string, text: string) => {
+    const diagnostics = new Promise<PublishDiagnosticsParams>((resolve) => published.set(uri, resolve));
+    void client.sendNotification(DidOpenTextDocumentNotification.type, {
+      textDocument: { uri, languageId, version: 1, text },
+    });
+    return diagnostics;
+  };
+
+  try {
+    await client.sendRequest(InitializeRequest.type, {
+      processId: null,
+      rootUri: null,
+      capabilities: {},
+      initializationOptions: {
+        lima: { diagnostics: { strict: false, ignoreUnresolvedReferences: false } },
+      },
+    });
+    await client.sendNotification(InitializedNotification.type, {});
+
+    // Two tokens behind astral characters on line 2 of the front matter, which is line 2 of the document.
+    const post = await diagnosticsOf(
+      "file:///post.md",
+      "markdown",
+      "---\nok: 1\ns: 😀 ${a} 𐐀 $(b) ${c\n---\n",
+    );
+    expect(post.diagnostics.map(({ code, range }) => [code, range.start, range.end])).toEqual([
+      ["INVALID_REFERENCE_SYNTAX", { line: 2, character: 19 }, { line: 2, character: 21 }],
+      ["UNRESOLVED_REFERENCE", { line: 2, character: 6 }, { line: 2, character: 10 }],
+      ["UNRESOLVED_REFERENCE", { line: 2, character: 14 }, { line: 2, character: 18 }],
+    ]);
+
+    // The second fence closes the block, so the rule below the text is Markdown's.
+    const empty = await diagnosticsOf("file:///empty.md", "markdown", "---\n---\nBody text\n---\n");
+    expect(empty.diagnostics).toEqual([]);
+
+    await client.sendRequest(ShutdownRequest.type);
+  } finally {
+    client.dispose();
+    server.dispose();
+  }
+});
