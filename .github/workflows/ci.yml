@@ -102,7 +102,8 @@ jobs:
         run: |
           archives=$(mktemp -d)
           sh scripts/build-python.sh "$PYTHON" "$archives"
-          version=$(sed -En 's/^version = "(.+)"$/\1/p' python/pyproject.toml)
+          # The version as TOML reads it, with the standard library of the Python that builds the package.
+          version=$("$PYTHON" -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["project"]["version"])' python/pyproject.toml)
           "$PYTHON" python/scripts/check_archives.py "$archives" limaformat "$version"
           "$PYTHON" python/scripts/check_notices.py python "$archives"/*
           "$PYTHON" python/scripts/check_wheel.py "$archives"/limaformat-*.whl
