@@ -1,10 +1,10 @@
 // Run from any directory of the Git checkout with Bun. The normal gate runs --baseline: it checks the inventory and
 // that the unmutated suite passes in the campaign's copy.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { guardLoops, inventory } from './mutants.ts'
+import { copyWorkingTree, guardLoops, inventory } from './mutants.ts'
 
 const root = resolve(import.meta.dirname, '../..')
 const started = performance.now()
@@ -19,20 +19,6 @@ const ids = new Set(mutants.map(m => m.id))
 for (const [id, reason] of equivalents) {
 	if (!ids.has(id) || typeof reason !== 'string' || !reason.trim() || /[\r\n]/.test(reason))
 		throw new Error(`Stale or invalid mutation equivalence: ${id}`)
-}
-
-// The copy is the working tree as Git lists it: every tracked file and every new file that no ignore rule covers.
-// A test may read any of them, and a list kept here would lack the next one.
-// One file stays out: js/bunfig.toml demands full coverage of every Bun run in js/. The campaign runs single test
-// files, and its mutants and loop guards leave lines unreached.
-function copyWorkingTree(directory: string) {
-	const listed = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
-		{ cwd: root, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 })
-	for (const path of new Set(listed.split('\0'))) {
-		// The index still lists a file that the working tree has deleted.
-		if (path && path !== 'js/bunfig.toml' && existsSync(join(root, path))) cpSync(join(root, path), join(directory, path))
-	}
-	symlinkSync(join(root, 'js/node_modules'), join(directory, 'js/node_modules'), 'junction')
 }
 
 function runTests(cwd: string, path: string, baseline: Map<string, number>): string | undefined {
@@ -74,7 +60,7 @@ function test(cwd: string, baseline: Map<string, number>) {
 function campaign(baselineOnly: boolean) {
 	const directory = mkdtempSync(join(tmpdir(), 'lima-mutations-'))
 	try {
-		copyWorkingTree(directory)
+		copyWorkingTree(root, directory)
 		const cwd = join(directory, 'js')
 		const pristine = new Map<string, string>()
 		for (const [file, source] of sources) {

@@ -1,7 +1,8 @@
 // Generate single edits at executable TypeScript syntax nodes.
 import ts from 'typescript-classic'
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFileSync, readdirSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, readdirSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
 const operators = new Map(Object.entries({
@@ -66,6 +67,24 @@ export function inventory(directory: string) {
 	}
 	if (!mutants.length) throw new Error('No mutants generated')
 	return { sources, mutants }
+}
+
+// The campaign's copy of a checkout is its working tree as Git lists it: every tracked file and every new file that
+// no ignore rule covers. A test may read any of them, and a list kept here would lack the next one.
+// Two paths stay out. js/bunfig.toml demands full coverage of every Bun run in js/, and the campaign runs single test
+// files, whose mutants and loop guards leave lines unreached. js/node_modules is linked in at the end, whatever it is
+// in the checkout: a directory there is ignored, but a link to the dependencies is listed, since the ignore rule
+// names a directory.
+const NOT_COPIED = new Set(['js/bunfig.toml', 'js/node_modules'])
+
+export function copyWorkingTree(root: string, directory: string) {
+	const listed = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+		{ cwd: root, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 })
+	for (const path of new Set(listed.split('\0'))) {
+		// The index still lists a file that the working tree has deleted.
+		if (path && !NOT_COPIED.has(path) && existsSync(join(root, path))) cpSync(join(root, path), join(directory, path))
+	}
+	symlinkSync(join(root, 'js/node_modules'), join(directory, 'js/node_modules'), 'junction')
 }
 
 // A slipped cursor can otherwise revisit the same input forever. Bound each

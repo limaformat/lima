@@ -31,7 +31,7 @@ fatal=false
 available "gate" "$(missing_tools node tar mktemp)" || fatal=true
 js=true
 available "JS install/build/typecheck/tests and pack, runner and compat install/typecheck/tests, conformance, facts" \
-    "$(missing_tools bun npm)" || js=false
+    "$(missing_tools bun npm git)" || js=false
 if "$release" && ! "$js"; then fatal=true; fi
 editors=true
 available "editor typechecks, tests, generated grammar and notices, builds and packages" "$(missing_tools bun go npm)" ||

@@ -1,10 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { inventory, guardLoops } from '../scripts/mutants.ts'
+import { copyWorkingTree, inventory, guardLoops } from '../scripts/mutants.ts'
 
 test('mutant offsets select executable syntax across CRLF and supplementary characters', () => {
 	const directory = mkdtempSync(join(tmpdir(), 'lima-inventory-'))
@@ -42,3 +43,31 @@ test('loop counters preserve unbraced nested control flow and restart on each in
 		rmSync(directory, { recursive: true, force: true })
 	}
 })
+
+// A checkout has its dependencies in js/node_modules as a directory, which the ignore rule covers, or as a link to
+// where they were fetched, which Git lists as a new file. The copy links to them in both.
+for (const dependencies of ['a directory', 'a link'] as const) {
+	test(`the campaign's copy holds the working tree and links the dependencies, where they are ${dependencies}`, () => {
+		const directory = mkdtempSync(join(tmpdir(), 'lima-copy-'))
+		try {
+			const [root, copy, fetched] = ['checkout', 'copy', 'fetched'].map(name => join(directory, name))
+			for (const path of [join(root, 'js/src'), join(root, 'go'), copy, fetched]) mkdirSync(path, { recursive: true })
+			execFileSync('git', ['init', '--quiet', root], { timeout: 60_000 })
+			writeFileSync(join(root, '.gitignore'), 'node_modules/\n')
+			writeFileSync(join(root, 'js/src/reader.ts'), 'export {}\n')
+			writeFileSync(join(root, 'js/bunfig.toml'), '[test]\n')
+			writeFileSync(join(root, 'go/go.mod'), 'module example.com/lima\n')
+			if (dependencies === 'a link') symlinkSync(fetched, join(root, 'js/node_modules'), 'junction')
+			else mkdirSync(join(root, 'js/node_modules'))
+			writeFileSync(join(root, 'js/node_modules/package.txt'), 'a dependency\n')
+
+			copyWorkingTree(root, copy)
+			for (const path of ['.gitignore', 'js/src/reader.ts', 'go/go.mod'])
+				assert.equal(readFileSync(join(copy, path), 'utf8'), readFileSync(join(root, path), 'utf8'), path)
+			assert.equal(existsSync(join(copy, 'js/bunfig.toml')), false)
+			assert.equal(readFileSync(join(copy, 'js/node_modules/package.txt'), 'utf8'), 'a dependency\n')
+		} finally {
+			rmSync(directory, { recursive: true, force: true })
+		}
+	})
+}
