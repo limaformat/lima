@@ -229,8 +229,13 @@ if "$go"; then
         go test -mod=readonly -count=1 ./...
     )
     # No release uploads an archive of the Go module: a module proxy has Go pack the commit of a version. So Go packs
-    # the commit HEAD here, and the check reads the files that Go's packer kept.
-    go_module=$(bun scripts/go-module-zip.ts "$tmp/go-module")
+    # the commit HEAD here, and the check reads the files that Go's packer kept. A checkout can lie in a Go workspace
+    # of several modules, and the packer packs this one all the same: it runs here in a workspace of two.
+    mkdir -p "$tmp/workspace/other"
+    printf 'module example.com/other\n\ngo 1.22\n' > "$tmp/workspace/other/go.mod"
+    repository=$PWD
+    (cd "$tmp/workspace" && go work init "$repository/go" ./other)
+    go_module=$(GOWORK="$tmp/workspace/go.work" bun scripts/go-module-zip.ts "$tmp/go-module")
     notices go "$go_module"
     (
         cd corpus/runner

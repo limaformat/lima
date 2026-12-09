@@ -24,7 +24,10 @@ if (!directory || rest.length) {
 const run = (command: string, args: string[], cwd: string, env: Record<string, string> = {}): string =>
 	execFileSync(command, args, { cwd, encoding: 'utf8', timeout: 300_000, env: { ...process.env, ...env } }).trim()
 
-const module = run('go', ['list', '-m'], join(root, 'go'))
+// A checkout can lie in a Go workspace, which names several modules. A proxy packs this module by itself, so Go
+// reads no workspace here.
+const alone = { GOWORK: 'off' }
+const module = run('go', ['list', '-m'], join(root, 'go'), alone)
 // Go fetches a module of github.com from the repository that the first three elements of its path name.
 const address = /^github\.com\/[^/]+\/[^/]+(?=\/|$)/.exec(module)?.[0]
 if (!address) throw new Error(`expected a module path at github.com in go/go.mod, found ${module}`)
@@ -33,6 +36,7 @@ const commit = run('git', ['rev-parse', 'HEAD'], root)
 const cache = resolve(directory)
 mkdirSync(cache, { recursive: true })
 const downloaded = JSON.parse(run('go', ['mod', 'download', '-json', `${module}@${commit}`], cache, {
+	...alone,
 	GOMODCACHE: cache,
 	// Go makes a module cache read-only, which the caller's cleanup of <directory> would trip over.
 	GOFLAGS: '-modcacherw',
