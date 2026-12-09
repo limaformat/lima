@@ -35,7 +35,8 @@ they run, and strict Core readings against the reference YAML.
 It also scans history and staged changes for secrets. Run it on its own and read its exit status.
 
 Run `./check.sh --release` for the TypeScript mutation campaign before a release.
-The ordinary gate checks the mutant inventory. [Campaign report](docs/typescript-mutation-campaign.md)
+The ordinary gate checks the mutant inventory and runs the unmutated tests in the campaign's copy of the working
+tree, so a campaign that could not start fails the gate. [Campaign report](docs/typescript-mutation-campaign.md)
 
 ## Code and commits
 

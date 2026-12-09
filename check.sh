@@ -177,7 +177,7 @@ if "$js"; then
     )
     bun corpus/runner/src/lima-2/examples.ts --check
     bun scripts/facts.ts --check
-    bun js/scripts/mutation.ts --list > "$tmp/mutants"
+    bun js/scripts/mutation.ts --baseline
 fi
 if "$python"; then
     sh scripts/check-python.sh "$python_command"

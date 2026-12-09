@@ -1,6 +1,7 @@
-// Run from any directory with Bun. The normal gate only checks the inventory.
+// Run from any directory of the Git checkout with Bun. The normal gate runs --baseline: it checks the inventory and
+// that the unmutated suite passes in the campaign's copy.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { guardLoops, inventory } from './mutants.ts'
@@ -8,7 +9,8 @@ import { guardLoops, inventory } from './mutants.ts'
 const root = resolve(import.meta.dirname, '../..')
 const started = performance.now()
 const args = process.argv.slice(2)
-if (args.length && !(args.length === 1 && args[0] === '--list')) throw new Error('Usage: bun js/scripts/mutation.ts [--list]')
+if (args.length && !(args.length === 1 && (args[0] === '--list' || args[0] === '--baseline')))
+	throw new Error('Usage: bun js/scripts/mutation.ts [--list | --baseline]')
 const { sources, mutants } = inventory(join(root, 'js/src'))
 const entries = JSON.parse(readFileSync(join(import.meta.dirname, 'mutation-equivalents.json'), 'utf8'))
 if (!entries || typeof entries !== 'object' || Array.isArray(entries)) throw new Error('Expected a map of mutant IDs to reasons')
@@ -19,15 +21,16 @@ for (const [id, reason] of equivalents) {
 		throw new Error(`Stale or invalid mutation equivalence: ${id}`)
 }
 
-function copyInputs(directory: string) {
-	const inputs = [
-		'js/src', 'js/test', 'js/scripts', 'js/package.json', 'js/tsconfig.json', 'js/tsconfig.build.json',
-		'js/README.md', 'js/CHANGELOG.md', 'js/LICENSE', 'corpus/runner/src', 'corpus/lima-2', 'corpus/schema',
-		'docs', 'scripts', 'README.md', 'compat/test/frontmatter.test.ts', 'rust/src/unicode_key_table.rs', 'go/unicode_key_table.go',
-		'python/src/limaformat/unicode_key_table.py',
-	]
-	for (const path of inputs) {
-		cpSync(join(root, path), join(directory, path), { recursive: true })
+// The copy is the working tree as Git lists it: every tracked file and every new file that no ignore rule covers.
+// A test may read any of them, and a list kept here would lack the next one.
+// One file stays out: js/bunfig.toml demands full coverage of every Bun run in js/. The campaign runs single test
+// files, and its mutants and loop guards leave lines unreached.
+function copyWorkingTree(directory: string) {
+	const listed = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+		{ cwd: root, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 })
+	for (const path of new Set(listed.split('\0'))) {
+		// The index still lists a file that the working tree has deleted.
+		if (path && path !== 'js/bunfig.toml' && existsSync(join(root, path))) cpSync(join(root, path), join(directory, path))
 	}
 	symlinkSync(join(root, 'js/node_modules'), join(directory, 'js/node_modules'), 'junction')
 }
@@ -68,10 +71,10 @@ function test(cwd: string, baseline: Map<string, number>) {
 	return runTests(cwd, './test', baseline)
 }
 
-function campaign() {
+function campaign(baselineOnly: boolean) {
 	const directory = mkdtempSync(join(tmpdir(), 'lima-mutations-'))
 	try {
-		copyInputs(directory)
+		copyWorkingTree(directory)
 		const cwd = join(directory, 'js')
 		const pristine = new Map<string, string>()
 		for (const [file, source] of sources) {
@@ -81,6 +84,11 @@ function campaign() {
 		}
 		const baseline = new Map<string, number>()
 		test(cwd, baseline)
+		if (baselineOnly) {
+			console.log(`${mutants.length} mutants, ${equivalents.size} equivalence entries; ` +
+				`the unmutated suite passes in the campaign's copy, ${baseline.get('./test')} tests`)
+			return
+		}
 		let killed = 0, equivalent = 0, survived = 0, obsolete = 0
 		for (const mutant of mutants) {
 			const { file, start, end, after, id } = mutant
@@ -118,4 +126,4 @@ function campaign() {
 if (args[0] === '--list') {
 	for (const { id } of mutants) console.log(id)
 	console.log(`${mutants.length} mutants, ${equivalents.size} equivalence entries`)
-} else campaign()
+} else campaign(args[0] === '--baseline')
