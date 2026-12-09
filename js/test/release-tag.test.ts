@@ -369,18 +369,30 @@ describe('a release tag of files, read as the script reads them', () => {
 })
 
 describe('this repository', { skip: withoutGo }, () => {
-	// Each version by a reading of its own, which shares no code with the script.
-	const stated = (path: string, pattern: RegExp): string => {
-		const found = pattern.exec(repository(path))
-		assert.ok(found, `${path} has no ${pattern}`)
-		return found[1]!
+	// Each tag from a reading of its own, which shares no code with the script: the parser of a format reads the file
+	// here, and the test takes the key. Bun parses TOML in a process of its own, whichever runtime runs this test, and
+	// Go prints go.mod with the toolchain at hand and without a workspace, as the script has it do.
+	const json = (path: string) => JSON.parse(repository(path))
+	const toml = (path: string) => JSON.parse(bun(`console.log(JSON.stringify(Bun.TOML.parse(await Bun.file(${JSON.stringify(join(root, path))}).text())))`))
+	const goMod = (path: string) => {
+		const result = spawnSync('go', ['mod', 'edit', '-json', join(root, path)],
+			{ encoding: 'utf8', timeout: 60_000, env: { ...process.env, GOTOOLCHAIN: 'local', GOWORK: 'off' } })
+		if (result.error) throw result.error
+		if (result.status !== 0) throw new Error(result.stderr)
+		return JSON.parse(result.stdout)
 	}
-	const goMajor = stated('go/go.mod', /^module github\.com\/limaformat\/lima\/go\/v([0-9]+)$/m)
+	const string = (value: unknown, stated: string): string => {
+		assert.strictEqual(typeof value, 'string', `${stated} is no string`)
+		return value as string
+	}
+	const goModule = string(goMod('go/go.mod').Module?.Path, 'the module path of go/go.mod')
+	const goMajor = /^github\.com\/limaformat\/lima\/go\/v([0-9]+)$/.exec(goModule)?.[1]
+	assert.ok(goMajor, `go/go.mod names the module ${goModule}`)
 	const tags = [
-		`v${JSON.parse(repository('js/package.json')).version}`,
-		`lsp/v${JSON.parse(repository('editors/lsp/package.json')).version}`,
-		`python/v${stated('python/pyproject.toml', /^version = "([^"]+)"$/m)}`,
-		`rust/v${stated('rust/Cargo.toml', /^version = "([^"]+)"$/m)}`,
+		`v${string(json('js/package.json').version, 'version of js/package.json')}`,
+		`lsp/v${string(json('editors/lsp/package.json').version, 'version of editors/lsp/package.json')}`,
+		`python/v${string(toml('python/pyproject.toml').project?.version, 'project.version of python/pyproject.toml')}`,
+		`rust/v${string(toml('rust/Cargo.toml').package?.version, 'package.version of rust/Cargo.toml')}`,
 		`go/v${goMajor}.0.0`,
 	]
 	const read = manifestsIn(root)
