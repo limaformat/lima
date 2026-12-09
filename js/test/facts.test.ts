@@ -78,7 +78,7 @@ describe('package facts', () => {
 		'js/package.json': { version: '2.3.0', engines: { node: '>=24.18.0' } },
 		'python/pyproject.toml': { 'build-system': { requires: ['flit_core==3.12.0'] }, project },
 		'rust/Cargo.toml': { package: { name: 'lima', version: '2.3.2' }, 'dev-dependencies': { serde_json: '1' } },
-		'go/go.mod': { Module: { Path: 'example.com/lima/go/v2' }, Go: '1.22' },
+		'go/go.mod': { Module: { Path: 'github.com/limaformat/lima/go/v2' }, Go: '1.22' },
 		'go/CHANGELOG.md': changelog('2.3.3', '2.3.0'),
 		...changed,
 	})
@@ -92,11 +92,11 @@ describe('package facts', () => {
 			node_minimum_version: '24.18.0',
 			python_minimum_version: '3.11',
 			go_minimum_version: '1.22',
-			go_module_path: 'example.com/lima/go/v2',
+			go_module_path: 'github.com/limaformat/lima/go/v2',
 			runtime_dependencies: 0,
 			runtime_dependencies_by_package: { typescript: 0, python: 0, rust: 0, go: 0 },
 		})
-		const longer = packageFacts(sources({ ...python({ 'requires-python': '>=3.9.2' }), 'go/go.mod': { Module: { Path: 'example.com/lima/go/v2' }, Go: '1.22.3' } }), '2.1.0')
+		const longer = packageFacts(sources({ ...python({ 'requires-python': '>=3.9.2' }), 'go/go.mod': { Module: { Path: 'github.com/limaformat/lima/go/v2' }, Go: '1.22.3' } }), '2.1.0')
 		assert.deepStrictEqual([longer.python_minimum_version, longer.go_minimum_version], ['3.9.2', '1.22.3'])
 	})
 
@@ -117,12 +117,12 @@ describe('package facts', () => {
 					'cfg(unix)': { dependencies: { three: '1' }, 'build-dependencies': { other: '1' } },
 				},
 			},
-			'go/go.mod': { Module: { Path: 'example.com/lima/go/v2' }, Go: '1.22', Require: ['one', 'two', 'three', 'four'].map((name) => ({ Path: `example.com/${name}`, Version: 'v1.0.0' })) },
+			'go/go.mod': { Module: { Path: 'github.com/limaformat/lima/go/v2' }, Go: '1.22', Require: ['one', 'two', 'three', 'four'].map((name) => ({ Path: `example.com/${name}`, Version: 'v1.0.0' })) },
 		}), '2.1.0')
 		assert.strictEqual(counted.runtime_dependencies, 10)
 		assert.deepStrictEqual(counted.runtime_dependencies_by_package, { typescript: 1, python: 2, rust: 3, go: 4 })
 		// Go 1.22 writes a module without requirements as "Require": null.
-		const none = packageFacts(sources({ 'go/go.mod': { Module: { Path: 'example.com/lima/go/v2' }, Go: '1.22', Require: null } }), '2.1.0')
+		const none = packageFacts(sources({ 'go/go.mod': { Module: { Path: 'github.com/limaformat/lima/go/v2' }, Go: '1.22', Require: null } }), '2.1.0')
 		assert.strictEqual(none.runtime_dependencies_by_package.go, 0)
 	})
 
@@ -133,7 +133,7 @@ describe('package facts', () => {
 		}
 		for (const dependencies of [{ one: '1' }, 'one']) {
 			refuses(python({ dependencies }), 'expected an array as project.dependencies in python/pyproject.toml')
-			refuses({ 'go/go.mod': { Module: { Path: 'example.com/lima/go/v2' }, Go: '1.22', Require: dependencies } }, 'expected an array as Require in go/go.mod')
+			refuses({ 'go/go.mod': { Module: { Path: 'github.com/limaformat/lima/go/v2' }, Go: '1.22', Require: dependencies } }, 'expected an array as Require in go/go.mod')
 		}
 		refuses(python({ dynamic: ['description', 'dependencies'] }),
 			'python/pyproject.toml does not state its dependencies: project.dynamic is ["description","dependencies"]')
@@ -153,9 +153,9 @@ describe('package facts', () => {
 		refuses(python({ 'requires-python': undefined }), 'expected requires-python = ">=<version>" in python/pyproject.toml, found undefined')
 
 		for (const directive of ['1.23rc1', 'go1.22', '1', '1.22.0.1', '>=1.22', '']) {
-			refuses({ 'go/go.mod': { Module: { Path: 'example.com/lima/go/v2' }, Go: directive } }, `expected a go directive of a Go release in go/go.mod, found "${directive}"`)
+			refuses({ 'go/go.mod': { Module: { Path: 'github.com/limaformat/lima/go/v2' }, Go: directive } }, `expected a go directive of a Go release in go/go.mod, found "${directive}"`)
 		}
-		refuses({ 'go/go.mod': { Module: { Path: 'example.com/lima/go/v2' } } }, 'expected a go directive of a Go release in go/go.mod, found undefined')
+		refuses({ 'go/go.mod': { Module: { Path: 'github.com/limaformat/lima/go/v2' } } }, 'expected a go directive of a Go release in go/go.mod, found undefined')
 	})
 
 	test('stop at a version that a release tag of the package would not take', () => {
@@ -216,21 +216,23 @@ describe('package facts', () => {
 		}
 	})
 
-	test('stop at a Go module path without the suffix of the TypeScript and the Go major version', () => {
+	test('stop at a Go module path that is not Lima\'s with the suffix of the TypeScript and the Go major version', () => {
 		const names = (module: string, stated: string, demanded: string): string => `go/go.mod names the module ${module}, but the version ${stated} demands ${demanded}`
 		const module = (path: unknown): Partial<PackageSources> => ({ 'go/go.mod': { Module: { Path: path }, Go: '1.22' } })
-		for (const path of ['example.com/lima/go', 'example.com/lima/go/v3', 'example.com/lima/go/v02']) {
-			refuses(module(path), names(path, '2.3.0 of js/package.json', 'example.com/lima/go/v2'))
+		for (const path of ['github.com/limaformat/lima/go', 'github.com/limaformat/lima/go/v3', 'github.com/limaformat/lima/go/v02']) {
+			refuses(module(path), names(path, '2.3.0 of js/package.json', 'github.com/limaformat/lima/go/v2'))
 		}
-		// Only the end of a path is its suffix.
-		refuses(module('example.com/lima/v2/go'), names('example.com/lima/v2/go', '2.3.0 of js/package.json', 'example.com/lima/v2/go/v2'))
+		// The suffix of the right major version does not make another module Lima's, which a release tag refuses too.
+		for (const path of ['example.org/other/v2', 'github.com/limaformat/lima/v2', 'github.com/limaformat/lima/go/go/v2', 'github.com/limaformat/lima/go/v2/v2']) {
+			refuses(module(path), names(path, '2.3.0 of js/package.json', 'github.com/limaformat/lima/go/v2'))
+		}
 		// Go prints an empty path for a go.mod without a module line.
 		refuses(module(''), 'expected a module path in go/go.mod, found ""')
 		refuses({ 'go/go.mod': { Go: '1.22' } }, 'expected a module path in go/go.mod, found undefined')
 
 		// The release that the changelog names is one of the module at this path.
-		refuses({ 'go/CHANGELOG.md': changelog('3.0.0', '2.3.3') }, names('example.com/lima/go/v2', '3.0.0 of go/CHANGELOG.md', 'example.com/lima/go/v3'))
-		refuses({ 'go/CHANGELOG.md': changelog('1.9.0') }, names('example.com/lima/go/v2', '1.9.0 of go/CHANGELOG.md', 'example.com/lima/go'))
+		refuses({ 'go/CHANGELOG.md': changelog('3.0.0', '2.3.3') }, names('github.com/limaformat/lima/go/v2', '3.0.0 of go/CHANGELOG.md', 'github.com/limaformat/lima/go/v3'))
+		refuses({ 'go/CHANGELOG.md': changelog('1.9.0') }, names('github.com/limaformat/lima/go/v2', '1.9.0 of go/CHANGELOG.md', 'github.com/limaformat/lima/go'))
 
 		// Go's rule: no suffix before major version 2, and that of the major version from then on.
 		const at = (major: number, path: string): Partial<PackageSources> => ({
@@ -240,10 +242,10 @@ describe('package facts', () => {
 			'go/CHANGELOG.md': changelog(`${major}.0.0`),
 			...module(path),
 		})
-		assert.strictEqual(packageFacts(sources(at(1, 'example.com/lima/go')), '1.0.0').go_module_path, 'example.com/lima/go')
-		assert.strictEqual(packageFacts(sources(at(3, 'example.com/lima/go/v3')), '3.0.0').go_module_path, 'example.com/lima/go/v3')
-		refuses(at(1, 'example.com/lima/go/v1'), names('example.com/lima/go/v1', '1.0.0 of js/package.json', 'example.com/lima/go'), '1.0.0')
-		refuses(at(3, 'example.com/lima/go/v2'), names('example.com/lima/go/v2', '3.0.0 of js/package.json', 'example.com/lima/go/v3'), '3.0.0')
+		assert.strictEqual(packageFacts(sources(at(1, 'github.com/limaformat/lima/go')), '1.0.0').go_module_path, 'github.com/limaformat/lima/go')
+		assert.strictEqual(packageFacts(sources(at(3, 'github.com/limaformat/lima/go/v3')), '3.0.0').go_module_path, 'github.com/limaformat/lima/go/v3')
+		refuses(at(1, 'github.com/limaformat/lima/go/v1'), names('github.com/limaformat/lima/go/v1', '1.0.0 of js/package.json', 'github.com/limaformat/lima/go'), '1.0.0')
+		refuses(at(3, 'github.com/limaformat/lima/go/v2'), names('github.com/limaformat/lima/go/v2', '3.0.0 of js/package.json', 'github.com/limaformat/lima/go/v3'), '3.0.0')
 	})
 })
 
@@ -260,7 +262,7 @@ describe('package facts of files, read as the script reads them', { skip: withou
 		'js/package.json': '{ "version": "2.3.0", "engines": { "node": ">=24.18.0" } }\n',
 		'python/pyproject.toml': pyproject(''),
 		'rust/Cargo.toml': '[package]\nname = "lima"\nversion = "2.3.2"\n\n[dev-dependencies]\nserde_json = "1"\n',
-		'go/go.mod': goMod('example.com/lima/go/v2'),
+		'go/go.mod': goMod('github.com/limaformat/lima/go/v2'),
 		'go/CHANGELOG.md': '# Changelog\n\n## [2.3.3] — 2026-12-09\n',
 	}
 	const reader = new URL('../../scripts/facts-sources.ts', import.meta.url)
@@ -296,7 +298,7 @@ describe('package facts of files, read as the script reads them', { skip: withou
 			node_minimum_version: '24.18.0',
 			python_minimum_version: '3.11',
 			go_minimum_version: '1.22',
-			go_module_path: 'example.com/lima/go/v2',
+			go_module_path: 'github.com/limaformat/lima/go/v2',
 			runtime_dependencies: 0,
 			runtime_dependencies_by_package: { typescript: 0, python: 0, rust: 0, go: 0 },
 		})
@@ -319,21 +321,21 @@ describe('package facts of files, read as the script reads them', { skip: withou
 
 	test('have the module path that Go reads from go.mod', () => {
 		// Go reads a comment from // on, also inside a path.
-		assert.throws(() => factsOf({ 'go/go.mod': goMod('example.com/lima//v2') }),
-			{ message: 'go/go.mod names the module example.com/lima, but the version 2.3.0 of js/package.json demands example.com/lima/v2' })
-		assert.strictEqual(factsOf({ 'go/go.mod': goMod('"example.com/lima/go/v2" // quoted') }).go_module_path, 'example.com/lima/go/v2')
+		assert.throws(() => factsOf({ 'go/go.mod': goMod('github.com/limaformat/lima/go//v2') }),
+			{ message: 'go/go.mod names the module github.com/limaformat/lima/go, but the version 2.3.0 of js/package.json demands github.com/limaformat/lima/go/v2' })
+		assert.strictEqual(factsOf({ 'go/go.mod': goMod('"github.com/limaformat/lima/go/v2" // quoted') }).go_module_path, 'github.com/limaformat/lima/go/v2')
 	})
 
 	test('have Go read go.mod with the toolchain at hand, whatever lies around the working directory', () => {
 		// By default the go line of the module or of the workspace around the working directory has Go fetch that toolchain.
-		assert.strictEqual(factsOf({ 'go/go.mod': 'module example.com/lima/go/v2\n\ngo 9.99\n' }, 'go').go_minimum_version, '9.99')
+		assert.strictEqual(factsOf({ 'go/go.mod': 'module github.com/limaformat/lima/go/v2\n\ngo 9.99\n' }, 'go').go_minimum_version, '9.99')
 		assert.strictEqual(factsOf({ 'workspace/go.work': 'go 9.99\n\nuse ../go\n' }, 'workspace').go_minimum_version, '1.22')
 	})
 
 	test('count the requirements that Go reads from go.mod', () => {
 		const block = 'require (\n\t// only a comment\n\texample.com/one v1.0.0\n)\n'
 		for (const requirements of ['require\t(\n\texample.com/one v1.0.0\n)\n', block, block.replaceAll('\n', '\r\n')]) {
-			assert.strictEqual(dependencies({ 'go/go.mod': goMod('example.com/lima/go/v2', requirements) }).go, 1, JSON.stringify(requirements))
+			assert.strictEqual(dependencies({ 'go/go.mod': goMod('github.com/limaformat/lima/go/v2', requirements) }).go, 1, JSON.stringify(requirements))
 		}
 	})
 
@@ -347,7 +349,7 @@ describe('package facts of files, read as the script reads them', { skip: withou
 		assert.throws(() => factsOf({ 'js/package.json': '{ "version": "2.3.0", }\n' }), /could not read js\/package\.json: /)
 		assert.throws(() => factsOf({ 'python/pyproject.toml': pyproject('version = "2.9.9"\n') }), /could not read python\/pyproject\.toml: /)
 		assert.throws(() => factsOf({ 'rust/Cargo.toml': '[package\nversion = "2.3.2"\n' }), /could not read rust\/Cargo\.toml: /)
-		assert.throws(() => factsOf({ 'go/go.mod': goMod('example.com/lima/go/v2', 'module example.com/lima/go/v3\n') }), /could not read go\/go\.mod: /)
+		assert.throws(() => factsOf({ 'go/go.mod': goMod('github.com/limaformat/lima/go/v2', 'module github.com/limaformat/lima/go/v3\n') }), /could not read go\/go\.mod: /)
 	})
 })
 

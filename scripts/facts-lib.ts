@@ -1,4 +1,4 @@
-import { goMajorSuffix, goModulePath, isTable, manifestVersion, matched, rejectDynamic, stated, versionParts, type Kind, type ManifestKind } from './release-tag-lib.ts'
+import { goModuleAt, goModulePath, isTable, manifestVersion, matched, rejectDynamic, stated, versionParts, type Kind, type ManifestKind } from './release-tag-lib.ts'
 
 export type FactValue = string | number | FactTree
 export interface FactTree { [key: string]: FactValue }
@@ -72,10 +72,10 @@ export const packageFacts = (sources: PackageSources, languageVersion: string) =
 	}
 
 	// A Go module states its major version in its path, by Go's rule. It is that of the TypeScript version, and that of
-	// the release its changelog names.
+	// the release its changelog names. The path is the one that a release tag of the module expects.
 	const goModule = goModulePath(sources['go/go.mod'], 'go/go.mod')
 	for (const [path, { text, major }] of [['js/package.json', typescript], ['go/CHANGELOG.md', go]] as const) {
-		const demanded = goModule.replace(/\/v[0-9]+$/, '') + goMajorSuffix(major)
+		const demanded = goModuleAt(major)
 		if (goModule !== demanded)
 			throw new Error(`go/go.mod names the module ${goModule}, but the version ${text} of ${path} demands ${demanded}`)
 	}

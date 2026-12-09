@@ -70,6 +70,12 @@ describe('a release tag', () => {
 		for (const tag of ['go/v0.9.0', 'go/v1.0.0']) assert.strictEqual(releaseOf(tag, unsuffixed).name, 'github.com/limaformat/lima/go')
 		refuses('go/v2.0.0', unsuffixed,
 			'go/go.mod names the module github.com/limaformat/lima/go, but the tag go/v2.0.0 releases github.com/limaformat/lima/go/v2')
+
+		// The suffix of the tag's major version does not make another module Lima's, which the facts refuse too.
+		for (const module of ['example.org/other/v2', 'github.com/limaformat/lima/v2', 'github.com/limaformat/lima/go/go/v2']) {
+			refuses('go/v2.1.0', manifests({ 'go/go.mod': goMod(module) }),
+				`go/go.mod names the module ${module}, but the tag go/v2.1.0 releases github.com/limaformat/lima/go/v2`)
+		}
 	})
 
 	test('releases no Go module at a version that Go reads as a pseudo-version', () => {

@@ -92,7 +92,14 @@ export function versionParts(kind: Kind, version: string, stated: string): RegEx
 }
 
 /** Go's rule for a module path: the suffix /v<major> from major version 2 on, and none before. */
-export const goMajorSuffix = (major: number): string => (major >= 2 ? `/v${major}` : '')
+const goMajorSuffix = (major: number): string => (major >= 2 ? `/v${major}` : '')
+
+/**
+ * The path of the Go module at a major version: its name among the packages, with Go's suffix of that version. A
+ * release tag and the facts expect go.mod to name this path, so neither takes the name from the file it checks.
+ */
+export const goModuleAt = (major: number): string =>
+	PACKAGES.find((candidate) => candidate.kind === 'go')!.name + goMajorSuffix(major)
 
 export const isTable = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -183,7 +190,7 @@ export function releaseOf(tag: string, read: ReadManifest, workflow?: string): R
 	if (kind === 'go') {
 		const version = tag.slice(prefix.length)
 		const parts = versionParts(kind, version, `the tag ${tag}`)
-		const expected = released.name + goMajorSuffix(Number(parts[1]))
+		const expected = goModuleAt(Number(parts[1]))
 		const manifest = `${directory}/go.mod`
 		const module = goModulePath(read(manifest), manifest)
 		if (module !== expected) throw new Error(`${manifest} names the module ${module}, but the tag ${tag} releases ${expected}`)
