@@ -21,7 +21,7 @@ The Lima specification is <!-- facts:word_counts.specifications.lima_2 -->21,115
 
 ## Install and parse
 
-Version <!-- facts:packages.versions.typescript -->2.0.0<!-- /facts --> runs on Bun or Node.js <!-- facts:packages.node_minimum_version -->24.18.0<!-- /facts --> or later, with <!-- facts:packages.runtime_dependencies_by_package.typescript -->0<!-- /facts --> runtime dependencies. Install with
+Version <!-- facts:packages.versions.typescript -->2.1.0<!-- /facts --> runs on Bun or Node.js <!-- facts:packages.node_minimum_version -->24.18.0<!-- /facts --> or later, with <!-- facts:packages.runtime_dependencies_by_package.typescript -->0<!-- /facts --> runtime dependencies. Install with
 `npm install @limaformat/lima` or `bun add @limaformat/lima`. Pass the raw string **between** the
 front matter delimiters. Your Markdown reader handles the fences and body.
 
@@ -110,4 +110,4 @@ caller data. Spans are half-open in the BOM-free buffer, with zero-based offsets
 and columns. Editor offsets and columns count UTF-16 code units. Parse diagnostics count columns in
 Unicode code points.
 
-[Project README](https://github.com/limaformat/lima#readme) · [Writing Lima](https://github.com/limaformat/lima/blob/main/docs/guide.md) · [Changes since 0.9.0](https://github.com/limaformat/lima/blob/main/js/CHANGELOG.md) · [ISC license](https://github.com/limaformat/lima/blob/main/js/LICENSE) · [Unicode license of the key tables](https://github.com/limaformat/lima/blob/main/js/LICENSE-UNICODE)
+[Project README](https://github.com/limaformat/lima#readme) · [Writing Lima](https://github.com/limaformat/lima/blob/main/docs/guide.md) · [Changelog](https://github.com/limaformat/lima/blob/main/js/CHANGELOG.md) · [ISC license](https://github.com/limaformat/lima/blob/main/js/LICENSE) · [Unicode license of the key tables](https://github.com/limaformat/lima/blob/main/js/LICENSE-UNICODE)

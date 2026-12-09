@@ -2,9 +2,9 @@
   "name": "vscode-lima",
   "displayName": "Lima",
   "description": "Syntax highlighting, live diagnostics, and reference navigation for Lima frontmatter — standalone .lima files and Markdown/MDX.",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "publisher": "limaformat",
-  "license": "ISC",
+  "license": "ISC AND Unicode-3.0",
   "icon": "icon.png",
   "main": "./dist/extension.js",
   "files": [

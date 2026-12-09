@@ -5,7 +5,7 @@ All notable changes to `limaformat` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
-## [Unreleased]
+## [2.1.0] — 2026-12-09
 
 The first Python release implements Lima 2.1, Core and References, as
 [specified](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md).

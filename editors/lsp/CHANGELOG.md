@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.0 — 2026-12-09
 
 - The bundled parser reads Lima 2.1. With `strict` off, every recovery is a warning. Among them are the three YAML
   forms that non-strict mode now reads: a folded block scalar under a key (`>` or `>-`), a date-time such as

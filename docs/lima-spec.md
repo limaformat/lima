@@ -1,6 +1,6 @@
 # Lima 2.1
 
-**Status:** Draft · **Version:** 2.1.0
+**Status:** Final · **Version:** 2.1.0
 
 Lima is a language for front matter. This document specifies its Core reader and its References facility. A Core implementation reads document text. A full implementation also resolves references to document values and caller-supplied values. Both implement the same language version.
 

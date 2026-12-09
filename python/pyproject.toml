@@ -5,11 +5,11 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "limaformat"
-version = "2.0.0"
+version = "2.1.0"
 description = "Lima front matter reader: LIMA Is Metadata Annotation"
 readme = "README.md"
 requires-python = ">=3.11"
-license = "ISC"
+license = "ISC AND Unicode-3.0"
 # LICENSE-UNICODE is the license of the Unicode data that unicode_key_table.py is generated from.
 license-files = ["LICENSE", "LICENSE-UNICODE"]
 authors = [{ name = "Michael Kortstiege" }]

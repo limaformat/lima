@@ -10,7 +10,7 @@ releases through 0.9.0 counted on their own. The last of them implemented
 and [Lima References
 2.1](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md).
 
-## [Unreleased]
+## [2.1.0] — 2026-12-09
 
 The crate now implements [Lima
 2.1](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md), one

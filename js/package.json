@@ -1,6 +1,6 @@
 {
   "name": "@limaformat/lima",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Lima frontmatter parser — LIMA Is Metadata Annotation",
   "keywords": ["frontmatter", "parser", "yaml", "markdown", "metadata"],
   "homepage": "https://limaformat.dev",
@@ -11,7 +11,7 @@
     "directory": "js"
   },
   "bugs": "https://github.com/limaformat/lima/issues",
-  "license": "ISC",
+  "license": "ISC AND Unicode-3.0",
   "type": "module",
   "exports": {
     ".": {

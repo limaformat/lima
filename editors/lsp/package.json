@@ -1,6 +1,6 @@
 {
   "name": "@limaformat/lima-language-server",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Language Server Protocol diagnostics and reference navigation for Lima",
   "keywords": ["lima", "language-server", "lsp", "frontmatter", "markdown"],
   "homepage": "https://limaformat.dev",
@@ -11,7 +11,7 @@
     "directory": "editors/lsp"
   },
   "bugs": "https://github.com/limaformat/lima/issues",
-  "license": "ISC",
+  "license": "ISC AND Unicode-3.0",
   "type": "module",
   "publishConfig": {
     "access": "public"
