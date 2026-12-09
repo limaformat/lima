@@ -28,7 +28,8 @@ def wheel_metadata(wheel: Path) -> list[bytes]:
 
 
 def problems(directory: Path, name: str, version: str) -> list[str]:
-    files = sorted(directory.iterdir())
+    # By name: Windows compares paths without case, which would order the list differently there.
+    files = sorted(directory.iterdir(), key=lambda path: path.name)
     sdists = [path for path in files if path.name.endswith('.tar.gz')]
     wheels = [path for path in files if path.name.endswith('.whl')]
     if len(sdists) != 1 or len(wheels) != 1 or len(files) != 2:
