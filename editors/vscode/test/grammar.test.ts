@@ -12,7 +12,7 @@ import { expect, test } from "bun:test";
 import * as oniguruma from "vscode-oniguruma";
 import * as textmate from "vscode-textmate";
 import { loadSuite } from "../../../corpus/runner/src/lima-2/suite.ts";
-import { outline, parseCore, LimaError } from "../../../js/src/index.ts";
+import { outline, parse, parseCore, LimaError } from "../../../js/src/index.ts";
 
 const HERE = import.meta.dir;
 const GRAMMAR = join(HERE, "..", "syntaxes", "lima.tmLanguage.json");
@@ -158,11 +158,11 @@ test("Unicode and gendered keys use the key scope", async () => {
   }
 });
 
-test("a # begins a comment at the start of a value or after whitespace", async () => {
+test("a # begins a comment at the start of a value or after a space or a tab", async () => {
   const t = await scopesFor(
-    "color: #ff0000\nnote: text # trailing\n  # indented\n- # item\ntab:\t# after a tab\nnbsp: x\u00a0#after-nbsp\n",
+    "color: #ff0000\nnote: text # trailing\n  # indented\n- # item\ntab:\t# after a tab\n",
   );
-  for (const text of ["ff0000", " trailing", " indented", " item", " after a tab", "after-nbsp"]) {
+  for (const text of ["ff0000", " trailing", " indented", " item", " after a tab"]) {
     expect(
       t.some(([x, s]) => x.includes(text) && carries(s, "comment.line.number-sign.lima")),
       text,
@@ -181,6 +181,9 @@ test("a # after any other character is text", async () => {
     "tight: hello#literal",
     'quoted: "x"#y',
     "nel: foo\u0085# c",
+    "nbsp: x\u00a0#after-nbsp",
+    "ideographic: x \u3000#after-a-space-and-U+3000",
+    "\u3000# no comment line",
   ]) {
     const t = await scopesFor(line);
     expect(t.some(([, s]) => carries(s, "comment")), line).toBe(false);
@@ -223,6 +226,58 @@ test("a tab after the colon separates key and value; other whitespace does not",
   const nbsp = await scopesFor("title:\u00a0Hello\nflow: {a:b}\n");
   expect(has(nbsp, "title", "entity.name.tag.lima")).toBe(false);
   expect(has(nbsp, "a", "entity.name.tag.lima")).toBe(false);
+});
+
+test("whitespace other than a space and a tab is text, as the parser reads it in recovery", async () => {
+  const KEY = "entity.name.tag.lima";
+  const COMMENT = "comment.line.number-sign.lima";
+  const DASH = "punctuation.definition.list.begin.lima";
+  // Each document with the text of every list dash that the parser reads as one.
+  const documents: [string, string[]][] = [
+    ["t: a\u00a0#b", []],
+    ["-\u00a0x", []],
+    ["s:\n  -\u00a0x\n  - y", ["-"]],
+    ["s:\n  -\u00a0k: v", []],
+    ["s:\n  - k:\u00a0# note", ["-"]],
+    ["name\u00a0: hill", []],
+    ["\u00a0k: 3", []],
+    ["k:\u00a0v", []],
+    ["x: {a\u00a0: 1, b:\u00a02}", []],
+    ["k: [a,\u00a0#x]", []],
+    ["t: a \u00a0#b", []],
+    ["t: \u00a0#b", []],
+    ["t: a\u00a0 #b", []],
+    ["t: a\u000b#b", []],
+    ["\u3000# note\na: 1 # note", []],
+    ['k: \u00a0"q" # c', []],
+    ["s:\n  - \u2003# no comment", ["-"]],
+  ];
+  for (const [document, dashes] of documents) {
+    const read = outline(document);
+    const expected = new Array<string | undefined>(document.length);
+    for (const span of read.comments) expected.fill(COMMENT, span.start.offset, span.end.offset);
+    const keys = new Array<boolean>(document.length).fill(false);
+    for (const { span } of read.keys) keys.fill(true, span.start.offset, span.end.offset);
+
+    const found: string[] = [];
+    let base = 0;
+    for (const line of document.split("\n")) {
+      for (const [text, stack, start, end] of await scopesFor(line)) {
+        if (stack.includes(DASH)) found.push(text);
+        for (let offset = start; offset < Math.min(line.length, end); offset++) {
+          const at = `${JSON.stringify(document)} at ${base + offset}`;
+          // A comment is exactly where the parser reads one, and a key nowhere else than in a key it reads.
+          expect(stack.find((scope) => scope === COMMENT), at).toBe(expected[base + offset]);
+          if (stack.includes(KEY)) expect(keys[base + offset], at).toBe(true);
+          expect(stack.some((scope) => scope.startsWith("string.quoted")), at).toBe(false);
+        }
+      }
+      base += line.length + 1;
+    }
+    expect(found, JSON.stringify(document)).toEqual(dashes);
+  }
+  // The two readings this guards: data after U+00A0 is no comment, and a dash before it starts no item.
+  expect(parse("t: a\u00a0#b\ns:\n  -\u00a0x", { strict: false })).toEqual({ __proto__: null, t: "a\u00a0#b", s: null });
 });
 
 test("key: # note is a key with a comment, and its block follows", async () => {
@@ -313,8 +368,13 @@ test("a reference inside a double-quoted string stays literal", async () => {
 test("only complete keyed | and |- headers get the block scalar scope", async () => {
   const scope = "keyword.operator.block-scalar.lima";
   for (const header of ["|", "|-"]) {
-    const tokens = await scopesFor(`one: ${header}\ntwo:  ${header}\nfour:    ${header}\ntab:\t ${header}\ntrailing: ${header}\u00a0\n`);
+    const tokens = await scopesFor(`one: ${header}\ntwo:  ${header}\nfour:    ${header}\ntab:\t ${header}\ntrailing: ${header} \t\n`);
     expect(tokens.filter(([text, scopes]) => text === header && carries(scopes, scope))).toHaveLength(5);
+    // Wide whitespace is text, so the value is a string and no header.
+    for (const value of [`${header}\u00a0`, `\u00a0${header}`]) {
+      const wide = await scopesFor(`text: ${value}\n  body\n`);
+      expect(wide.some(([, scopes]) => carries(scopes, scope)), JSON.stringify(value)).toBe(false);
+    }
     const commented = await scopesFor(`body: ${header} # note\n`);
     expect(has(commented, " note", "comment.line.number-sign.lima")).toBe(true);
     expect(commented.some(([, scopes]) => carries(scopes, scope))).toBe(false);
@@ -374,6 +434,11 @@ test("a scalar is a whole word of word characters, . and -", async () => {
 test("^^ continuation marker at line start", async () => {
   const t = await scopesFor("text: |\n  first\n  ^^second\n");
   expect(has(t, "^^", "keyword.operator.line-continuation.lima")).toBe(true);
+  // The marker follows the body's indentation, which is spaces.
+  for (const line of ["  \u00a0^^second", "\t^^second", "  x^^second"]) {
+    const other = await scopesFor(`text: |\n  first\n${line}\n`);
+    expect(other.some(([, s]) => carries(s, "keyword.operator.line-continuation.lima")), JSON.stringify(line)).toBe(false);
+  }
 });
 
 test("double-quoted escapes: valid vs unknown", async () => {
@@ -425,4 +490,15 @@ test("Markdown front matter reads Lima 2.0 as a .lima file does", async () => {
     expect(has(t, key, "entity.name.tag.lima"), key).toBe(true);
   }
   expect(has(t, "not", "entity.name.tag.lima")).toBe(false);
+});
+
+test("adjacent fences in Markdown hold no front matter, and the text after them is not Lima", async () => {
+  const t = await scopesFor("---\n---\nBody: text\n---\n", "lima.frontmatter.injection");
+  expect(t.filter(([text]) => text === "---").map(([, scopes]) => scopes.at(-1))).toEqual([
+    "punctuation.definition.frontmatter.begin.lima",
+    "punctuation.definition.frontmatter.end.lima",
+    "lima.frontmatter.injection",
+  ]);
+  expect(t.some(([, scopes]) => carries(scopes, "meta.embedded.block.lima"))).toBe(false);
+  expect(has(t, "Body", "entity.name.tag.lima")).toBe(false);
 });

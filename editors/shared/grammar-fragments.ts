@@ -18,52 +18,39 @@ export const KEY = `${UNQUOTED_KEY}|${SINGLE_QUOTED_KEY}|${DOUBLE_QUOTED_KEY}`;
 export const DOCUMENT_REFERENCE = String.raw`\$\{${DOC_PATH}\}`;
 export const PARTIAL_REFERENCE = String.raw`\$\(${PARTIAL_PATH}\)`;
 
-/** Lima §1 whitespace, ECMAScript's WhiteSpace and LineTerminator. */
-const WHITESPACE_RANGES: readonly (readonly [number, number])[] = [
-  [0x0009, 0x000d],
-  [0x0020, 0x0020],
-  [0x00a0, 0x00a0],
-  [0x1680, 0x1680],
-  [0x2000, 0x200a],
-  [0x2028, 0x2029],
-  [0x202f, 0x202f],
-  [0x205f, 0x205f],
-  [0x3000, 0x3000],
-  [0xfeff, 0xfeff],
-];
-
-const codePoint = (value: number): string =>
-  `\\x{${value.toString(16).toUpperCase().padStart(4, "0")}}`;
-
-const WHITESPACE_CLASS = WHITESPACE_RANGES.map(([first, last]) =>
-  first === last ? codePoint(first) : `${codePoint(first)}-${codePoint(last)}`,
-).join("");
-export const WHITESPACE = `[${WHITESPACE_CLASS}]`;
+/**
+ * Lima §1 padding. Only a space and a tab act as whitespace in structure:
+ * around a key and its separator, after a dash, before a comment and at the
+ * edges of a value. Every other whitespace character is text there.
+ */
+const PADDING = String.raw`[ \t]`;
 
 /** A comment to the end of its line: group 1 is the comment, group 2 its `#`. */
 const COMMENT_BODY = "((#).*)";
 
-/** Whitespace introducing a comment stays outside the comment scope. */
-export const COMMENT = `(?:^|${WHITESPACE})${COMMENT_BODY}`;
+/** Padding introducing a comment stays outside the comment scope. */
+export const COMMENT = `(?:^|${PADDING})${COMMENT_BODY}`;
 
 /** §5.1. Only a mapping key can introduce a block scalar. */
-const VALUE_START = `(?:(\\|-?)${WHITESPACE}*$|${COMMENT_BODY})?`;
-export const MAPPING_KEY = `^ *(?:(-)${WHITESPACE}+)?(${KEY})${WHITESPACE}*(:)(?:$|[ \\t]${WHITESPACE}*${VALUE_START})`;
-export const ARRAY_DASH = `^ *(-)(?:$|${WHITESPACE}+${COMMENT_BODY}?)`;
-export const FLOW_MAPPING_KEY = `(${KEY})${WHITESPACE}*(:)[ \\t]${WHITESPACE}*${COMMENT_BODY}?`;
-export const FLOW_MAPPING_START = `(\\{)${WHITESPACE}*(?:${FLOW_MAPPING_KEY})?`;
-export const FLOW_MAPPING_NEXT = `(,)${WHITESPACE}*(?:${FLOW_MAPPING_KEY})?`;
+const VALUE_START = `(?:(\\|-?)${PADDING}*$|${COMMENT_BODY})?`;
+export const MAPPING_KEY = `^ *(?:(-)${PADDING}+)?(${KEY})${PADDING}*(:)(?:$|${PADDING}+${VALUE_START})`;
+export const ARRAY_DASH = `^ *(-)(?:$|${PADDING}+${COMMENT_BODY}?)`;
+export const FLOW_MAPPING_KEY = `(${KEY})${PADDING}*(:)${PADDING}+${COMMENT_BODY}?`;
+export const FLOW_MAPPING_START = `(\\{)${PADDING}*(?:${FLOW_MAPPING_KEY})?`;
+export const FLOW_MAPPING_NEXT = `(,)${PADDING}*(?:${FLOW_MAPPING_KEY})?`;
 
 /**
  * §4.1. Read plain text as a single slice so a quote within it cannot
- * open a string. After whitespace a hash belongs to the comment rule.
- * In flow, keep a reference's closing brace within the slice.
+ * open a string. Padding ends a run of text, and so does the line break
+ * that a tokenizer puts at the end of its line. After padding a hash
+ * belongs to the comment rule. In flow, keep a reference's closing brace
+ * within the slice.
  */
 function plainSlice(delimiters: string): string {
   const atom = delimiters ? `${DOCUMENT_REFERENCE}|` : "";
-  const unit = `(?:${atom}[^${WHITESPACE_CLASS}${delimiters}])`;
-  const afterGap = `(?:${atom}[^${WHITESPACE_CLASS}${delimiters}#])`;
-  return `${unit}+(?:${WHITESPACE}+${afterGap}${unit}*)*`;
+  const unit = String.raw`(?:${atom}[^ \t\r\n${delimiters}])`;
+  const afterGap = String.raw`(?:${atom}[^ \t\r\n${delimiters}#])`;
+  return `${unit}+(?:${PADDING}+${afterGap}${unit}*)*`;
 }
 export const PLAIN_BLOCK = plainSlice("");
 export const PLAIN_FLOW = plainSlice(String.raw`,\]}`);

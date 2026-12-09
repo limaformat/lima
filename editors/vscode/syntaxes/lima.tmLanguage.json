@@ -15,7 +15,7 @@
   "repository": {
     "comment": {
       "comment": "Lima §4.1. The preceding whitespace stays outside the comment scope. GENERATED:textmate-comment",
-      "match": "(?:^|[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}])((#).*)",
+      "match": "(?:^|[ \\t])((#).*)",
       "captures": {
         "1": { "name": "comment.line.number-sign.lima" },
         "2": { "name": "punctuation.definition.comment.lima" }
@@ -24,7 +24,7 @@
 
     "line-continuation": {
       "comment": "Lima §5.3: inside a `|` or `|-` block, a line beginning with `^^` continues the previous line.",
-      "match": "^(\\s*)(\\^\\^)",
+      "match": "^( *)(\\^\\^)",
       "captures": {
         "2": { "name": "keyword.operator.line-continuation.lima" }
       }
@@ -32,7 +32,7 @@
 
     "mapping-key": {
       "comment": "Lima §§3 and 5.1. A mapping key, its separator and an optional block scalar header or comment. GENERATED:textmate-mapping-key",
-      "match": "^ *(?:(-)[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]+)?([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*|'(?:''|[^'])*'|\"(?:\\\\.|[^\"\\\\])*\")[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*(:)(?:$|[ \\t][\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*(?:(\\|-?)[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*$|((#).*))?)",
+      "match": "^ *(?:(-)[ \\t]+)?([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*|'(?:''|[^'])*'|\"(?:\\\\.|[^\"\\\\])*\")[ \\t]*(:)(?:$|[ \\t]+(?:(\\|-?)[ \\t]*$|((#).*))?)",
       "captures": {
         "1": { "name": "punctuation.definition.list.begin.lima" },
         "2": { "name": "entity.name.tag.lima" },
@@ -45,7 +45,7 @@
 
     "array-dash": {
       "comment": "Lima §5.2. A block sequence dash and an optional comment. GENERATED:textmate-array-dash",
-      "match": "^ *(-)(?:$|[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]+((#).*)?)",
+      "match": "^ *(-)(?:$|[ \\t]+((#).*)?)",
       "captures": {
         "1": { "name": "punctuation.definition.list.begin.lima" },
         "2": { "name": "comment.line.number-sign.lima" },
@@ -64,13 +64,13 @@
 
     "plain-block": {
       "comment": "GENERATED:textmate-plain-block",
-      "match": "(?:[^\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}])+(?:[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]+(?:[^\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}#])(?:[^\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}])*)*",
+      "match": "(?:[^ \\t\\r\\n])+(?:[ \\t]+(?:[^ \\t\\r\\n#])(?:[^ \\t\\r\\n])*)*",
       "captures": { "0": { "patterns": [{ "include": "#scalar" }] } }
     },
 
     "plain-flow": {
       "comment": "GENERATED:textmate-plain-flow",
-      "match": "(?:\\$\\{[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*(?:\\.[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*)*\\}|[^\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF},\\]}])+(?:[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]+(?:\\$\\{[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*(?:\\.[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*)*\\}|[^\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF},\\]}#])(?:\\$\\{[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*(?:\\.[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*)*\\}|[^\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF},\\]}])*)*",
+      "match": "(?:\\$\\{[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*(?:\\.[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*)*\\}|[^ \\t\\r\\n,\\]}])+(?:[ \\t]+(?:\\$\\{[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*(?:\\.[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*)*\\}|[^ \\t\\r\\n,\\]}#])(?:\\$\\{[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*(?:\\.[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*)*\\}|[^ \\t\\r\\n,\\]}])*)*",
       "captures": { "0": { "patterns": [{ "include": "#scalar" }] } }
     },
 
@@ -122,7 +122,7 @@
 
     "flow-mapping": {
       "comment": "Read the first key after the opening brace. GENERATED:textmate-flow-mapping-start",
-      "begin": "(\\{)[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*(?:([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*|'(?:''|[^'])*'|\"(?:\\\\.|[^\"\\\\])*\")[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*(:)[ \\t][\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*((#).*)?)?",
+      "begin": "(\\{)[ \\t]*(?:([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*|'(?:''|[^'])*'|\"(?:\\\\.|[^\"\\\\])*\")[ \\t]*(:)[ \\t]+((#).*)?)?",
       "end": "(\\})|$",
       "beginCaptures": {
         "1": { "name": "punctuation.definition.mapping.begin.lima" },
@@ -136,7 +136,7 @@
         { "include": "#comment" },
         {
           "comment": "Only a comma can introduce another key in this mapping. GENERATED:textmate-flow-mapping-next",
-          "match": "(,)[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*(?:([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*|'(?:''|[^'])*'|\"(?:\\\\.|[^\"\\\\])*\")[\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*(:)[ \\t][\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}-\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]*((#).*)?)?",
+          "match": "(,)[ \\t]*(?:([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*|'(?:''|[^'])*'|\"(?:\\\\.|[^\"\\\\])*\")[ \\t]*(:)[ \\t]+((#).*)?)?",
           "captures": {
             "1": { "name": "punctuation.separator.mapping.lima" },
             "2": { "name": "entity.name.tag.lima" },

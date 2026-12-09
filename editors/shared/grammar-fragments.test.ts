@@ -8,8 +8,9 @@ import {
   KEY,
   MAPPING_KEY,
   PARTIAL_REFERENCE,
+  PLAIN_BLOCK,
+  PLAIN_FLOW,
   UNQUOTED_KEY,
-  WHITESPACE,
   fragmentToJavaScript,
 } from "./grammar-fragments.js";
 
@@ -35,21 +36,43 @@ test("canonical grammar fragments cover keys and references", () => {
   expect(whole(PARTIAL_REFERENCE).test("$(personen/zoë.name)")).toBe(true);
 });
 
-test("WHITESPACE is Lima §1 whitespace", () => {
-  const whitespace = regExp(`^${WHITESPACE}$`);
-  for (let unit = 0; unit <= 0xffff; unit++) {
-    if (unit >= 0xd800 && unit <= 0xdfff) continue;
-    const character = String.fromCharCode(unit);
-    expect(whitespace.test(character), unit.toString(16)).toBe(character.trim() === "");
+/** Lima §1 whitespace other than a space, a tab and the line breaks: text at every boundary. */
+const WIDE = "\u000b\u000c\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
+
+test("only a space and a tab act as whitespace in structure", () => {
+  for (const wide of WIDE) {
+    const name = `U+${wide.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`;
+    expect(regExp(COMMENT).test(`value${wide}#note`), name).toBe(false);
+    expect(regExp(MAPPING_KEY).test(`key${wide}: value`), name).toBe(false);
+    expect(regExp(MAPPING_KEY).test(`key:${wide}value`), name).toBe(false);
+    expect(regExp(MAPPING_KEY).exec(`-${wide}key: value`), name).toBeNull();
+    expect(regExp(MAPPING_KEY).exec(`key: |${wide}`)?.[4], name).toBeUndefined();
+    expect(regExp(ARRAY_DASH).test(`-${wide}item`), name).toBe(false);
+    expect(regExp(`^${FLOW_MAPPING_KEY}`).test(`a${wide}: 1}`), name).toBe(false);
+    expect(regExp(`^${FLOW_MAPPING_KEY}`).test(`a:${wide}1}`), name).toBe(false);
+    // The character and a hash after it stay inside one plain slice.
+    expect(whole(PLAIN_BLOCK).test(`a${wide}#b`), name).toBe(true);
+    expect(whole(PLAIN_FLOW).test(`a${wide}#b`), name).toBe(true);
   }
+  for (const padding of " \t") {
+    expect(regExp(COMMENT).exec(`value${padding}#note`)?.[1]).toBe("#note");
+    expect(regExp(MAPPING_KEY).exec(`-${padding}key${padding}:${padding}value`)?.slice(1, 3)).toEqual(["-", "key"]);
+    expect(regExp(ARRAY_DASH).exec(`-${padding}item`)?.[1]).toBe("-");
+    expect(whole(PLAIN_BLOCK).test(`a${padding}#b`)).toBe(false);
+    expect(whole(PLAIN_BLOCK).test(`a${padding}b#c`)).toBe(true);
+  }
+  // A tokenizer ends its line with a line break, which no plain slice takes in.
+  expect(regExp(PLAIN_BLOCK).exec("text\n")?.[0]).toBe("text");
+  expect(regExp(PLAIN_FLOW).exec("text\r\n")?.[0]).toBe("text");
 });
 
-test("a # begins a comment at the start of a line or after whitespace", () => {
+test("a # begins a comment at the start of a line or after a space or a tab", () => {
   const comment = (line: string) => regExp(COMMENT).exec(line)?.[1] ?? null;
   expect(comment("# note")).toBe("# note");
   expect(comment("  # note")).toBe("# note");
   expect(comment("value # note")).toBe("# note");
-  expect(comment("value\u00a0#note")).toBe("#note");
+  expect(comment("value\t#note")).toBe("#note");
+  expect(comment("value\u00a0#note")).toBeNull();
   expect(comment("value#text")).toBeNull();
   expect(comment(String.raw`value \#text`)).toBeNull();
   expect(comment("[a,#x]")).toBeNull();
@@ -69,7 +92,8 @@ test("entries take a space or a tab after the colon, and may hold a comment", ()
   expect(entry("author: # who")?.[5]).toBe("# who");
   expect(entry("author:\t# who")?.[5]).toBe("# who");
   expect(entry("body: |")?.[4]).toBe("|");
-  expect(entry("body: |\u00a0")?.[4]).toBe("|");
+  expect(entry("body: |\t ")?.[4]).toBe("|");
+  expect(entry("body: |\u00a0")?.[4]).toBeUndefined();
   expect(entry("body: | # note")?.[4]).toBeUndefined();
   expect(entry("body: |-|")?.[4]).toBeUndefined();
   expect(entry("  - body: |-\t")?.[4]).toBe("|-");
