@@ -10,6 +10,7 @@ import { loadSuite } from '../corpus/runner/src/lima-2/suite.ts'
 import { parseCore } from '../js/src/api'
 import { DOCUMENT_BYTES, EDGES } from '../js/src/limits'
 import { countSpecificationWords, countWords, formatFacts, packageFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes, type FactTree, type TarballByteCounts } from './facts-lib'
+import { readPackageSources } from './facts-sources'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const check = process.argv.includes('--check')
@@ -251,7 +252,7 @@ const measure = async (): Promise<Measurements> => {
 	if (!languageVersion) throw new Error('could not read the Lima specification version')
 	return {
 		suite: { cases: suite.cases.length, rules: suite.spec.rules.size, examples: suite.examples.size },
-		packages: packageFacts(read, languageVersion),
+		packages: packageFacts(readPackageSources(repoRoot), languageVersion),
 		languageVersion,
 		specWords: countSpecificationWords(spec, [EXAMPLES_BEGIN, EXAMPLES_END]),
 		coreVersion: specVersion('docs/lima-core-1.0-spec.md', 'Core'),

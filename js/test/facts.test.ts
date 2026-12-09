@@ -1,9 +1,11 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { EXAMPLES_BEGIN, EXAMPLES_END } from '../../corpus/runner/src/lima-2/spec.ts'
-import { countSpecificationWords, formatFacts, packageFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes } from '../../scripts/facts-lib.ts'
-import type { ReadFile } from '../../scripts/release-tag.ts'
+import { countSpecificationWords, formatFacts, packageFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes, type PackageSources } from '../../scripts/facts-lib.ts'
 
 describe('fact markers', () => {
 	test('replaces values and reports differences', () => {
@@ -68,136 +70,247 @@ describe('tarball byte counts', () => {
 })
 
 describe('package facts', () => {
-	const pyproject = (project: string): string =>
-		`[build-system]\nrequires = ["flit_core==3.12.0"]\n\n[project]\nname = "limaformat"\n${project}\n\n[dependency-groups]\ntest = ["pytest>=8"]\n`
-	const stated = 'version = "2.3.1rc1"\nrequires-python = ">=3.11"'
-	const cargo = (tables: string): string => `[package]\nname = "lima"\nversion = "2.3.2"\n\n${tables}`
-	const goMod = (module: string, rest = ''): string => `module ${module}\n\ngo 1.22\n${rest}`
+	const project = { name: 'limaformat', version: '2.3.1rc1', 'requires-python': '>=3.11' }
+	const changelog = (...releases: string[]): string => `# Changelog\n\n${releases.map((release) => `## [${release}] — 2026-12-09\n\nA release.\n\n`).join('')}`
 
-	/** The files of a repository at Lima 2, where every package states another version, so that a fact shows its source. */
-	const files = (changed: Record<string, string> = {}): ReadFile => {
-		const texts: Record<string, string> = {
-			'js/package.json': JSON.stringify({ version: '2.3.0', engines: { node: '>=24.18.0' } }),
-			'python/pyproject.toml': pyproject(stated),
-			'rust/Cargo.toml': cargo('[dev-dependencies]\nserde_json = "1"\n'),
-			'go/CHANGELOG.md': '# Changelog\n\n## [2.3.3] — 2026-12-09\n\n## [2.3.0] — 2026-12-01\n',
-			'go/go.mod': goMod('example.com/lima/go/v2'),
-			...changed,
-		}
-		return (path) => {
-			const text = texts[path]
-			if (text === undefined) throw new Error(`the test has no ${path}`)
-			return text
-		}
-	}
-	const python = (project: string): ReadFile => files({ 'python/pyproject.toml': pyproject(project) })
-	const refuses = (read: ReadFile, reason: string, languageVersion = '2.1.0') =>
-		assert.throws(() => packageFacts(read, languageVersion), { message: reason })
+	/** The sources of a repository at Lima 2 as their parsers read them. Every package states another version, so that a fact shows its source. */
+	const sources = (changed: Partial<PackageSources> = {}): PackageSources => ({
+		'js/package.json': { version: '2.3.0', engines: { node: '>=24.18.0' } },
+		'python/pyproject.toml': { 'build-system': { requires: ['flit_core==3.12.0'] }, project },
+		'rust/Cargo.toml': { package: { name: 'lima', version: '2.3.2' }, 'dev-dependencies': { serde_json: '1' } },
+		'go/go.mod': { Module: { Path: 'example.com/lima/go/v2' }, Go: '1.22' },
+		'go/CHANGELOG.md': changelog('2.3.3', '2.3.0'),
+		...changed,
+	})
+	const python = (changed: Record<string, unknown>): Partial<PackageSources> => ({ 'python/pyproject.toml': { project: { ...project, ...changed } } })
+	const refuses = (changed: Partial<PackageSources>, reason: string, languageVersion = '2.1.0') =>
+		assert.throws(() => packageFacts(sources(changed), languageVersion), { message: reason })
 
-	test('are read from the file that states each', () => {
-		assert.deepStrictEqual(packageFacts(files(), '2.1.0'), {
+	test('are what each source states', () => {
+		assert.deepStrictEqual(packageFacts(sources(), '2.1.0'), {
 			versions: { typescript: '2.3.0', python: '2.3.1rc1', rust: '2.3.2', go: '2.3.3' },
 			node_minimum_version: '24.18.0',
 			python_minimum_version: '3.11',
+			go_minimum_version: '1.22',
 			go_module_path: 'example.com/lima/go/v2',
 			runtime_dependencies: 0,
 			runtime_dependencies_by_package: { typescript: 0, python: 0, rust: 0, go: 0 },
 		})
-		const crlf = (text: string): string => text.replaceAll('\n', '\r\n')
-		const commented = files({
-			'python/pyproject.toml': crlf(pyproject('version   =   "2.0.0"   # the release\nrequires-python=">=3.9.2" # the oldest')),
-			'go/go.mod': crlf(goMod('example.com/lima/go/v2 // the second path')),
-		})
-		const facts = packageFacts(commented, '2.1.0')
-		assert.deepStrictEqual([facts.versions.python, facts.python_minimum_version, facts.go_module_path], ['2.0.0', '3.9.2', 'example.com/lima/go/v2'])
+		const longer = packageFacts(sources({ ...python({ 'requires-python': '>=3.9.2' }), 'go/go.mod': { Module: { Path: 'example.com/lima/go/v2' }, Go: '1.22.3' } }), '2.1.0')
+		assert.deepStrictEqual([longer.python_minimum_version, longer.go_minimum_version], ['3.9.2', '1.22.3'])
 	})
 
-	test('count the runtime dependencies of every package', () => {
-		const counted = packageFacts(files({
-			'js/package.json': JSON.stringify({ version: '2.3.0', engines: { node: '>=24.18.0' }, dependencies: { one: '^1' }, devDependencies: { other: '^1' } }),
-			'python/pyproject.toml': pyproject(`${stated}\ndependencies = ["one>=1", "two; python_version < '3.12'"]`),
-			'rust/Cargo.toml': cargo('[dependencies]\none = "1"\ntwo = "1"\nthree = { version = "1" }\n\n[dev-dependencies]\nother = "1"\n'),
-			'go/go.mod': goMod('example.com/lima/go/v2', 'require example.com/one v1.0.0\nrequire (\n\texample.com/two v1.0.0\n\texample.com/three v1.0.0 // indirect\n\texample.com/four v1.0.0\n)\n'),
+	test('count the runtime dependencies that every package declares, and no others', () => {
+		const counted = packageFacts(sources({
+			'js/package.json': { version: '2.3.0', engines: { node: '>=24.18.0' }, dependencies: { one: '^1' }, devDependencies: { other: '^1' } },
+			'python/pyproject.toml': {
+				project: { ...project, dynamic: ['description'], dependencies: ['one>=1', 'two'], 'optional-dependencies': { fast: ['other'] } },
+				'dependency-groups': { test: ['pytest>=8'] },
+			},
+			'rust/Cargo.toml': { package: { version: '2.3.2' }, dependencies: { one: '1', two: '1', three: { version: '1' } }, 'dev-dependencies': { other: '1' } },
+			'go/go.mod': { Module: { Path: 'example.com/lima/go/v2' }, Go: '1.22', Require: ['one', 'two', 'three', 'four'].map((name) => ({ Path: `example.com/${name}`, Version: 'v1.0.0' })) },
 		}), '2.1.0')
 		assert.strictEqual(counted.runtime_dependencies, 10)
 		assert.deepStrictEqual(counted.runtime_dependencies_by_package, { typescript: 1, python: 2, rust: 3, go: 4 })
 	})
 
-	test('count the Python dependencies of [project] alone, in each way an array of strings is written', () => {
-		const dependencies = (project: string, rest = ''): number =>
-			packageFacts(files({ 'python/pyproject.toml': pyproject(`${stated}\n${project}`) + rest }), '2.1.0').runtime_dependencies_by_package.python
-		assert.strictEqual(dependencies('dependencies = []'), 0)
-		assert.strictEqual(dependencies('dependencies = [ ]  # none'), 0)
-		assert.strictEqual(dependencies('dependencies=["one"]'), 1)
-		assert.strictEqual(dependencies('dependencies = ["one", "two",]'), 2)
-		assert.strictEqual(dependencies('dependencies = [\n    "one>=1",\n    "two",\n]'), 2)
-		assert.strictEqual(dependencies('dependencies = [  # at run time\n    "one>=1", "two"\n\n    , "three"]  # all\nkeywords = ["four"]'), 3)
-		// A comment is no string, whatever it quotes, and a string keeps its number sign.
-		assert.strictEqual(dependencies('dependencies = [\n    "one",  # not "two", or "three"\n    # "four",\n    "five @ https://example.com/five#egg",\n]'), 2)
-		// A comment runs to the end of its line, so a bracket in it closes nothing.
-		assert.strictEqual(dependencies('dependencies = [  # none ]\n    "one",\n]'), 1)
-		assert.strictEqual(dependencies('dependencies = [\r\n    "one",\r\n    "two",\r\n]\r\nreadme = "README.md"'), 2)
-		// Other tables have dependencies of their own, which no user of the package installs with it.
-		assert.strictEqual(dependencies('dynamic = ["description"]', '\n[project.optional-dependencies]\nfast = ["one"]\n\n[tool.other]\ndependencies = ["two"]\n'), 0)
-	})
-
-	test('stop at Python dependencies that pyproject.toml does not state as an array of strings', () => {
-		const array = 'expected one array dependencies = ["<string>", ...] under [project] in python/pyproject.toml'
-		for (const dependencies of ['dependencies = "one"', "dependencies = ['one']", 'dependencies = ["one" "two"]', 'dependencies = [, "one"]',
-			'dependencies = ["one"] "two"', 'dependencies = ["on\\u0065"]', 'dependencies = [["one"]]', 'dependencies = [\n    "one",', 'dependencies =',
-			'dependencies = ["one"]\ndependencies = ["two"]']) {
-			refuses(python(`${stated}\n${dependencies}`), array)
+	test('stop at dependencies that a file states in another shape, or leaves to its build backend', () => {
+		for (const dependencies of [['one'], 'one', null]) {
+			refuses({ 'js/package.json': { version: '2.3.0', engines: { node: '>=24.18.0' }, dependencies } }, 'expected a table as dependencies in js/package.json')
+			refuses({ 'rust/Cargo.toml': { package: { version: '2.3.2' }, dependencies } }, 'expected a table as dependencies in rust/Cargo.toml')
 		}
-		// A bracket in a comment closes no array: this one holds a string in a form that is not read.
-		refuses(python(`${stated}\ndependencies = [  # none ]\n    'one',\n]`), array)
-		refuses(python(`${stated}\ndynamic = ["description", "dependencies"]`),
-			'python/pyproject.toml does not state its dependencies: dynamic leaves them to the build backend')
-		refuses(python(`${stated}\ndynamic = "dependencies"`), 'expected one array dynamic = ["<string>", ...] under [project] in python/pyproject.toml')
-	})
-
-	test('stop at a requires-python that is not a single >= bound', () => {
-		for (const bound of ['>=3.11,<4', '>=3.11, !=3.12.0', '~=3.11', '>3.11', '==3.11.*', '>=3.11.*', '>= 3.11', '>=3.11rc1', '3.11', '']) {
-			refuses(python(`version = "2.3.1"\nrequires-python = "${bound}"`),
-				`expected requires-python = ">=<version>" in python/pyproject.toml, found "${bound}"`)
+		for (const dependencies of [{ one: '1' }, 'one']) {
+			refuses(python({ dependencies }), 'expected an array as project.dependencies in python/pyproject.toml')
+			refuses({ 'go/go.mod': { Module: { Path: 'example.com/lima/go/v2' }, Go: '1.22', Require: dependencies } }, 'expected an array as Require in go/go.mod')
 		}
-		const missing = 'expected one line requires-python = "<string>" under [project] in python/pyproject.toml, found 0'
-		refuses(python('version = "2.3.1"'), missing)
-		refuses(python("version = \"2.3.1\"\nrequires-python = '>=3.11'"), missing)
+		refuses(python({ dynamic: ['description', 'dependencies'] }),
+			'python/pyproject.toml does not state its dependencies: project.dynamic is ["description","dependencies"]')
+		refuses(python({ dynamic: 'dependencies' }), 'python/pyproject.toml does not state its dependencies: project.dynamic is "dependencies"')
 	})
 
-	test('stop at a pyproject.toml that states no version under [project]', () => {
-		const missing = 'expected one line version = "<string>" under [project] in python/pyproject.toml, found 0'
-		refuses(python('requires-python = ">=3.11"'), missing)
-		refuses(python('dynamic = ["version"]\nrequires-python = ">=3.11"'), missing)
-		refuses(files({ 'python/pyproject.toml': '[tool.other]\nversion = "2.3.1"\nrequires-python = ">=3.11"\n' }), missing)
+	test('stop at a minimum version that is not a single lower bound', () => {
+		const node = (engines: unknown): Partial<PackageSources> => ({ 'js/package.json': { version: '2.3.0', engines } })
+		for (const bound of ['^24.18.0', '>=24', '>=24.18', '>=24.18.0 <26', '<26 >=24.18.0', '>= 24.18.0', '24.18.0', '']) {
+			refuses(node({ node: bound }), `expected engines.node ">=<major>.<minor>.<patch>" in js/package.json, found "${bound}"`)
+		}
+		refuses(node({ node: 24 }), 'expected engines.node ">=<major>.<minor>.<patch>" in js/package.json, found 24')
+		refuses(node(undefined), 'expected engines.node ">=<major>.<minor>.<patch>" in js/package.json, found undefined')
+
+		for (const bound of ['>=3.11,<4', '!=3.12,>=3.11', '>=3.11, !=3.12.0', '~=3.11', '>3.11', '==3.11.*', '>=3.11.*', '>= 3.11', '>=3.11rc1', '3.11', '']) {
+			refuses(python({ 'requires-python': bound }), `expected requires-python = ">=<version>" in python/pyproject.toml, found "${bound}"`)
+		}
+		refuses(python({ 'requires-python': undefined }), 'expected requires-python = ">=<version>" in python/pyproject.toml, found undefined')
+
+		for (const directive of ['1.23rc1', 'go1.22', '1', '1.22.0.1', '>=1.22', '']) {
+			refuses({ 'go/go.mod': { Module: { Path: 'example.com/lima/go/v2' }, Go: directive } }, `expected a go directive of a Go release in go/go.mod, found "${directive}"`)
+		}
+		refuses({ 'go/go.mod': { Module: { Path: 'example.com/lima/go/v2' } } }, 'expected a go directive of a Go release in go/go.mod, found undefined')
+	})
+
+	test('stop at a version that a release tag of the package would not take', () => {
+		// As the Python packaging specification normalises it: 2.1.0-rc.1 is published as 2.1.0rc1.
+		const normalised = 'is not <major>.<minor>.<patch> with an optional a<n>, b<n> or rc<n>'
+		for (const version of ['2.1.0-rc.1', '2.1.0RC1', '2.1.0.post1', '1!2.1.0', '2.1', '']) {
+			refuses(python({ version }), `the version ${version} of python/pyproject.toml ${normalised}`)
+		}
+		const semantic = 'is not <major>.<minor>.<patch> with an optional -<prerelease>'
+		for (const version of ['2.3', '2.3.0rc1', 'v2.3.0', '02.3.0', '']) {
+			refuses({ 'js/package.json': { version, engines: { node: '>=24.18.0' } } }, `the version ${version} of js/package.json ${semantic}`)
+			refuses({ 'rust/Cargo.toml': { package: { version } } }, `the version ${version} of rust/Cargo.toml ${semantic}`)
+		}
+		// A version that the file leaves out, or leaves to a workspace or a build backend.
+		refuses({ 'js/package.json': { engines: { node: '>=24.18.0' } } }, 'expected a string as the version of js/package.json')
+		refuses({ 'js/package.json': { version: 2, engines: { node: '>=24.18.0' } } }, 'expected a string as the version of js/package.json')
+		refuses(python({ version: undefined, dynamic: ['version'] }), 'expected a string as the version of python/pyproject.toml')
+		refuses({ 'python/pyproject.toml': { tool: { other: { version: '2.3.1' } } } }, 'expected a string as the version of python/pyproject.toml')
+		refuses({ 'rust/Cargo.toml': { package: { version: { workspace: true } } } }, 'expected a string as the version of rust/Cargo.toml')
+		refuses({ 'rust/Cargo.toml': { dependencies: { version: '2.3.2' } } }, 'expected a string as the version of rust/Cargo.toml')
+
+		const prereleases = packageFacts(sources({
+			'js/package.json': { version: '2.3.0-rc.1', engines: { node: '>=24.18.0' } },
+			...python({ version: '2.3.1b2' }),
+			'rust/Cargo.toml': { package: { version: '2.3.2-beta.1' } },
+		}), '2.1.0')
+		assert.deepStrictEqual(prereleases.versions, { typescript: '2.3.0-rc.1', python: '2.3.1b2', rust: '2.3.2-beta.1', go: '2.3.3' })
 	})
 
 	test('stop at a TypeScript or Python version of another major version than Lima\'s', () => {
-		refuses(python('version = "3.0.0"\nrequires-python = ">=3.11"'), 'the version 3.0.0 of python/pyproject.toml must follow Lima 2.1.0\'s major version')
-		refuses(python('version = "1!2.0.0"\nrequires-python = ">=3.11"'), 'the version 1!2.0.0 of python/pyproject.toml must follow Lima 2.1.0\'s major version')
-		refuses(files(), 'the version 2.3.0 of js/package.json must follow Lima 3.0.0\'s major version', '3.0.0')
+		refuses(python({ version: '3.0.0' }), 'the version 3.0.0 of python/pyproject.toml must follow Lima 2.1.0\'s major version')
+		refuses(python({ version: '1.9.0' }), 'the version 1.9.0 of python/pyproject.toml must follow Lima 2.1.0\'s major version')
+		refuses({}, 'the version 2.3.0 of js/package.json must follow Lima 3.0.0\'s major version', '3.0.0')
 	})
 
-	test('stop at a Go module path without the suffix of the TypeScript major version', () => {
-		const names = (module: string, demanded: string): string =>
-			`go/go.mod names the module ${module}, but the version 2.3.0 of js/package.json demands ${demanded}`
-		for (const module of ['example.com/lima/go', 'example.com/lima/go/v3', 'example.com/lima/go/v02']) {
-			refuses(files({ 'go/go.mod': goMod(module) }), names(module, 'example.com/lima/go/v2'))
+	test('take the Go version from the changelog\'s first heading of a release', () => {
+		const go = (text: string): string => packageFacts(sources({ 'go/CHANGELOG.md': text }), '2.1.0').versions.go
+		assert.strictEqual(go(changelog('2.4.0-rc.1', '2.3.3')), '2.4.0-rc.1')
+		assert.strictEqual(go(`# Changelog\n\n## [Unreleased]\n\n### [9.9.9]\n\nSee [8.8.8].\n\n${changelog('2.3.3', '2.4.0')}`), '2.3.3')
+
+		const semantic = 'is not <major>.<minor>.<patch> with an optional -<prerelease>'
+		for (const heading of ['Next', 'unreleased', '2.4', 'v2.4.0', '2.4.0rc1', '']) {
+			refuses({ 'go/CHANGELOG.md': changelog(heading, '2.3.3') }, `the version ${heading} of go/CHANGELOG.md ${semantic}`)
+		}
+		refuses({ 'go/CHANGELOG.md': changelog('2.0.0-20261208000000-deadbeef0000', '2.3.3') },
+			'the version 2.0.0-20261208000000-deadbeef0000 of go/CHANGELOG.md is a pseudo-version to Go, which reads a commit from it and not the tag')
+		for (const text of ['# Changelog\n\n## [Unreleased]\n', '# Changelog\n\n## 2.3.3\n\n### [2.3.3]\n', '']) {
+			refuses({ 'go/CHANGELOG.md': text }, 'expected a heading ## [<version>] of a release in go/CHANGELOG.md')
+		}
+	})
+
+	test('stop at a Go module path without the suffix of the TypeScript and the Go major version', () => {
+		const names = (module: string, stated: string, demanded: string): string => `go/go.mod names the module ${module}, but the version ${stated} demands ${demanded}`
+		const module = (path: unknown): Partial<PackageSources> => ({ 'go/go.mod': { Module: { Path: path }, Go: '1.22' } })
+		for (const path of ['example.com/lima/go', 'example.com/lima/go/v3', 'example.com/lima/go/v02']) {
+			refuses(module(path), names(path, '2.3.0 of js/package.json', 'example.com/lima/go/v2'))
 		}
 		// Only the end of a path is its suffix.
-		refuses(files({ 'go/go.mod': goMod('example.com/lima/v2/go') }), names('example.com/lima/v2/go', 'example.com/lima/v2/go/v2'))
-		refuses(files({ 'go/go.mod': 'go 1.22\n' }), 'expected one line module <path> in go/go.mod, found 0')
+		refuses(module('example.com/lima/v2/go'), names('example.com/lima/v2/go', '2.3.0 of js/package.json', 'example.com/lima/v2/go/v2'))
+		// Go prints an empty path for a go.mod without a module line.
+		refuses(module(''), 'expected a module path in go/go.mod, found ""')
+		refuses({ 'go/go.mod': { Go: '1.22' } }, 'expected a module path in go/go.mod, found undefined')
+
+		// The release that the changelog names is one of the module at this path.
+		refuses({ 'go/CHANGELOG.md': changelog('3.0.0', '2.3.3') }, names('example.com/lima/go/v2', '3.0.0 of go/CHANGELOG.md', 'example.com/lima/go/v3'))
+		refuses({ 'go/CHANGELOG.md': changelog('1.9.0') }, names('example.com/lima/go/v2', '1.9.0 of go/CHANGELOG.md', 'example.com/lima/go'))
 
 		// Go's rule: no suffix before major version 2, and that of the major version from then on.
-		const at = (major: number, module: string): ReadFile => files({
-			'js/package.json': JSON.stringify({ version: `${major}.0.0`, engines: { node: '>=24.18.0' } }),
-			'python/pyproject.toml': pyproject(`version = "${major}.0.0"\nrequires-python = ">=3.11"`),
-			'go/go.mod': goMod(module),
+		const at = (major: number, path: string): Partial<PackageSources> => ({
+			'js/package.json': { version: `${major}.0.0`, engines: { node: '>=24.18.0' } },
+			...python({ version: `${major}.0.0` }),
+			'go/CHANGELOG.md': changelog(`${major}.0.0`),
+			...module(path),
 		})
-		assert.strictEqual(packageFacts(at(1, 'example.com/lima/go'), '1.0.0').go_module_path, 'example.com/lima/go')
-		assert.strictEqual(packageFacts(at(3, 'example.com/lima/go/v3'), '3.0.0').go_module_path, 'example.com/lima/go/v3')
-		refuses(at(1, 'example.com/lima/go/v1'), 'go/go.mod names the module example.com/lima/go/v1, but the version 1.0.0 of js/package.json demands example.com/lima/go', '1.0.0')
-		refuses(at(3, 'example.com/lima/go/v2'), 'go/go.mod names the module example.com/lima/go/v2, but the version 3.0.0 of js/package.json demands example.com/lima/go/v3', '3.0.0')
+		assert.strictEqual(packageFacts(sources(at(1, 'example.com/lima/go')), '1.0.0').go_module_path, 'example.com/lima/go')
+		assert.strictEqual(packageFacts(sources(at(3, 'example.com/lima/go/v3')), '3.0.0').go_module_path, 'example.com/lima/go/v3')
+		refuses(at(1, 'example.com/lima/go/v1'), names('example.com/lima/go/v1', '1.0.0 of js/package.json', 'example.com/lima/go'), '1.0.0')
+		refuses(at(3, 'example.com/lima/go/v2'), names('example.com/lima/go/v2', '3.0.0 of js/package.json', 'example.com/lima/go/v3'), '3.0.0')
+	})
+})
+
+describe('package facts of files, read as the script reads them', () => {
+	const pyproject = (project: string): string =>
+		`[build-system]\nrequires = ["flit_core==3.12.0"]\n\n[project]\nname = "limaformat"\nversion = "2.3.1rc1"\nrequires-python = ">=3.11"\n${project}`
+	const goMod = (module: string, rest = ''): string => `module ${module}\n\ngo 1.22\n${rest}`
+	const texts: Record<keyof PackageSources, string> = {
+		'js/package.json': '{ "version": "2.3.0", "engines": { "node": ">=24.18.0" } }\n',
+		'python/pyproject.toml': pyproject(''),
+		'rust/Cargo.toml': '[package]\nname = "lima"\nversion = "2.3.2"\n\n[dev-dependencies]\nserde_json = "1"\n',
+		'go/go.mod': goMod('example.com/lima/go/v2'),
+		'go/CHANGELOG.md': '# Changelog\n\n## [2.3.3] — 2026-12-09\n',
+	}
+	const reader = new URL('../../scripts/facts-sources.ts', import.meta.url)
+
+	/** The facts of a repository with these files. Bun parses the manifests, whichever runtime runs this test, and Go reads go.mod. */
+	const factsOf = (changed: Partial<typeof texts>) => {
+		const root = mkdtempSync(join(tmpdir(), 'lima-facts-'))
+		try {
+			for (const [path, text] of Object.entries({ ...texts, ...changed })) {
+				mkdirSync(dirname(join(root, path)), { recursive: true })
+				writeFileSync(join(root, path), text)
+			}
+			const result = spawnSync('bun', ['-e', `
+				const { readPackageSources } = await import(${JSON.stringify(reader.href)});
+				console.log(JSON.stringify(readPackageSources(${JSON.stringify(root)})));
+			`], { encoding: 'utf8', timeout: 60_000 })
+			if (result.error) throw result.error
+			if (result.status !== 0) throw new Error(result.stderr)
+			return packageFacts(JSON.parse(result.stdout), '2.1.0')
+		} finally {
+			rmSync(root, { recursive: true, force: true })
+		}
+	}
+	const dependencies = (changed: Partial<typeof texts>) => factsOf(changed).runtime_dependencies_by_package
+
+	test('are those of the files as they stand', () => {
+		assert.deepStrictEqual(factsOf({}), {
+			versions: { typescript: '2.3.0', python: '2.3.1rc1', rust: '2.3.2', go: '2.3.3' },
+			node_minimum_version: '24.18.0',
+			python_minimum_version: '3.11',
+			go_minimum_version: '1.22',
+			go_module_path: 'example.com/lima/go/v2',
+			runtime_dependencies: 0,
+			runtime_dependencies_by_package: { typescript: 0, python: 0, rust: 0, go: 0 },
+		})
+	})
+
+	test('have a key of pyproject.toml however TOML writes it', () => {
+		assert.strictEqual(dependencies({ 'python/pyproject.toml': pyproject('  dependencies = ["httpx"]\n') }).python, 1)
+		assert.strictEqual(dependencies({ 'python/pyproject.toml': pyproject('"dependencies" = [\n    "httpx",  # not "other"\n]\n') }).python, 1)
+		assert.throws(() => factsOf({ 'python/pyproject.toml': pyproject('  dynamic = ["dependencies"]\n') }),
+			{ message: 'python/pyproject.toml does not state its dependencies: project.dynamic is ["dependencies"]' })
+	})
+
+	test('have nothing from the text of a multiline string in pyproject.toml', () => {
+		const readme = 'readme.content-type = "text/markdown"\nreadme.text = """\n[demo]\nversion = "2.9.9"\ndependencies = ["pytest"]\n"""\n'
+		const quoted = factsOf({ 'python/pyproject.toml': pyproject(readme) })
+		assert.deepStrictEqual([quoted.versions.python, quoted.runtime_dependencies_by_package.python], ['2.3.1rc1', 0])
+		// The table [project] goes on after the string.
+		assert.strictEqual(dependencies({ 'python/pyproject.toml': pyproject(`${readme}dependencies = ["one", "two"]\n`) }).python, 2)
+	})
+
+	test('have the module path that Go reads from go.mod', () => {
+		// Go reads a comment from // on, also inside a path.
+		assert.throws(() => factsOf({ 'go/go.mod': goMod('example.com/lima//v2') }),
+			{ message: 'go/go.mod names the module example.com/lima, but the version 2.3.0 of js/package.json demands example.com/lima/v2' })
+		assert.strictEqual(factsOf({ 'go/go.mod': goMod('"example.com/lima/go/v2" // quoted') }).go_module_path, 'example.com/lima/go/v2')
+	})
+
+	test('count the requirements that Go reads from go.mod', () => {
+		const block = 'require (\n\t// only a comment\n\texample.com/one v1.0.0\n)\n'
+		for (const requirements of ['require\t(\n\texample.com/one v1.0.0\n)\n', block, block.replaceAll('\n', '\r\n')]) {
+			assert.strictEqual(dependencies({ 'go/go.mod': goMod('example.com/lima/go/v2', requirements) }).go, 1, JSON.stringify(requirements))
+		}
+	})
+
+	test('count the dependencies of Cargo.toml under a table header with a comment', () => {
+		const cargo = '[package]\nname = "lima"\nversion = "2.3.2"\n\n[dependencies] # runtime\nonce_cell = "1"\n\n[dependencies.other]\nversion = "1"\n'
+		assert.strictEqual(dependencies({ 'rust/Cargo.toml': cargo }).rust, 2)
+	})
+
+	test('stop at a file that its parser does not read', () => {
+		assert.throws(() => factsOf({ 'js/package.json': '{ "version": "2.3.0", }\n' }), /could not read js\/package\.json: /)
+		assert.throws(() => factsOf({ 'python/pyproject.toml': pyproject('version = "2.9.9"\n') }), /could not read python\/pyproject\.toml: /)
+		assert.throws(() => factsOf({ 'rust/Cargo.toml': '[package\nversion = "2.3.2"\n' }), /could not read rust\/Cargo\.toml: /)
+		assert.throws(() => factsOf({ 'go/go.mod': goMod('example.com/lima/go/v2', 'module example.com/lima/go/v3\n') }), /could not read go\/go\.mod: /)
 	})
 })
 

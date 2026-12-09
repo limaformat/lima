@@ -1,95 +1,102 @@
-import { goMajorSuffix, goModulePath, tomlString, tomlTable, type ReadFile } from './release-tag.ts'
+import { goMajorSuffix, versionParts, type Kind } from './release-tag.ts'
 
 export type FactValue = string | number | FactTree
 export interface FactTree { [key: string]: FactValue }
 
-// A TOML comment runs to the end of its line. Between the tokens of an array stand whitespace, line ends and comments.
-const TOML_COMMENT = '#[^\\n]*(?=\\n|$)'
-const TOML_GAP = `(?:\\s|${TOML_COMMENT})*`
-const TOML_STRING = '"[^"\\\\]*"'
-const TOML_STRINGS = `(?:${TOML_STRING}${TOML_GAP},${TOML_GAP})*(?:${TOML_STRING}${TOML_GAP})?`
-
 /**
- * The strings of one array in one table of a TOML manifest, read as tomlString reads a string: from the one line
- * `key = [`, each `"<string>"` up to the closing bracket, on that line or on the lines after it. Undefined when the
- * table has no line of the key. This is no TOML reader, and any other value stops the caller.
+ * The files that state the facts of the packages, by path. A parser of its format has read each manifest, so that no
+ * reader of a format is written here: JSON, TOML, and Go itself for go.mod, as `go mod edit -json` prints it.
  */
-const tomlStrings = (text: string, table: string, key: string, path: string): string[] | undefined => {
-	const lines = tomlTable(text, table)
-	const entry = new RegExp(`^${key}\\s*=`)
-	const entries = lines.flatMap((line, index) => entry.test(line) ? [index] : [])
-	if (entries.length === 0) return undefined
-	const array = new RegExp(`^${key}[ \\t]*=[ \\t]*\\[${TOML_GAP}(${TOML_STRINGS})\\][ \\t]*(?:${TOML_COMMENT})?(?=\\n|$)`)
-	const strings = entries.length === 1 ? array.exec(lines.slice(entries[0]).join('\n'))?.[1] : undefined
-	if (strings === undefined) throw new Error(`expected one array ${key} = ["<string>", ...] under [${table}] in ${path}`)
-	// A comment can quote a text, which is no string of the array.
-	return [...strings.matchAll(/"([^"\\]*)"|#[^\n]*/g)].flatMap((token) => token[1] ?? [])
+export interface PackageSources {
+	'js/package.json': unknown
+	'python/pyproject.toml': unknown
+	'rust/Cargo.toml': unknown
+	'go/go.mod': unknown
+	/** The text. A Go module states no version, so the changelog's heading of the latest release names it. */
+	'go/CHANGELOG.md': string
+}
+
+type Source = keyof PackageSources
+
+const isTable = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** The version of the latest release in a changelog: its first heading `## [...]` other than `## [Unreleased]`. */
+const latestRelease = (changelog: string, path: Source): string => {
+	const headings = [...changelog.matchAll(/^## \[([^\]\n]*)\]/gm)].map((heading) => heading[1])
+	const release = headings.find((name) => name !== 'Unreleased')
+	if (release === undefined) throw new Error(`expected a heading ## [<version>] of a release in ${path}`)
+	return release
 }
 
 /**
- * The runtime dependencies each package declares: npm `dependencies`, the `dependencies` of `[project]` in
- * pyproject.toml, Cargo `[dependencies]`, Go `require`.
+ * What the packages' own files state: the version of each, the minimum versions of Node.js, Python and Go, the path
+ * of the Go module and the runtime dependencies. Whatever a file does not state as expected is an error that names
+ * the file.
  */
-const runtimeDependencies = (read: ReadFile): { typescript: number; python: number; rust: number; go: number } => {
-	const npm = JSON.parse(read('js/package.json')) as { dependencies?: Record<string, string> }
-	// A pyproject.toml without `dependencies` has none, unless `dynamic` leaves them to the build backend.
-	const project = (key: string) => tomlStrings(read('python/pyproject.toml'), 'project', key, 'python/pyproject.toml')
-	if (project('dynamic')?.includes('dependencies'))
-		throw new Error('python/pyproject.toml does not state its dependencies: dynamic leaves them to the build backend')
-	const python = project('dependencies')?.length ?? 0
-	const cargo = read('rust/Cargo.toml').split('\n')
-	let inDependencies = false
-	let rust = 0
-	for (const line of cargo) {
-		if (/^\s*\[/.test(line)) inDependencies = /^\s*\[dependencies\]\s*$/.test(line)
-		else if (inDependencies && /^\s*[A-Za-z0-9_-]+\s*=/.test(line)) rust++
-	}
-	let go = 0
-	let inRequire = false
-	for (const line of read('go/go.mod').split('\n')) {
-		const text = line.replace(/\/\/.*$/, '').trim()
-		if (inRequire) {
-			if (text === ')') inRequire = false
-			else if (text !== '') go++
-		} else if (text === 'require (') inRequire = true
-		else if (/^require\s+\S+\s+\S+/.test(text)) go++
-	}
-	return { typescript: Object.keys(npm.dependencies ?? {}).length, python, rust, go }
-}
+export const packageFacts = (sources: PackageSources, languageVersion: string) => {
+	/** What a parsed file states under a path of keys, undefined where it has no such key. */
+	const stated = (path: Source, ...keys: string[]): unknown =>
+		keys.reduce<unknown>((table, key) => (isTable(table) ? table[key] : undefined), sources[path])
 
-const majorOf = (version: string): string => version.split('.')[0]
-
-/**
- * What the packages' own files state: the version of each, the minimum Node.js and Python versions, the path of the
- * Go module and the runtime dependencies. The TypeScript and Python versions follow Lima's major version, and the Go
- * module path follows the TypeScript version's.
- */
-export const packageFacts = (read: ReadFile, languageVersion: string) => {
-	const js = JSON.parse(read('js/package.json')) as { version: string; engines: { node: string } }
-	const minimum = /^>=(\d+\.\d+\.\d+)$/.exec(js.engines.node)
-	if (!minimum) throw new Error('expected a minimum Node.js version in js/package.json')
-	const project = (key: string): string => tomlString(read('python/pyproject.toml'), 'project', key, 'python/pyproject.toml')
-	const python = project('version')
-	const requiresPython = project('requires-python')
-	const pythonMinimum = /^>=(\d+(?:\.\d+)*)$/.exec(requiresPython)
-	if (!pythonMinimum) throw new Error(`expected requires-python = ">=<version>" in python/pyproject.toml, found ${JSON.stringify(requiresPython)}`)
-	const rust = /^version\s*=\s*"([^"]+)"/m.exec(read('rust/Cargo.toml'))?.[1]
-	const go = /^## \[(\d+\.\d+\.\d+)\]/m.exec(read('go/CHANGELOG.md'))?.[1]
-	if (typeof js.version !== 'string' || !rust || !go) throw new Error('could not read all package versions')
-	for (const [path, version] of [['js/package.json', js.version], ['python/pyproject.toml', python]]) {
-		if (majorOf(version) !== majorOf(languageVersion))
-			throw new Error(`the version ${version} of ${path} must follow Lima ${languageVersion}'s major version`)
+	/** The first group of a pattern in the string that a file states under these keys. */
+	const matched = (expected: string, pattern: RegExp, path: Source, ...keys: string[]): string => {
+		const value = stated(path, ...keys)
+		const found = typeof value === 'string' ? pattern.exec(value) : null
+		if (!found) throw new Error(`expected ${expected} in ${path}, found ${JSON.stringify(value)}`)
+		return found[1]
 	}
-	// A Go module states no version: its path carries the major one, which is that of the TypeScript version.
-	const goModule = goModulePath(read('go/go.mod'), 'go/go.mod')
-	const demanded = goModule.replace(/\/v[0-9]+$/, '') + goMajorSuffix(Number(majorOf(js.version)))
-	if (goModule !== demanded)
-		throw new Error(`go/go.mod names the module ${goModule}, but the version ${js.version} of js/package.json demands ${demanded}`)
-	const dependencies = runtimeDependencies(read)
+
+	/** A version in the form that a release of its kind of package takes, by the rules of the release tags. */
+	const version = (kind: Kind, value: unknown, path: Source): { text: string; major: number } => {
+		if (typeof value !== 'string') throw new Error(`expected a string as the version of ${path}`)
+		return { text: value, major: Number(versionParts(kind, value, path)[1]) }
+	}
+
+	/** How many entries the table or the array under these keys has. A file without the key declares none. */
+	const count = (shape: 'table' | 'array', path: Source, ...keys: string[]): number => {
+		const value = stated(path, ...keys)
+		if (value === undefined) return 0
+		if (shape === 'array' && Array.isArray(value)) return value.length
+		if (shape === 'table' && isTable(value)) return Object.keys(value).length
+		throw new Error(`expected ${shape === 'array' ? 'an array' : 'a table'} as ${keys.join('.')} in ${path}`)
+	}
+
+	const typescript = version('npm', stated('js/package.json', 'version'), 'js/package.json')
+	const python = version('python', stated('python/pyproject.toml', 'project', 'version'), 'python/pyproject.toml')
+	const rust = version('rust', stated('rust/Cargo.toml', 'package', 'version'), 'rust/Cargo.toml')
+	const go = version('go', latestRelease(sources['go/CHANGELOG.md'], 'go/CHANGELOG.md'), 'go/CHANGELOG.md')
+	for (const [path, { text, major }] of [['js/package.json', typescript], ['python/pyproject.toml', python]] as const) {
+		if (major !== Number(languageVersion.split('.')[0]))
+			throw new Error(`the version ${text} of ${path} must follow Lima ${languageVersion}'s major version`)
+	}
+
+	// A Go module states its major version in its path, by Go's rule. It is that of the TypeScript version, and that of
+	// the release its changelog names.
+	const goModule = matched('a module path', /^(.+)$/, 'go/go.mod', 'Module', 'Path')
+	for (const [path, { text, major }] of [['js/package.json', typescript], ['go/CHANGELOG.md', go]] as const) {
+		const demanded = goModule.replace(/\/v[0-9]+$/, '') + goMajorSuffix(major)
+		if (goModule !== demanded)
+			throw new Error(`go/go.mod names the module ${goModule}, but the version ${text} of ${path} demands ${demanded}`)
+	}
+
+	// A pyproject.toml without dependencies declares none, unless dynamic leaves them to the build backend.
+	const dynamic = stated('python/pyproject.toml', 'project', 'dynamic') ?? []
+	if (!Array.isArray(dynamic) || dynamic.includes('dependencies'))
+		throw new Error(`python/pyproject.toml does not state its dependencies: project.dynamic is ${JSON.stringify(dynamic)}`)
+	// The runtime dependencies each package declares: npm and Cargo in a table, Python and Go in an array.
+	const dependencies = {
+		typescript: count('table', 'js/package.json', 'dependencies'),
+		python: count('array', 'python/pyproject.toml', 'project', 'dependencies'),
+		rust: count('table', 'rust/Cargo.toml', 'dependencies'),
+		go: count('array', 'go/go.mod', 'Require'),
+	}
+
 	return {
-		versions: { typescript: js.version, python, rust, go },
-		node_minimum_version: minimum[1],
-		python_minimum_version: pythonMinimum[1],
+		versions: { typescript: typescript.text, python: python.text, rust: rust.text, go: go.text },
+		node_minimum_version: matched('engines.node ">=<major>.<minor>.<patch>"', /^>=(\d+\.\d+\.\d+)$/, 'js/package.json', 'engines', 'node'),
+		python_minimum_version: matched('requires-python = ">=<version>"', /^>=(\d+(?:\.\d+)*)$/, 'python/pyproject.toml', 'project', 'requires-python'),
+		go_minimum_version: matched('a go directive of a Go release', /^(\d+\.\d+(?:\.\d+)?)$/, 'go/go.mod', 'Go'),
 		go_module_path: goModule,
 		runtime_dependencies: Object.values(dependencies).reduce((sum, count) => sum + count, 0),
 		runtime_dependencies_by_package: dependencies,

@@ -30,8 +30,9 @@ available() {
 fatal=false
 available "gate" "$(missing_tools node tar mktemp)" || fatal=true
 js=true
+# Go reads go/go.mod for the facts, and for their tests among the JS tests.
 available "JS install/build/typecheck/tests and pack, runner and compat install/typecheck/tests, conformance, facts" \
-    "$(missing_tools bun npm git)" || js=false
+    "$(missing_tools bun npm git go)" || js=false
 if "$release" && ! "$js"; then fatal=true; fi
 editors=true
 available "editor typechecks, tests, generated grammar and notices, builds and packages" "$(missing_tools bun go npm)" ||

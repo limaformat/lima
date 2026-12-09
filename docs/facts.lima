@@ -9,6 +9,7 @@ packages:
     go: "2.1.0"
   node_minimum_version: "24.18.0"
   python_minimum_version: "3.11"
+  go_minimum_version: "1.22"
   go_module_path: "github.com/limaformat/lima/go/v2"
   runtime_dependencies: 0
   runtime_dependencies_by_package:
