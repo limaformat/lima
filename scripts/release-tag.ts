@@ -104,29 +104,38 @@ function packageJsonVersion(text: string, path: string): string {
 	return version
 }
 
-/**
- * The string of one key in one table of a TOML manifest, read by line: the header of the table on a line of its own
- * and, before the next header, exactly one line `key = "<string>"`. This is no TOML reader, and anything else stops
- * the release. What the packaging tool itself read is checked later, in the archive it built.
- */
-function tomlString(text: string, table: string, key: string, path: string): string {
-	const entry = new RegExp(`^${key}\\s*=\\s*"([^"\\\\]*)"\\s*(?:#.*)?$`)
-	const found: string[] = []
+/** The lines of one table of a TOML manifest: those after its header, on a line of its own, and before the next header. */
+export function tomlTable(text: string, table: string): string[] {
+	const lines: string[] = []
 	let inTable = false
 	for (const line of text.split(/\r?\n/)) {
 		if (/^\s*\[/.test(line)) inTable = line.trim() === `[${table}]`
-		else if (inTable) found.push(...(entry.exec(line)?.slice(1) ?? []))
+		else if (inTable) lines.push(line)
 	}
+	return lines
+}
+
+/**
+ * The string of one key in one table of a TOML manifest, read by line: the header of the table on a line of its own
+ * and, before the next header, exactly one line `key = "<string>"`. This is no TOML reader, and anything else stops
+ * the caller. In a release, what the packaging tool itself read is checked later, in the archive it built.
+ */
+export function tomlString(text: string, table: string, key: string, path: string): string {
+	const entry = new RegExp(`^${key}\\s*=\\s*"([^"\\\\]*)"\\s*(?:#.*)?$`)
+	const found = tomlTable(text, table).flatMap((line) => entry.exec(line)?.slice(1) ?? [])
 	if (found.length !== 1) throw new Error(`expected one line ${key} = "<string>" under [${table}] in ${path}, found ${found.length}`)
 	return found[0]!
 }
 
 /** The module path a go.mod states, from its one module line. */
-function goModulePath(text: string, path: string): string {
+export function goModulePath(text: string, path: string): string {
 	const found = text.split(/\r?\n/).flatMap((line) => /^module\s+(\S+)\s*(?:\/\/.*)?$/.exec(line)?.slice(1) ?? [])
 	if (found.length !== 1) throw new Error(`expected one line module <path> in ${path}, found ${found.length}`)
 	return found[0]!
 }
+
+/** Go's rule for a module path: the suffix /v<major> from major version 2 on, and none before. */
+export const goMajorSuffix = (major: number): string => (major >= 2 ? `/v${major}` : '')
 
 /** The manifest that states a package's version, in the package's directory. A Go module states none. */
 const MANIFESTS: Record<Exclude<Kind, 'go'>, { file: string; version: (text: string, path: string) => string }> = {
@@ -165,9 +174,7 @@ export function releaseOf(tag: string, read: ReadFile, workflow?: string): Relea
 		if (GO_PSEUDO_VERSION.test(version)) {
 			throw new Error(`the version ${version} of the tag ${tag} is a pseudo-version to Go, which reads a commit from it and not the tag`)
 		}
-		// Go's rule for a module path: the suffix /v<major> from major version 2 on, and none before.
-		const major = Number(parts[1])
-		const expected = released.name + (major >= 2 ? `/v${major}` : '')
+		const expected = released.name + goMajorSuffix(Number(parts[1]))
 		const manifest = `${directory}/go.mod`
 		const module = goModulePath(read(manifest), manifest)
 		if (module !== expected) throw new Error(`${manifest} names the module ${module}, but the tag ${tag} releases ${expected}`)
