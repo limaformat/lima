@@ -121,6 +121,9 @@ describe('package facts', () => {
 		}), '2.1.0')
 		assert.strictEqual(counted.runtime_dependencies, 10)
 		assert.deepStrictEqual(counted.runtime_dependencies_by_package, { typescript: 1, python: 2, rust: 3, go: 4 })
+		// Go 1.22 writes a module without requirements as "Require": null.
+		const none = packageFacts(sources({ 'go/go.mod': { Module: { Path: 'example.com/lima/go/v2' }, Go: '1.22', Require: null } }), '2.1.0')
+		assert.strictEqual(none.runtime_dependencies_by_package.go, 0)
 	})
 
 	test('stop at dependencies that a file states in another shape, or leaves to its build backend', () => {

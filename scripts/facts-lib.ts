@@ -61,10 +61,13 @@ export const packageFacts = (sources: PackageSources, languageVersion: string) =
 		return value
 	}
 
-	/** The array that a file states under these keys. A file without the key states an empty one. */
+	/**
+	 * The array that a file states under these keys. A file without the key states an empty one, and so does a null:
+	 * `go mod edit -json` of Go 1.22 writes a module without requirements as `"Require": null`.
+	 */
 	const array = (path: Source, ...keys: string[]): unknown[] => {
 		const value = stated(path, ...keys)
-		if (value === undefined) return []
+		if (value === undefined || value === null) return []
 		if (!Array.isArray(value)) throw new Error(`expected an array as ${keys.join('.')} in ${path}`)
 		return value
 	}
