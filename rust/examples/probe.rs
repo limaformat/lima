@@ -42,7 +42,7 @@ fn host_options(expression: &str) -> Option<Result<Supplied, &'static str>> {
         "{mode: \"core\", partials: undefined}" => Ok(Supplied { core: Some(true), ..Supplied::default() }),
         "{mode: \"references\", partials: undefined}" => Ok(Supplied { core: Some(false), ..Supplied::default() }),
         "shared-partial" => {
-            let shared = mapping([("text", Value::String("${x}".to_owned()))]);
+            let shared = mapping([("text", Value::from("${x}"))]);
             Ok(partials([("p", Value::Sequence(vec![shared.clone(), shared]))]))
         }
         "partial-shared-node-budget" => {
@@ -248,7 +248,7 @@ fn host_value(value: &Json) -> Result<Value, String> {
             let items = content.as_array().ok_or("a sequence must be an array")?;
             Value::Sequence(items.iter().map(host_value).collect::<Result<_, _>>()?)
         }
-        "string" => Value::String(text_of(content, "a string")?.to_owned()),
+        "string" => Value::from(text_of(content, "a string")?),
         "int" => {
             let digits = text_of(content, "an int")?;
             Value::Integer(digits.parse().map_err(|_| format!("malformed int {digits:?}"))?)

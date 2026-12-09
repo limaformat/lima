@@ -168,7 +168,7 @@ fn a_partial_message_names_the_partial_the_path_or_the_quantity() {
     assert_message(&error, "INVALID_PARTIAL", &["\"settings.bad\\nkey\"", "not finite"]);
     let error = fails(one("p", Value::Sequence(vec![Value::Integer(1 << 53)])));
     assert_message(&error, "INVALID_PARTIAL", &["\"p[0]\"", "9007199254740992", "safe range"]);
-    let error = fails(one("p", Value::String("x".repeat(16385))));
+    let error = fails(one("p", Value::from("x".repeat(16385))));
     assert_message(&error, "INVALID_PARTIAL", &["\"p\"", "16384"]);
     // No partial message has a line: a partial is not in the document.
     assert_eq!((error.line, error.column), (None, None));

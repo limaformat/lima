@@ -6,7 +6,7 @@ use crate::errors::{Diagnostic, LimaError};
 use crate::evaluate::evaluate;
 use crate::partials::copy_partials;
 use crate::reader::Reader;
-use crate::value::{native, Entries, Mapping, Nodes, Value};
+use crate::value::{native, Copies, Entries, Mapping, Nodes, Value};
 
 /// The reader [`parse`] dispatches to, with what only that reader takes.
 ///
@@ -97,10 +97,10 @@ fn parse_value(input: &[u8], options: ParseOptions<'_>) -> Result<Value, LimaErr
     };
     let document = read_document(document_text(input)?, &mut ctx)?;
     if !(references && document.has_tokens) {
-        return Ok(native(&document.root));
+        return Ok(native(&document.root, &mut None));
     }
     let value = evaluate(&document, supplied, &mut ctx)?;
-    Ok(native(&value))
+    Ok(native(&value, &mut Some(Copies::default())))
 }
 
 /// Reads a document as Lima Core and returns its mapping, a [`Value::Mapping`].

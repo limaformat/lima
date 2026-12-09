@@ -77,10 +77,8 @@ fn a_refused_sequence_is_given_no_room_for_its_length() {
 /// the bound did, whatever comes next: a literal, an escaped dollar, the two characters of a malformed opener, a
 /// spelling that recovery keeps, or another replacement.
 fn an_interpolated_string_is_not_built_past_its_bound() {
-    let partials = Mapping::from([
-        ("p".to_owned(), Value::String("z".repeat(16_384))),
-        ("e".to_owned(), Value::String(String::new())),
-    ]);
+    let partials =
+        Mapping::from([("p".to_owned(), Value::from("z".repeat(16_384))), ("e".to_owned(), Value::from(""))]);
     let (outcome, at_the_bound) = largest_request(|| read("x: $(p)$(e)", &partials, true));
     assert_eq!(outcome.unwrap().get("x").and_then(Value::as_str).map(str::len), Some(16_384));
 

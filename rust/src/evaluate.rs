@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use crate::block::Document;
 use crate::errors::LimaError;
@@ -12,7 +13,7 @@ use crate::result::{
 };
 use crate::scalars::scalar_text;
 use crate::tokens::{Site, Token, TokenKind};
-use crate::value::{Entries, Kind, Node, NodeRef, Nodes};
+use crate::value::{Entries, Kind, Node, NodeRef, Nodes, Text};
 
 struct Selection<'a> {
     value: NodeRef<'a>,
@@ -74,6 +75,9 @@ struct Evaluation<'a, 'r> {
     unfinished_values: HashSet<u32>,
     /// The completions by remaining budget.
     completed: Vec<HashMap<u32, Completion<'a>>>,
+    /// The resolved text of an interpolated string, by the number of its source. Every budget that resolves the
+    /// string builds the same text, so all of them hold the first one built and its copies share it.
+    texts: HashMap<u32, Arc<str>>,
     demands: Demands<'a>,
 }
 
@@ -268,7 +272,12 @@ fn substitute<'a>(
     if hard.is_some() || draft.is_over() {
         return Completion { value: state.nodes.nil(), resolved: false };
     }
-    Completion { value: state.nodes.node(Kind::String { value: draft.text.into(), tokens: Vec::new() }), resolved }
+    let value = if resolved {
+        Text::Built(state.texts.entry(source.id).or_insert_with(|| draft.text.into()).clone())
+    } else {
+        draft.text.into()
+    };
+    Completion { value: state.nodes.node(Kind::String { value, tokens: Vec::new() }), resolved }
 }
 
 fn complete_child<'a>(
@@ -455,6 +464,7 @@ pub(crate) fn evaluate<'a>(
         unfinished_kinds: HashSet::new(),
         unfinished_values: HashSet::new(),
         completed: (0..=EDGES).map(|_| HashMap::new()).collect(),
+        texts: HashMap::new(),
         demands: Demands::default(),
     };
     let result = complete(&mut state, &document.root, EDGES);

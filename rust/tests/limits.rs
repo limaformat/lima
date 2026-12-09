@@ -232,13 +232,13 @@ fn a_chain_of_references_has_at_most_8_edges() {
         let links: String = (0..edges).map(|i| format!("k{i}: ${{k{}}}\n", i + 1)).collect();
         format!("{links}k{edges}: end")
     };
-    let end = Value::String("end".to_owned());
+    let end = Value::from("end");
     assert_eq!(accepted(&chain(8)).get("k0"), Some(&end));
     // The ninth edge is not followed: the first reference is unresolved, and the others still resolve.
     let error = read(&chain(9), true).unwrap_err();
     assert_eq!(error.code, LimaDiagnosticCode::UnresolvedReference);
     assert_eq!((error.line, error.column, error.token.as_deref()), (Some(1), Some(5), Some("${k1}")));
     let value = read(&chain(9), false).unwrap();
-    assert_eq!(value.get("k0"), Some(&Value::String("${k1}".to_owned())));
+    assert_eq!(value.get("k0"), Some(&Value::from("${k1}")));
     assert_eq!(value.get("k1"), Some(&end));
 }

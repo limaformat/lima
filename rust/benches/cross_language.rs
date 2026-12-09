@@ -75,7 +75,7 @@ const BLOCKS: &str = "title: Feather Cat goes to town\ndate: 2026-10-28\nauthor:
 fn scenarios() -> Vec<Scenario> {
     let none = Mapping::new;
     let one = |name: &str, value: Value| Mapping::from([(name.to_owned(), value)]);
-    let text = |text: &str| Value::String(text.to_owned());
+    let text = |text: &str| Value::from(text);
     let small = "siteName: My Site\ntitle: Hello ${siteName}!\nbyline: Written by ${author}\nauthor: Alice\n\
         tagline: $(tagline)\n";
     let deep = format!("a:\n{}{}leaf: v\n", lines(15, |i| format!("{}k:\n", "  ".repeat(i + 1))), "  ".repeat(16));

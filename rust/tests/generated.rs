@@ -65,7 +65,7 @@ fn check_diagnostic(diagnostic: &Diagnostic, document: &str) {
 
 #[test]
 fn every_generated_document_is_read_or_refused_without_a_panic() {
-    let list = Value::Sequence(vec![Value::Integer(1), Value::String("é".to_owned())]);
+    let list = Value::Sequence(vec![Value::Integer(1), Value::from("é")]);
     let partials = Mapping::from([
         ("p".to_owned(), Value::Float(1.5)),
         ("q/r".to_owned(), Value::Mapping(Mapping::from([("k".to_owned(), list)]))),

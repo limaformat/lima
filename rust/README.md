@@ -26,7 +26,7 @@ the fences and body.
 use lima::{parse, parse_core, CoreOptions, Instant, Mapping, ParseMode, ParseOptions, Value};
 
 let text = "title: Field notes\npublished: 2026-12-07\nbyline: ${title} by $(author)";
-let partials = Mapping::from([("author".to_owned(), Value::String("Ada".to_owned()))]);
+let partials = Mapping::from([("author".to_owned(), Value::from("Ada"))]);
 let mode = ParseMode::References { partials: Some(&partials) };
 let page = parse(text, ParseOptions { mode, ..Default::default() })?;
 assert_eq!(page.get("byline").and_then(Value::as_str), Some("Field notes by Ada"));
@@ -55,12 +55,16 @@ Both entry points return the document's mapping as a `Value::Mapping`.
 | --- | --- |
 | Mapping | `Value::Mapping(Mapping)`, where `Mapping` is `BTreeMap<String, Value>` |
 | Sequence | `Value::Sequence(Vec<Value>)` |
-| String, boolean, null | `Value::String(String)`, `Value::Boolean(bool)`, `Value::Null` |
+| String, boolean, null | `Value::String(Arc<str>)`, `Value::Boolean(bool)`, `Value::Null` |
 | Integer, float | `Value::Integer(i64)` within ±(2⁵³ − 1) and `Value::Float(f64)`, kept apart |
 | UTC instant | `Value::Instant(Instant)`, whose `epoch_seconds: i64` counts whole seconds since the Unix epoch |
 
 `Value::get`, `as_mapping`, `as_sequence` and `as_str` read a value without a `match`. An `Instant` displays in
 Lima's own spelling, such as `2026-12-07T00:00:00Z`; converting it to a date type is one call in any date crate.
+
+A string is an `Arc<str>`, which a clone shares and does not copy. In a result, a string and every copy that a
+reference made of it (`slug: ${title}`) are one allocation, so a long text that a document copies many times is in
+memory once. `Value::from` builds a string from a `&str` or a `String`.
 
 ## Errors and warnings
 

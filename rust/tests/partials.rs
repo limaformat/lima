@@ -8,7 +8,7 @@ fn mapping<const N: usize>(members: [(&str, Value); N]) -> Mapping {
 }
 
 fn text(text: &str) -> Value {
-    Value::String(text.to_owned())
+    Value::from(text)
 }
 
 fn read(document: &str, partials: &Mapping) -> Result<Value, LimaError> {

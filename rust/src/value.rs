@@ -5,10 +5,11 @@
 
 use std::borrow::Borrow;
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::ops::Deref;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::tokens::Token;
 
@@ -20,7 +21,9 @@ pub type Mapping = BTreeMap<String, Value>;
 pub enum Value {
     Mapping(Mapping),
     Sequence(Vec<Value>),
-    String(String),
+    /// Text, which a clone shares. In a result, a string and the copies that references made of it (§9.3) are one
+    /// allocation. `Value::from` builds a string from a `&str` or a `String`.
+    String(Arc<str>),
     /// An integer of the safe range, −(2⁵³ − 1) through 2⁵³ − 1.
     Integer(i64),
     /// A finite binary64 number.
@@ -55,6 +58,18 @@ impl Value {
     /// The member of a mapping with this key. `None` for a missing key and for any other value.
     pub fn get(&self, key: &str) -> Option<&Value> {
         self.as_mapping()?.get(key)
+    }
+}
+
+impl From<&str> for Value {
+    fn from(text: &str) -> Self {
+        Self::String(text.into())
+    }
+}
+
+impl From<String> for Value {
+    fn from(text: String) -> Self {
+        Self::String(text.into())
     }
 }
 
@@ -94,11 +109,11 @@ fn civil_date(days: i64) -> (i64, i64, i64) {
 }
 
 /// Text of the value model: a slice of the document or of a partial, or text the reader built. Either clones
-/// without copying its characters.
+/// without copying its characters, and built text is the allocation that the returned value holds.
 #[derive(Clone, Debug)]
 pub(crate) enum Text<'a> {
     Source(&'a str),
-    Built(Rc<str>),
+    Built(Arc<str>),
 }
 
 impl Deref for Text<'_> {
@@ -279,18 +294,37 @@ impl<'a> Entries<'a> {
     }
 }
 
-/// The returned tree of a checked result. Each occurrence of a shared node becomes a value of its own.
-pub(crate) fn native(node: &Node<'_>) -> Value {
+/// The strings of a returned tree that are slices of the input. A reference copies a string without its characters
+/// (§9.3), so a string and its copies are one slice, known by where it starts and how long it is, and become one
+/// allocation. Built text is one already.
+#[derive(Default)]
+pub(crate) struct Copies {
+    by_slice: HashMap<(usize, usize), Arc<str>>,
+}
+
+impl Copies {
+    fn text(&mut self, slice: &str) -> Arc<str> {
+        self.by_slice.entry((slice.as_ptr() as usize, slice.len())).or_insert_with(|| slice.into()).clone()
+    }
+}
+
+/// The returned tree of a checked result. Each occurrence of a shared node becomes a value of its own, except that
+/// the occurrences of a string share its text. A document without references has no copies to look for.
+pub(crate) fn native(node: &Node<'_>, copies: &mut Option<Copies>) -> Value {
     match &node.kind {
         Kind::Mapping(entries) => {
-            Value::Mapping(entries.iter().map(|(name, child)| (name.to_string(), native(child))).collect())
+            Value::Mapping(entries.iter().map(|(name, child)| (name.to_string(), native(child, copies))).collect())
         }
-        Kind::Array(items) => Value::Sequence(items.iter().map(|item| native(item)).collect()),
+        Kind::Array(items) => Value::Sequence(items.iter().map(|item| native(item, copies)).collect()),
         Kind::Null => Value::Null,
         Kind::Bool(value) => Value::Boolean(*value),
         Kind::Int { value, .. } => Value::Integer(*value),
         Kind::Float { value, .. } => Value::Float(*value),
         Kind::Instant { epoch_seconds, .. } => Value::Instant(Instant { epoch_seconds: *epoch_seconds }),
-        Kind::String { value, .. } => Value::String(value.to_string()),
+        Kind::String { value: Text::Built(text), .. } => Value::String(text.clone()),
+        Kind::String { value: Text::Source(slice), .. } => Value::String(match copies {
+            Some(copies) => copies.text(slice),
+            None => (*slice).into(),
+        }),
     }
 }

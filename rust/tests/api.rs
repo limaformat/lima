@@ -3,6 +3,7 @@
 
 use std::error::Error;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::Arc;
 use std::thread;
 
 use lima::{
@@ -15,7 +16,7 @@ fn read(document: &str) -> Value {
 }
 
 fn text(text: &str) -> Value {
-    Value::String(text.to_owned())
+    Value::from(text)
 }
 
 fn mapping<const N: usize>(members: [(&str, Value); N]) -> Value {
@@ -92,6 +93,47 @@ fn the_accessors_read_a_value_by_its_kind() {
     assert_eq!(text("x").as_mapping(), None);
     assert_eq!(value.as_str(), None);
     assert_eq!(value.as_sequence(), None);
+}
+
+#[test]
+fn a_string_is_built_from_text_and_shared_by_its_clones() {
+    assert_eq!(Value::from("x"), Value::String(Arc::from("x")));
+    assert_eq!(Value::from(String::from("x")), Value::from("x"));
+    let value = Value::from("x".repeat(64));
+    assert!(same_text(&value, &value.clone()));
+}
+
+/// Whether two strings are one allocation.
+fn same_text(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::String(a), Value::String(b)) => Arc::ptr_eq(a, b),
+        _ => panic!("{a:?} and {b:?} are not two strings"),
+    }
+}
+
+// §9.3: a lone token copies its value. The copies of a string are one text in memory, however many there are and
+// however the string was read: as a slice of the document, built from a quoted or a block scalar or by an
+// interpolation, inside a copied collection, or supplied in a partial.
+#[test]
+fn the_copies_of_a_string_share_its_text() {
+    let document = "plain: Notes\nquoted: \"a\\tb\"\nblock: |\n  line\nbuilt: ${plain} and ${quoted}\ntags:\n  - x\n\
+        one:\n  plain: ${plain}\n  quoted: ${quoted}\n  block: ${block}\n  built: ${built}\n  tags: ${tags}\n\
+        two: ${one}\nsupplied: $(p)\nagain: $(p)\nthird: ${again}";
+    let partials = Mapping::from([("p".to_owned(), Value::from("from a partial"))]);
+    let value = parse(document, with(Some(&partials))).unwrap();
+    let at = |path: &[&str]| path.iter().fold(&value, |value, key| value.get(key).unwrap());
+    for key in ["plain", "quoted", "block", "built"] {
+        assert_eq!(at(&[key]), at(&["one", key]), "{key}");
+        for copy in ["one", "two"] {
+            assert!(same_text(at(&[key]), at(&[copy, key])), "{key} and its copy in {copy}");
+        }
+    }
+    let first = |path: &[&str]| &at(path).as_sequence().unwrap()[0];
+    assert!(same_text(first(&["tags"]), first(&["one", "tags"])));
+    assert!(same_text(first(&["tags"]), first(&["two", "tags"])));
+    assert_eq!(at(&["supplied"]), &text("from a partial"));
+    assert!(same_text(at(&["supplied"]), at(&["again"])));
+    assert!(same_text(at(&["supplied"]), at(&["third"])));
 }
 
 #[test]

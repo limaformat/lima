@@ -33,6 +33,7 @@ changed from 0.9.0 as follows.
   and the code implements `Display` and `Hash`.
 - `Value::get`, `Value::as_mapping`, `Value::as_sequence` and
   `Value::as_str`.
+- `From<&str>` and `From<String>` for `Value` build a string.
 - `Instant` implements `Display`, in Lima's spelling, and `Hash`.
 - `LimaError` implements `PartialEq`, and `LimaError::into_diagnostic` gives
   its diagnostic by value.
@@ -43,6 +44,10 @@ changed from 0.9.0 as follows.
 - `LimaValue` is `Value`. Its variants are `Mapping`, `Sequence` (was
   `Array`), `String`, `Integer` (was `Int`), `Float`, `Boolean` (was `Bool`),
   `Null` and `Instant`.
+- `Value::String` holds an `Arc<str>`. It held a `String`. A clone shares the
+  text, and in a result a string and every copy that a reference made of it
+  are one allocation: a document that copies a long text many times no
+  longer takes memory for each copy.
 - A mapping is `Mapping`, a `BTreeMap<String, Value>`. It was a
   `Vec<(String, LimaValue)>` in the order of the document; its members are
   now in the order of their keys.

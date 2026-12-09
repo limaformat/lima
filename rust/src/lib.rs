@@ -8,7 +8,7 @@
 //! use lima::{parse, ParseOptions, Value};
 //!
 //! let meta = parse("title: Notes\nslug: ${title}", ParseOptions::default())?;
-//! assert_eq!(meta.get("slug"), Some(&Value::String("Notes".to_owned())));
+//! assert_eq!(meta.get("slug"), Some(&Value::from("Notes")));
 //! # Ok::<(), lima::LimaError>(())
 //! ```
 //!
