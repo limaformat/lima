@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+- The bundled parser reads Lima 2.1. With `lima.diagnostics.strict` off, every recovery is a warning. Among them are
+  the three YAML forms that non-strict mode now reads: a folded block scalar under a key (`>` or `>-`), a date-time
+  such as `2024-01-01 10:00:00 +0100`, and a `key: value` pair in a flow sequence. Strict mode refuses them as before.
+- Two adjacent `---` fences in Markdown or MDX are empty front matter. The text below them was checked as Lima up to
+  the next `---` line. A lone CR ends a line of front matter, as it does in the parser.
+- The grammar takes a space and a tab as the whitespace of Lima's structure. A no-break space or another Unicode
+  space no longer begins a comment before `#`, ends a key after `:` or begins a list item after `-`: the parser
+  reads it as text.
+- The ranges of all findings on a line are computed in one pass over the line. Each finding read its line again from
+  the start.
+- The VSIX holds the files that `package.json` lists and nothing else. A development build before packaging left
+  its source map in the archive.
+- The VSIX carries `LICENSE-UNICODE`, the license of the Unicode data behind the parser's key tables.
+
 ## [2.0.0] — 2026-12-08
 
 The version now follows the Lima language's major version.

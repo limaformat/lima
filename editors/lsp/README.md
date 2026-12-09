@@ -3,6 +3,33 @@
 The Lima language server speaks the Language Server Protocol. Any editor with
 an LSP client can use it. It is tested with VS Code.
 
+## Programmatic use
+
+The command `lima-language-server` serves one client on standard input and
+output. An integration that runs the server in a process of its own, on
+streams of its own, imports the function the command calls:
+
+```js
+import { createLimaLanguageServer } from "@limaformat/lima-language-server/dist/server.js";
+
+const server = createLimaLanguageServer(input, output, { debounceMs: 300 });
+```
+
+This is supported API in every 2.x release: the path of the module, the name
+of the function and what follows here.
+
+- `input` and `output` are Node.js streams, a `Readable` and a `Writable`,
+  that carry the protocol's messages. The server listens on them when the
+  function returns.
+- `options.debounceMs` is the time in milliseconds between a change to a
+  document and its diagnostics. It is 300 where the option is left out.
+- The result has three members. `connection` is the connection of
+  `vscode-languageserver` 9, the library the module bundles. `documents`
+  holds the open documents: its `documents` is that library's
+  `TextDocuments`. `dispose()` ends the server and frees what it holds.
+
+Importing the module starts no server.
+
 ## License
 
 ISC — see [LICENSE](https://github.com/limaformat/lima/blob/main/editors/lsp/LICENSE). The bundle in `dist/` also

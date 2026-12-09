@@ -12,7 +12,7 @@ Syntax highlighting, live diagnostics, and reference navigation for
   continuation lines, scalar types (string, number, boolean, null, date in
   ISO date or zoned timestamp form), and single/double-quoted
   strings with their real escape rules.
-- **Lima 2.0 references** — `${document.path}` and `$(partial.path)` are
+- **References** — `${document.path}` and `$(partial.path)` are
   highlighted where they are active (including unquoted scalars and flow values). `$$` represents a literal dollar in active text. Quoted strings keep all three spellings literal.
 - **Markdown / MDX frontmatter** — the `---` … `---` block at the top of a
   `.md` or `.mdx` file is highlighted as Lima.
@@ -37,7 +37,7 @@ feedback). Settings:
 | Setting | Default | |
 |---|---|---|
 | `lima.diagnostics.enable` | `true` | Turn diagnostics on/off. |
-| `lima.diagnostics.strict` | `true` | Strict mode. Off selects the specified recoveries. Hard errors still apply. |
+| `lima.diagnostics.strict` | `true` | Strict mode. Off checks as a non-strict reader does: each specified recovery is a warning. Hard errors still apply. |
 | `lima.diagnostics.ignoreUnresolvedReferences` | `true` | Suppress unresolved-document-reference and partial findings. Partial values need caller-provided context; document paths can be checked locally but share this conservative default. |
 
 ### Reference navigation
@@ -50,10 +50,14 @@ available in Lima frontmatter in Markdown and MDX.
 
 ## Not part of Lima (and so not highlighted)
 
-- `>` folded block scalars — use `|` or `|-` with `^^` to join lines.
+- `>` and `>-` folded block scalars. Strict mode refuses the header — use
+  `|` or `|-`, where `^^` joins lines. With `lima.diagnostics.strict` off, the
+  diagnostics follow non-strict mode, which reads a folded scalar under a
+  key as YAML 1.2.2 defines it and warns at its header. The grammar has no
+  scope for the header and colours the lines under it as any other lines.
 - YAML anchors, aliases, tags, merge keys, directives, multi-document
   streams.
-- References **1.0** `($key)` / `(%key)` syntax — in Lima 2.0 these
+- References **1.0** `($key)` / `(%key)` syntax — in Lima 2 these
   are ordinary string content.
 
 ## Development
@@ -79,7 +83,7 @@ lookaround, backreference, atomic group or possessive quantifier — which
 `bun test ../shared` checks with Go's `regexp/syntax`.
 Unquoted keys and reference path components use Oniguruma's Unicode `\p{L}`,
 `\p{M}`, and `\p{N}` properties. VS Code therefore follows the Unicode tables
-in its bundled Oniguruma rather than Lima 2.0's fixed Unicode <!-- facts:language.unicode_version -->18.0<!-- /facts --> table at
+in its bundled Oniguruma rather than Lima's fixed Unicode <!-- facts:language.unicode_version -->18.0<!-- /facts --> table at
 newly assigned code points.
 
 ## License

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- The bundled parser reads Lima 2.1. With `strict` off, every recovery is a warning. Among them are the three YAML
+  forms that non-strict mode now reads: a folded block scalar under a key (`>` or `>-`), a date-time such as
+  `2024-01-01 10:00:00 +0100`, and a `key: value` pair in a flow sequence. Strict mode refuses them as before.
+- Two adjacent `---` fences in Markdown or MDX are empty front matter. The text below them was checked as Lima up to
+  the next `---` line. A lone CR ends a line of front matter, as it does in the parser.
+- The ranges of all findings on a line are computed in one pass over the line. Each finding read its line again from
+  the start.
+- `createLimaLanguageServer` in `dist/server.js` is supported API in every 2.x release, as the README describes it.
+- The package carries the licenses of what its bundle holds: `LICENSE-UNICODE` for the Unicode data behind the
+  parser's key tables, and `THIRD-PARTY-NOTICES.txt` for the bundled language-server libraries.
+
 ## 2.0.0 — 2026-12-08
 
 - The version now follows the Lima language's major version.

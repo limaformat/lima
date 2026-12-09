@@ -70,7 +70,7 @@
         "lima.diagnostics.strict": {
           "type": "boolean",
           "default": true,
-          "description": "Check in strict mode (recommended in an editor): duplicate keys, invalid dates, unknown escape sequences, and unterminated strings are reported as errors. Turn this off to match a non-strict runtime, which silently coerces those instead."
+          "description": "Check in strict mode (recommended in an editor): duplicate keys, invalid dates, unknown escape sequences, and unterminated strings are reported as errors. Turn this off to check as a non-strict reader does: it applies the specified recoveries, such as reading a folded block scalar (> or >-) under a key as YAML does, and each one is reported as a warning."
         },
         "lima.diagnostics.ignoreUnresolvedReferences": {
           "type": "boolean",
