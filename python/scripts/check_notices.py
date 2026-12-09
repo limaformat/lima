@@ -2,7 +2,8 @@
 A package holds Lima's own code under the ISC license and tables generated from the Unicode Character Database, so its
 directory has LICENSE and LICENSE-UNICODE, the files of the repository byte for byte. A package that bundles the code
 of others has their licenses beside them, in THIRD-PARTY-NOTICES.txt. An archive of the package holds each notice
-once, with the bytes of the directory's file, in the directory where its format puts the top of the package:
+once, as a regular file with the bytes of the directory's file, in the directory where its format puts the top of the
+package:
 
     npm archive (.tgz)   package/
     crate (.crate)       <name>-<version>/, as the file is named
@@ -11,9 +12,14 @@ once, with the bytes of the directory's file, in the directory where its format 
     VSIX (.vsix)         extension/, where vsce names the license LICENSE.txt
     Go module (.zip)     <module>@<version>/, the module of go.mod and the version the file is named after
 
+The check guards against the project's own build omitting, misplacing or altering a notice. It is no validator of
+hostile archives.
+
     python python/scripts/check_notices.py <package directory> [<archive>...]
 """
+import posixpath
 import re
+import stat
 import sys
 import tarfile
 import zipfile
@@ -47,15 +53,19 @@ def top(archive: Path, package: Path) -> str:
     raise ValueError(f'{name} is none of the archives this check reads: .tgz, .crate, .tar.gz, .whl, .vsix and .zip')
 
 
-def files(archive: Path) -> list[tuple[str, bytes]]:
-    """The name and the bytes of every file in a zip or tar archive, as the archive itself says which it is. An
-    archive can hold a name twice, and whoever unpacks it keeps the last."""
+def members(archive: Path) -> list[tuple[str, bytes | None]]:
+    """Every member of a zip or tar archive, as the archive itself says which it is: its normalised path, so that
+    ./a and a are one path, and its bytes, or None for a member that is no regular file, such as a link. An archive
+    can hold a path twice, and whoever unpacks it keeps the last."""
     if zipfile.is_zipfile(archive):
         with zipfile.ZipFile(archive) as held:
-            return [(info.filename, held.read(info)) for info in held.infolist() if not info.is_dir()]
+            return [(posixpath.normpath(info.filename),
+                     None if info.is_dir() or stat.S_ISLNK(info.external_attr >> 16) else held.read(info))
+                    for info in held.infolist()]
     if tarfile.is_tarfile(archive):
         with tarfile.open(archive) as held:
-            return [(member.name, held.extractfile(member).read()) for member in held.getmembers() if member.isfile()]
+            return [(posixpath.normpath(member.name), held.extractfile(member).read() if member.isreg() else None)
+                    for member in held.getmembers()]
     raise ValueError(f'{archive.name} is neither a zip nor a tar archive')
 
 
@@ -73,7 +83,7 @@ def problems(package: Path, archives: list[Path], repository: Path = REPOSITORY)
     for archive in archives:
         try:
             directory = top(archive, package)
-            held = files(archive)
+            held = members(archive)
         except ValueError as unread:
             found.append(str(unread))
             continue
@@ -83,7 +93,9 @@ def problems(package: Path, archives: list[Path], repository: Path = REPOSITORY)
             if not at_path:
                 found.append(f'{archive.name} holds no {path}')
             elif len(at_path) > 1:
-                found.append(f'{archive.name} holds {len(at_path)} files named {path}')
+                found.append(f'{archive.name} holds {len(at_path)} members named {path}')
+            elif at_path[0] is None:
+                found.append(f'{path} in {archive.name} is no regular file')
             elif at_path[0] != expected:
                 found.append(f'{path} in {archive.name} is not the {name} of {package.name}')
     return found

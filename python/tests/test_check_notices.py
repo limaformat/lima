@@ -1,8 +1,10 @@
 """The notice check reads an archive as a release ships it: each notice of the package once, at the path where the
-format of the archive puts it, with the bytes of the package's file. An archive that lacks one, holds it elsewhere,
-holds other bytes, or holds a second file at the path fails, whatever the directory of the package holds."""
+format of the archive puts it, as a regular file with the bytes of the package's file. An archive that lacks one,
+holds it elsewhere, holds other bytes, a link or a second member at the path fails, whatever the directory of the
+package holds."""
 import importlib.util
 import io
+import stat
 import subprocess
 import sys
 import tarfile
@@ -39,25 +41,37 @@ def package(directory: Path, bundled: bytes | None = None) -> Path:
     return path
 
 
-def tar(directory: Path, file: str, members: list[tuple[str, bytes]]) -> Path:
+# A member of an archive is a path with the bytes of a regular file, or with the target of a symbolic link as a str.
+Members = list[tuple[str, bytes | str]]
+
+
+def tar(directory: Path, file: str, members: Members) -> Path:
     """A gzipped tar archive, as npm, Cargo and flit_core write one for a package."""
     path = directory / file
     with tarfile.open(path, 'w:gz') as archive:
         for member, data in members:
             info = tarfile.TarInfo(member)
-            info.size = len(data)
-            archive.addfile(info, io.BytesIO(data))
+            if isinstance(data, str):
+                info.type, info.linkname = tarfile.SYMTYPE, data
+                archive.addfile(info)
+            else:
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
     return path
 
 
-def zip_(directory: Path, file: str, members: list[tuple[str, bytes]]) -> Path:
+def zip_(directory: Path, file: str, members: Members) -> Path:
     """A zip archive, as a VSIX, a wheel and a Go module are."""
     path = directory / file
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as archive, warnings.catch_warnings():
         # A case writes a name twice on purpose.
         warnings.simplefilter('ignore', UserWarning)
         for member, data in members:
-            archive.writestr(member, data)
+            info = zipfile.ZipInfo(member)
+            if isinstance(data, str):
+                # A zip written on a Unix system holds a link as a member with the file type of one.
+                info.external_attr = (stat.S_IFLNK | 0o777) << 16
+            archive.writestr(info, data)
     return path
 
 
@@ -73,7 +87,7 @@ ARCHIVES = [
 each_archive = pytest.mark.parametrize(('build', 'file', 'top', 'isc'), ARCHIVES)
 
 
-def notices(top: str, isc: str, bundled: bytes | None = BUNDLED) -> list[tuple[str, bytes]]:
+def notices(top: str, isc: str, bundled: bytes | None = BUNDLED) -> Members:
     """The notices of a package as an archive holds them."""
     held = [(top + isc, ISC), (top + 'LICENSE-UNICODE', UNICODE)]
     return held if bundled is None else [*held, (top + 'THIRD-PARTY-NOTICES.txt', bundled)]
@@ -127,13 +141,36 @@ def test_an_archive_with_other_bytes_at_the_path_of_a_notice_fails(tmp_path, bui
         f'{top}THIRD-PARTY-NOTICES.txt in {file} is not the THIRD-PARTY-NOTICES.txt of lima']
 
 
-# Whoever unpacks an archive keeps the last file of a name, so a second one replaces the notice.
+# Whoever unpacks an archive keeps the last member of a path, so a second one replaces the notice.
 @each_archive
 @pytest.mark.parametrize('second', [b'', UNICODE])
 def test_an_archive_with_two_files_at_the_path_of_a_notice_fails(tmp_path, build, file, top, isc, second):
     held = [*notices(top, isc, None), (top + 'LICENSE-UNICODE', second)]
     assert check_notices.problems(package(tmp_path), [build(tmp_path, file, held)]) == [
-        f'{file} holds 2 files named {top}LICENSE-UNICODE']
+        f'{file} holds 2 members named {top}LICENSE-UNICODE']
+
+
+# ./a and a are one path to whoever unpacks an archive.
+@each_archive
+def test_a_path_is_the_same_path_under_another_spelling(tmp_path, build, file, top, isc):
+    directory = package(tmp_path)
+    spelled = [('./' + path, data) for path, data in notices(top, isc, None)]
+    assert check_notices.problems(directory, [build(tmp_path, file, spelled)]) == []
+    replaced = [*notices(top, isc, None), (f'./{top}LICENSE-UNICODE', b'')]
+    assert check_notices.problems(directory, [build(tmp_path, file, replaced)]) == [
+        f'{file} holds 2 members named {top}LICENSE-UNICODE']
+
+
+# A link at the path of a notice is a member there: after the notice it replaces the notice, and alone it is none.
+@each_archive
+def test_a_link_at_the_path_of_a_notice_fails(tmp_path, build, file, top, isc):
+    directory = package(tmp_path)
+    replaced = [*notices(top, isc, None), (top + 'LICENSE-UNICODE', isc)]
+    assert check_notices.problems(directory, [build(tmp_path, file, replaced)]) == [
+        f'{file} holds 2 members named {top}LICENSE-UNICODE']
+    alone = [(top + isc, ISC), (top + 'LICENSE-UNICODE', isc)]
+    assert check_notices.problems(directory, [build(tmp_path, file, alone)]) == [
+        f'{top}LICENSE-UNICODE in {file} is no regular file']
 
 
 def test_every_archive_is_checked_and_a_file_that_is_no_known_archive_fails(tmp_path):
