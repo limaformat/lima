@@ -1,6 +1,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { EXAMPLES_BEGIN, EXAMPLES_END } from '../../corpus/runner/src/lima-2/spec.ts'
 import { countSpecificationWords, formatFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes } from '../../scripts/facts-lib.ts'
 
 describe('fact markers', () => {
@@ -16,7 +17,7 @@ describe('fact markers', () => {
 })
 
 test('the words of a specification leave out the marker lines around its example tables', () => {
-	const markers = ['[//]: # (examples)', '[//]: # (/examples)']
+	const markers = [EXAMPLES_BEGIN, EXAMPLES_END]
 	const table = '| Document | Result |\n| --- | --- |\n| `"a: 1"` | `{"a":1}` |'
 	const marked = `Two words.\n\n${markers[0]}\n\n${table}\n\n${markers[1]}\n\nLast.`
 	assert.strictEqual(countSpecificationWords(`Two words.\n\n${table}\n\nLast.`, markers), 19)

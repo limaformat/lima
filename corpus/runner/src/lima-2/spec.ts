@@ -2,11 +2,11 @@ import { specForms, type FormKind, type SpecForms } from './spec-forms.ts'
 
 /**
  * The markers around an example table. The table between them is rendered from the cases (examples.ts) and never
- * edited by hand. A marker is a link reference definition, which Markdown renders as nothing: the specification
- * holds no HTML.
+ * edited by hand. A marker is an HTML comment, which Markanto, CommonMark and GitHub render as nothing, and the only
+ * HTML the specification holds.
  */
-export const EXAMPLES_BEGIN = '[//]: # (examples)'
-export const EXAMPLES_END = '[//]: # (/examples)'
+export const EXAMPLES_BEGIN = '<!-- examples -->'
+export const EXAMPLES_END = '<!-- /examples -->'
 
 /** The lines of a section's example table: its two markers, and the column of earlier readings if it has one. */
 export interface ExampleTable { begin: number; end: number; earlier?: string }
@@ -20,9 +20,13 @@ function tableCells(line: string | undefined) {
 	return cells.map(cell => cell.trim())
 }
 
-// The specification renders as plain Markdown everywhere, so it holds no HTML outside code.
+// The specification renders as plain Markdown everywhere, so it holds no HTML outside code but its example markers.
+// A marker is read before this as the whole of its line: it starts at column 0, and its comment closes on that line
+// with nothing after it, which is the comment that every renderer shows as nothing. Any other comment is refused.
 function rejectHtml(line: string) {
 	const html = /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>|<!--/i.exec(line.replace(/`[^`]*`/g, ''))
+	if (html?.[0] === '<!--')
+		throw new Error(`HTML <!-- outside code: the only comment is an example marker, the whole line ${EXAMPLES_BEGIN} or ${EXAMPLES_END}`)
 	if (html) throw new Error(`HTML ${html[0]} outside code`)
 }
 
@@ -91,11 +95,12 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 				}
 				continue
 			}
-			rejectHtml(line)
 			if (line === EXAMPLES_BEGIN) {
-				// A link reference definition cannot interrupt a paragraph: without a blank line before it the marker
-				// would show as text. The line after it and those around the closing marker belong to the rendering.
-				if (lines[index - 1]?.trim()) throw new Error('an opening example marker starts its own block, after a blank line')
+				// After a blank line a comment starts a block of its own in every renderer. CommonMark also lets it
+				// interrupt a paragraph, a rule the check does not expect of each of them. The line after the marker
+				// and the line before the closing one belong to the rendering.
+				if (lines[index - 1]?.trim())
+					throw new Error('an opening example marker follows a blank line, where a comment starts a block of its own in every renderer')
 				if (marked) throw new Error('example markers do not nest')
 				if (exampleTables.has(section)) throw new Error(`a second example table in §${section}`)
 				marked = { begin: index, table: false }
@@ -107,6 +112,7 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 				marked = undefined
 				continue
 			}
+			rejectHtml(line)
 			const heading = /^ {0,3}#{2,6} (\d+(?:\.\d+)*)\.? /.exec(line)
 			if (heading) {
 				if (marked) throw new Error('a heading between the example markers')

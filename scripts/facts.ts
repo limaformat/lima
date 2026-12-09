@@ -410,7 +410,7 @@ const checkOnlyDifferences = (measurements: Measurements): string[] => {
 	]
 	const differences: string[] = []
 	for (const path of checkOnlyFiles) {
-		if (read(path).includes('<!-- facts:')) differences.push(`${path}: facts markers are not allowed in a specification, which holds no HTML`)
+		if (read(path).includes('<!-- facts:')) differences.push(`${path}: facts markers are not allowed in a specification, which holds no HTML but the markers of its example tables`)
 	}
 	for (const item of expected) {
 		if (!read(item.path).includes(item.text)) differences.push(`${item.path}: expected text ${JSON.stringify(item.text)}`)

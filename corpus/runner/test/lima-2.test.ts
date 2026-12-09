@@ -83,7 +83,8 @@ test('the check fails when a row is edited by hand, when a case changes without 
 	// A missing marker, or a table that is not what stands between them.
 	const lines = markdown.split('\n')
 	const without = (...markers: string[]) => lines.filter(line => !markers.includes(line)).join('\n')
-	assert.throws(() => renderExamples(without(EXAMPLES_BEGIN), [c], forms), /specification line 8: an example table stands alone between/)
+	assert.throws(() => renderExamples(without(EXAMPLES_BEGIN), [c], forms),
+		/specification line 8: an example table stands alone between <!-- examples --> and <!-- \/examples -->$/)
 	assert.throws(() => renderExamples(without(EXAMPLES_END), [c], forms), /specification line 14: a heading between the example markers/)
 	assert.throws(() => renderExamples(without(EXAMPLES_BEGIN, EXAMPLES_END), [c], forms), /specification line 8: an example table stands alone between/)
 	assert.throws(() => renderExamples(markdown.replace(EXAMPLES_END, `${EXAMPLES_END}\n${EXAMPLES_END}`), [c], forms), /line 14: a closing example marker without its opening/)
@@ -95,7 +96,7 @@ test('the check fails when a row is edited by hand, when a case changes without 
 	// Every section that shows examples has its table, and every table its examples.
 	assert.throws(() => renderExamples(markdown, [], forms), /specification line 7: no case is an example of §3/)
 	assert.throws(() => renderExamples(markdown, [c, loadFixture('.', { ...example, id: 'limit', examples: [{ at: '7/example-1' }] })], forms),
-		/§7 shows examples and has no \[\/\/\]: # \(examples\) … \[\/\/\]: # \(\/examples\) for their table/)
+		/§7 shows examples and has no <!-- examples --> … <!-- \/examples --> for their table/)
 })
 
 test('the example tables of the specification are the rendering of the cases', () => {
@@ -109,23 +110,42 @@ test('the example tables of the specification are the rendering of the cases', (
 	assert.notEqual(edited, written)
 	assert.equal(renderExamples(edited, cases), written)
 	assert.throws(() => renderExamples(written.replace(EXAMPLES_BEGIN + '\n', ''), cases), /an example table stands alone between/)
-	// A marker that would show as text, though every table is still its rendering.
+	// A marker that does not follow a blank line, though every table is still its rendering.
 	assert.throws(() => renderExamples(written.replace('\n\n' + EXAMPLES_BEGIN, '\n' + EXAMPLES_BEGIN), cases),
-		/^Error: specification line [0-9]+: an opening example marker starts its own block, after a blank line$/)
+		/^Error: specification line [0-9]+: an opening example marker follows a blank line, where a comment starts a block of its own in every renderer$/)
 })
 
-// A marker is a link reference definition, which cannot interrupt a paragraph: without a blank line before it, the
-// opening marker is text of the paragraph above and shows. The renderer writes the blank lines inside the markers and
-// leaves the line before the opening one alone, so the check refuses a marker that does not start its own block.
-test('an opening example marker starts its own block', () => {
+// A marker is an HTML comment. Markanto and CommonMark both render it as nothing where it is the whole of its line:
+// from column 0, closed on that line, with nothing after it. Only that line is a marker, and the specification holds
+// no other comment, so the check refuses a marker that breaks one of these rules.
+test('an example marker is the whole of its line', () => {
+	const c = loadFixture('.', example)
+	const broken: [rule: string, write: (marker: string) => string][] = [
+		['starts at column 0', marker => ' ' + marker],
+		['has nothing before it', marker => 'See ' + marker],
+		['has nothing after it', marker => marker + ' and text'],
+		['closes on its line', marker => marker.replace(' -->', '\n-->')],
+	]
+	for (const [marker, line] of [[EXAMPLES_BEGIN, 7], [EXAMPLES_END, 13]] as const) for (const [rule, write] of broken) {
+		const written = markdown.replace(marker, write(marker))
+		const refused = { message: `specification line ${line}: HTML <!-- outside code: the only comment is an example marker, the whole line <!-- examples --> or <!-- /examples -->` }
+		assert.throws(() => renderExamples(written, [c], forms), refused, `${marker} ${rule}`)
+		assert.throws(() => readFixtureSpec(written), refused, `${marker} ${rule}`)
+	}
+})
+
+// After a blank line a comment starts a block of its own in every renderer. The renderer writes the blank lines inside
+// the markers and leaves the line before the opening one alone, so the check refuses an opening marker that follows
+// text: it does not expect each renderer to let a comment interrupt a paragraph, as CommonMark does.
+test('an opening example marker follows a blank line', () => {
 	const c = loadFixture('.', example)
 	assert.equal(renderExamples(markdown, [c], forms), markdown)
-	// The line before the marker is not the renderer's, so the rendering would leave the marker showing.
+	// The line before the marker is not the renderer's, so the rendering would leave it there.
 	for (const before of ['A paragraph.', '- An item.', '| A | row |']) {
-		const shown = markdown.replace('\n' + EXAMPLES_BEGIN, before + '\n' + EXAMPLES_BEGIN)
-		const refused = { message: 'specification line 7: an opening example marker starts its own block, after a blank line' }
-		assert.throws(() => renderExamples(shown, [c], forms), refused, before)
-		assert.throws(() => readFixtureSpec(shown), refused, before)
+		const joined = markdown.replace('\n' + EXAMPLES_BEGIN, before + '\n' + EXAMPLES_BEGIN)
+		const refused = { message: 'specification line 7: an opening example marker follows a blank line, where a comment starts a block of its own in every renderer' }
+		assert.throws(() => renderExamples(joined, [c], forms), refused, before)
+		assert.throws(() => readFixtureSpec(joined), refused, before)
 	}
 	const separated = markdown.replace(EXAMPLES_BEGIN, 'A paragraph.\n\n' + EXAMPLES_BEGIN)
 	assert.equal(renderExamples(separated, [c], forms), separated)
