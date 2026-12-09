@@ -4,12 +4,16 @@
 packages:
   versions:
     typescript: "2.1.0"
+    python: "2.1.0"
     rust: "2.1.0"
     go: "2.1.0"
   node_minimum_version: "24.18.0"
+  python_minimum_version: "3.11"
+  go_module_path: "github.com/limaformat/lima/go/v2"
   runtime_dependencies: 0
   runtime_dependencies_by_package:
     typescript: 0
+    python: 0
     rust: 0
     go: 0
 editors:

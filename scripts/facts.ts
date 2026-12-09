@@ -9,7 +9,7 @@ import { EXAMPLES_BEGIN, EXAMPLES_END } from '../corpus/runner/src/lima-2/spec.t
 import { loadSuite } from '../corpus/runner/src/lima-2/suite.ts'
 import { parseCore } from '../js/src/api'
 import { DOCUMENT_BYTES, EDGES } from '../js/src/limits'
-import { countSpecificationWords, countWords, formatFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes, type FactTree, type TarballByteCounts } from './facts-lib'
+import { countSpecificationWords, countWords, formatFacts, packageFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes, type FactTree, type TarballByteCounts } from './facts-lib'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const check = process.argv.includes('--check')
@@ -43,41 +43,6 @@ const EDITORIAL_LANGUAGE_DESIGN_SPLIT = {
 } as const
 
 const read = (path: string): string => readFileSync(join(repoRoot, path), 'utf8')
-
-const packageFacts = (languageVersion: string) => {
-	const js = JSON.parse(read('js/package.json')) as { version: string; engines: { node: string } }
-	const minimum = /^>=(\d+\.\d+\.\d+)$/.exec(js.engines.node)
-	if (!minimum) throw new Error('expected a minimum Node.js version in js/package.json')
-	const rust = /^version\s*=\s*"([^"]+)"/m.exec(read('rust/Cargo.toml'))?.[1]
-	const go = /^## \[(\d+\.\d+\.\d+)\]/m.exec(read('go/CHANGELOG.md'))?.[1]
-	if (typeof js.version !== 'string' || !rust || !go) throw new Error('could not read all package versions')
-	if (js.version.split('.')[0] !== languageVersion.split('.')[0])
-		throw new Error(`TypeScript version ${js.version} must follow Lima ${languageVersion}'s major version`)
-	return { versions: { typescript: js.version, rust, go }, node_minimum_version: minimum[1] }
-}
-
-/** The runtime dependencies each package declares: npm `dependencies`, Cargo `[dependencies]`, Go `require`. */
-const runtimeDependencies = (): { typescript: number; rust: number; go: number } => {
-	const npm = JSON.parse(read('js/package.json')) as { dependencies?: Record<string, string> }
-	const cargo = read('rust/Cargo.toml').split('\n')
-	let inDependencies = false
-	let rust = 0
-	for (const line of cargo) {
-		if (/^\s*\[/.test(line)) inDependencies = /^\s*\[dependencies\]\s*$/.test(line)
-		else if (inDependencies && /^\s*[A-Za-z0-9_-]+\s*=/.test(line)) rust++
-	}
-	let go = 0
-	let inRequire = false
-	for (const line of read('go/go.mod').split('\n')) {
-		const text = line.replace(/\/\/.*$/, '').trim()
-		if (inRequire) {
-			if (text === ')') inRequire = false
-			else if (text !== '') go++
-		} else if (text === 'require (') inRequire = true
-		else if (/^require\s+\S+\s+\S+/.test(text)) go++
-	}
-	return { typescript: Object.keys(npm.dependencies ?? {}).length, rust, go }
-}
 
 const specVersion = (path: string, name: string): string => {
 	const match = new RegExp(`^# Lima ${name} ([0-9]+\\.[0-9]+)`, 'm').exec(read(path))
@@ -249,7 +214,6 @@ interface Measurements {
 	packages: ReturnType<typeof packageFacts>
 	languageVersion: string
 	specWords: number
-	runtimeDependencies: ReturnType<typeof runtimeDependencies>
 	coreVersion: string
 	referencesVersion: string
 	unicodeVersion: string
@@ -287,10 +251,9 @@ const measure = async (): Promise<Measurements> => {
 	if (!languageVersion) throw new Error('could not read the Lima specification version')
 	return {
 		suite: { cases: suite.cases.length, rules: suite.spec.rules.size, examples: suite.examples.size },
-		packages: packageFacts(languageVersion),
+		packages: packageFacts(read, languageVersion),
 		languageVersion,
 		specWords: countSpecificationWords(spec, [EXAMPLES_BEGIN, EXAMPLES_END]),
-		runtimeDependencies: runtimeDependencies(),
 		coreVersion: specVersion('docs/lima-core-1.0-spec.md', 'Core'),
 		referencesVersion: specVersion('docs/lima-references-2.0-spec.md', 'References'),
 		unicodeVersion: /Unicode (\d+\.\d+)/.exec(spec)?.[1] ?? (() => { throw new Error('could not read Unicode version from Lima spec') })(),
@@ -318,11 +281,7 @@ const packageSizeFacts = ({ lima_npm_tarball_bytes: lima, js_yaml_npm_tarball_by
 })
 
 const toFacts = (m: Measurements): FactTree => ({
-	packages: {
-		...m.packages,
-		runtime_dependencies: m.runtimeDependencies.typescript + m.runtimeDependencies.rust + m.runtimeDependencies.go,
-		runtime_dependencies_by_package: m.runtimeDependencies,
-	},
+	packages: m.packages,
 	editors: {
 		node_minimum_version: m.editors.nodeMinimumVersion,
 	},
