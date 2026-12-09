@@ -140,25 +140,25 @@ describe('a release tag', () => {
 	test('releases nothing from a manifest that states no string as its version, and says what it found there', () => {
 		const stated = (path: string, manifest: unknown, tag: string, reason: string) => refuses(tag, manifests({ [path]: manifest }), reason)
 		stated('js/package.json', { version: 2 }, 'v2', 'expected a string as version in js/package.json, found 2')
-		stated('js/package.json', [], 'v2.1.0', 'expected a string as version in js/package.json, found nothing')
-		stated('editors/lsp/package.json', { name: '2.1.0' }, 'lsp/v2.1.0', 'expected a string as version in editors/lsp/package.json, found nothing')
+		stated('js/package.json', [], 'v2.1.0', 'expected a string as version in js/package.json, found undefined')
+		stated('editors/lsp/package.json', { name: '2.1.0' }, 'lsp/v2.1.0', 'expected a string as version in editors/lsp/package.json, found undefined')
 
 		const python = (found: string) => `expected a string as project.version in python/pyproject.toml, found ${found}`
-		stated('python/pyproject.toml', pyproject({}), 'python/v2.1.0', python('nothing'))
+		stated('python/pyproject.toml', pyproject({}), 'python/v2.1.0', python('undefined'))
 		stated('python/pyproject.toml', pyproject({ version: 2.1 }), 'python/v2.1', python('2.1'))
 		stated('python/pyproject.toml', pyproject({ version: ['2.1.0'] }), 'python/v2.1.0', python('["2.1.0"]'))
 		// The version of another table is not that of the project.
-		stated('python/pyproject.toml', { tool: { other: { version: '2.1.0' } } }, 'python/v2.1.0', python('nothing'))
-		stated('python/pyproject.toml', { project: 'limaformat', version: '2.1.0' }, 'python/v2.1.0', python('nothing'))
+		stated('python/pyproject.toml', { tool: { other: { version: '2.1.0' } } }, 'python/v2.1.0', python('undefined'))
+		stated('python/pyproject.toml', { project: 'limaformat', version: '2.1.0' }, 'python/v2.1.0', python('undefined'))
 
 		const rust = (found: string) => `expected a string as package.version in rust/Cargo.toml, found ${found}`
 		stated('rust/Cargo.toml', cargo({ workspace: true }), 'rust/v2.1.0', rust('{"workspace":true}'))
-		stated('rust/Cargo.toml', cargo(undefined), 'rust/v2.1.0', rust('nothing'))
-		stated('rust/Cargo.toml', { workspace: { package: { version: '2.1.0' } } }, 'rust/v2.1.0', rust('nothing'))
+		stated('rust/Cargo.toml', cargo(undefined), 'rust/v2.1.0', rust('undefined'))
+		stated('rust/Cargo.toml', { workspace: { package: { version: '2.1.0' } } }, 'rust/v2.1.0', rust('undefined'))
 
 		// Go 1.27 prints a go.mod without a module line with an empty path.
-		stated('go/go.mod', goMod(''), 'go/v2.1.0', 'go/go.mod names the module , but the tag go/v2.1.0 releases github.com/limaformat/lima/go/v2')
-		stated('go/go.mod', { Go: '1.22' }, 'go/v2.1.0', 'expected a string as Module.Path in go/go.mod, found nothing')
+		stated('go/go.mod', goMod(''), 'go/v2.1.0', 'expected a module path in go/go.mod, found ""')
+		stated('go/go.mod', { Go: '1.22' }, 'go/v2.1.0', 'expected a module path in go/go.mod, found undefined')
 	})
 
 	test('releases nothing from a pyproject.toml that leaves its version to the build backend', () => {
@@ -251,7 +251,7 @@ describe('a release tag of files, read as the script reads them', () => {
 		assert.throws(() => python('python/v2.9.9', pyprojectToml(`dynamic = ["version"]\n${readme}`)),
 			{ message: 'python/pyproject.toml does not state its version: project.dynamic is ["version"]' })
 		assert.throws(() => python('python/v2.9.9', pyprojectToml(readme)),
-			{ message: 'expected a string as project.version in python/pyproject.toml, found nothing' })
+			{ message: 'expected a string as project.version in python/pyproject.toml, found undefined' })
 		assert.throws(() => rust('rust/v2.9.9', cargoToml('version.workspace = true\ndescription = """\nversion = "2.9.9"\n"""')),
 			{ message: 'expected a string as package.version in rust/Cargo.toml, found {"workspace":true}' })
 	})
@@ -277,8 +277,8 @@ describe('a release tag of files, read as the script reads them', () => {
 		// Go reads a comment from // on, also inside a path.
 		assert.throws(() => go('go/v2.3.4', 'module github.com/limaformat/lima//go/v2\n'),
 			{ message: 'go/go.mod names the module github.com/limaformat/lima, but the tag go/v2.3.4 releases github.com/limaformat/lima/go/v2' })
-		// A go.mod without a module line releases nothing, however Go prints that it names none.
-		assert.throws(() => go('go/v2.3.4', 'go 1.22\n'), /go\/go\.mod/)
+		// A go.mod without a module line names none, however Go prints that.
+		assert.throws(() => go('go/v2.3.4', 'go 1.22\n'), { message: /^expected a module path in go\/go\.mod, found / })
 		// What Go does not read as a go.mod stops the release, with Go's message of the line.
 		assert.throws(() => go('go/v2.3.4', 'module a/v2\nmodule b/v2\n'), /could not read go\/go\.mod: [\s\S]*go\.mod:2: \S/)
 	})

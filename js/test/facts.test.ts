@@ -137,7 +137,6 @@ describe('package facts', () => {
 		}
 		refuses(python({ dynamic: ['description', 'dependencies'] }),
 			'python/pyproject.toml does not state its dependencies: project.dynamic is ["description","dependencies"]')
-		refuses(python({ dynamic: 'dependencies' }), 'python/pyproject.toml does not state its dependencies: project.dynamic is "dependencies"')
 	})
 
 	test('stop at a minimum version that is not a single lower bound', () => {
@@ -170,13 +169,20 @@ describe('package facts', () => {
 			refuses({ 'js/package.json': { version, engines: { node: '>=24.18.0' } } }, `the version ${version} of js/package.json ${semantic}`)
 			refuses({ 'rust/Cargo.toml': { package: { version } } }, `the version ${version} of rust/Cargo.toml ${semantic}`)
 		}
-		// A version that the file leaves out, or leaves to a workspace or a build backend.
-		refuses({ 'js/package.json': { engines: { node: '>=24.18.0' } } }, 'expected a string as the version of js/package.json')
-		refuses({ 'js/package.json': { version: 2, engines: { node: '>=24.18.0' } } }, 'expected a string as the version of js/package.json')
-		refuses(python({ version: undefined, dynamic: ['version'] }), 'expected a string as the version of python/pyproject.toml')
-		refuses({ 'python/pyproject.toml': { tool: { other: { version: '2.3.1' } } } }, 'expected a string as the version of python/pyproject.toml')
-		refuses({ 'rust/Cargo.toml': { package: { version: { workspace: true } } } }, 'expected a string as the version of rust/Cargo.toml')
-		refuses({ 'rust/Cargo.toml': { dependencies: { version: '2.3.2' } } }, 'expected a string as the version of rust/Cargo.toml')
+		// A version that the file leaves out, or leaves to a workspace.
+		refuses({ 'js/package.json': { engines: { node: '>=24.18.0' } } }, 'expected a string as version in js/package.json, found undefined')
+		refuses({ 'js/package.json': { version: 2, engines: { node: '>=24.18.0' } } }, 'expected a string as version in js/package.json, found 2')
+		const pyproject = 'expected a string as project.version in python/pyproject.toml, found undefined'
+		refuses(python({ version: undefined }), pyproject)
+		refuses({ 'python/pyproject.toml': { tool: { other: { version: '2.3.1' } } } }, pyproject)
+		refuses({ 'rust/Cargo.toml': { package: { version: { workspace: true } } } }, 'expected a string as package.version in rust/Cargo.toml, found {"workspace":true}')
+		refuses({ 'rust/Cargo.toml': { dependencies: { version: '2.3.2' } } }, 'expected a string as package.version in rust/Cargo.toml, found undefined')
+		// A version that the file leaves to its build backend, also where it states one beside that, which a build backend
+		// refuses. A dynamic that is no array leaves open what the file states.
+		const dynamic = (found: string): string => `python/pyproject.toml does not state its version: project.dynamic is ${found}`
+		refuses(python({ version: undefined, dynamic: ['version'] }), dynamic('["version"]'))
+		refuses(python({ dynamic: ['description', 'version'] }), dynamic('["description","version"]'))
+		refuses(python({ dynamic: 'dependencies' }), dynamic('"dependencies"'))
 
 		const prereleases = packageFacts(sources({
 			'js/package.json': { version: '2.3.0-rc.1', engines: { node: '>=24.18.0' } },

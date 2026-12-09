@@ -1,7 +1,7 @@
 /**
  * The rules of the release tags: what a tag releases, from the manifests as the parsers of their formats read them.
  * The header of release-tag.ts, the program that a release workflow runs, states them. Nothing here reads a file, so
- * the rules run under Bun and Node.js.
+ * the rules run under Bun and Node.js. The facts take what a manifest states by the same rules (facts-lib.ts).
  */
 
 /** Where a package is published, which decides how its version is stated and written. */
@@ -94,38 +94,69 @@ export function versionParts(kind: Kind, version: string, stated: string): RegEx
 /** Go's rule for a module path: the suffix /v<major> from major version 2 on, and none before. */
 export const goMajorSuffix = (major: number): string => (major >= 2 ? `/v${major}` : '')
 
-const isTable = (value: unknown): value is Record<string, unknown> =>
+export const isTable = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** What a parsed manifest states under a path of keys, undefined where it has no such key. */
-const stated = (manifest: unknown, ...keys: string[]): unknown =>
+export const stated = (manifest: unknown, ...keys: string[]): unknown =>
 	keys.reduce<unknown>((table, key) => (isTable(table) ? table[key] : undefined), manifest)
 
-/** The string that a parsed manifest states under a path of keys. Anything else there stops the release. */
-function statedString(manifest: unknown, path: string, ...keys: string[]): string {
+/**
+ * The first group of a pattern in the string that a parsed manifest states under a path of keys. Anything else there
+ * is an error that names what was expected, the file and what the file states.
+ */
+export function matched(expected: string, pattern: RegExp, manifest: unknown, path: string, ...keys: string[]): string {
 	const value = stated(manifest, ...keys)
-	if (typeof value !== 'string') {
-		const found = value === undefined ? 'nothing' : JSON.stringify(value)
-		throw new Error(`expected a string as ${keys.join('.')} in ${path}, found ${found}`)
-	}
-	return value
+	const found = typeof value === 'string' ? pattern.exec(value) : null
+	if (!found) throw new Error(`expected ${expected} in ${path}, found ${JSON.stringify(value)}`)
+	return found[1]
 }
 
-/** The version a pyproject.toml states. One that `dynamic` names is left to the build backend, and so not stated. */
-function pyprojectVersion(manifest: unknown, path: string): string {
+/** The string that a parsed manifest states under a path of keys, whatever it holds. */
+const statedString = (manifest: unknown, path: string, ...keys: string[]): string =>
+	matched(`a string as ${keys.join('.')}`, /^(.*)$/s, manifest, path, ...keys)
+
+/**
+ * Stops unless a pyproject.toml states a field of [project] itself: one that `dynamic` names is left to the build
+ * backend.
+ */
+export function rejectDynamic(manifest: unknown, path: string, field: string): void {
 	const dynamic = stated(manifest, 'project', 'dynamic') ?? []
-	if (!Array.isArray(dynamic) || dynamic.includes('version')) {
-		throw new Error(`${path} does not state its version: project.dynamic is ${JSON.stringify(dynamic)}`)
+	if (!Array.isArray(dynamic) || dynamic.includes(field)) {
+		throw new Error(`${path} does not state its ${field}: project.dynamic is ${JSON.stringify(dynamic)}`)
 	}
+}
+
+/** The version a pyproject.toml states, which `dynamic` must not leave to the build backend. */
+function pyprojectVersion(manifest: unknown, path: string): string {
+	rejectDynamic(manifest, path, 'version')
 	return statedString(manifest, path, 'project', 'version')
 }
 
-/** The manifest that states a package's version, in the package's directory. A Go module states none. */
-const MANIFESTS: Record<Exclude<Kind, 'go'>, { file: string; version: (manifest: unknown, path: string) => string }> = {
+/** A kind of package whose manifest states its version. A Go module states none. */
+export type ManifestKind = Exclude<Kind, 'go'>
+
+/** The manifest that states a package's version, in the package's directory. */
+const MANIFESTS: Record<ManifestKind, { file: string; version: (manifest: unknown, path: string) => string }> = {
 	npm: { file: 'package.json', version: (manifest, path) => statedString(manifest, path, 'version') },
 	python: { file: 'pyproject.toml', version: pyprojectVersion },
 	rust: { file: 'Cargo.toml', version: (manifest, path) => statedString(manifest, path, 'package', 'version') },
 }
+
+/**
+ * The version that the manifest of a kind of package states, from the manifest as the parser of its format read it.
+ * A release tag and the facts take it by this one rule. Anything but a string where the version is stated is an error
+ * that names the file, the key and what the file states there.
+ */
+export const manifestVersion = (kind: ManifestKind, manifest: unknown, path: string): string =>
+	MANIFESTS[kind].version(manifest, path)
+
+/**
+ * The module path that a go.mod names, as `go mod edit -json` prints it under Module.Path. Go prints an empty path
+ * for a go.mod without a module line, which names no module.
+ */
+export const goModulePath = (manifest: unknown, path: string): string =>
+	matched('a module path', /^(.+)$/, manifest, path, 'Module', 'Path')
 
 /** The package a tag names, by the part before its last slash, so that vscode/v1 is no tag of the package v. */
 function packageOf(tag: string): Package {
@@ -154,14 +185,13 @@ export function releaseOf(tag: string, read: ReadManifest, workflow?: string): R
 		const parts = versionParts(kind, version, `the tag ${tag}`)
 		const expected = released.name + goMajorSuffix(Number(parts[1]))
 		const manifest = `${directory}/go.mod`
-		// The module path as Go reads it, which `go mod edit -json` prints under Module.Path.
-		const module = statedString(read(manifest), manifest, 'Module', 'Path')
+		const module = goModulePath(read(manifest), manifest)
 		if (module !== expected) throw new Error(`${manifest} names the module ${module}, but the tag ${tag} releases ${expected}`)
 		return { directory, name: module, title, latest, version, prerelease: parts[2] !== undefined }
 	}
 
 	const manifest = `${directory}/${MANIFESTS[kind].file}`
-	const version = MANIFESTS[kind].version(read(manifest), manifest)
+	const version = manifestVersion(kind, read(manifest), manifest)
 	const parts = versionParts(kind, version, manifest)
 	if (tag !== prefix + version) throw new Error(`the tag ${tag} is not ${prefix}${version}, the version of ${manifest}`)
 	return { directory, name: released.name, title, latest, version, prerelease: parts[2] !== undefined }

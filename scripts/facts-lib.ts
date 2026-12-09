@@ -1,4 +1,4 @@
-import { goMajorSuffix, versionParts, type Kind } from './release-tag-lib.ts'
+import { goMajorSuffix, goModulePath, isTable, manifestVersion, matched, rejectDynamic, stated, versionParts, type Kind, type ManifestKind } from './release-tag-lib.ts'
 
 export type FactValue = string | number | FactTree
 export interface FactTree { [key: string]: FactValue }
@@ -18,9 +18,6 @@ export interface PackageSources {
 
 type Source = keyof PackageSources
 
-const isTable = (value: unknown): value is Record<string, unknown> =>
-	typeof value === 'object' && value !== null && !Array.isArray(value)
-
 /** The version of the latest release in a changelog: its first heading `## [...]` other than `## [Unreleased]`. */
 const latestRelease = (changelog: string, path: Source): string => {
 	const headings = [...changelog.matchAll(/^## \[([^\]\n]*)\]/gm)].map((heading) => heading[1])
@@ -35,27 +32,20 @@ const latestRelease = (changelog: string, path: Source): string => {
  * the file.
  */
 export const packageFacts = (sources: PackageSources, languageVersion: string) => {
-	/** What a parsed file states under a path of keys, undefined where it has no such key. */
-	const stated = (path: Source, ...keys: string[]): unknown =>
-		keys.reduce<unknown>((table, key) => (isTable(table) ? table[key] : undefined), sources[path])
-
-	/** The first group of a pattern in the string that a file states under these keys. */
-	const matched = (expected: string, pattern: RegExp, path: Source, ...keys: string[]): string => {
-		const value = stated(path, ...keys)
-		const found = typeof value === 'string' ? pattern.exec(value) : null
-		if (!found) throw new Error(`expected ${expected} in ${path}, found ${JSON.stringify(value)}`)
-		return found[1]
-	}
-
 	/** A version in the form that a release of its kind of package takes, by the rules of the release tags. */
-	const version = (kind: Kind, value: unknown, path: Source): { text: string; major: number } => {
-		if (typeof value !== 'string') throw new Error(`expected a string as the version of ${path}`)
-		return { text: value, major: Number(versionParts(kind, value, path)[1]) }
-	}
+	const version = (kind: Kind, text: string, path: Source): { text: string; major: number } =>
+		({ text, major: Number(versionParts(kind, text, path)[1]) })
+
+	/** The version that the manifest of a package states, as a release tag of the package takes it. */
+	const statedVersion = (kind: ManifestKind, path: Source) => version(kind, manifestVersion(kind, sources[path], path), path)
+
+	/** A minimum version: the first group of a pattern in the string that a file states under these keys. */
+	const minimum = (expected: string, pattern: RegExp, path: Source, ...keys: string[]): string =>
+		matched(expected, pattern, sources[path], path, ...keys)
 
 	/** The table that a file states under these keys. A file without the key states an empty one. */
 	const table = (path: Source, ...keys: string[]): Record<string, unknown> => {
-		const value = stated(path, ...keys)
+		const value = stated(sources[path], ...keys)
 		if (value === undefined) return {}
 		if (!isTable(value)) throw new Error(`expected a table as ${keys.join('.')} in ${path}`)
 		return value
@@ -66,15 +56,15 @@ export const packageFacts = (sources: PackageSources, languageVersion: string) =
 	 * `go mod edit -json` of Go 1.22 writes a module without requirements as `"Require": null`.
 	 */
 	const array = (path: Source, ...keys: string[]): unknown[] => {
-		const value = stated(path, ...keys)
+		const value = stated(sources[path], ...keys)
 		if (value === undefined || value === null) return []
 		if (!Array.isArray(value)) throw new Error(`expected an array as ${keys.join('.')} in ${path}`)
 		return value
 	}
 
-	const typescript = version('npm', stated('js/package.json', 'version'), 'js/package.json')
-	const python = version('python', stated('python/pyproject.toml', 'project', 'version'), 'python/pyproject.toml')
-	const rust = version('rust', stated('rust/Cargo.toml', 'package', 'version'), 'rust/Cargo.toml')
+	const typescript = statedVersion('npm', 'js/package.json')
+	const python = statedVersion('python', 'python/pyproject.toml')
+	const rust = statedVersion('rust', 'rust/Cargo.toml')
 	const go = version('go', latestRelease(sources['go/CHANGELOG.md'], 'go/CHANGELOG.md'), 'go/CHANGELOG.md')
 	for (const [path, { text, major }] of [['js/package.json', typescript], ['python/pyproject.toml', python], ['rust/Cargo.toml', rust]] as const) {
 		if (major !== Number(languageVersion.split('.')[0]))
@@ -83,7 +73,7 @@ export const packageFacts = (sources: PackageSources, languageVersion: string) =
 
 	// A Go module states its major version in its path, by Go's rule. It is that of the TypeScript version, and that of
 	// the release its changelog names.
-	const goModule = matched('a module path', /^(.+)$/, 'go/go.mod', 'Module', 'Path')
+	const goModule = goModulePath(sources['go/go.mod'], 'go/go.mod')
 	for (const [path, { text, major }] of [['js/package.json', typescript], ['go/CHANGELOG.md', go]] as const) {
 		const demanded = goModule.replace(/\/v[0-9]+$/, '') + goMajorSuffix(major)
 		if (goModule !== demanded)
@@ -91,9 +81,7 @@ export const packageFacts = (sources: PackageSources, languageVersion: string) =
 	}
 
 	// A pyproject.toml without dependencies declares none, unless dynamic leaves them to the build backend.
-	const dynamic = stated('python/pyproject.toml', 'project', 'dynamic') ?? []
-	if (!Array.isArray(dynamic) || dynamic.includes('dependencies'))
-		throw new Error(`python/pyproject.toml does not state its dependencies: project.dynamic is ${JSON.stringify(dynamic)}`)
+	rejectDynamic(sources['python/pyproject.toml'], 'python/pyproject.toml', 'dependencies')
 	// Cargo has the dependencies for every target in one table, and those for a single target in a table of that
 	// target. A name in several of these tables is one dependency.
 	const cargoTargets = Object.keys(table('rust/Cargo.toml', 'target'))
@@ -111,9 +99,9 @@ export const packageFacts = (sources: PackageSources, languageVersion: string) =
 
 	return {
 		versions: { typescript: typescript.text, python: python.text, rust: rust.text, go: go.text },
-		node_minimum_version: matched('engines.node ">=<major>.<minor>.<patch>"', /^>=(\d+\.\d+\.\d+)$/, 'js/package.json', 'engines', 'node'),
-		python_minimum_version: matched('requires-python = ">=<version>"', /^>=(\d+(?:\.\d+)*)$/, 'python/pyproject.toml', 'project', 'requires-python'),
-		go_minimum_version: matched('a go directive of a Go release', /^(\d+\.\d+(?:\.\d+)?)$/, 'go/go.mod', 'Go'),
+		node_minimum_version: minimum('engines.node ">=<major>.<minor>.<patch>"', /^>=(\d+\.\d+\.\d+)$/, 'js/package.json', 'engines', 'node'),
+		python_minimum_version: minimum('requires-python = ">=<version>"', /^>=(\d+(?:\.\d+)*)$/, 'python/pyproject.toml', 'project', 'requires-python'),
+		go_minimum_version: minimum('a go directive of a Go release', /^(\d+\.\d+(?:\.\d+)?)$/, 'go/go.mod', 'Go'),
 		go_module_path: goModule,
 		runtime_dependencies: Object.values(dependencies).reduce((sum, count) => sum + count, 0),
 		runtime_dependencies_by_package: dependencies,
