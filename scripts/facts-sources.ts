@@ -18,9 +18,11 @@ export const readPackageSources = (root: string): PackageSources => {
 			throw new Error(`could not read ${path}: ${error instanceof Error ? error.message : error}`)
 		}
 	}
-	// Go prints what it reads from the file that is named. Its message on a failure is part of the error.
+	// Go prints what it reads from the file that is named, with the toolchain at hand: the go line of a module or of a
+	// workspace around the working directory selects no other one. Its message on a failure is part of the error.
 	const goModJson = (path: string): string => execFileSync('go', ['mod', 'edit', '-json', join(root, path)], {
 		encoding: 'utf8', timeout: goTimeoutMilliseconds, stdio: ['ignore', 'pipe', 'pipe'],
+		env: { ...process.env, GOTOOLCHAIN: 'local', GOWORK: 'off' },
 	})
 	return {
 		'js/package.json': parsed('js/package.json', (path) => JSON.parse(read(path))),

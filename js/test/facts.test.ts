@@ -251,8 +251,12 @@ describe('package facts of files, read as the script reads them', () => {
 	}
 	const reader = new URL('../../scripts/facts-sources.ts', import.meta.url)
 
-	/** The facts of a repository with these files. Bun parses the manifests, whichever runtime runs this test, and Go reads go.mod. */
-	const factsOf = (changed: Partial<typeof texts>) => {
+	/**
+	 * The facts of a repository with these files, read from a working directory in it. Bun parses the manifests,
+	 * whichever runtime runs this test, and Go reads go.mod. Go chooses its toolchain as it does by default, whatever
+	 * this machine sets, and reaches no network for one.
+	 */
+	const factsOf = (changed: Record<string, string>, workingDirectory = '.') => {
 		const root = mkdtempSync(join(tmpdir(), 'lima-facts-'))
 		try {
 			for (const [path, text] of Object.entries({ ...texts, ...changed })) {
@@ -262,7 +266,7 @@ describe('package facts of files, read as the script reads them', () => {
 			const result = spawnSync('bun', ['-e', `
 				const { readPackageSources } = await import(${JSON.stringify(reader.href)});
 				console.log(JSON.stringify(readPackageSources(${JSON.stringify(root)})));
-			`], { encoding: 'utf8', timeout: 60_000 })
+			`], { cwd: join(root, workingDirectory), env: { ...process.env, GOTOOLCHAIN: 'auto', GOPROXY: 'off' }, encoding: 'utf8', timeout: 60_000 })
 			if (result.error) throw result.error
 			if (result.status !== 0) throw new Error(result.stderr)
 			return packageFacts(JSON.parse(result.stdout), '2.1.0')
@@ -270,7 +274,7 @@ describe('package facts of files, read as the script reads them', () => {
 			rmSync(root, { recursive: true, force: true })
 		}
 	}
-	const dependencies = (changed: Partial<typeof texts>) => factsOf(changed).runtime_dependencies_by_package
+	const dependencies = (changed: Record<string, string>) => factsOf(changed).runtime_dependencies_by_package
 
 	test('are those of the files as they stand', () => {
 		assert.deepStrictEqual(factsOf({}), {
@@ -304,6 +308,12 @@ describe('package facts of files, read as the script reads them', () => {
 		assert.throws(() => factsOf({ 'go/go.mod': goMod('example.com/lima//v2') }),
 			{ message: 'go/go.mod names the module example.com/lima, but the version 2.3.0 of js/package.json demands example.com/lima/v2' })
 		assert.strictEqual(factsOf({ 'go/go.mod': goMod('"example.com/lima/go/v2" // quoted') }).go_module_path, 'example.com/lima/go/v2')
+	})
+
+	test('have Go read go.mod with the toolchain at hand, whatever lies around the working directory', () => {
+		// By default the go line of the module or of the workspace around the working directory has Go fetch that toolchain.
+		assert.strictEqual(factsOf({ 'go/go.mod': 'module example.com/lima/go/v2\n\ngo 9.99\n' }, 'go').go_minimum_version, '9.99')
+		assert.strictEqual(factsOf({ 'workspace/go.work': 'go 9.99\n\nuse ../go\n' }, 'workspace').go_minimum_version, '1.22')
 	})
 
 	test('count the requirements that Go reads from go.mod', () => {
