@@ -7,7 +7,7 @@
  *
  * Has Go pack the commit HEAD of this checkout, with <directory> as its module cache, and prints the path of the
  * module zip. Go fetches a module from the address its path names, so for this one command Git reads that address
- * as this checkout. A change that is not committed is in no commit, and so in no module.
+ * as a repository in <directory> that holds HEAD. A change that is not committed is in no commit, and so in no module.
  */
 import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
@@ -35,6 +35,12 @@ const commit = run('git', ['rev-parse', 'HEAD'], root)
 
 const cache = resolve(directory)
 mkdirSync(cache, { recursive: true })
+// Go reads the repository as a proxy would: it fetches the commit and then its history by the branches and tags it
+// finds. A checkout of a tag has no branch, and its tags need not be Go's. So Go reads a repository of its own that
+// holds this commit and its history on one branch, and no tag.
+const source = join(cache, 'source.git')
+run('git', ['init', '--quiet', '--bare', source], root)
+run('git', ['push', '--quiet', source, `${commit}:refs/heads/main`], root)
 const downloaded = JSON.parse(run('go', ['mod', 'download', '-json', `${module}@${commit}`], cache, {
 	...alone,
 	GOMODCACHE: cache,
@@ -43,7 +49,7 @@ const downloaded = JSON.parse(run('go', ['mod', 'download', '-json', `${module}@
 	GOPROXY: 'direct',
 	GOSUMDB: 'off',
 	GIT_CONFIG_COUNT: '1',
-	GIT_CONFIG_KEY_0: `url.${pathToFileURL(root).href}.insteadOf`,
+	GIT_CONFIG_KEY_0: `url.${pathToFileURL(source).href}.insteadOf`,
 	GIT_CONFIG_VALUE_0: `https://${address}`,
 })) as { Zip?: string; Origin?: { Hash?: string } }
 if (!downloaded.Zip || downloaded.Origin?.Hash !== commit)

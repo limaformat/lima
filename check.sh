@@ -237,6 +237,14 @@ if "$go"; then
     (cd "$tmp/workspace" && go work init "$repository/go" ./other)
     go_module=$(GOWORK="$tmp/workspace/go.work" bun scripts/go-module-zip.ts "$tmp/go-module")
     notices go "$go_module"
+    # A release runs this gate on a checkout of its tag, which has no branch, and earlier release tags of Go lie in
+    # its history. Go then reads that history too, and the packer packs the commit all the same. The checkout here
+    # holds the committed scripts.
+    git init --quiet "$tmp/tagged"
+    git -C "$tmp/tagged" fetch --quiet --no-tags "$repository" HEAD
+    git -C "$tmp/tagged" -c advice.detachedHead=false checkout --quiet --detach FETCH_HEAD
+    git -C "$tmp/tagged" tag go/v2.0.0 HEAD~1
+    notices go "$(bun "$tmp/tagged/scripts/go-module-zip.ts" "$tmp/go-module-tagged")"
     (
         cd corpus/runner
         bun src/lima-2.ts --probe go run -C ../../go -mod=readonly ./internal/probe
