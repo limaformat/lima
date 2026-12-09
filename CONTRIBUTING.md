@@ -31,7 +31,8 @@ checks that need it and says so; CI requires every toolchain. The same gate chec
 tests, the conformance corpus (for Python, Rust and Go through their probes, each with a differential run against
 TypeScript; Python's part is `scripts/check-python.sh`), the formatting of Rust and Go, that `docs/facts.lima` and the
 documents state what is measured, the rules of the release tags, the shape of the release workflows and the scripts
-they run, and strict Core readings against the reference YAML.
+they run, the license notices in every archive it packs (the Go module as Go packs the last commit), and strict Core
+readings against the reference YAML.
 It also scans history and staged changes for secrets. Run it on its own and read its exit status.
 
 Run `./check.sh --release` for the TypeScript mutation campaign before a release.

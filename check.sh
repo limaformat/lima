@@ -37,8 +37,8 @@ editors=true
 available "editor typechecks, tests, generated grammar and notices, builds and packages" "$(missing_tools bun go npm)" ||
     editors=false
 go=true
-available "Go formatting, go vet, go test, and the corpus and differential run through its probe" \
-    "$(missing_tools go gofmt bun)" || go=false
+available "Go formatting, go vet, go test, the module as Go packs it, and the corpus and differential run through its probe" \
+    "$(missing_tools go gofmt bun git)" || go=false
 
 python_minimum=$(sed -En 's/^requires-python = ">=([0-9]+\.[0-9]+)"$/\1/p' python/pyproject.toml)
 if [ -z "$python_minimum" ]; then
@@ -128,7 +128,7 @@ fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-# A package carries the license notices of what it holds, in its directory and in each archive that is named: the
+# A package carries its license notices in its directory and in each archive that is named: Lima's license, the
 # Unicode license for its Unicode tables, and the licenses of the packages it bundles.
 notices() {
     if "$python"; then
@@ -228,8 +228,10 @@ if "$go"; then
         # The gate runs the tests, whatever Go's test cache holds.
         go test -mod=readonly -count=1 ./...
     )
-    # The Go module has no archive: the module proxy serves the files of go/.
-    notices go
+    # No release uploads an archive of the Go module: a module proxy has Go pack the commit of a version. So Go packs
+    # the commit HEAD here, and the check reads the files that Go's packer kept.
+    go_module=$(bun scripts/go-module-zip.ts "$tmp/go-module")
+    notices go "$go_module"
     (
         cd corpus/runner
         bun src/lima-2.ts --probe go run -C ../../go -mod=readonly ./internal/probe
