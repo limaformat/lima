@@ -26,9 +26,20 @@ of the function and what follows here.
 - The result has three members. `connection` is the connection of
   `vscode-languageserver` 9, the library the module bundles. `documents`
   holds the open documents: its `documents` is that library's
-  `TextDocuments`. `dispose()` ends the server and frees what it holds.
+  `TextDocuments`. `dispose()` stops the server: it cancels the diagnostics
+  that are pending, empties the server's caches and disposes the connection,
+  which then reads and writes no message.
 
 Importing the module starts no server.
+
+A server takes over the process it runs in, which is why it needs one of its
+own. The bundled library ends that process with `process.exit`: when `input`
+ends or closes, at the protocol's `exit` notification, and, once an
+`initialize` request has named the client's process, when that process is
+gone. The exit status is 0 after a `shutdown` request and 1 otherwise.
+`dispose()` does not give the process back: the library's listeners stay on
+`input`, so the end of `input` ends the process after `dispose()` as before
+it. A program that has to outlive the server starts it in a child process.
 
 ## License
 
