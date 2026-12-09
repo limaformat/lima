@@ -9,7 +9,7 @@ what would sit between the frontmatter fences.
 
 The [benchmark](../../js/bench/vs-yaml.ts) compares reader speed. The
 [compatibility report](../../compat/src/run.ts) compares the values of these fixtures with its
-lenient settings. The strict Lima 2.0 [differential test](../../compat/test/frontmatter.test.ts)
+lenient settings. The strict Lima 2.1 [differential test](../../compat/test/frontmatter.test.ts)
 also covers forms that strict Core rejects, including the space-separated Jekyll timestamp.
 Doubled apostrophes in single quotes and literal block clip both read the YAML way.
 

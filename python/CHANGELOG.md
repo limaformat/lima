@@ -25,3 +25,5 @@ The first Python release implements Lima 2.1, Core and References, as
   in a flow sequence as a mapping, whose key and value are still read by Lima's rules.
 - Every case of the Lima 2.1 conformance corpus that Python can express passes, in both strict settings and as
   called. A differential run compares the package with the TypeScript reference.
+- The sdist and the wheel carry `LICENSE-UNICODE`, the Unicode License v3, beside `LICENSE`: the tables of the key
+  grammar are generated from the Unicode Character Database.

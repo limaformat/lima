@@ -2,6 +2,8 @@
 
 **Lima reads your YAML front matter the way YAML does — or tells you why not.**
 References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
+Not every difference from YAML has a diagnostic: a `|` scalar at the very end of the text ends with a line break in
+Lima and with none in YAML 1.2.2. [Differences from the YAML baseline](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
 Package `lima` implements Lima <!-- facts:language.version -->2.1.0<!-- /facts -->, Core and References, in Go 1.22 or later with <!-- facts:packages.runtime_dependencies_by_package.go -->0<!-- /facts --> dependencies outside the standard library. It is a port of the TypeScript reference, file by file, and passes every case of the Lima 2.1 conformance corpus that Go can express. [Specification](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md) · [Corpus](https://github.com/limaformat/lima/tree/main/corpus/lima-2) · [TypeScript package](https://github.com/limaformat/lima/tree/main/js)
 

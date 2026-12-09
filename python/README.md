@@ -2,6 +2,8 @@
 
 **Lima reads your YAML front matter the way YAML does — or tells you why not.**
 References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
+Not every difference from YAML has a diagnostic: a `|` scalar at the very end of the text ends with a line break in
+Lima and with none in YAML 1.2.2. [Differences from the YAML baseline](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
 `limaformat` implements Lima 2.1, Core and References, in pure Python 3.11 or later with no runtime
 dependencies. It is a port of the TypeScript reference, module by module, and passes every case of the

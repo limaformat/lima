@@ -55,6 +55,8 @@ mode accepts the same documents with the same values. [Changes in 2.1](https://g
   columns instead of stacking them in one cell with HTML line breaks, so they read the same in every renderer.
 - The call error for an unknown option quotes the option's name as a JSON string, so an empty name shows:
   `Lima: unknown option ""`.
+- The package carries `LICENSE-UNICODE`, the Unicode License v3: the tables of the key grammar are generated from
+  the Unicode Character Database.
 
 ## [2.0.0] — 2026-12-08
 

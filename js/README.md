@@ -2,6 +2,8 @@
 
 **Lima reads your YAML front matter the way YAML does — or tells you why not.**
 References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
+Not every difference from YAML has a diagnostic: a `|` scalar at the very end of the text ends with a line break in
+Lima and with none in YAML 1.2.2. [Differences from the YAML baseline](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
 `country: NO` keeps the country code as text, avoiding YAML 1.1's “Norway problem”.
 Strict Core uses the YAML 1.2 core schema plus the YAML 1.1 timestamp type as its baseline. For
@@ -14,7 +16,7 @@ The front matter survey records agreement with the reference reader and counts e
 
 The Core reader contains <!-- facts:typescript_2.reader_words.lima_core.code -->6,879<!-- /facts --> code words, compared with <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> for js-yaml's `load` path.
 The full TypeScript implementation, including References and the editor outline, contains <!-- facts:typescript_2.implementation_words.code -->10,479<!-- /facts --> code words.
-The whole npm tarballs are <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->51<!-- /facts --> kB for Lima and <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> kB for js-yaml.
+The whole npm tarballs are <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->51.1<!-- /facts --> kB for Lima and <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> kB for js-yaml.
 The Lima specification is <!-- facts:word_counts.specifications.lima_2 -->20,899<!-- /facts --> words against <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> for YAML 1.2.2. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
 
 ## Install and parse

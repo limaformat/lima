@@ -4,6 +4,8 @@
 
 **Lima reads your YAML front matter the way YAML does — or tells you why not.**
 References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
+Not every difference from YAML has a diagnostic: a `|` scalar at the very end of the text ends with a line break in
+Lima and with none in YAML 1.2.2. [Differences from the YAML baseline](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
 The name stands for *LIMA Is Metadata Annotation*.
 
@@ -13,9 +15,8 @@ conformance corpus that Rust can express. [Specification](https://github.com/lim
 [Corpus](https://github.com/limaformat/lima/tree/main/corpus/lima-2) ·
 [TypeScript package](https://github.com/limaformat/lima/tree/main/js)
 
-The port is not released yet. Version <!-- facts:packages.versions.rust -->0.9.0<!-- /facts --> implements the earlier Core 1.3 and References 2.1
-specifications, and the [changelog](https://github.com/limaformat/lima/blob/main/rust/CHANGELOG.md) lists what
-changes for its callers.
+The releases through 0.9.0 implemented the earlier Core 1.3 and References 2.1 specifications, and the
+[changelog](https://github.com/limaformat/lima/blob/main/rust/CHANGELOG.md) lists what changed for their callers.
 
 ## Install and parse
 

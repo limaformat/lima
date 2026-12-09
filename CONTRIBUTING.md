@@ -50,9 +50,8 @@ tree, so a campaign that could not start fails the gate. [Campaign report](docs/
 
 ## Releasing
 
-The major version of the TypeScript and Python packages, the Go module, the language server and the VS Code extension
-follows the language. Rust keeps its own package version until its port is released. The maintainer versions, tags and
-pushes each package when its release is ready.
+The major version of the TypeScript and Python packages, the Rust crate, the Go module, the language server and the VS
+Code extension follows the language. The maintainer versions, tags and pushes each package when its release is ready.
 
 A release workflow releases a package when its tag is pushed. Any other tag releases nothing.
 

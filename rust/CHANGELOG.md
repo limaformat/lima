@@ -3,13 +3,11 @@
 All notable changes to `lima` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-This crate's version number tracks its own release history and is
-independent of the Lima specification versions. The releases through 0.9.0
-implement [Lima Core
+The crate's major version follows the Lima language's major version. The
+releases through 0.9.0 counted on their own, beside [Lima Core
 1.3](https://github.com/limaformat/lima/blob/main/docs/lima-core-1.0-spec.md)
 and [Lima References
-2.1](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md),
-which carry their own.
+2.1](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md).
 
 ## [Unreleased]
 
@@ -34,6 +32,8 @@ changed from 0.9.0 as follows.
 - `Value::get`, `Value::as_mapping`, `Value::as_sequence` and
   `Value::as_str`.
 - `From<&str>` and `From<String>` for `Value` build a string.
+- `LICENSE-UNICODE`, the Unicode License v3, is part of the crate: the tables
+  of the key grammar are generated from the Unicode Character Database.
 - `Instant` implements `Display`, in Lima's spelling, and `Hash`.
 - `LimaError` implements `PartialEq`, and `LimaError::into_diagnostic` gives
   its diagnostic by value.

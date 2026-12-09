@@ -2,6 +2,8 @@
 
 **Lima reads your YAML front matter the way YAML does — or tells you why not.**
 References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
+Not every difference from YAML has a diagnostic: a `|` scalar at the very end of the text ends with a line break in
+Lima and with none in YAML 1.2.2. [Differences from the YAML baseline](docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
 ## Why Lima?
 
@@ -24,7 +26,7 @@ The dated front matter survey records which documents both readers accepted and 
 | --- | ---: | ---: |
 | Reader code, in words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->6,879<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
 | Complete implementation, in code words | <!-- facts:typescript_2.implementation_words.code -->10,479<!-- /facts --> including References and editor outline | |
-| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->51<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
+| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->51.1<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
 | Specification, in words | Lima <!-- facts:word_counts.specifications.lima_2 -->20,899<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 The reader comparison counts source code separately from comments and excludes generated Unicode data.
@@ -50,7 +52,7 @@ const page = parse('country: NO\npublished: 2026-12-07\ntitle: Notes from ${coun
 The TypeScript package implements Lima <!-- facts:language.version -->2.1.0<!-- /facts -->. [Package](js/) · [Specification](docs/lima-spec.md)
 The Python package `limaformat` implements it too. [Package](python/)
 So does the Go module `github.com/limaformat/lima/go/v2`. [Module](go/)
-The Rust crate `lima` implements it from its next release on. [Crate](rust/)
+The Rust crate `lima` implements it as well. [Crate](rust/)
 Editor support ships as a [VS Code extension](editors/vscode/) and a [Language Server Protocol server](editors/lsp/).
 
 The name stands for *LIMA Is Metadata Annotation*.

@@ -64,6 +64,8 @@ reference. Nothing of the Core 1.3 and References 2.1 readers remains.
 - The fields `HasKey` and `HasPartial` of a `Diagnostic` say whether `Key`
   and `Partial` are there, since both can be the empty string.
 - The code `InvalidReferenceSyntax` (`INVALID_REFERENCE_SYNTAX`).
+- `LICENSE-UNICODE`, the Unicode License v3: the tables of the key grammar
+  are generated from the Unicode Character Database.
 
 ### Deprecated
 

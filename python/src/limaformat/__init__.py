@@ -1,4 +1,4 @@
-"""Lima 2.0 front matter reader: parse and parse_core, LimaError and its Diagnostic."""
+"""Lima 2.1 front matter reader: parse and parse_core, LimaError and its Diagnostic."""
 from .api import parse, parse_core
 from .errors import Diagnostic, LimaError
 

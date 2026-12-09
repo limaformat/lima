@@ -1,7 +1,7 @@
 {
   "buckets": {
     "lima-2": {
-      "description": "Lima 2.0 TypeScript implementation, including the editor outline. Excludes generated Unicode table data.",
+      "description": "Lima 2.1 TypeScript implementation, including the editor outline. Excludes generated Unicode table data.",
       "entries": [
         { "file": "js/src/api.ts" },
         { "file": "js/src/block.ts" },

@@ -60,26 +60,24 @@ cd ../go/bench
 node compare.mjs go.json rust.json js.json
 ```
 
-The six Go-vs-YAML documents are identical to `js/bench/vs-yaml.ts` and
-`rust/benches/vs_yaml.rs`. The cross-language scripts share names, document
-construction, warm-up, seven or more independent samples, median/p95 output,
-and the Core/References/scaling scenarios. A scenario reads in strict mode,
-the default, unless its name pairs it with a strict one: `core typical`,
-`references no references` and `core front matter with blocks` read in
-non-strict mode, as they do in `js/bench/cross-language.ts`.
+The six Go-vs-YAML documents are identical to `js/bench/vs-yaml.ts`. The
+cross-language scripts share names, document construction, warm-up, seven or
+more independent samples, median/p95 output, and the Core/References/scaling
+scenarios. In Go and in `js/bench/cross-language.ts` a scenario reads in
+strict mode, the default, unless its name pairs it with a strict one: `core
+typical`, `references no references` and `core front matter with blocks`
+read in non-strict mode. `rust/benches/cross_language.rs` reads every
+scenario in non-strict mode, apart from those whose name says strict.
 
 Use release/optimized execution (`go test`, Rust's `cargo bench`, and Bun).
 Run all languages on the same machine under the same CPU governor and quiet
 system load. Cross-runtime results are contextual measurements, not an
 absolute language ranking: allocators, garbage collectors, APIs and runtime
-warm-up differ. Rust's consuming `ReferencesOptions` API takes ownership of
-the partials, so the cross-language benchmark clones them on every call just
-to keep reusing the same input across samples — on top of the deep copy
-`parse_references` already makes internally (the same deep copy Go's
-`Parse` and JS's `parseReferences` also make). Reference-heavy
-Rust numbers in this benchmark therefore reflect two copies, not one; Go and
-JavaScript pass a reusable option value into the harness and only pay the
-one internal copy.
+warm-up differ. Each harness builds its partials once and passes the same
+value to every call: Rust's `ParseMode::References` borrows the set, and Go
+and JavaScript pass a reusable option value. What a reader does with the
+partials on each call, validating and copying them, is part of what is
+measured in all three.
 
 The JSON aggregator does not combine unlike scenario names and does not claim
 statistical significance. Preserve raw files with the runtime/compiler
@@ -103,8 +101,9 @@ Cross-language Lima:
 - maximum permitted nesting and 128 top-level keys
 - wide block array and interpolation-heavy input
 - repeated copies of a large partial
-- Go only: one direct reference, a path into a partial mapping, and a
-  reference on a joined line of a block scalar
+- Go and Rust only: one direct reference, a path into a partial mapping, and
+  a reference on a joined line of a block scalar
+- Rust only: a chain of three references, and 200 copies of one mapping
 - key-count and reference-count scaling sweeps
 - strict mode: the typical document through Core and References, and a front
   matter with a mapping, a list, object items and a `|` scalar, strict and

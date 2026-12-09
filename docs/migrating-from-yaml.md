@@ -53,8 +53,9 @@ for a nonempty body. A German or slash date such as `07.12.2026` or `2026/12/07`
 
 `parse` adds `${key}` and `$(name)` lookup. It also reads `$$` as a literal dollar in active text. Use
 `parseCore` for existing shell snippets or templates whose dollar spellings must survive verbatim.
-Both readers recognise Lima's `^^` join at the start of a dedented block scalar line. To preserve
-literal carets there, use a quoted string.
+Both readers recognise Lima's `^^` join at the start of a dedented line under `|` or `|-`. To preserve
+literal carets there, use a quoted string. Under a folded `>` or `>-`, which non-strict mode reads, the two
+carets are text.
 
 ## Reading existing front matter before fixing it
 
