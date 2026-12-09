@@ -141,6 +141,14 @@ describe('a release tag', () => {
 		}
 		const longest = '123456789012345.0.0-0.a-b.1x'
 		assert.strictEqual(releaseOf(`v${longest}`, manifests({ 'js/package.json': { version: longest } })).prerelease, true)
+
+		// A version that holds a line break is a string all the same, and the whole of it is none in the form.
+		for (const version of ['2.1.0\n', '\n2.1.0', '2.1.0\n2.1.0', '2.1.0\r\n']) {
+			refuses('v2.1.0', manifests({ 'js/package.json': { version } }), `the version ${version} of js/package.json ${semantic}`)
+			refuses('rust/v2.1.0', manifests({ 'rust/Cargo.toml': cargo(version) }), `the version ${version} of rust/Cargo.toml ${semantic}`)
+			refuses('python/v2.1.0', manifests({ 'python/pyproject.toml': pyproject({ version }) }),
+				`the version ${version} of python/pyproject.toml is not <major>.<minor>.<patch> with an optional a<n>, b<n> or rc<n>`)
+		}
 	})
 
 	test('releases nothing from a manifest that states no string as its version, and says what it found there', () => {
@@ -168,6 +176,10 @@ describe('a release tag', () => {
 
 		// Go 1.27 prints a go.mod without a module line with an empty path.
 		stated('go/go.mod', goMod(''), 'go/v2.1.0', 'expected a module path in go/go.mod, found ""')
+		// Go hands on a quoted path with an escaped line break as a path that holds one. No line of it is the path.
+		for (const module of ['github.com/limaformat/lima/go/v2\n', '\ngithub.com/limaformat/lima/go/v2', 'github.com/limaformat/lima/go/v2\nother']) {
+			stated('go/go.mod', goMod(module), 'go/v2.1.0', `expected a module path in go/go.mod, found ${JSON.stringify(module)}`)
+		}
 		stated('go/go.mod', { Go: '1.22' }, 'go/v2.1.0', 'expected a module path in go/go.mod, found undefined')
 	})
 
@@ -288,6 +300,16 @@ describe('a release tag of files, read as the script reads them', () => {
 			{ message: 'expected a string as package.version in rust/Cargo.toml, found {"workspace":true}' })
 	})
 
+	test('has no version from a string that holds a line break', () => {
+		// The whole string is the version that the manifest states, and it is in no form of a version.
+		const refused = 'the version 2.1.0\n of python/pyproject.toml is not <major>.<minor>.<patch> with an optional a<n>, b<n> or rc<n>'
+		for (const version of ['version = "2.1.0\\n"', 'version = """\n2.1.0\n"""', "version = '''2.1.0\n'''"]) {
+			assert.throws(() => python('python/v2.1.0', pyprojectToml(version)), { message: refused }, version)
+		}
+		assert.throws(() => rust('rust/v2.1.0', cargoToml('version = "2.1.0\\n"')),
+			{ message: 'the version 2.1.0\n of rust/Cargo.toml is not <major>.<minor>.<patch> with an optional -<prerelease>' })
+	})
+
 	test('is no release to the script itself where a multi-line string holds the only version', () => {
 		const readme = 'readme.content-type = "text/markdown"\nreadme.text = """\n[project]\nversion = "2.9.9"\n"""'
 		assert.deepStrictEqual(scriptWith('python/v2.9.9', 'python/pyproject.toml', pyprojectToml(`dynamic = ["version"]\n${readme}`)),
@@ -351,6 +373,9 @@ describe('a release tag of files, read as the script reads them', () => {
 		// Go reads a comment from // on, also inside a path.
 		assert.throws(() => go('go/v2.3.4', 'module github.com/limaformat/lima//go/v2\n'),
 			{ message: 'go/go.mod names the module github.com/limaformat/lima, but the tag go/v2.3.4 releases github.com/limaformat/lima/go/v2' })
+		// Go reads an escape in a quoted path, so a path can hold a line break. It is no module path.
+		assert.throws(() => go('go/v2.3.4', `module "${module}\\n"\n\ngo 1.22\n`),
+			{ message: `expected a module path in go/go.mod, found "${module}\\n"` })
 		// A go.mod without a module line names none, however Go prints that.
 		assert.throws(() => go('go/v2.3.4', 'go 1.22\n'), { message: /^expected a module path in go\/go\.mod, found / })
 		// What Go does not read as a go.mod stops the release, with Go's message of the line.
