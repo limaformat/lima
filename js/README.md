@@ -108,4 +108,4 @@ caller data. Spans are half-open in the BOM-free buffer, with zero-based offsets
 and columns. Editor offsets and columns count UTF-16 code units. Parse diagnostics count columns in
 Unicode code points.
 
-[Project README](https://github.com/limaformat/lima#readme) · [Writing Lima](https://github.com/limaformat/lima/blob/main/docs/guide.md) · [Changes since 0.9.0](https://github.com/limaformat/lima/blob/main/js/CHANGELOG.md) · [ISC license](https://github.com/limaformat/lima/blob/main/js/LICENSE)
+[Project README](https://github.com/limaformat/lima#readme) · [Writing Lima](https://github.com/limaformat/lima/blob/main/docs/guide.md) · [Changes since 0.9.0](https://github.com/limaformat/lima/blob/main/js/CHANGELOG.md) · [ISC license](https://github.com/limaformat/lima/blob/main/js/LICENSE) · [Unicode license of the key tables](https://github.com/limaformat/lima/blob/main/js/LICENSE-UNICODE)

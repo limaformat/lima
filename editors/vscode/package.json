@@ -13,7 +13,8 @@
     "language-configuration.json",
     "icon.png",
     "CHANGELOG.md",
-    "LICENSE"
+    "LICENSE",
+    "LICENSE-UNICODE"
   ],
   "repository": {
     "type": "git",

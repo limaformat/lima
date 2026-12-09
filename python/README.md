@@ -107,3 +107,5 @@ protocol](https://github.com/limaformat/lima/blob/main/corpus/lima-2/protocol.md
 From `python/`, run the package's own tests with `python -m pytest`. From `corpus/runner/`, run
 `bun src/lima-2.ts --probe python3 ../../python/tests/probe.py` for the corpus and
 `bun src/lima-2/differential.ts --probe python3 ../../python/tests/probe.py` for the differential.
+
+[ISC license](https://github.com/limaformat/lima/blob/main/python/LICENSE) · [Unicode license of the key tables](https://github.com/limaformat/lima/blob/main/python/LICENSE-UNICODE)

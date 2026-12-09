@@ -67,6 +67,7 @@ test("the VSIX holds the listed files alone, with and without an earlier develop
     expect(clean).toEqual([
       "[Content_Types].xml",
       "extension.vsixmanifest",
+      "extension/LICENSE-UNICODE",
       "extension/LICENSE.txt",
       "extension/changelog.md",
       "extension/dist/extension.js",

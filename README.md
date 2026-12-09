@@ -55,4 +55,4 @@ Editor support ships as a [VS Code extension](editors/vscode/) and a [Language S
 
 The name stands for *LIMA Is Metadata Annotation*.
 
-[Website](https://limaformat.dev) · [Contributing and running the gate](CONTRIBUTING.md) · [Security](SECURITY.md) · [ISC license](LICENSE)
+[Website](https://limaformat.dev) · [Contributing and running the gate](CONTRIBUTING.md) · [Security](SECURITY.md) · [ISC license](LICENSE) · [Unicode license of the key tables](LICENSE-UNICODE)

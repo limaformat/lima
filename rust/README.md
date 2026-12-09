@@ -183,3 +183,8 @@ Static site generator integration status:
 ISC — see
 [LICENSE](https://github.com/limaformat/lima/blob/main/rust/LICENSE) (also
 included in this package as `LICENSE`).
+
+The tables of the key grammar in `src/unicode_key_table.rs` are generated from
+the Unicode Character Database, which is under the Unicode License v3 — see
+[LICENSE-UNICODE](https://github.com/limaformat/lima/blob/main/rust/LICENSE-UNICODE)
+(also included in this package as `LICENSE-UNICODE`).

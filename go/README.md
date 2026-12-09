@@ -100,3 +100,5 @@ The readers recurse as the TypeScript reference does. The document bound limits 
 The corpus runner executes every Lima 2.1 case through a probe of this module, as text and as bytes, in both strict settings and as called, and compares values, selected errors and warnings. Calls that only JavaScript can express, such as option accessors, array holes or an unknown option, are listed with the reason Go cannot express them. A differential run compares the module with the TypeScript reference on generated documents. [Probe protocol](https://github.com/limaformat/lima/blob/main/corpus/lima-2/protocol.md)
 
 From `go/`, run the module's own tests with `go test ./...`. From `corpus/runner/`, run `bun src/lima-2.ts --probe go run -C ../../go ./internal/probe` for the corpus and `bun src/lima-2/differential.ts --probe go run -C ../../go ./internal/probe` for the differential.
+
+[ISC license](https://github.com/limaformat/lima/blob/main/go/LICENSE) · [Unicode license of the key tables](https://github.com/limaformat/lima/blob/main/go/LICENSE-UNICODE)

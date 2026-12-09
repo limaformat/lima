@@ -97,11 +97,12 @@ jobs:
         run: mise exec "python@$PYTHON_NEWEST" -- sh scripts/check-python.sh "$PYTHON"
       # As release-python.yml builds and checks them, with the same script and so the same tools. The wheel comes
       # from the sdist, so the sdist holds all that a build needs.
-      - name: Build the Python sdist and wheel, check both, and install the wheel and use it from a clean directory
+      - name: Build the Python sdist and wheel, check both and their notices, and install the wheel and use it from a clean directory
         if: matrix.node == 'minimum'
         run: |
           archives=$(mktemp -d)
           sh scripts/build-python.sh "$PYTHON" "$archives"
           version=$(sed -En 's/^version = "(.+)"$/\1/p' python/pyproject.toml)
           "$PYTHON" python/scripts/check_archives.py "$archives" limaformat "$version"
+          "$PYTHON" python/scripts/check_notices.py python "$archives"/*
           "$PYTHON" python/scripts/check_wheel.py "$archives"/limaformat-*.whl

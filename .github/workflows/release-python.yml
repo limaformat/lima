@@ -84,11 +84,12 @@ jobs:
       - name: Build the sdist and, from it, the wheel
         run: sh scripts/build-python.sh python3 package
         timeout-minutes: 5
-      # PyPI reads the metadata inside each archive, so those are compared, and the file names. The wheel is then
-      # installed and used.
-      - name: Check that the sdist and the wheel hold the tag's package and version
+      # PyPI reads the metadata inside each archive, so those are compared, and the file names. Each archive carries
+      # the license notices of the package. The wheel is then installed and used.
+      - name: Check that the sdist and the wheel hold the tag's package and version, and its license notices
         run: |
           python3 python/scripts/check_archives.py package "$NAME" "$VERSION"
+          python3 python/scripts/check_notices.py python package/*
           python3 python/scripts/check_wheel.py package/*.whl
         timeout-minutes: 5
 

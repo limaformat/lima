@@ -34,7 +34,8 @@ available "JS install/build/typecheck/tests and pack, runner and compat install/
     "$(missing_tools bun npm)" || js=false
 if "$release" && ! "$js"; then fatal=true; fi
 editors=true
-available "editor typechecks, tests, generated grammar and builds" "$(missing_tools bun go)" || editors=false
+available "editor typechecks, tests, generated grammar and notices, builds and packages" "$(missing_tools bun go npm)" ||
+    editors=false
 go=true
 available "Go formatting, go vet, go test, and the corpus and differential run through its probe" \
     "$(missing_tools go gofmt bun)" || go=false
@@ -63,7 +64,8 @@ if [ -z "$python_command" ] || ! python_usable "$python_command"; then
     python_missing="$python_missing Python $python_minimum or later with pytest"
 fi
 python=true
-available "Python tests, and the corpus and differential run through its probe" "$python_missing" || python=false
+available "Python tests, the corpus and differential run through its probe, and the license notices in every archive" \
+    "$python_missing" || python=false
 
 # A rustup proxy can be on PATH even when its component is missing.
 rust_missing=$(missing_tools cargo bun)
@@ -126,6 +128,13 @@ fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# A package carries the license notices of what it holds, in its directory and in each archive that is named: the
+# Unicode license for its Unicode tables, and the licenses of the packages it bundles.
+notices() {
+    if "$python"; then
+        "$python_command" python/scripts/check_notices.py "$@"
+    fi
+}
 # Bun stops a test after five seconds unless told otherwise. A test whose time grows with the corpus or a generator
 # passes that on a slow or busy machine, so every Bun run of the gate names a limit far from any test's time. The
 # package scripts name the same one, and Node has none.
@@ -142,6 +151,7 @@ if "$js"; then
         npm --ignore-scripts run test:node
         bun pm pack --ignore-scripts --destination "$tmp" --quiet
     )
+    notices js "$tmp"/*.tgz
     tar -xzf "$tmp"/*.tgz -C "$tmp"
     # Exercise the tarball through the public package name from a clean consumer.
     mkdir -p "$tmp/node_modules/@limaformat"
@@ -193,7 +203,14 @@ if "$editors"; then
         )
     done
     bun editors/shared/scripts/generate-grammar-fragments.ts --check
+    bun editors/shared/scripts/generate-third-party-notices.ts --check
     bun test --timeout "$bun_test_timeout" ./editors/shared
+    # The archives as a release packs them: the language server for npm, and the VSIX.
+    mkdir "$tmp/lsp"
+    (cd editors/lsp && bun pm pack --ignore-scripts --destination "$tmp/lsp" --quiet)
+    notices editors/lsp "$tmp"/lsp/*.tgz
+    (cd editors/vscode && bun run package --out "$tmp/lima.vsix")
+    notices editors/vscode "$tmp/lima.vsix"
 fi
 
 if "$go"; then
@@ -211,6 +228,8 @@ if "$go"; then
         # The gate runs the tests, whatever Go's test cache holds.
         go test -mod=readonly -count=1 ./...
     )
+    # The Go module has no archive: the module proxy serves the files of go/.
+    notices go
     (
         cd corpus/runner
         bun src/lima-2.ts --probe go run -C ../../go -mod=readonly ./internal/probe
@@ -222,7 +241,11 @@ if "$rust"; then
         cd rust
         cargo clippy --locked --all-targets -- -D warnings
         cargo test --locked
+        # The crate as a release packages it, uncommitted changes included. The check reads its files, so Cargo
+        # need not build the packaged crate once more.
+        cargo package --locked --allow-dirty --no-verify --target-dir "$tmp/crate"
     )
+    notices rust "$tmp"/crate/package/*.crate
     # The probe is an example of the crate, which `cargo test` has built. Cargo names its file on every system.
     (
         cd corpus/runner

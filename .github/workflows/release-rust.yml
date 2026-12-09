@@ -111,6 +111,9 @@ jobs:
             printf 'the crate holds %s, but the tag %s releases %s\n' "$packed" "$GITHUB_REF_NAME" "$expected" >&2
             exit 1
           fi
+      # The Unicode license for the tables of the reader.
+      - name: Check that the crate carries the license notices of the package
+        run: python3 python/scripts/check_notices.py rust package/*.crate
 
       # The checksums of every archive, written beside them once all are there.
       - run: |

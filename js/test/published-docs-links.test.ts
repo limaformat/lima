@@ -5,8 +5,8 @@ import { join } from 'node:path'
 
 /**
  * `js/README.md` and `js/CHANGELOG.md` both ship inside the npm tarball on
- * their own (package.json's `files` list is `["dist", "README.md",
- * "LICENSE", "CHANGELOG.md"]` — no `docs/` or `corpus/`), so every link in
+ * their own (package.json's `files` list holds `dist` and the package's own
+ * documents and licenses, no `docs/` or `corpus/`), so every link in
  * either must be absolute, not a relative `../docs/...` path that only
  * resolves inside this monorepo checkout.
  *

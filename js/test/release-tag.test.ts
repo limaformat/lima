@@ -449,7 +449,7 @@ describe('the release workflows', () => {
 
 	test('build the Python archives with the script that CI builds them with, and check them alike', () => {
 		const build = 'sh scripts/build-python.sh'
-		const checks = ['python/scripts/check_archives.py', 'python/scripts/check_wheel.py']
+		const checks = ['python/scripts/check_archives.py', 'python/scripts/check_notices.py python', 'python/scripts/check_wheel.py']
 		const release = jobsOf('release-python.yml').build!.steps!.map((step) => step.run ?? '')
 		const ci = (load(text('ci.yml')) as Workflow).jobs.check!.steps!.map((step) => step.run ?? '')
 		for (const runs of [release, ci]) {
@@ -458,6 +458,15 @@ describe('the release workflows', () => {
 			assert.ok(built >= 0 && checked >= built, 'builds, then checks')
 			// No other step installs a build tool or builds.
 			assert.deepStrictEqual(runs.filter((run) => /-m build|:build\b/.test(run)), [])
+		}
+	})
+
+	test('check the license notices in the archives before the build uploads them', () => {
+		for (const file of withArchives) {
+			const steps = jobsOf(file).build!.steps!
+			const checked = steps.findIndex((step) => step.run?.includes('python3 python/scripts/check_notices.py'))
+			const uploaded = steps.findIndex((step) => action(step) === 'actions/upload-artifact')
+			assert.ok(checked >= 0 && checked < uploaded, file)
 		}
 	})
 

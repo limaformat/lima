@@ -108,6 +108,11 @@ jobs:
             printf 'the archive holds %s, but the tag %s releases %s\n' "$packed" "$GITHUB_REF_NAME" "$expected" >&2
             exit 1
           fi
+      # The Unicode license for the tables of the reader, and the licenses of what the language server bundles.
+      - name: Check that the npm archive carries the license notices of the package
+        run: python3 python/scripts/check_notices.py "$DIRECTORY" package/*.tgz
+        env:
+          DIRECTORY: ${{ needs.version.outputs.directory }}
 
       # The checksums of every archive, written beside them once all are there.
       - run: |

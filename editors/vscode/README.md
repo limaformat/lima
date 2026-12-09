@@ -84,6 +84,8 @@ newly assigned code points.
 
 ## License
 
-ISC — see [LICENSE](./LICENSE). Part of the
+ISC — see [LICENSE](./LICENSE). The bundled parser's tables of the key grammar
+are generated from the Unicode Character Database, which is under the Unicode
+License v3 — see [LICENSE-UNICODE](./LICENSE-UNICODE). Part of the
 [limaformat/lima](https://github.com/limaformat/lima) monorepo
 (`editors/vscode`).

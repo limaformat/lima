@@ -10,7 +10,8 @@ description = "Lima front matter reader: LIMA Is Metadata Annotation"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "ISC"
-license-files = ["LICENSE"]
+# LICENSE-UNICODE is the license of the Unicode data that unicode_key_table.py is generated from.
+license-files = ["LICENSE", "LICENSE-UNICODE"]
 authors = [{ name = "Michael Kortstiege" }]
 keywords = ["frontmatter", "parser", "yaml", "markdown", "metadata"]
 classifiers = [
