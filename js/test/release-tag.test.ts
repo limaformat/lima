@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { load } from 'js-yaml'
-import { outputLines, PACKAGES, releaseOf, type ReadManifest, type Release } from '../../scripts/release-tag.ts'
+import { outputLines, PACKAGES, releaseOf, type ReadManifest, type Release } from '../../scripts/release-tag-lib.ts'
 
 const root = join(import.meta.dirname, '../..')
 const repository = (path: string): string => readFileSync(join(root, path), 'utf8')

@@ -8,10 +8,6 @@ import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { PackageSources } from './facts-lib.ts'
 
-// The JS typecheck reads this file through release-tag.ts with the types of Node alone, so it is told the one
-// function of Bun that is called here.
-declare const Bun: { TOML: { parse(text: string): unknown } }
-
 const goTimeoutMilliseconds = 60_000
 
 const text = (file: string): string => readFileSync(file, 'utf8')

@@ -1,4 +1,4 @@
-import { goMajorSuffix, versionParts, type Kind } from './release-tag.ts'
+import { goMajorSuffix, versionParts, type Kind } from './release-tag-lib.ts'
 
 export type FactValue = string | number | FactTree
 export interface FactTree { [key: string]: FactValue }
