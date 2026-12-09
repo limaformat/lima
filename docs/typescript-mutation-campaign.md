@@ -1,10 +1,11 @@
-# Lima 2.0 TypeScript mutation campaign
+# Lima 2.1 TypeScript mutation campaign
 
-| Mutants | Killed | Equivalent | Unreviewed survivors | Campaign time |
-| ---: | ---: | ---: | ---: | ---: |
-| 885 | 851 | 34 | 0 | 336.7 s |
+| Campaign | Mutants | Killed | Equivalent | Unreviewed survivors | Campaign time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Lima 2.1 | 941 | 906 | 35 | 0 | 451.3 s |
+| Lima 2.0 | 885 | 851 | 34 | 0 | 336.7 s |
 
-This is the campaign of the 2.0.0 release commit. The Linux run used Bun 1.4.5 and covered 100% of source lines and functions.
+The first row is the campaign before the 2.1.0 release, run on the tree that this record was added to. No mutant of it survived unreviewed, and it needed no new test and no new equivalence entry. The second row is the campaign of the 2.0.0 release commit, kept as history. Each Linux run used Bun 1.4.5 and covered 100% of source lines and functions.
 
 The first campaign had 784 mutants. Ninety of them survived the original tests. The new cases killed 49 of them and the other 41 were equivalent. Removing the evaluation cache also made the interpolation growth test time out. A small test now catches that regression by counting allocated nodes.
 
@@ -14,9 +15,9 @@ Run `./check.sh --release` for the full gate and one serial campaign. The ordina
 
 The driver walks executable syntax in `js/src` with the repository's TypeScript compiler API. It flips comparison boundaries and equality, swaps logical operators, removes negations, reverses unit offsets and drops postfix updates whose values are consumed. It also removes standalone calls and bare returns, raises named numeric constants and empties numeric tables. Each table contributes one mutant, including the generated Unicode ranges. Comments and type declarations contribute none.
 
-Each run starts with a passing baseline in a temporary copy. The copy is the working tree as Git lists it, every tracked file and every new file that no ignore rule covers, so a test finds whatever it reads. `js/bunfig.toml` alone stays out: it demands full coverage of every Bun run, which a single test file or a mutant with a loop guard does not reach. For each edit, the driver runs the expansion tests first and the Lima 2.0 conformance corpus if they pass. Each stage starts a fresh Bun process. A mutant that passes both gets a fresh package build and the complete JS suite. A failing test identifies the kill. The driver checks passing test counts against the baseline. Unclassified process failures and wall-clock timeouts stop the campaign.
+Each run starts with a passing baseline in a temporary copy. The copy is the working tree as Git lists it, every tracked file and every new file that no ignore rule covers, so a test finds whatever it reads. `js/bunfig.toml` alone stays out: it demands full coverage of every Bun run, which a single test file or a mutant with a loop guard does not reach. For each edit, the driver runs the expansion tests first and the Lima 2.1 conformance corpus if they pass. Each stage starts a fresh Bun process. A mutant that passes both gets a fresh package build and the complete JS suite. A failing test identifies the kill. The driver checks passing test counts against the baseline. Unclassified process failures and wall-clock timeouts stop the campaign.
 
-The copy caps each indexed `for` or `while` loop at 131,072 iterations per invocation. This lets a test report a stalled scanner or graph walk without relying on machine speed. Eleven of the kills in this run reached that guard. The driver also runs every listed equivalent and rejects obsolete entries. Each entry identifies the file, position, operator and a digest of its source context. [Equivalence reasons](../js/scripts/mutation-equivalents.json)
+The copy caps each indexed `for` or `while` loop at 131,072 iterations per invocation. This lets a test report a stalled scanner or graph walk without relying on machine speed. Thirteen of the kills in the 2.1 run reached that guard, and eleven in the 2.0 run. The driver also runs every listed equivalent and rejects obsolete entries. Each entry identifies the file, position, operator and a digest of its source context. [Equivalence reasons](../js/scripts/mutation-equivalents.json)
 
 ## Cases added to the shared corpus
 
