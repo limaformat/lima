@@ -43,7 +43,8 @@ def granted(token: str) -> dict:
 
 def answer(request: object, environment: Mapping[str, str]) -> dict:
     """The answer to one request of Cargo: the token, the placeholder or the reason why Cargo gets neither."""
-    if not isinstance(request, dict) or request.get('v') != 1:
+    # Exactly the integer 1: in Python True and 1.0 compare equal to it.
+    if not isinstance(request, dict) or type(request.get('v')) is not int or request['v'] != 1:
         return refusal('expected a request of version 1 of the credential-provider protocol')
     arguments = request.get('args')
     if (not isinstance(arguments, list) or len(arguments) != 3

@@ -102,6 +102,8 @@ def test_any_other_request_gets_no_token(attested, kind, operation):
 @pytest.mark.parametrize('request_', [
     None, [], 'publish', {},
     {'v': 2, 'kind': 'get', 'operation': 'publish'},
+    {'v': True, 'kind': 'get', 'operation': 'publish'},
+    {'v': 1.0, 'kind': 'get', 'operation': 'publish'},
     {'v': '1', 'kind': 'get', 'operation': 'publish'},
 ])
 def test_a_request_of_another_protocol_gets_no_token(request_):

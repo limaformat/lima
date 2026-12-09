@@ -253,6 +253,9 @@ describe('the release workflows', () => {
 		Object.entries(jobsOf(file)).flatMap(([name, job]) => (job.steps ?? []).map((step): [string, Step] => [name, step]))
 	const action = (step: Step): string => (step.uses ?? '').split('@')[0]!
 	const needs = (job: Job): string[] => [job.needs ?? []].flat()
+	/** The order of jobs and of `needs` means nothing to GitHub, so names compare as sets. */
+	const sameNames = (actual: string[], expected: string[], message: string) =>
+		assert.deepStrictEqual([...actual].sort(), [...expected].sort(), message)
 	/** Every job that must have succeeded before this one starts. */
 	const before = (file: string, name: string): Set<string> => {
 		const found = new Set<string>()
@@ -313,16 +316,18 @@ describe('the release workflows', () => {
 			const jobs = jobsOf(file)
 			assert.deepStrictEqual({ needs: jobs.check!.needs, uses: jobs.check!.uses }, { needs: 'version', uses: './.github/workflows/ci.yml' }, file)
 			const publishing = Object.keys(jobs).filter((name) => jobs[name]!.environment !== undefined)
-			if (registryJob[file] === undefined) {
-				assert.deepStrictEqual(Object.keys(jobs), ['version', 'check', 'github'], file)
-				assert.deepStrictEqual(needs(jobs.github!), ['version', 'check'], file)
+			const registry = registryJob[file]
+			if (registry === undefined) {
+				sameNames(Object.keys(jobs), ['version', 'check', 'github'], file)
+				sameNames(needs(jobs.github!), ['version', 'check'], file)
+				sameNames(publishing, ['github'], file)
 			} else {
-				assert.deepStrictEqual(Object.keys(jobs), ['version', 'check', 'build', 'attest', 'github', registryJob[file]], file)
-				assert.deepStrictEqual(needs(jobs.build!), ['version', 'check'], file)
-				assert.deepStrictEqual(needs(jobs.attest!), ['build'], file)
-				for (const name of publishing) assert.deepStrictEqual(needs(jobs[name]!), ['version', 'build', 'attest'], `${file}: ${name}`)
+				sameNames(Object.keys(jobs), ['version', 'check', 'build', 'attest', 'github', registry], file)
+				sameNames(needs(jobs.build!), ['version', 'check'], file)
+				sameNames(needs(jobs.attest!), ['build'], file)
+				for (const name of publishing) sameNames(needs(jobs[name]!), ['version', 'build', 'attest'], `${file}: ${name}`)
+				sameNames(publishing, ['github', registry], file)
 			}
-			assert.deepStrictEqual(publishing, ['github', registryJob[file]].filter((name) => name !== undefined), file)
 			// A job runs when the jobs it needs have succeeded, unless a condition of its own says otherwise.
 			for (const [name, job] of Object.entries(jobs)) assert.strictEqual(job.if, undefined, `${file}: ${name}`)
 			assert.doesNotMatch(text(file), /continue-on-error|always\(\)|cancelled\(\)|failure\(\)/, file)
@@ -360,7 +365,7 @@ describe('the release workflows', () => {
 			assert.match(checked.run!, /^if \[\[ ! "\$ARTIFACT" =~ \^\[0-9\]\+\$ \]\]; then\n.*\n {2}exit 1\nfi\n$/, file)
 
 			const downloads = stepsOf(file).filter(([, step]) => action(step) === 'actions/download-artifact')
-			assert.deepStrictEqual(downloads.map(([name]) => name), ['attest', 'github', registryJob[file]], file)
+			sameNames(downloads.map(([name]) => name), ['attest', 'github', registryJob[file]!], file)
 			for (const [name, step] of downloads) {
 				assert.deepStrictEqual(step.with, { 'artifact-ids': '${{ needs.build.outputs.artifact }}', path: 'package', 'merge-multiple': true }, `${file}: ${name}`)
 				assert.ok(needs(jobs[name]!).includes('build'), `${file}: ${name} needs build`)
