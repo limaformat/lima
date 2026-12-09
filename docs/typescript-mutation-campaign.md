@@ -2,10 +2,10 @@
 
 | Campaign | Mutants | Killed | Equivalent | Unreviewed survivors | Campaign time |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Lima 2.1 | 941 | 906 | 35 | 0 | 451.3 s |
+| Lima 2.1 | 941 | 906 | 35 | 0 | 459.8 s |
 | Lima 2.0 | 885 | 851 | 34 | 0 | 336.7 s |
 
-The first row is the campaign before the 2.1.0 release, run on the tree that this record was added to. No mutant of it survived unreviewed, and it needed no new test and no new equivalence entry. The second row is the campaign of the 2.0.0 release commit, kept as history. Each Linux run used Bun 1.4.5 and covered 100% of source lines and functions.
+The first row is the campaign before the 2.1.0 release, run on the tree that this row was written into. No mutant of it survived unreviewed, and it needed no new test and no new equivalence entry. The second row is the campaign of the 2.0.0 release commit, kept as history. Each Linux run used Bun 1.4.5 and covered 100% of source lines and functions.
 
 The first campaign had 784 mutants. Ninety of them survived the original tests. The new cases killed 49 of them and the other 41 were equivalent. Removing the evaluation cache also made the interpolation growth test time out. A small test now catches that regression by counting allocated nodes.
 
