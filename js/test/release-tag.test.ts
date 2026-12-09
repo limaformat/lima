@@ -146,6 +146,7 @@ describe('a release tag', () => {
 	test('releases nothing from a manifest that states no string as its version, and says what it found there', () => {
 		const stated = (path: string, manifest: unknown, tag: string, reason: string) => refuses(tag, manifests({ [path]: manifest }), reason)
 		stated('js/package.json', { version: 2 }, 'v2', 'expected a string as version in js/package.json, found 2')
+		stated('js/package.json', { version: null }, 'v2.1.0', 'expected a string as version in js/package.json, found null')
 		stated('js/package.json', [], 'v2.1.0', 'expected a string as version in js/package.json, found undefined')
 		stated('editors/lsp/package.json', { name: '2.1.0' }, 'lsp/v2.1.0', 'expected a string as version in editors/lsp/package.json, found undefined')
 
@@ -153,6 +154,9 @@ describe('a release tag', () => {
 		stated('python/pyproject.toml', pyproject({}), 'python/v2.1.0', python('undefined'))
 		stated('python/pyproject.toml', pyproject({ version: 2.1 }), 'python/v2.1', python('2.1'))
 		stated('python/pyproject.toml', pyproject({ version: ['2.1.0'] }), 'python/v2.1.0', python('["2.1.0"]'))
+		// TOML has numbers that JSON has not, and would show as null.
+		stated('python/pyproject.toml', pyproject({ version: NaN }), 'python/v2.1.0', python('NaN'))
+		stated('python/pyproject.toml', pyproject({ version: [-Infinity, { release: NaN }] }), 'python/v2.1.0', python('[-Infinity,{"release":NaN}]'))
 		// The version of another table is not that of the project.
 		stated('python/pyproject.toml', { tool: { other: { version: '2.1.0' } } }, 'python/v2.1.0', python('undefined'))
 		stated('python/pyproject.toml', { project: 'limaformat', version: '2.1.0' }, 'python/v2.1.0', python('undefined'))
@@ -296,17 +300,47 @@ describe('a release tag of files, read as the script reads them', () => {
 		})
 	})
 
-	test('releases nothing from a manifest that its parser does not read, and gives the parser\'s message', () => {
-		const invalid = { 'python/pyproject.toml': pyprojectToml('version = "2.1.0"\nversion = "2.1.1"'), 'rust/Cargo.toml': '[package\nversion = "2.1.0"\n' }
-		for (const [path, text] of Object.entries(invalid)) {
-			const message = bun(`try { Bun.TOML.parse(${JSON.stringify(text)}) } catch (error) { console.log(error.message) }`).trim()
-			assert.notStrictEqual(message, '', path)
-			assert.throws(() => releaseWith(`${dirname(path)}/v2.1.0`, path, text),
-				(error: Error) => error.message.includes(`could not read ${path}: ${message}`), path)
+	test('is refused by the script itself with what the manifest states in place of a version, by its type', () => {
+		// What TOML has and JSON has not: JSON would show a number that is none as null, and a date as a string.
+		const found = [
+			['nan', 'NaN'],
+			['-inf', '-Infinity'],
+			['2026-12-09', 'Temporal.PlainDate 2026-12-09'],
+			['2026-12-09T09:11:12Z', 'Temporal.Instant 2026-12-09T09:11:12Z'],
+			['[2.1, "0", 2026-12-09]', '[2.1,"0",Temporal.PlainDate 2026-12-09]'],
+			['{ workspace = 2026-12-09 }', '{"workspace":Temporal.PlainDate 2026-12-09}'],
+		] as const
+		for (const [value, shown] of found) {
+			assert.deepStrictEqual(scriptWith('python/v2.1.0', 'python/pyproject.toml', pyprojectToml(`version = ${value}`)),
+				refusal(`expected a string as project.version in python/pyproject.toml, found ${shown}`), value)
 		}
-		assert.throws(() => releaseWith('lsp/v2.1.0', 'editors/lsp/package.json', 'version: 2.1.0'), /could not read editors\/lsp\/package\.json: \S/)
+		assert.deepStrictEqual(scriptWith('python/v2.1.0', 'python/pyproject.toml', pyprojectToml('version = "2.1.0"\ndynamic = 2026-12-09')),
+			refusal('python/pyproject.toml does not state its version: project.dynamic is Temporal.PlainDate 2026-12-09'))
+		// A date is no table: it states nothing under a key.
+		assert.deepStrictEqual(scriptWith('rust/v2.1.0', 'rust/Cargo.toml', 'package = 2026-12-09\n'),
+			refusal('expected a string as package.version in rust/Cargo.toml, found undefined'))
+	})
+
+	test('releases nothing from a manifest that its parser does not read, and gives the parser\'s message', () => {
+		const invalid = [
+			['python/v2.1.0', 'python/pyproject.toml', 'Bun.TOML.parse', pyprojectToml('version = "2.1.0"\nversion = "2.1.1"')],
+			['rust/v2.1.0', 'rust/Cargo.toml', 'Bun.TOML.parse', '[package\nversion = "2.1.0"\n'],
+			['v2.1.0', 'js/package.json', 'JSON.parse', '{ "version": "2.1.0", }\n'],
+			['lsp/v2.1.0', 'editors/lsp/package.json', 'JSON.parse', 'version: 2.1.0'],
+		] as const
+		for (const [tag, path, parse, text] of invalid) {
+			const message = bun(`try { ${parse}(${JSON.stringify(text)}) } catch (error) { console.log(error.message) }`).trim()
+			assert.notStrictEqual(message, '', path)
+			assert.throws(() => releaseWith(tag, path, text), (error: Error) => error.message.includes(`could not read ${path}: ${message}`), path)
+		}
 		// Nor is a manifest read that is not there.
 		assert.throws(() => releaseWith('v2.1.0', 'editors/lsp/package.json', '{ "version": "2.1.0" }'), /could not read js\/package\.json: \S/)
+	})
+
+	test('reads no file as a manifest that has no parser by its name', () => {
+		// Cargo.lock is TOML too, and no manifest: a file is read by the parser of its name, not by one that could.
+		assert.throws(() => inRepository('rust/Cargo.lock', 'version = 4\n', (root) => manifestsIn(root)('rust/Cargo.lock')),
+			(error: Error) => error.message.includes('no parser reads rust/Cargo.lock') && !error.message.includes('could not read'))
 	})
 
 	test('has the module path that Go reads from go.mod', { skip: withoutGo }, () => {

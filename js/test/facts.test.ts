@@ -127,7 +127,8 @@ describe('package facts', () => {
 	})
 
 	test('stop at dependencies that a file states in another shape, or leaves to its build backend', () => {
-		for (const dependencies of [['one'], 'one', null]) {
+		// A date is an object to JavaScript, as a parser hands it on, and no table.
+		for (const dependencies of [['one'], 'one', null, new Date(0)]) {
 			refuses({ 'js/package.json': { version: '2.3.0', engines: { node: '>=24.18.0' }, dependencies } }, 'expected a table as dependencies in js/package.json')
 			refuses({ 'rust/Cargo.toml': { package: { version: '2.3.2' }, dependencies } }, 'expected a table as dependencies in rust/Cargo.toml')
 		}

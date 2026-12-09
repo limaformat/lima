@@ -101,8 +101,27 @@ const goMajorSuffix = (major: number): string => (major >= 2 ? `/v${major}` : ''
 export const goModuleAt = (major: number): string =>
 	PACKAGES.find((candidate) => candidate.kind === 'go')!.name + goMajorSuffix(major)
 
-export const isTable = (value: unknown): value is Record<string, unknown> =>
-	typeof value === 'object' && value !== null && !Array.isArray(value)
+/**
+ * The type of a value as JavaScript names it: Object for a table, Array for an array, and Temporal.PlainDate for a
+ * date as Bun reads one from TOML.
+ */
+const typeOf = (value: unknown): string => Object.prototype.toString.call(value).slice(8, -1)
+
+/** Whether a value of a parsed manifest is a table: neither an array nor a date or a time of TOML. */
+export const isTable = (value: unknown): value is Record<string, unknown> => typeOf(value) === 'Object'
+
+/**
+ * A value of a parsed manifest as a message shows it, by its type: a string in quotes, an array and a table with
+ * their members, a date or a time of TOML behind the name of its type, and a number as it is. JSON would show NaN as
+ * null and a date as a string, which a message that expects a string must not.
+ */
+function shown(value: unknown): string {
+	if (typeof value === 'string') return JSON.stringify(value)
+	if (Array.isArray(value)) return `[${value.map(shown).join(',')}]`
+	if (isTable(value)) return `{${Object.entries(value).map(([key, member]) => `${JSON.stringify(key)}:${shown(member)}`).join(',')}}`
+	if (typeof value === 'object' && value !== null) return `${typeOf(value)} ${value}`
+	return String(value)
+}
 
 /** What a parsed manifest states under a path of keys, undefined where it has no such key. */
 export const stated = (manifest: unknown, ...keys: string[]): unknown =>
@@ -115,7 +134,7 @@ export const stated = (manifest: unknown, ...keys: string[]): unknown =>
 export function matched(expected: string, pattern: RegExp, manifest: unknown, path: string, ...keys: string[]): string {
 	const value = stated(manifest, ...keys)
 	const found = typeof value === 'string' ? pattern.exec(value) : null
-	if (!found) throw new Error(`expected ${expected} in ${path}, found ${JSON.stringify(value)}`)
+	if (!found) throw new Error(`expected ${expected} in ${path}, found ${shown(value)}`)
 	return found[1]
 }
 
@@ -130,7 +149,7 @@ const statedString = (manifest: unknown, path: string, ...keys: string[]): strin
 export function rejectDynamic(manifest: unknown, path: string, field: string): void {
 	const dynamic = stated(manifest, 'project', 'dynamic') ?? []
 	if (!Array.isArray(dynamic) || dynamic.includes(field)) {
-		throw new Error(`${path} does not state its ${field}: project.dynamic is ${JSON.stringify(dynamic)}`)
+		throw new Error(`${path} does not state its ${field}: project.dynamic is ${shown(dynamic)}`)
 	}
 }
 
