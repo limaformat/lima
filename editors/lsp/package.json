@@ -24,7 +24,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "bun build --target=node --format=esm --outfile=dist/server.js --banner='#!/usr/bin/env node' src/server.ts",
+    "build": "bun build --target=node --format=esm --outfile=dist/server.js --banner='#!/usr/bin/env node' src/cli.ts",
     "prepack": "bun run build",
     "prepublishOnly": "bunx tsc --noEmit && bun test && bun run build",
     "test": "bun test"

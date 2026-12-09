@@ -9,8 +9,7 @@
   the next `---` line. A lone CR ends a line of front matter, as it does in the parser.
 - The ranges of all findings on a line are computed in one pass over the line. Each finding read its line again from
   the start.
-- `createLimaLanguageServer` in `dist/server.js` is supported API in every 2.x release, as the README describes it.
-  A server takes over the process it runs in: the README names what ends that process, also after `dispose()`.
+- `dist/server.js` no longer exports `createLimaLanguageServer`, which was never documented.
 - The package carries the licenses of what its bundle holds: `LICENSE-UNICODE` for the Unicode data behind the
   parser's key tables, and `THIRD-PARTY-NOTICES.txt` for the bundled language-server libraries.
 

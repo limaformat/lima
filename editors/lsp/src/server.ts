@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import type { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import {
@@ -244,26 +244,4 @@ function nestedDiagnostics(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
-}
-
-function isMainModule(): boolean {
-  if (!process.argv[1]) return false;
-  try {
-    return (
-      realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])
-    );
-  } catch {
-    return false;
-  }
-}
-
-if (isMainModule()) {
-  const args = process.argv.slice(2);
-  if (args.length > 0 && !args.every((argument) => argument === "--stdio")) {
-    process.stderr.write(
-      `lima-language-server: only --stdio is supported; got: ${args.join(" ")}\n`,
-    );
-    process.exit(1);
-  }
-  createLimaLanguageServer(process.stdin, process.stdout);
 }
