@@ -19,11 +19,14 @@ const goModJson = (file: string): string => execFileSync('go', ['mod', 'edit', '
 	env: { ...process.env, GOTOOLCHAIN: 'local', GOWORK: 'off' },
 })
 
+const json = (file: string): unknown => JSON.parse(text(file))
+const toml = (file: string): unknown => Bun.TOML.parse(text(file))
+
 /** What reads a manifest, by the name of its file. */
 const parsers = new Map<string, (file: string) => unknown>([
-	['package.json', (file) => JSON.parse(text(file))],
-	['pyproject.toml', (file) => Bun.TOML.parse(text(file))],
-	['Cargo.toml', (file) => Bun.TOML.parse(text(file))],
+	['package.json', json],
+	['pyproject.toml', toml],
+	['Cargo.toml', toml],
 	['go.mod', (file) => JSON.parse(goModJson(file))],
 ])
 
