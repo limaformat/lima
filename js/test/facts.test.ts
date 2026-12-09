@@ -270,9 +270,9 @@ describe('package facts of files, read as the script reads them', { skip: withou
 	/**
 	 * The facts of a repository with these files, read from a working directory in it. Bun parses the manifests,
 	 * whichever runtime runs this test, and Go reads go.mod. Go chooses its toolchain as it does by default, whatever
-	 * this machine sets, and reaches no network for one.
+	 * this machine sets, and reaches no network for one. An environment is what the reader inherits beside that.
 	 */
-	const factsOf = (changed: Record<string, string>, workingDirectory = '.') => {
+	const factsOf = (changed: Record<string, string>, workingDirectory = '.', environment: Record<string, string> = {}) => {
 		const root = mkdtempSync(join(tmpdir(), 'lima-facts-'))
 		try {
 			for (const [path, text] of Object.entries({ ...texts, ...changed })) {
@@ -282,7 +282,7 @@ describe('package facts of files, read as the script reads them', { skip: withou
 			const result = spawnSync('bun', ['-e', `
 				const { readPackageSources } = await import(${JSON.stringify(reader.href)});
 				console.log(JSON.stringify(readPackageSources(${JSON.stringify(root)})));
-			`], { cwd: join(root, workingDirectory), env: { ...process.env, GOTOOLCHAIN: 'auto', GOPROXY: 'off' }, encoding: 'utf8', timeout: 60_000 })
+			`], { cwd: join(root, workingDirectory), env: { ...process.env, GOTOOLCHAIN: 'auto', GOPROXY: 'off', ...environment }, encoding: 'utf8', timeout: 60_000 })
 			if (result.error) throw result.error
 			if (result.status !== 0) throw new Error(result.stderr)
 			return packageFacts(JSON.parse(result.stdout), '2.1.0')
@@ -330,6 +330,12 @@ describe('package facts of files, read as the script reads them', { skip: withou
 		// By default the go line of the module or of the workspace around the working directory has Go fetch that toolchain.
 		assert.strictEqual(factsOf({ 'go/go.mod': 'module github.com/limaformat/lima/go/v2\n\ngo 9.99\n' }, 'go').go_minimum_version, '9.99')
 		assert.strictEqual(factsOf({ 'workspace/go.work': 'go 9.99\n\nuse ../go\n' }, 'workspace').go_minimum_version, '1.22')
+	})
+
+	test('have Go read go.mod whatever workspace the environment names', () => {
+		// Go stops at a GOWORK that is no absolute path before it reads go.mod. The reader has it use no workspace.
+		const facts = factsOf({ 'go.work': 'go 1.22\n\nuse ./go\n' }, '.', { GOWORK: 'go.work' })
+		assert.strictEqual(facts.go_module_path, 'github.com/limaformat/lima/go/v2')
 	})
 
 	test('count the requirements that Go reads from go.mod', () => {

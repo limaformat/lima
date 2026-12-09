@@ -13,7 +13,9 @@ const goTimeoutMilliseconds = 60_000
 const text = (file: string): string => readFileSync(file, 'utf8')
 
 // Go prints what it reads from the file that is named, with the toolchain at hand: the go line of a module or of a
-// workspace around the working directory selects no other one. Its message on a failure is part of the error.
+// workspace around the working directory selects no other one. It works without a workspace, so that a GOWORK of the
+// environment which Go refuses, one that is no absolute path, does not stop it. Its message on a failure is part of
+// the error.
 const goModJson = (file: string): string => execFileSync('go', ['mod', 'edit', '-json', file], {
 	encoding: 'utf8', timeout: goTimeoutMilliseconds, stdio: ['ignore', 'pipe', 'pipe'],
 	env: { ...process.env, GOTOOLCHAIN: 'local', GOWORK: 'off' },
