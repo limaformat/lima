@@ -5,7 +5,7 @@ import { accessSync, chmodSync, closeSync, constants, openSync, readFileSync, tr
 import { join } from 'node:path'
 import { Writable } from 'node:stream'
 import { HELP } from '../src/arguments.ts'
-import { run } from '../src/lima.ts'
+import { problemLines, run } from '../src/lima.ts'
 import { reporters } from '../src/report.ts'
 import { COMMAND, findingsOf, inTree, lima, namesNothing, native, page } from './run.ts'
 
@@ -105,6 +105,51 @@ describe('the exit status', () => {
 				chmodSync(join(root, 'closed'), 0o700)
 			}
 		})
+	})
+
+	// A directory that lists its entries and opens none of them. A path of the command line into it is refused where
+	// its real path is asked, and the walk of another path finds the file and cannot open it.
+	test('2 with one line for a path for which two steps fail', { skip: readable }, () => {
+		inTree({ 'half/x.md': fine, 'b.md': refused }, root => {
+			chmodSync(join(root, 'half'), 0o400)
+			try {
+				for (const paths of [[native('half/x.md'), '.'], ['.', native('half/x.md')]]) {
+					const run = lima(root, 'check', '--format', 'json', ...paths)
+					assert.strictEqual(run.status, 2)
+					assert.match(run.stderr, /^lima: half[\\/]x\.md: EACCES: [^\n]+\n$/)
+					assert.deepStrictEqual(rulesOf(run.stdout), [['b.md', 'INVALID_FLOW_SYNTAX']])
+				}
+			} finally {
+				chmodSync(join(root, 'half'), 0o700)
+			}
+		})
+	})
+
+	// Which steps fail for a path is up to the system. These are the reasons of macOS for a file and a directory that
+	// may not be read, each both a path of the command line and found by a walk. Linux has the second of each alone.
+	test('a path has one line whatever steps fail for it, the first of its reasons, and a name that is not text keeps its own', () => {
+		const denied = (step: string) => `EACCES: permission denied, ${step}`
+		assert.deepStrictEqual(problemLines([
+			{ path: 'd.md', reason: denied("realpath 'd.md'") },
+			{ path: 'd.md', reason: denied("open '/tree/d.md'") },
+			{ path: 'closed', reason: denied("realpath 'closed'") },
+			{ path: 'closed', reason: denied("scandir '/tree/closed'") },
+			{ path: 'closed', reason: denied("scandir '/tree/closed'") },
+			{ path: 'a.md', reason: denied("open '/tree/a.md'") },
+		]), [`a.md: ${denied("open '/tree/a.md'")}`, `closed: ${denied("realpath 'closed'")}`, `d.md: ${denied("open '/tree/d.md'")}`])
+		// Two names that show as one path are two entries, and a file can have the text of that path as its name.
+		const shown = 'c\uFFFD.md'
+		const named = (byte: number) => ({
+			path: shown,
+			reason: `has a name that is not valid UTF-8: bytes 63 ${byte.toString(16)} 2e 6d 64`,
+			name: Buffer.from([0x63, byte, 0x2e, 0x6d, 0x64]),
+		})
+		const unread = (reason: string) => ({ path: shown, reason })
+		assert.deepStrictEqual(problemLines([named(0xff), unread('is not valid UTF-8'), named(0xe9), named(0xff), unread('is larger than 128 MiB')]), [
+			`${shown}: has a name that is not valid UTF-8: bytes 63 e9 2e 6d 64`,
+			`${shown}: has a name that is not valid UTF-8: bytes 63 ff 2e 6d 64`,
+			`${shown}: is larger than 128 MiB`,
+		])
 	})
 
 	test('2 for a command line that lima does not take, which checks nothing', () => {

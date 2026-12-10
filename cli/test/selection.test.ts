@@ -31,6 +31,14 @@ const walked = ['.github/skills/demo/reference.md', 'README.md', 'docs/UPPER.MD'
 const noFileLink = refusedLink('file')
 const noDirectoryLink = refusedLink('junction')
 
+// What a listing says of an entry whose type the file system did not give, of a file and of a directory.
+const untyped = {
+	isBlockDevice: () => false, isCharacterDevice: () => false, isDirectory: () => false, isFIFO: () => false,
+	isFile: () => false, isSocket: () => false, isSymbolicLink: () => false,
+}
+const file = { ...untyped, isFile: () => true }
+const subdirectory = { ...untyped, isDirectory: () => true }
+
 describe('which files are checked', () => {
 	test('a directory is walked for Markdown files, hidden directories too, without .git and node_modules', () => {
 		inTree(files, root => {
@@ -181,7 +189,8 @@ describe('a path that is not UTF-8', () => {
 	const named = (byte: number, extension: string) => Buffer.from([0x63, byte, ...Buffer.from(extension)])
 	const at = (directory: string | Buffer, name: Buffer) => Buffer.concat([Buffer.from(directory), Buffer.from(sep), name])
 	const bytesOf = (path: Buffer) => Array.from(path, byte => byte.toString(16).padStart(2, '0')).join(' ')
-	const noSuchName = inTree({}, root => {
+	// Only POSIX has a name as bytes, and a file system can refuse these all the same, as APFS does.
+	const noSuchName = process.platform === 'win32' ? 'a name is bytes on POSIX only' : inTree({}, root => {
 		try {
 			writeFileSync(at(root, named(0xe9, '.md')), '')
 		} catch (error) {
@@ -235,12 +244,6 @@ describe('a path that is not UTF-8', () => {
 })
 
 describe('a file system that lists its entries without their types', () => {
-	// What a listing says of an entry whose type the file system did not give, and of a file.
-	const untyped = {
-		isBlockDevice: () => false, isCharacterDevice: () => false, isDirectory: () => false, isFIFO: () => false,
-		isFile: () => false, isSocket: () => false, isSymbolicLink: () => false,
-	}
-	const file = { ...untyped, isFile: () => true }
 	const tree = { 'docs/a.md': flagged, 'docs/sub/b.md': flagged, 'docs/notes.txt': flagged, 'docs/node_modules/c.md': flagged }
 	const selected = async (root: string, list: ListEntries) => {
 		const problems: string[][] = []
@@ -272,7 +275,7 @@ describe('a file system that lists its entries without their types', () => {
 			const list: ListEntries = async directory => directory === join(root, 'docs') ? names.map(name => ({ name, type: file }))
 				: readdirSync(directory, { encoding: 'buffer' }).map(name => ({ name, type: untyped }))
 			const problems: Problem[] = []
-			assert.deepStrictEqual(await selectFiles([root], (path, reason) => { problems.push({ path, reason }) }, list), [])
+			assert.deepStrictEqual(await selectFiles([root], (path, reason, name) => { problems.push({ path, reason, name }) }, list), [])
 			const shown = join(relative(process.cwd(), root), 'docs', 'c\uFFFD.md')
 			assert.deepStrictEqual(problemLines(problems), ['63 80 2e 6d 64', '63 e9 2e 6d 64', '63 e9 80 2e 6d 64', '63 ff 2e 6d 64']
 				.map(bytes => `${shown}: has a name that is not valid UTF-8: bytes ${bytes}`))
@@ -285,6 +288,52 @@ describe('a file system that lists its entries without their types', () => {
 			const list: ListEntries = async directory => directory === join(root, 'docs') ? [{ name: Buffer.from('gone.md'), type: file }]
 				: readdirSync(directory, { encoding: 'buffer' }).map(name => ({ name, type: untyped }))
 			assert.deepStrictEqual(await selected(root, list), { files: [native('docs/gone.md')], problems: [] })
+		})
+	})
+})
+
+describe('a name that is UTF-16, as Windows has it', () => {
+	// A listing as Windows gives it: the names as strings. It gives no types here, so each entry is asked by its name.
+	const listed = (path: string) => readdirSync(path).map(name => ({ name, type: untyped }))
+
+	test('is text where it is well-formed, and is reported with its code units where a surrogate is alone', async () => {
+		// A letter of Latin-1, a letter beyond it, and a character that UTF-16 writes as a pair of surrogates.
+		await inTree({ 'docs/stra\u00DFe/pdf-\uFB01ll.md': flagged, 'docs/\u{1F600}.md': flagged }, async root => {
+			// Names that no file system needs to take for this: they are reported and never opened. Two of them show as
+			// one path. The file that the walk does not select is not reported.
+			const list: ListEntries = async path => path !== join(root, 'docs') ? listed(path) : [
+				{ name: '\uDC00.md', type: file }, ...listed(path), { name: '\uD800.md', type: file },
+				{ name: 'x\uD83D', type: subdirectory }, { name: '\uD800.txt', type: file },
+			]
+			const problems: Problem[] = []
+			const files = await selectFiles([root], (path, reason, name) => { problems.push({ path, reason, name }) }, list)
+			assert.deepStrictEqual(files.map(({ path }) => relative(root, path)), ['docs/stra\u00DFe/pdf-\uFB01ll.md', 'docs/\u{1F600}.md'].map(native))
+			const shown = (name: string) => join(relative(process.cwd(), root), 'docs', name)
+			assert.deepStrictEqual(problemLines(problems), [
+				`${shown('x\uFFFD')}: has a name that is not well-formed UTF-16: code units 0078 d83d`,
+				`${shown('\uFFFD.md')}: has a name that is not well-formed UTF-16: code units d800 002e 006d 0064`,
+				`${shown('\uFFFD.md')}: has a name that is not well-formed UTF-16: code units dc00 002e 006d 0064`,
+			])
+		})
+	})
+
+	// A runtime can write U+FFFD for the surrogate before the system sees the name, or before the test does. Bun 1.4.5
+	// does so where it joins the parts of a path, so the path is put together here.
+	const alone = (root: string) => `${root}${sep}\uD800.md`
+	const noLoneSurrogate = process.platform !== 'win32' ? 'a name is UTF-16 on Windows only' : inTree({}, root => {
+		try {
+			writeFileSync(alone(root), '')
+		} catch (error) {
+			return `this system does not take a name with a lone surrogate (${(error as NodeJS.ErrnoException).code})`
+		}
+		return readdirSync(root).some(name => !name.isWellFormed()) ? false
+			: 'this runtime makes or lists another name than one with a lone surrogate'
+	})
+	test('is reported where a directory holds a name with a lone surrogate, and the run is incomplete', { skip: noLoneSurrogate }, () => {
+		inTree({ 'a.md': flagged }, root => {
+			writeFileSync(alone(root), flagged)
+			assert.deepStrictEqual(checked(root), { status: 2, files: ['a.md'],
+				stderr: 'lima: \uFFFD.md: has a name that is not well-formed UTF-16: code units d800 002e 006d 0064\n' })
 		})
 	})
 })

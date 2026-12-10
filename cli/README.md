@@ -64,17 +64,21 @@ to one file, the first in that order names it. Where a `..` follows a link, the 
 than the system does, and the file is named by where it is. On Windows, no path leads from the working directory to
 a file on another volume, and the file is named by its absolute path.
 
-A file is checked only when its path is valid UTF-8. Any other path is reported on standard error with its bytes
-and skipped, and the run is incomplete: no text names such a file, and the text of its bytes can name another. The
-rule holds in two places: for the real path that a path of the command line leads to, and for the name of a Markdown
-file or of a directory that a walk finds. It cannot hold for a path of the command line as it is typed. Node.js
-decodes the arguments before the program sees them, so an argument that is not UTF-8 arrives as other text, which
-names nothing or names another file.
+A file is checked only when its path is Unicode text. On Linux and macOS a name is bytes, which must be valid UTF-8.
+On Windows a name is UTF-16, which must be well-formed: no surrogate stands alone in it. Any other path is reported
+on standard error with its bytes, or on Windows with its code units, and skipped, and the run is incomplete: no text
+names such a file, and the text that stands for it can name another. The rule holds in two places: for the real path
+that a path of the command line leads to, and for the name of a Markdown file or of a directory that a walk finds.
+It cannot hold for a path of the command line as it is typed. Node.js decodes the arguments before the program sees
+them, so an argument that is not text arrives as other text, which names nothing or names another file. The same
+goes for a name on Windows wherever the runtime gives the program other text for a lone surrogate.
 
 A file is read as UTF-8, and a byte order mark at its start counts as the first character of the first line. It is
 opened once and read to its end, or to one byte beyond 128 MiB. The run is incomplete for a file that is not UTF-8,
 that is larger than 128 MiB or that cannot be read, and for a directory that cannot be read. What could not be
-checked is written to standard error once the files are selected, in the order of the paths.
+checked is written to standard error once the files are selected, in the order of the paths. A path has one line
+there. More than one step can fail for it, and which do depends on the system: of its reasons, the line has the
+first by code units.
 
 One more limitation is Node.js's own. Where a file system lists its entries without their types, Node.js asks each
 entry what it is while it reads the directory, and an entry that vanishes in that moment fails the reading of the

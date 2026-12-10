@@ -2,7 +2,7 @@
 import systemPath, { type PlatformPath } from 'node:path'
 import { HELP, parseCommand, UsageError, type CheckCommand, type Format } from './arguments.ts'
 import { checkText } from './check.ts'
-import { byCodeUnits, inOutputOrder, reasonOf, selectFiles, type SelectedFile } from './files.ts'
+import { byCodeUnits, inOutputOrder, reasonOf, selectFiles, type ReportProblem, type SelectedFile, type SystemName } from './files.ts'
 import type { Finding } from './finding.ts'
 import { readText } from './read.ts'
 import { onOneLine } from './report.ts'
@@ -52,23 +52,39 @@ export function skillDirectory({ reached }: SelectedFile, profile: CheckCommand[
 export interface Problem {
 	readonly path: string
 	readonly reason: string
+	/** The name as the system has it, where it is not text: other such names can show as the same path. */
+	readonly name?: SystemName
 }
 
 /**
- * What standard error says of the paths that could not be checked, a line for each, in the order of the output and not
- * in the order in which a directory lists its entries. Two names that are not UTF-8 can show as one path: their
- * reasons hold their bytes, two digits for each, so the order of the reasons is the order of the bytes. A directory
- * that two paths reach is read twice and has one line.
+ * What standard error says of the paths that could not be checked, in the order of the output and not in the order in
+ * which a directory lists its entries: by path, then by reason, both by code units.
+ *
+ * A path has one line, the first in that order. Several steps can fail for one path, and which do is up to the system:
+ * for a file that may not be read, macOS refuses its real path as a path of the command line, and the walk of another
+ * path finds it and cannot open it. A directory that two paths reach is read twice.
+ *
+ * A name that is not text is an entry of its own, whatever path it shows as, and keeps its line. The reasons of such
+ * names hold their bytes or code units with as many digits for each, so their order is that of the names.
  */
 export function problemLines(problems: readonly Problem[]): string[] {
 	const ordered = [...problems].sort((a, b) => inOutputOrder(a.path, b.path) || byCodeUnits(a.reason, b.reason))
-	return [...new Set(ordered.map(({ path, reason }) => onOneLine(`${path}: ${reason}`)))]
+	const said = new Set<string>()
+	const lines = new Set<string>()
+	for (const { path, reason, name } of ordered) {
+		if (name === undefined) {
+			if (said.has(path)) continue
+			said.add(path)
+		}
+		lines.add(onOneLine(`${path}: ${reason}`))
+	}
+	return [...lines]
 }
 
 /** Check the files and write what was found. The result is the exit status. */
 async function check(command: CheckCommand, program: Program, complain: (message: string) => Promise<void>): Promise<number> {
 	const problems: Problem[] = []
-	const problem = (path: string, reason: string) => { problems.push({ path, reason }) }
+	const problem: ReportProblem = (path, reason, name) => { problems.push({ path, reason, name }) }
 	const findings: Finding[] = []
 	for (const file of await selectFiles(command.paths, problem)) {
 		let source

@@ -3,6 +3,7 @@
 import type { Dirent } from 'node:fs'
 import { lstat, readdir, realpath, stat } from 'node:fs/promises'
 import systemPath, { join, resolve, sep, type PlatformPath } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { UsageError } from './arguments.ts'
 
 export interface SelectedFile {
@@ -20,8 +21,15 @@ export interface SelectedFile {
 	readonly name: string
 }
 
-/** Says that a path could not be checked, which leaves the run incomplete. */
-export type ReportProblem = (path: string, reason: string) => void
+/** A path or a name as the system has it: bytes on POSIX, and on Windows UTF-16, which a string holds. */
+export type SystemName = Buffer | string
+
+/**
+ * Says that an entry could not be checked, which leaves the run incomplete. `path` names the entry in the output. A
+ * name that is not text shows there as a path that other such names can show as too: `name` is then the name as the
+ * system has it.
+ */
+export type ReportProblem = (path: string, reason: string, name?: SystemName) => void
 
 // Without the u flag, i folds the ASCII letters only.
 const MARKDOWN = /\.(?:md|markdown|mdx)$/i
@@ -47,29 +55,48 @@ const fromWorkingDirectory = (reached: string): string => nameFrom(process.cwd()
 
 export const reasonOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-// Only a path that is UTF-8 is opened: the text of other bytes would name another entry. Such a path is reported with
-// its bytes and not checked, in two places: the real path of a path of the command line, and a name in a walk.
-const isUtf8 = (bytes: Buffer): boolean => Buffer.from(bytes.toString('utf8'), 'utf8').equals(bytes)
-const notUtf8 = (what: string, bytes: Buffer): string =>
-	`${what} that is not valid UTF-8: bytes ${Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join(' ')}`
+// Only a path that is Unicode text is opened: the text of anything else would name another entry. Bytes are text where
+// they are UTF-8, and UTF-16 is where it is well-formed, without a lone surrogate. A path that is not text is reported
+// with what the system has for it and not checked, in two places: the real path of a path of the command line, and a
+// name in a walk.
+const isText = (name: SystemName): boolean =>
+	typeof name === 'string' ? name.isWellFormed() : Buffer.from(name.toString('utf8'), 'utf8').equals(name)
+/** A name as text. Where the name is not text, U+FFFD stands for each part of it that is none. */
+const textOf = (name: SystemName): string => typeof name === 'string' ? name.toWellFormed() : name.toString('utf8')
+const inHex = (units: Iterable<number>, digits: number): string =>
+	Array.from(units, unit => unit.toString(16).padStart(digits, '0')).join(' ')
+const notText = (what: string, name: SystemName): string => typeof name === 'string'
+	? `${what} that is not well-formed UTF-16: code units ${inHex(name.split('').map(unit => unit.charCodeAt(0)), 4)}`
+	: `${what} that is not valid UTF-8: bytes ${inHex(name, 2)}`
+
+// On Windows a name is read as a string, never as bytes: a name has no bytes there, and the ones that a runtime makes
+// of it need not be UTF-8.
+const WINDOWS = process.platform === 'win32'
+const realPathOf = (path: string): Promise<SystemName> => WINDOWS ? realpath(path) : realpath(path, { encoding: 'buffer' })
 
 /** What a listing says an entry is. */
 type EntryType = Pick<Dirent, 'isBlockDevice' | 'isCharacterDevice' | 'isDirectory' | 'isFIFO' | 'isFile' | 'isSocket' | 'isSymbolicLink'>
 
-/** An entry as a directory lists it: its name as the bytes that the file system has, and its type. */
+/** An entry as a directory lists it: its name as the system has it, and its type. */
 export interface ListedEntry {
-	readonly name: Buffer
+	readonly name: SystemName
 	readonly type: EntryType
 }
 
-/** How the entries of a directory are listed. A test lists them as a file system without types does. */
+/**
+ * How the entries of a directory are listed. A test lists them as a file system without types does, and as Windows
+ * does.
+ */
 export type ListEntries = (directory: string) => Promise<ListedEntry[]>
 
-// Node gives the names as buffers. Bun 1.4.5 gives no types with them, and with latin1 it gives each byte of a name as
-// one character.
-const listEntries: ListEntries = async directory => process.versions.bun === undefined
-	? (await readdir(directory, { withFileTypes: true, encoding: 'buffer' })).map(entry => ({ name: entry.name, type: entry }))
-	: (await readdir(directory, { withFileTypes: true, encoding: 'latin1' })).map(entry => ({ name: Buffer.from(entry.name, 'latin1'), type: entry }))
+// The bytes of the names on POSIX: Node gives them as buffers. Bun 1.4.5 gives no types with buffers, and with latin1
+// it gives each byte of a name as one character.
+const listEntries: ListEntries = async directory => {
+	if (WINDOWS) return (await readdir(directory, { withFileTypes: true })).map(entry => ({ name: entry.name, type: entry }))
+	if (process.versions.bun === undefined)
+		return (await readdir(directory, { withFileTypes: true, encoding: 'buffer' })).map(entry => ({ name: entry.name, type: entry }))
+	return (await readdir(directory, { withFileTypes: true, encoding: 'latin1' })).map(entry => ({ name: Buffer.from(entry.name, 'latin1'), type: entry }))
+}
 
 /**
  * What an entry is: a directory, a file, or neither, as a symbolic link or a junction is. Where the file system lists
@@ -78,7 +105,8 @@ const listEntries: ListEntries = async directory => process.versions.bun === und
 async function kindOf(directory: string, { name, type }: ListedEntry): Promise<'directory' | 'file' | 'other'> {
 	const typed = type.isDirectory() || type.isFile() || type.isSymbolicLink() || type.isBlockDevice()
 		|| type.isCharacterDevice() || type.isFIFO() || type.isSocket()
-	const entry = typed ? type : await lstat(Buffer.concat([Buffer.from(directory + sep), name]))
+	const entry = typed ? type
+		: await lstat(typeof name === 'string' ? join(directory, name) : Buffer.concat([Buffer.from(directory + sep), name]))
 	return entry.isDirectory() ? 'directory' : entry.isFile() ? 'file' : 'other'
 }
 
@@ -96,8 +124,8 @@ async function walk(directory: string, reached: string, select: (path: string, r
 		return
 	}
 	for (const entry of entries) {
-		// The text of a name that is not UTF-8 names no entry: it shows which one is meant, beside its bytes.
-		const text = entry.name.toString('utf8')
+		// The text of a name that is not text names no entry: it shows which one is meant, beside what the system has.
+		const text = textOf(entry.name)
 		// Neither a directory of such a name is checked nor a file of it.
 		if (PRUNED.has(text)) continue
 		let kind
@@ -109,7 +137,7 @@ async function walk(directory: string, reached: string, select: (path: string, r
 			continue
 		}
 		if (kind === 'other' || kind === 'file' && !MARKDOWN.test(text)) continue
-		if (!isUtf8(entry.name)) problem(fromWorkingDirectory(join(reached, text)), notUtf8('has a name', entry.name))
+		if (!isText(entry.name)) problem(fromWorkingDirectory(join(reached, text)), notText('has a name', entry.name), entry.name)
 		else if (kind === 'directory') await walk(join(directory, text), join(reached, text), select, problem, list)
 		else select(join(directory, text), join(reached, text))
 	}
@@ -120,10 +148,10 @@ async function walk(directory: string, reached: string, select: (path: string, r
  * `..`. Where a `..` follows a link, the spelling leads elsewhere than the system does, and the entry is reached by
  * where it is.
  */
-async function reachedBy(argument: string, real: Buffer): Promise<string> {
+async function reachedBy(argument: string, real: SystemName): Promise<string> {
 	const spelled = resolve(argument)
-	const sameEntry = await realpath(spelled, { encoding: 'buffer' }).then(found => found.equals(real), () => false)
-	return sameEntry ? spelled : real.toString('utf8')
+	const sameEntry = await realPathOf(spelled).then(found => isDeepStrictEqual(found, real), () => false)
+	return sameEntry ? spelled : textOf(real)
 }
 
 /**
@@ -141,12 +169,12 @@ export async function selectFiles(paths: readonly string[], problem: ReportProbl
 		try {
 			// The path goes to the system as it was typed, which resolves its `..`, a separator at its end and its links.
 			// This realpath is fs.realpath.native, and its answer is the identity of the entry.
-			real = await realpath(argument, { encoding: 'buffer' })
-			if (!isUtf8(real)) {
-				problem(argument, notUtf8('leads to a path', real))
+			real = await realPathOf(argument)
+			if (!isText(real)) {
+				problem(argument, notText('leads to a path', real))
 				continue
 			}
-			entry = await stat(real.toString('utf8'))
+			entry = await stat(textOf(real))
 		} catch (error) {
 			const { code } = error as NodeJS.ErrnoException
 			if (code === 'ENOENT' || code === 'ENOTDIR') throw nothing(argument)
@@ -156,7 +184,7 @@ export async function selectFiles(paths: readonly string[], problem: ReportProbl
 		// A separator at the end asks for a directory. POSIX refuses another entry itself. On Windows, Node resolves a
 		// path by its spelling before the system sees it (path.toNamespacedPath), and the separator with it.
 		if ((argument.endsWith(sep) || argument.endsWith('/')) && !entry.isDirectory()) throw nothing(argument)
-		found.push({ real: real.toString('utf8'), entry, reached: await reachedBy(argument, real) })
+		found.push({ real: textOf(real), entry, reached: await reachedBy(argument, real) })
 	}
 
 	// A file that several paths reach is the file of the path whose name is the first in the order of the output,
