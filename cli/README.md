@@ -61,8 +61,10 @@ way and in the spelling of the file system. A link and the file that it leads to
 `demo/SKILL.md` and `DEMO/SKILL.MD` where the file system knows no case. The output names each file by the path that
 led to it, from the working directory, and orders the files by these paths with `/`, by code units. Of several paths
 to one file, the first in that order names it. Where a `..` follows a link, the spelling of a path leads elsewhere
-than the system does, and the file is named by where it is. On Windows, no path leads from the working directory to
-a file on another volume, and the file is named by its absolute path.
+than the system does, and the file is named by where it is. A path of the command line that the system cannot
+resolve, or that leads to a path that is not Unicode text, is named from the working directory where none of its
+parts is `..`, and otherwise as it was typed. On Windows, no path leads from the working directory to a file on
+another volume, and the file is named by its absolute path.
 
 A file is checked only when its path is Unicode text. On Linux and macOS a name is bytes, which must be valid UTF-8.
 On Windows a name is UTF-16, which must be well-formed: no surrogate stands alone in it. Any other path is reported

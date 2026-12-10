@@ -1,8 +1,8 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
-import { join, parse, relative, resolve, sep } from 'node:path'
-import { selectFiles, type ListEntries } from '../src/files.ts'
+import { chmodSync, existsSync, mkdirSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { join, parse, relative, resolve, sep, win32 } from 'node:path'
+import { eachFileOnce, nameFrom, selectFiles, type ListEntries } from '../src/files.ts'
 import { problemLines, type Problem } from '../src/lima.ts'
 import { findingsOf, inTree, lima, namesNothing, native, page, refusedLink } from './run.ts'
 
@@ -182,6 +182,76 @@ describe('one file under two spellings', () => {
 				typed(relative(inside, absolute)))
 		})
 	})
+
+	// The paths of Windows, where the name from the working directory folds the case of the path that reached the file.
+	test('two paths to a file that have one name select the same path, whatever the order of the arguments', () => {
+		const path = 'C:\\work\\demo\\SKILL.md'
+		const [lower, upper] = [path, 'C:\\work\\DEMO\\SKILL.md'].map(reached => ({ path, reached, name: nameFrom('C:\\work\\demo', reached, win32) }))
+		assert.deepStrictEqual([lower.name, upper.name], ['SKILL.md', 'SKILL.md'])
+		// The file is that of the first of the two paths by code units, which the Agent Skills profile reads.
+		for (const files of [[lower, upper], [upper, lower]]) {
+			const selection = eachFileOnce()
+			for (const file of files) selection.add(file)
+			assert.deepStrictEqual(selection.files(), [upper])
+		}
+	})
+})
+
+describe('a path that cannot be checked', () => {
+	// Standard error has one line, for the path, with the reason in the words of the system.
+	const oneLine = (stderr: string, start: string) => {
+		assert.ok(stderr.startsWith(start) && stderr.indexOf('\n') === stderr.length - 1, stderr)
+	}
+
+	test('is reported once, by its path from the working directory, however a path of the command line spells it', { skip: noFileLink }, () => {
+		inTree({ 'a.md': flagged }, root => {
+			// A link to itself, which has no real path.
+			symlinkSync('loop.md', join(root, 'loop.md'), 'file')
+			const { status, files, stderr } = checked(root, `.${sep}loop.md`, 'loop.md', join(root, 'loop.md'), '.')
+			assert.deepStrictEqual({ status, files }, { status: 2, files: ['a.md'] })
+			oneLine(stderr, 'lima: loop.md: ')
+		})
+	})
+
+	// `link` leads to other/dir, and loop.md and other/loop.md are links to themselves: link/../loop.md has no real path,
+	// whether the system follows the link first or reads the path by its spelling.
+	test('is named from the working directory where it has no .., and as it was typed where it has one', { skip: noFileLink || noDirectoryLink }, async () => {
+		await inTree({}, async root => {
+			mkdirSync(join(root, 'other', 'dir'), { recursive: true })
+			symlinkSync(join(root, 'other', 'dir'), join(root, 'link'), 'junction')
+			for (const directory of [root, join(root, 'other')]) symlinkSync('loop.md', join(directory, 'loop.md'), 'file')
+			const typed = [root, 'link', '..', 'loop.md'].join(sep)
+			const problems: string[] = []
+			assert.deepStrictEqual(await selectFiles([typed, `${root}${sep}.${sep}loop.md`], path => { problems.push(path) }), [])
+			assert.deepStrictEqual(problems, [typed, join(relative(process.cwd(), root), 'loop.md')])
+		})
+	})
+
+	// A directory that may be listed and not searched. A user whom no mode restricts searches it all the same, and
+	// Windows does not read a mode so.
+	const searchable = inTree({ 'half/x.md': '' }, root => {
+		const half = join(root, 'half')
+		chmodSync(half, 0o400)
+		try {
+			return existsSync(join(half, 'x.md')) ? 'this user or system searches a directory whatever its mode' : false
+		} finally {
+			chmodSync(half, 0o700)
+		}
+	})
+	test('is reported once where its real path and its walk both fail', { skip: searchable }, () => {
+		inTree({ 'a.md': flagged, 'half/x.md': flagged }, root => {
+			const half = join(root, 'half')
+			chmodSync(half, 0o400)
+			try {
+				// The path of the command line has no real path, and the walk lists x.md and cannot open it.
+				const { status, files, stderr } = checked(root, `.${sep}${native('half/x.md')}`, '.')
+				assert.deepStrictEqual({ status, files }, { status: 2, files: ['a.md'] })
+				oneLine(stderr, `lima: ${native('half/x.md')}: EACCES: `)
+			} finally {
+				chmodSync(half, 0o700)
+			}
+		})
+	})
 })
 
 describe('a path that is not UTF-8', () => {
@@ -232,6 +302,9 @@ describe('a path that is not UTF-8', () => {
 			symlinkSync(at(root, named(0xff, '')), join(root, 'alias'), 'junction')
 			const refused = (path: string, real: Buffer) => `lima: ${path}: leads to a path that is not valid UTF-8: bytes ${bytesOf(real)}\n`
 			assert.deepStrictEqual(checked(root, 'alias.md'), { status: 2, files: [], stderr: refused('alias.md', at(root, named(0xff, '.md'))) })
+			// The path is named from the working directory, however it was typed.
+			assert.deepStrictEqual(checked(root, `.${sep}alias.md`, join(root, 'alias.md')),
+				{ status: 2, files: [], stderr: refused('alias.md', at(root, named(0xff, '.md'))) })
 			assert.deepStrictEqual(checked(root, 'alias'), { status: 2, files: [], stderr: refused('alias', at(root, named(0xff, ''))) })
 			const below = native('alias/page.md')
 			assert.deepStrictEqual(checked(root, below),

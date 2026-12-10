@@ -44,6 +44,15 @@ export const byCodeUnits = (a: string, b: string): number => a < b ? -1 : a > b 
 export const inOutputOrder = (a: string, b: string): number => byCodeUnits(withSlashes(a), withSlashes(b))
 
 /**
+ * The order of the files and of the paths to one file: by name in the order of the output, then by the path that
+ * reached it, by code units. Where the file system knows no case, two paths to one file can have one name: on Windows,
+ * `..\DEMO\SKILL.md` and `SKILL.md` from `C:\work\demo`. The path that the Agent Skills profile reads is then the same
+ * whatever the order of the arguments.
+ */
+const filesInOutputOrder = (a: SelectedFile, b: SelectedFile): number =>
+	inOutputOrder(a.name, b.name) || byCodeUnits(a.reached, b.reached)
+
+/**
  * The path that the output names an entry by: the path that reached it, from a working directory, or `.` for the
  * working directory itself. Where the file system knows no case, the name does not keep how the path was typed: on
  * Windows, `C:\work\DEMO\SKILL.md` is `SKILL.md` from `C:\work\demo`. A test gives the paths of another system.
@@ -165,20 +174,23 @@ export async function selectFiles(paths: readonly string[], problem: ReportProbl
 	// Every path is found before a directory is read, so that a usage error is all that such a run says.
 	const found = []
 	for (const argument of paths) {
+		// A path that cannot be checked is named from the working directory, as a walk names what it finds. Where a `..`
+		// follows a link, the spelling leads elsewhere than the system does, so a path with a `..` is named as it was typed.
+		const name = withSlashes(argument).split('/').includes('..') ? argument : fromWorkingDirectory(resolve(argument))
 		let real, entry
 		try {
 			// The path goes to the system as it was typed, which resolves its `..`, a separator at its end and its links.
 			// This realpath is fs.realpath.native, and its answer is the identity of the entry.
 			real = await realPathOf(argument)
 			if (!isText(real)) {
-				problem(argument, notText('leads to a path', real))
+				problem(name, notText('leads to a path', real))
 				continue
 			}
 			entry = await stat(textOf(real))
 		} catch (error) {
 			const { code } = error as NodeJS.ErrnoException
 			if (code === 'ENOENT' || code === 'ENOTDIR') throw nothing(argument)
-			problem(argument, reasonOf(error))
+			problem(name, reasonOf(error))
 			continue
 		}
 		// A separator at the end asks for a directory. POSIX refuses another entry itself. On Windows, Node resolves a
@@ -187,19 +199,29 @@ export async function selectFiles(paths: readonly string[], problem: ReportProbl
 		found.push({ real: textOf(real), entry, reached: await reachedBy(argument, real) })
 	}
 
-	// A file that several paths reach is the file of the path whose name is the first in the order of the output,
-	// whatever the order of the arguments: a link and what it leads to, or two spellings where the file system knows
-	// no case.
-	const selected = new Map<string, SelectedFile>()
-	const select = (path: string, reached: string) => {
-		const file = { path, reached, name: fromWorkingDirectory(reached) }
-		const known = selected.get(path)
-		if (known === undefined || inOutputOrder(file.name, known.name) < 0) selected.set(path, file)
-	}
+	const selection = eachFileOnce()
+	const select = (path: string, reached: string) => selection.add({ path, reached, name: fromWorkingDirectory(reached) })
 	for (const { real, entry, reached } of found) {
 		if (entry.isDirectory()) await walk(real, reached, select, problem, list)
 		else if (entry.isFile()) select(real, reached)
 		else problem(fromWorkingDirectory(reached), 'is neither a file nor a directory')
 	}
-	return [...selected.values()].sort((a, b) => inOutputOrder(a.name, b.name))
+	return selection.files()
+}
+
+/**
+ * Each file once, in the order of the output. A file that several paths reach is the file of the path that is the
+ * first in that order, whatever the order of the arguments: a link and what it leads to, or two spellings where the
+ * file system knows no case. A file is chosen as it is added, so that the paths that reach it are not all held. A test
+ * gives the paths of another system.
+ */
+export function eachFileOnce(): { add: (file: SelectedFile) => void, files: () => SelectedFile[] } {
+	const selected = new Map<string, SelectedFile>()
+	return {
+		add: file => {
+			const known = selected.get(file.path)
+			if (known === undefined || filesInOutputOrder(file, known) < 0) selected.set(file.path, file)
+		},
+		files: () => [...selected.values()].sort(filesInOutputOrder),
+	}
 }
