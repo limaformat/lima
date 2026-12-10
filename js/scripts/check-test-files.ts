@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 const testMarker = /[._](?:test|spec)\.(?:[cm]?[jt]s|[jt]sx)$/i
-const packageTestRoot = /^(?:js|corpus\/runner|compat)\/test(?:\/|$)/
+const packageTestRoot = /^(?:js|corpus\/runner|compat|cli)\/test(?:\/|$)/
 // Bun skips dot directories. Node's test glob skips dot directories and dot files.
 const testPath = /^(?:[^./][^/]*\/)*[^./][^/]*\.test\.ts$/
 
@@ -33,7 +33,7 @@ const MINIMUM_TIMEOUT_MS = 60_000
 
 function testScriptProblems(root: string): string[] {
 	const problems: string[] = []
-	for (const directory of ['js', 'corpus/runner', 'compat']) {
+	for (const directory of ['js', 'corpus/runner', 'compat', 'cli']) {
 		const path = join(root, directory, 'package.json')
 		if (!existsSync(path)) continue
 		const script: unknown = JSON.parse(readFileSync(path, 'utf8')).scripts?.test
@@ -46,7 +46,7 @@ function testScriptProblems(root: string): string[] {
 
 const problems = testPathProblems(process.cwd())
 if (problems.length) {
-	console.error('check.sh: use <package>/test/**/*.test.ts under js, corpus/runner or compat, with visible names and real directories:')
+	console.error('check.sh: use <package>/test/**/*.test.ts under js, corpus/runner, compat or cli, with visible names and real directories:')
 	console.error(problems.sort().join('\n'))
 	process.exitCode = 1
 }

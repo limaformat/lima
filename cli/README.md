@@ -1,0 +1,201 @@
+# lima check
+
+`lima check` reads the front matter of Markdown files as [Lima](https://github.com/limaformat/lima#readme) reads it
+and reports, with the file, the line, the column and a hint, what Lima rejects and what Lima reads differently from
+what the author likely meant. The files stay as they are and the site keeps its reader: nobody switches parsers to
+learn what a stricter one says.
+
+```sh
+npx @limaformat/cli check docs
+```
+
+The package provides the command `lima`. It runs on Node.js <!-- facts:packages.node_minimum_version -->24.18.0<!-- /facts --> or later and on Bun, and it has no
+dependency: it bundles the Lima reader. It has no programmatic API.
+
+## Usage
+
+```text
+Usage: lima check [options] [--] [path...]
+       lima --help | --version
+
+Check the front matter of Markdown files: what Lima rejects, and what it reads
+differently from what the author likely meant.
+
+A path is a file or a directory. A file is checked whatever its extension. A
+directory is walked recursively for .md, .markdown and .mdx files, hidden
+directories included, without .git and node_modules. Symbolic links are not
+followed. No pattern is expanded and no ignore file is read. Without a path,
+the working directory is checked.
+
+Options:
+  --format text|github|json  How the findings are written (default: text)
+  --profile skills|none      Check every file as an Agent Skills SKILL.md, or
+                             none (default: each file named SKILL.md)
+  --fail-on-warnings         Exit with status 1 on a warning too
+  -h, --help                 Show this help
+  --version                  Show the version
+
+Exit status:
+  0  Every file was checked, and none has an error
+  1  A file has an error, or a warning with --fail-on-warnings
+  2  The check is incomplete: wrong usage, or a file that could not be read
+```
+
+## Which files are checked
+
+A path that names a file is checked whatever its extension. A path that names a directory is walked recursively for
+files whose names end in `.md`, `.markdown` or `.mdx`, in any case of these letters. The walk enters hidden
+directories, so that `.github/skills/` is checked, and passes by directories named `.git` and `node_modules`. No
+ignore file is read and no pattern is expanded: a shell expands `docs/*.md` before `lima` sees it, and a path that
+does not exist is a usage error. A file that several paths name is checked once. The output names each file by its
+path from the working directory and orders the files by these paths, by code units.
+
+A symbolic link or a junction is not followed. The walk passes one by. A path of the command line that is one, or
+that leads through one on its way from the working directory, is not supported and makes the run incomplete.
+
+A file is read as UTF-8, and a byte order mark at its start counts as the first character of the first line. A file
+that is not UTF-8, that is larger than 128 MiB or that cannot be read makes the run incomplete.
+
+## What is reported
+
+The front matter is the text between two lines of `---`, as the
+[front matter fences](https://github.com/limaformat/lima/blob/main/docs/front-matter-fences.md) companion says. A
+file without front matter has no finding, unless the profile below asks front matter of it. The text is read as
+non-strict Lima Core reads it, by [`inspectCore`](https://github.com/limaformat/lima/blob/main/js/README.md#core-inspection).
+
+| Rule id | Severity | Finding |
+| --- | --- | --- |
+| A Core code such as `DUPLICATE_KEY` | warning | What Lima reads with a recovery: YAML that strict Lima refuses. Every occurrence is reported. [Diagnostics](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#10-diagnostics) |
+| A Core code such as `INVALID_FLOW_SYNTAX` | error | What Lima does not read. The reader stops at the first error of a file. |
+| `frontmatter/unclosed` | error | An opening `---` that no line closes. |
+| `lint/float-spelling` | warning | A float whose spelling its number does not keep. |
+| `skills/…` | error, or warning | The [Agent Skills profile](#agent-skills-profile). |
+
+A finding has the line of the file and the column in Unicode code points, both from 1. A condition of a whole
+document, such as its size limit, has a line and no column. The findings of a file come in this order: those of Core
+as the reader delivers them, then the floats, then the profile. A rule id is stable across releases.
+
+Warnings are advisory. They are written, and the exit status stays 0 unless `--fail-on-warnings` is given.
+
+### `lint/float-spelling`
+
+Lima reads `version: 1.10` as the number 1.1, as YAML does, and whoever takes the number never sees the last zero.
+The rule warns once at each float of the value
+
+- whose fractional part is written with a `0` at its end: `1.0`, `1.10`, `2.50`, `1.20e3`, or
+- whose decimal is not the one its number has: `1.0000000000000001` is the number 1.
+
+Another notation of the same decimal is fine: `0.5`, `.5`, `1e03`. A quoted string, a key, a comment and the text of
+a block scalar are no floats. The rule knows no field names, so it also warns of a price such as `2.50`, where the
+number is what is meant: quote a value only if its spelling matters.
+
+## Agent Skills profile
+
+A file named `SKILL.md`, in any case of these letters, is also checked against the front matter rules of the
+[Agent Skills specification](https://agentskills.io/specification), as `docs/specification.mdx` of
+[agentskills/agentskills](https://github.com/agentskills/agentskills) has them at commit `83021e2`. `--profile skills` checks every file so, and
+`--profile none` no file.
+
+| Rule id | Severity | Rule |
+| --- | --- | --- |
+| `skills/front-matter` | error | The file has front matter. |
+| `skills/name` | error | `name` is required: a string of 1 to 64 characters, of lowercase letters, digits and hyphens, without a hyphen at its start or its end and without two in a row, and equal to the name of the directory of the file. |
+| `skills/description` | error | `description` is required: a string of 1 to 1024 characters that is not blank. |
+| `skills/license` | error | `license`, if present, is a string. |
+| `skills/compatibility` | error | `compatibility`, if present, is a string of 1 to 500 characters. |
+| `skills/metadata` | error | `metadata`, if present, is a mapping, and each of its members is a string: `version: "1.0"`, not `version: 1.0`. |
+| `skills/allowed-tools` | error | `allowed-tools`, if present, is a string. |
+| `skills/unknown-field` | warning | The specification names no other field. Additional properties belong in `metadata`. |
+
+A finding stands at the value it concerns, at the key where the value is a collection, and at the opening fence for a
+required field that is missing. A character is a Unicode code point. Where the specification leaves a reading open,
+the profile reads as the specification's reference validator `skills-ref` does at the same commit: the letters and
+digits of a name are those of any script, and a name and the name of its directory are compared after NFKC
+normalisation. Front matter that Lima does not read has the error of Lima and no finding of the profile.
+
+## Output formats
+
+For a file `page.md`
+
+```markdown
+---
+title: Field notes
+version: 1.10
+draft: True
+---
+# Field notes
+```
+
+`--format text`, the default, writes one line for each finding. A finding of a whole document has no column.
+
+```text
+page.md:4:8: warning UNSUPPORTED_YAML unsupported YAML scalar: "True". Quote the value or use Lima's spelling
+page.md:3:10: warning lint/float-spelling 1.10 reads as the number 1.1. Quote the value if its spelling matters: "1.10"
+```
+
+`--format github` writes the workflow commands that GitHub Actions shows as annotations, with the rule id as the
+title and `/` in the path on every system.
+
+```text
+::warning file=page.md,line=4,col=8,title=UNSUPPORTED_YAML::unsupported YAML scalar: "True". Quote the value or use Lima's spelling
+::warning file=page.md,line=3,col=10,title=lint/float-spelling::1.10 reads as the number 1.1. Quote the value if its spelling matters: "1.10"
+```
+
+`--format json` writes one object. `column` and `hint` are `null` where a finding has none. `version` changes when
+the shape of the object does.
+
+```json
+{
+  "version": 1,
+  "findings": [
+    {
+      "file": "page.md",
+      "line": 4,
+      "column": 8,
+      "severity": "warning",
+      "ruleId": "UNSUPPORTED_YAML",
+      "message": "unsupported YAML scalar: \"True\"",
+      "hint": "Quote the value or use Lima's spelling"
+    },
+    {
+      "file": "page.md",
+      "line": 3,
+      "column": 10,
+      "severity": "warning",
+      "ruleId": "lint/float-spelling",
+      "message": "1.10 reads as the number 1.1",
+      "hint": "Quote the value if its spelling matters: \"1.10\""
+    }
+  ]
+}
+```
+
+A message can hold text of the file. In the JSON it is that text. As text, a control character or a line break in a
+line is written as its `\u` escape, and in a workflow command it is escaped as the command needs it. What is no
+finding goes to standard error: a file that cannot be read, a wrong command line. Lines end with LF on every system.
+
+## Exit status
+
+| Status | Meaning |
+| --- | --- |
+| `0` | Every file was checked, and none has an error. Warnings are written. |
+| `1` | Every file was checked, and one has an error, or a warning with `--fail-on-warnings`. |
+| `2` | The check is incomplete: a wrong command line, a path that does not exist, or a file that could not be read or decoded. It takes precedence over `1`. |
+
+## What it follows, and where it differs
+
+`lima check` selects files as yamllint does, uses the exit statuses of markdownlint-cli2, writes annotations as
+yamllint's `github` format does, and names its rules by stable ids as ESLint does.
+
+| Difference | What users gain | What it costs |
+| --- | --- | --- |
+| The format is `text` unless `--format` says otherwise. yamllint chooses its `github` format by itself when it runs in GitHub Actions. | The same command writes the same output on a desk and in CI. | A workflow passes `--format github`. |
+| Status `2` means an incomplete run and nothing else. yamllint also exits with 2 for a warning in its strict mode. | A pipeline tells a file that was not checked from a file with findings. | None. |
+| Paths are literal, and no configuration or ignore file is read. markdownlint-cli2 takes glob patterns and both tools read configuration files. | One behaviour in every shell and on every system, with nothing to quote. | A run cannot exclude a file below a directory it names, or turn a rule off. |
+| Symbolic links are not followed. | A file is checked once and under one name, and a walk ends. | A linked directory is checked by its own path. |
+
+## License
+
+ISC — see [LICENSE](https://github.com/limaformat/lima/blob/main/cli/LICENSE). The bundle in `dist/` also holds the
+Lima parser's tables of the key grammar, generated from the Unicode Character Database under the Unicode License v3
+([LICENSE-UNICODE](https://github.com/limaformat/lima/blob/main/cli/LICENSE-UNICODE)). Both files are in the package.

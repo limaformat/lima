@@ -24,6 +24,7 @@ const markerFiles = [
 	'go/README.md',
 	'editors/lsp/README.md',
 	'editors/vscode/README.md',
+	'cli/README.md',
 	'js/scripts/wordcount.md',
 	'docs/corpus-design/README.md',
 	'docs/corpus-design/coverage/core.md',

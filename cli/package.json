@@ -1,0 +1,39 @@
+{
+  "name": "@limaformat/cli",
+  "version": "2.1.0",
+  "description": "lima check reports what Lima rejects and what it reads differently in the front matter of Markdown files",
+  "keywords": ["lima", "frontmatter", "markdown", "yaml", "lint", "check", "agent-skills"],
+  "homepage": "https://limaformat.dev",
+  "author": "Michael Kortstiege",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/limaformat/lima.git",
+    "directory": "cli"
+  },
+  "bugs": "https://github.com/limaformat/lima/issues",
+  "license": "ISC AND Unicode-3.0",
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "lima": "dist/lima.js"
+  },
+  "files": ["dist", "README.md", "CHANGELOG.md", "LICENSE", "LICENSE-UNICODE"],
+  "engines": { "node": ">=24.18.0" },
+  "scripts": {
+    "build": "bun build --target=node --format=esm --outfile=dist/lima.js --banner='#!/usr/bin/env node' src/main.ts",
+    "prepack": "bun run build",
+    "pretest": "bun run build",
+    "test": "bun test --timeout 300000 ./test",
+    "pretest:node": "bun run build",
+    "test:node": "node --test \"test/**/*.test.ts\"",
+    "pretypecheck": "bun run build",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "bun run typecheck && npm --ignore-scripts test && npm --ignore-scripts run test:node"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
+  }
+}

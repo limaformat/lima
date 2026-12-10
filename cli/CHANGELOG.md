@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to `@limaformat/cli` are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+The package's major version follows the Lima language's major version.
+
+## [Unreleased]
+
+- `lima check [path…]` checks the front matter of Markdown files and reports what Lima rejects and what it reads
+  differently from what the author likely meant, each finding with its file, line, column in code points, rule id,
+  message and hint. A file is checked whatever its extension, and a directory is walked for `.md`, `.markdown` and
+  `.mdx` files. [Which files are checked](https://github.com/limaformat/lima/blob/main/cli/README.md#which-files-are-checked)
+- The findings are the diagnostics of non-strict Lima Core under their codes, a recovery as a warning and what the
+  reader refuses as an error, `frontmatter/unclosed` for front matter that does not close, and
+  `lint/float-spelling` for a float whose spelling its number does not keep, such as `1.10`.
+- A file named `SKILL.md` is also checked against the front matter rules of the Agent Skills specification, under
+  rule ids that start with `skills/`. `--profile skills` and `--profile none` select the profile for every file or
+  for none. [Agent Skills profile](https://github.com/limaformat/lima/blob/main/cli/README.md#agent-skills-profile)
+- `--format text`, the default, writes one line for each finding, `--format github` workflow commands for
+  annotations in GitHub Actions, and `--format json` one versioned object.
+- Warnings are advisory. The exit status is 0 for a run without an error, 1 for an error, or for a warning with
+  `--fail-on-warnings`, and 2 for a run that is incomplete: a wrong command line, or a file that could not be read.

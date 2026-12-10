@@ -3,6 +3,7 @@ node_modules/
 # Build artifact: rebuilt by `prepack`/`pretest` and in CI; not a source of truth.
 js/dist/
 editors/lsp/dist/
+cli/dist/
 
 # Rust
 rust/target/

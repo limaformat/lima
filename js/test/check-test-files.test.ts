@@ -29,6 +29,7 @@ test('accepts tests in each package and prunes dependencies, Git and editors', (
 		'js/test/nested folder/good.test.ts',
 		'corpus/runner/test/good.test.ts',
 		'compat/test/good.test.ts',
+		'cli/test/good.test.ts',
 		'js/node_modules/dependency.spec.js',
 		'.git/worktree.test.js',
 		'editors/src/grammar.test.ts',
@@ -43,6 +44,7 @@ test('reports misplaced, misnamed and hidden tests', () => {
 		'js/editors/x.test.ts',
 		'corpus/test/x.test.ts',
 		'js/src/misplaced.test.ts',
+		'cli/src/misplaced.test.ts',
 		'js/test/wrong-extension.test.tsx',
 		'js/test/wrong-case.TEST.ts',
 		'js/test/.hidden/missed.test.ts',
@@ -75,4 +77,8 @@ test('a package test script names its own time limit for Bun', () => {
 		assert.strictEqual(result.status, 1, result.stderr)
 		assert.match(result.stderr, /js\/package\.json: the test script must start with "bun test --timeout <milliseconds>", of 60000 or more/)
 	}
+	// Each package whose tests Bun runs is held to it, by its own manifest.
+	const cli = checkTestFiles(['cli/test/good.test.ts'], (cwd) => writeFileSync(join(cwd, 'cli/package.json'), JSON.stringify({ scripts: { test: 'bun test ./test' } })))
+	assert.strictEqual(cli.status, 1, cli.stderr)
+	assert.match(cli.stderr, /cli\/package\.json: the test script must start with "bun test --timeout <milliseconds>", of 60000 or more/)
 })

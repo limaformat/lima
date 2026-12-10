@@ -30,7 +30,7 @@ available() {
 fatal=false
 available "gate" "$(missing_tools node tar mktemp)" || fatal=true
 js=true
-available "JS install/build/typecheck/tests and pack, runner and compat install/typecheck/tests, conformance" \
+available "JS and CLI install/build/typecheck/tests and pack, runner and compat install/typecheck/tests, conformance" \
     "$(missing_tools bun npm git)" || js=false
 # Go reads go/go.mod for the facts and for a release tag, and the go.mod of a module zip for its notices. The
 # tests of these that have Go read one are among the JS and the Python tests and skip themselves without Go.
@@ -190,6 +190,19 @@ if "$js"; then
         npm --ignore-scripts test
         npm --ignore-scripts run test:node
     )
+    (
+        cd cli
+        bun install --frozen-lockfile --ignore-scripts
+        node node_modules/typescript/bin/tsc --noEmit
+        # The tests run the command as it is built, under Bun and under Node.
+        bun run build
+        npm --ignore-scripts test
+        npm --ignore-scripts run test:node
+    )
+    # The archive as a release packs it.
+    mkdir "$tmp/cli"
+    (cd cli && bun pm pack --ignore-scripts --destination "$tmp/cli" --quiet)
+    notices cli "$tmp"/cli/*.tgz
     bun corpus/runner/src/lima-2/examples.ts --check
     if "$facts"; then
         bun scripts/facts.ts --check
