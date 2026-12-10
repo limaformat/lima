@@ -11,13 +11,18 @@ export const PARTIAL_NODES = 4096
 export const RESULT_NODES = 65536
 export const EDGES = 8
 
-// A limit of the whole document is reported at line 1 and names no site (§10). The limit of a key or a string names
-// the offset of its occurrence in the line.
-export function limit(quantity: string, maximum: number, line: number, source?: string,
-	site?: { ctx: Context; at: number }): never {
-	const detail = `${quantity} exceeds ${maximum}${source === undefined ? '' : `: ${quotePreview(source)}`}`
-	if (site) refuse(site.ctx, 'RESOURCE_LIMIT', line, site.at, detail)
-	throw new LimaError({ code: 'RESOURCE_LIMIT', line, message: lineMessage(line, detail) })
+// The limit of a key or a string names the offset of its occurrence in the line.
+export function limit(quantity: string, maximum: number, line: number, source: string,
+	site: { ctx: Context; at: number }): never {
+	refuse(site.ctx, 'RESOURCE_LIMIT', line, site.at, `${quantity} exceeds ${maximum}: ${quotePreview(source)}`)
+}
+
+// A limit of the whole document is reported at line 1 and names no site (§10).
+export function documentLimit(ctx: Context, quantity: string, maximum: number): never {
+	const detail = `${quantity} exceeds ${maximum}`
+	const error = new LimaError({ code: 'RESOURCE_LIMIT', line: 1, message: lineMessage(1, detail) })
+	ctx.inspection?.documentLimit(error, detail)
+	throw error
 }
 
 export function codePointCount(text: string): number {

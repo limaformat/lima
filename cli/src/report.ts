@@ -6,9 +6,13 @@ import type { Finding } from './finding.ts'
 
 const sentence = ({ message, hint }: Finding): string => hint === undefined ? message : `${message}. ${hint}`
 
-/** Text that stays on its line in a terminal: a control character or a line break is written as its \u escape. */
+/**
+ * Text that a terminal shows as it is, on its line: a control character, a line break or a bidirectional control,
+ * which reorders what is shown, is written as its \u escape. The reader quotes text in a message the same way
+ * (quoteText, js/src/errors.ts).
+ */
 export const onOneLine = (text: string): string =>
-	text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+	text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\p{Bidi_Control}]/gu, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
 
 // One line for each finding, as compilers and yamllint's parsable format write theirs.
 function text(findings: readonly Finding[]): string {

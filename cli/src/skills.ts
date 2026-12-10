@@ -16,6 +16,10 @@ export interface SkillFinding {
 }
 
 const FIELDS = new Set(['name', 'description', 'license', 'compatibility', 'metadata', 'allowed-tools'])
+
+// A description is blank as skills-ref finds it blank, with Python's str.strip() (validator.py, line 70), which is not
+// JavaScript's trim(): Python also strips U+001C to U+001F and U+0085, and it keeps U+FEFF.
+const BLANK = /^[\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*$/
 const NAME_MAXIMUM = 64
 const DESCRIPTION_MAXIMUM = 1024
 const COMPATIBILITY_MAXIMUM = 500
@@ -88,7 +92,7 @@ export function skillFindings(value: Record<string, unknown>, inspection: CoreIn
 
 	const description = stringField('description', true)
 	if (description !== undefined) {
-		if (description.trim() === '') error('description', valueAt('description'), 'description must not be blank')
+		if (BLANK.test(description)) error('description', valueAt('description'), 'description must not be blank')
 		else lengthWithin('description', description, DESCRIPTION_MAXIMUM)
 	}
 

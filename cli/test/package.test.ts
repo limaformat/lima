@@ -3,9 +3,9 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { HELP } from '../src/arguments.ts'
 import { COMMAND, inTree, lima, page } from './run.ts'
 
@@ -32,7 +32,10 @@ describe('the package', () => {
 
 	test('the archive holds the command, the documents and the licenses, and the command runs from it alone', () => {
 		const unpacked = mkdtempSync(join(tmpdir(), 'lima-cli-'))
+		// Of the directory of the build, the archive holds the command and nothing that another build has left there.
+		const leftOver = join(dirname(COMMAND), 'left-over.js')
 		try {
+			writeFileSync(leftOver, '')
 			// The archive holds the command as it is built, without building it anew under the tests that run it.
 			succeed('bun', ['pm', 'pack', '--ignore-scripts', '--destination', unpacked, '--quiet'], PACKAGE)
 			const archives = readdirSync(unpacked)
@@ -49,6 +52,7 @@ describe('the package', () => {
 			assert.strictEqual(succeed(process.execPath, [command, '--version'], unpacked), `${manifest.version}\n`)
 			inTree({ 'a.md': page('title: Fine') }, root => assert.strictEqual(succeed(process.execPath, [command, 'check'], root), ''))
 		} finally {
+			rmSync(leftOver, { force: true })
 			rmSync(unpacked, { recursive: true, force: true })
 		}
 	})

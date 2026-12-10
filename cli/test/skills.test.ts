@@ -1,6 +1,8 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { findingsOf, inTree, lima, native, page } from './run.ts'
+import { symlinkSync } from 'node:fs'
+import { join } from 'node:path'
+import { findingsOf, inTree, lima, native, page, refusedLink } from './run.ts'
 
 // The rules of the Agent Skills specification (docs/specification.mdx of github.com/agentskills/agentskills at commit
 // 83021e2), each by a SKILL.md that breaks it. A place is the line and the column in the file.
@@ -114,8 +116,15 @@ describe('the Agent Skills profile', () => {
 		const at = (value: string) => skill('demo/SKILL.md', ['name: demo', `description: ${value}`]).found
 		assert.deepStrictEqual(at('12'), [[3, 14, 'error', 'skills/description', 'description must be a string, not a number', quote]])
 		assert.deepStrictEqual(at('[a, b]'), [[3, 1, 'error', 'skills/description', 'description must be a string, not a sequence', null]])
-		for (const blank of ['""', '"   "', '"\\t\\n"'])
+		// Blank is what Python's str.strip() leaves nothing of, as skills-ref asks (validator.py, line 70). The strings are
+		// lines of Lima, which reads their escapes. U+0085 and U+001C to U+001F are blank there and not to JavaScript's trim().
+		for (const blank of ['""', '"   "', '"\\t\\n"', '"\\u0085"', '"\\u001c\\u001d\\u001e\\u001f"', '"\\u00a0\\u1680\\u2000\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000"'])
 			assert.deepStrictEqual(at(blank), [[3, 14, 'error', 'skills/description', 'description must not be blank', null]], blank)
+		// U+FEFF is blank to trim() and not to Python, and neither are U+200B and U+001B.
+		for (const text of ['"\\uFEFF"', '"\\u200b"', '"\\u001b"', '" \\uFEFF "']) assert.deepStrictEqual(at(text), [], text)
+		// The length is that of the text as it is, with what strip() would remove.
+		assert.deepStrictEqual(at(`"  ${'a'.repeat(1020)}  "`), [])
+		assert.deepStrictEqual(at(`"  ${'a'.repeat(1021)}  "`), [[3, 14, 'error', 'skills/description', 'description must have 1 to 1024 characters, not 1025', null]])
 		// A character is a code point: 😀 is one, and two UTF-16 code units.
 		assert.deepStrictEqual(at('😀'.repeat(1024)), [])
 		assert.deepStrictEqual(at('😀'.repeat(1025)), [[3, 14, 'error', 'skills/description', 'description must have 1 to 1024 characters, not 1025', null]])
@@ -178,6 +187,18 @@ describe('which files the profile reads', () => {
 	test('a file named SKILL.md, in any case of its letters, and no other file', () => {
 		for (const name of ['SKILL.md', 'skill.md', 'Skill.MD']) assert.deepStrictEqual(rulesOf(`demo/${name}`), rules, name)
 		for (const name of ['SKILLS.md', 'SKILL.mdx', 'my-SKILL.md', 'SKILL.md.txt', 'README.md']) assert.deepStrictEqual(rulesOf(`demo/${name}`, native(`demo/${name}`)), [], name)
+	})
+
+	// A link is the file that it leads to, under the name of the link: a skill by the name that the file has, in the
+	// directory where the file is.
+	test('a link to a skill is read as a skill of the directory of the skill, and a link named SKILL.md to another file is none', { skip: refusedLink('file') }, () => {
+		inTree({ 'demo/SKILL.md': page('name: docs', description), 'docs/plain.md': page('title: Plain') }, root => {
+			symlinkSync(join(root, 'demo', 'SKILL.md'), join(root, 'docs', 'notes.md'), 'file')
+			symlinkSync(join(root, 'docs', 'plain.md'), join(root, 'docs', 'SKILL.md'), 'file')
+			const run = lima(root, 'check', '--format', 'json', native('docs/notes.md'), native('docs/SKILL.md'))
+			assert.deepStrictEqual(findingsOf(run).map(f => [f.file, f.ruleId, f.message]),
+				[[native('docs/notes.md'), 'skills/name', 'name must be the name of the directory of the file, "demo"']])
+		})
 	})
 
 	test('--profile none reads no file as a skill, and --profile skills every file', () => {

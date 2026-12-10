@@ -1,7 +1,7 @@
 import { lookAhead, skipPadding, skipSpace } from './chars.ts'
 import { blockKey, type Key } from './keys.ts'
 import { LimaError, lineMessage, quoteText, type Context } from './errors.ts'
-import { DOCUMENT_BYTES, TOP_ENTRIES, limit } from './limits.ts'
+import { DOCUMENT_BYTES, TOP_ENTRIES, documentLimit } from './limits.ts'
 
 export interface Line {
 	number: number
@@ -27,9 +27,9 @@ export function unicodeBytes(input: string, ctx: Context): number {
 				if (match.index >= offset) break
 				line++
 			}
-			const error = new LimaError({ code: 'INVALID_DOCUMENT', line,
-				message: lineMessage(line, `invalid Unicode scalar value: ${quoteText(c)}`) })
-			ctx.inspection?.illFormed(error, offset)
+			const detail = `invalid Unicode scalar value: ${quoteText(c)}`
+			const error = new LimaError({ code: 'INVALID_DOCUMENT', line, message: lineMessage(line, detail) })
+			ctx.inspection?.illFormed(error, detail, offset)
 			throw error
 		}
 		bytes += cp < 128 ? 1 : cp < 2048 ? 2 : cp < 65536 ? 3 : 4
@@ -44,7 +44,7 @@ export function documentBytes(input: string, ctx: Context): number {
 }
 
 export function documentLines(input: string, ctx: Context): Line[] {
-	if (documentBytes(input, ctx) > DOCUMENT_BYTES) limit('document bytes', DOCUMENT_BYTES, 1)
+	if (documentBytes(input, ctx) > DOCUMENT_BYTES) documentLimit(ctx, 'document bytes', DOCUMENT_BYTES)
 	const lines: Line[] = []
 	const parts = input.split(lineBreak)
 	let offset = 0, count = 0
@@ -56,7 +56,7 @@ export function documentLines(input: string, ctx: Context): Line[] {
 		const contentStart = skipPadding(text, indent, text.length)
 		// §2 step 4. Speed only: reuse the lexical key in the block reader.
 		const topKey = contentStart === 0 ? blockKey(text, skipSpace(text, 0, text.length), 0) : undefined
-		if (topKey?.valid && ++count > TOP_ENTRIES) limit('top-level entries', TOP_ENTRIES, 1)
+		if (topKey?.valid && ++count > TOP_ENTRIES) documentLimit(ctx, 'top-level entries', TOP_ENTRIES)
 		lines.push({ topKey, text, number: lines.length + 1, indent, offset, contentStart })
 		if (i + 1 < parts.length) offset += text.length + parts[i + 1].length
 	}

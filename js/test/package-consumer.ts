@@ -21,6 +21,7 @@ export const title: string | undefined = inspection.value?.title
 const diagnostic: InspectedDiagnostic | undefined = inspection.diagnostics[0]
 export const warning: Diagnostic | undefined = diagnostic
 export const place: SourcePosition | 'document' | undefined = diagnostic?.position
+export const detail: string | undefined = diagnostic?.detail
 const scalar: InspectedScalar | undefined = inspection.scalars[0]
 export const span: SourceSpan | undefined = scalar?.span
 const key: InspectedKey | undefined = inspection.keys[0]

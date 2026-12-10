@@ -19,7 +19,7 @@
   "bin": {
     "lima": "dist/lima.js"
   },
-  "files": ["dist", "README.md", "CHANGELOG.md", "LICENSE", "LICENSE-UNICODE"],
+  "files": ["dist/lima.js", "README.md", "CHANGELOG.md", "LICENSE", "LICENSE-UNICODE"],
   "engines": { "node": ">=24.18.0" },
   "scripts": {
     "build": "bun build --target=node --format=esm --outfile=dist/lima.js --banner='#!/usr/bin/env node' src/main.ts",

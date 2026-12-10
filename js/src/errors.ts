@@ -49,14 +49,17 @@ export class LimaError extends Error {
 export type Diagnostic = LimaDiagnostic & { line: number }
 
 /**
- * What a tool hears of a diagnostic beyond its language fields (inspect.ts): the offset of its occurrence in its line,
- * in UTF-16 code units, and its hint. parseCore and parse pass no such listener.
+ * What a tool hears of a diagnostic beyond its language fields (inspect.ts): its detail, which is what its message says
+ * between `Lima: ` and the line, the offset of its occurrence in its line, in UTF-16 code units, and its hint.
+ * parseCore and parse pass no such listener.
  */
 export interface DiagnosticEvents {
-	warning(diagnostic: Diagnostic, at: number, hint?: string): void
-	error(error: LimaError, at: number): void
+	warning(diagnostic: Diagnostic, detail: string, at: number, hint?: string): void
+	error(error: LimaError, detail: string, at: number): void
+	/** The error of a limit of the whole document, which stands at no place in a line (§10). */
+	documentLimit(error: LimaError, detail: string): void
 	/** The error of ill-formed text, which the reader refuses before it has lines: its offset is in the input. */
-	illFormed(error: LimaError, offset: number): void
+	illFormed(error: LimaError, detail: string, offset: number): void
 }
 
 // A listener is a field of the context's own, heard or not: one that the context lacked would be read from
@@ -96,14 +99,14 @@ export function recover(ctx: Context, code: LimaDiagnosticCode, line: number, at
 	const message = lineMessage(line, detail, hint)
 	const diagnostic: Diagnostic = key === undefined ? { code, line, message } : { code, line, message, key }
 	if (ctx.strict) throw new LimaError(diagnostic)
-	ctx.inspection?.warning(diagnostic, at, hint)
+	ctx.inspection?.warning(diagnostic, detail, at, hint)
 	ctx.onWarning?.(diagnostic)
 }
 
 // §10. Both modes refuse the condition, which stands at the offset at of its line.
 export function refuse(ctx: Context, code: LimaDiagnosticCode, line: number, at: number, detail: string): never {
 	const error = new LimaError({ code, line, message: lineMessage(line, detail) })
-	ctx.inspection?.error(error, at)
+	ctx.inspection?.error(error, detail, at)
 	throw error
 }
 

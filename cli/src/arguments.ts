@@ -6,11 +6,11 @@ export const HELP = `Usage: lima check [options] [--] [path...]
 Check the front matter of Markdown files: what Lima rejects, and what it reads
 differently from what the author likely meant.
 
-A path is a file or a directory. A file is checked whatever its extension. A
-directory is walked recursively for .md, .markdown and .mdx files, hidden
-directories included, without .git and node_modules. Symbolic links are not
-followed. No pattern is expanded and no ignore file is read. Without a path,
-the working directory is checked.
+A path is a file or a directory, or a link to one. A file is checked whatever
+its extension. A directory is walked recursively for .md, .markdown and .mdx
+files, hidden directories included, without .git and node_modules, and without
+following a link. No pattern is expanded and no ignore file is read. Without a
+path, the working directory is checked.
 
 Options:
   --format text|github|json  How the findings are written (default: text)
@@ -23,7 +23,8 @@ Options:
 Exit status:
   0  Every file was checked, and none has an error
   1  A file has an error, or a warning with --fail-on-warnings
-  2  The check is incomplete: wrong usage, or a file that could not be read
+  2  The check is incomplete: wrong usage, a file that could not be read, or
+     output that could not be written
 `
 
 const FORMATS = ['text', 'github', 'json'] as const

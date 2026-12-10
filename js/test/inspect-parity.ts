@@ -86,13 +86,13 @@ export function checkedInspection(input: string, inspection: CoreInspection = in
 	const expected: object[] = [...delivered]
 	if (thrown) expected.push(Object.fromEntries(LANGUAGE_FIELDS.flatMap(field =>
 		thrown[field] === undefined ? [] : [[field, thrown[field]]])))
-	assert.deepStrictEqual(inspection.diagnostics.map(({ severity, position, hint, ...language }) => language), expected)
+	assert.deepStrictEqual(inspection.diagnostics.map(({ severity, position, detail, hint, ...language }) => language), expected)
 	assert.deepStrictEqual(inspection.diagnostics.map(diagnostic => diagnostic.severity),
 		[...delivered.map(() => 'warning'), ...(thrown ? ['error'] : [])])
 	for (const diagnostic of inspection.diagnostics) {
-		const { line, message, hint, position } = diagnostic
-		// The message ends with the hint, and a message without a hint ends at its line.
-		assert.ok(message.endsWith(` at line ${line}${hint === undefined ? '' : `. ${hint}`}`), message)
+		const { line, message, detail, hint, position } = diagnostic
+		// The message is the detail with its prefix and its line, and with the hint where there is one.
+		assert.equal(message, `Lima: ${detail} at line ${line}${hint === undefined ? '' : `. ${hint}`}`)
 		assert.equal('hint' in diagnostic, hint !== undefined)
 		if (position === 'document') assert.deepStrictEqual([diagnostic.code, line, diagnostic.severity], ['RESOURCE_LIMIT', 1, 'error'])
 		else {

@@ -1,5 +1,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { sep } from 'node:path'
+import { reporters } from '../src/report.ts'
 import { findingsOf, inTree, lima, native, page } from './run.ts'
 
 // One file for each kind of finding: Core warnings with and without a hint and the float rule, the profile's errors
@@ -114,6 +116,27 @@ describe('text of a file in a message and in a path', () => {
 				'::warning file=half 50%25%2Cdone/a.md,line=2,col=4,title=lint/float-spelling::1.0 reads as the number 1. Quote the value if its spelling matters: "1.0"\n')
 			assert.strictEqual(lima(root, 'check').stdout.split(':')[0], native('half 50%,done/a.md'))
 		})
+	})
+
+	// A bidirectional control reorders what a terminal shows after it, so that a name can show as another. The name of
+	// the directory is in the path and in the message, which quotes it.
+	test('a bidirectional control in a path and in a message is written as its escape as text, and kept in json', () => {
+		const [override, isolate] = [String.fromCodePoint(0x202e), String.fromCodePoint(0x2067)]
+		inTree({ [`demo${override}/SKILL.md`]: page('name: demo', 'description: A demonstration.'), [`unread${isolate}.md`]: new Uint8Array([0xff]) }, root => {
+			const text = lima(root, 'check')
+			assert.strictEqual(text.stdout,
+				`${native('demo\\u202e/SKILL.md')}:2:7: error skills/name name must be the name of the directory of the file, "demo\\u202e"\n`)
+			assert.strictEqual(text.stderr, 'lima: unread\\u2067.md: is not valid UTF-8\n')
+			const [finding] = findingsOf(lima(root, 'check', '--format', 'json'))
+			assert.deepStrictEqual([finding.file, finding.message],
+				[native(`demo${override}/SKILL.md`), `name must be the name of the directory of the file, "demo${override}"`])
+		})
+	})
+
+	// Only Windows has such a path: from a working directory on one volume, no relative path leads to a file on another.
+	test('github names a file on another volume by its absolute path with /, its colon escaped as in every property', () => {
+		const finding = { file: ['D:', 'docs', 'a.md'].join(sep), line: 3, severity: 'error' as const, ruleId: 'DUPLICATE_KEY', message: 'duplicate key: "a"' }
+		assert.strictEqual(reporters.github([finding]), '::error file=D%3A/docs/a.md,line=3,title=DUPLICATE_KEY::duplicate key: "a"\n')
 	})
 
 	const noSuchName = process.platform === 'win32' && 'Windows takes no colon and no line break in the name of a file'

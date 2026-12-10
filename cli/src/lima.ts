@@ -1,0 +1,95 @@
+// A run of the command `lima`. Findings go to standard output, and everything else to standard error.
+import { basename, dirname } from 'node:path'
+import { HELP, parseCommand, UsageError, type CheckCommand, type Format } from './arguments.ts'
+import { checkText } from './check.ts'
+import { inOutputOrder, reasonOf, selectFiles } from './files.ts'
+import type { Finding } from './finding.ts'
+import { readText } from './read.ts'
+import { onOneLine } from './report.ts'
+
+/** What a run works with. The command gives it the process's own (main.ts). */
+export interface Program {
+	readonly version: string
+	readonly reporters: Readonly<Record<Format, (findings: readonly Finding[]) => string>>
+	readonly stdout: NodeJS.WritableStream
+	readonly stderr: NodeJS.WritableStream
+}
+
+// The file of a skill, also where the file system knows no case. Without the u flag, i folds the ASCII letters only.
+const SKILL_FILE = /^skill\.md$/i
+
+/** Output that could not be written. Its message says why. */
+class OutputError extends Error {}
+
+/**
+ * Write a text and wait until the stream has taken it. A stream that fails says so to the callback of the write, in
+ * an event, or in both: a full disk, a pipe that its reader has closed.
+ */
+function write(stream: NodeJS.WritableStream, text: string): Promise<void> {
+	return new Promise((resolve, reject) => {
+		stream.once('error', reject)
+		stream.write(text, error => {
+			if (error) return reject(error)
+			stream.off('error', reject)
+			resolve()
+		})
+	})
+}
+
+/** Check the files and write what was found. The result is the exit status. */
+async function check(command: CheckCommand, program: Program, complain: (message: string) => Promise<void>): Promise<number> {
+	const problems: { path: string; reason: string }[] = []
+	const problem = (path: string, reason: string) => { problems.push({ path, reason }) }
+	const findings: Finding[] = []
+	for (const { path, name } of await selectFiles(command.paths, problem)) {
+		let source
+		try {
+			source = await readText(path)
+		} catch (error) {
+			problem(name, reasonOf(error))
+			continue
+		}
+		// What a file is called and where it is, the file system says: the real path has its spelling.
+		const skill = command.profile === 'skills' || command.profile === undefined && SKILL_FILE.test(basename(path))
+		for (const finding of checkText(source, skill ? basename(dirname(path)) : undefined)) findings.push({ file: name, ...finding })
+	}
+	// What could not be checked is said once the files are known, in the order of the output and not in the order in
+	// which a directory lists its entries. A directory that two paths reach is read twice and has one message.
+	const messages = problems.sort((a, b) => inOutputOrder(a.path, b.path))
+		.map(({ path, reason }) => onOneLine(`${path}: ${reason}`))
+	for (const message of new Set(messages)) await complain(message)
+	const report = program.reporters[command.format](findings)
+	// A report without findings can be empty. Then nothing is written, and nothing can fail.
+	if (report !== '') await output(program, report)
+	// Warnings are advisory: they are shown, and they fail a run only on request.
+	const failed = findings.some(finding => finding.severity === 'error' || command.failOnWarnings)
+	return problems.length ? 2 : failed ? 1 : 0
+}
+
+async function output(program: Program, text: string): Promise<void> {
+	try {
+		await write(program.stdout, text)
+	} catch (error) {
+		throw new OutputError(`cannot write to standard output: ${reasonOf(error)}`)
+	}
+}
+
+/**
+ * Run the command with these arguments and return the exit status once everything is written. Nothing is thrown: what
+ * goes wrong is said on standard error, and the status is 2.
+ */
+export async function run(args: string[], program: Program): Promise<number> {
+	// Where standard error fails too, nothing is left to say it with. The status still tells.
+	const complain = (message: string) => write(program.stderr, `lima: ${message}\n`).catch(() => {})
+	try {
+		const command = parseCommand(args)
+		if (command.kind === 'check') return await check(command, program, complain)
+		await output(program, command.kind === 'help' ? HELP : `${program.version}\n`)
+		return 0
+	} catch (error) {
+		if (error instanceof UsageError) await complain(`${onOneLine(error.message)}\nSee lima --help`)
+		else if (error instanceof OutputError) await complain(onOneLine(error.message))
+		else await complain(`internal error: ${error instanceof Error ? error.stack : error}`)
+		return 2
+	}
+}

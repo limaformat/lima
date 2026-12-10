@@ -16,7 +16,8 @@ The package's major version follows the Lima language's major version.
   its diagnostics and the keys and scalars of the value with their places, for a tool that checks front matter. It is
   a tooling interface outside the language specification. Each diagnostic keeps its fields and adds its `severity`
   (a warning, or the error that `parseCore` throws), its `position` with the column of the occurrence, or `'document'`
-  for a limit of the whole document, and its `hint` as a field of its own. Each key of a mapping member has its `path`
+  for a limit of the whole document, and the two parts of its message as fields of their own: its `detail`, which is
+  the message without `Lima: `, the line and the hint, and its `hint`. Each key of a mapping member has its `path`
   and its `span`. Each scalar has its `path`, `kind`, `spelling` as the input has it and `span`: `version: 1.10` is
   the float `1.1` with the spelling `1.10`. A position is a line, a column in code points and a UTF-16 offset, as
   `splitFrontMatter` gives its boundaries.

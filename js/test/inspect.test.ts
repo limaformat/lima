@@ -164,21 +164,42 @@ describe('the Core inspection reads as non-strict parseCore', () => {
 	test('a diagnostic keeps its language fields beside what the inspection adds', () => {
 		assert.deepStrictEqual(inspectCore('a: 1\n"a": True\nb: [[]]').diagnostics, [
 			{ code: 'DUPLICATE_KEY', line: 2, key: 'a', message: 'Lima: duplicate key: "a" at line 2',
-				severity: 'warning', position: { line: 2, column: 1, offset: 5 } },
+				severity: 'warning', position: { line: 2, column: 1, offset: 5 }, detail: 'duplicate key: "a"' },
 			{ code: 'UNSUPPORTED_YAML', line: 2,
 				message: 'Lima: unsupported YAML scalar: "True" at line 2. Quote the value or use Lima\'s spelling',
-				severity: 'warning', position: { line: 2, column: 6, offset: 10 }, hint: "Quote the value or use Lima's spelling" },
+				severity: 'warning', position: { line: 2, column: 6, offset: 10 }, detail: 'unsupported YAML scalar: "True"',
+				hint: "Quote the value or use Lima's spelling" },
 			{ code: 'INVALID_FLOW_SYNTAX', line: 3, message: 'Lima: forbidden nested collection: "[]" at line 3',
-				severity: 'error', position: { line: 3, column: 5, offset: 19 } },
+				severity: 'error', position: { line: 3, column: 5, offset: 19 }, detail: 'forbidden nested collection: "[]"' },
 		])
+	})
+
+	// One document for each place where the reader makes a diagnostic: a recovery, a refusal, a limit at a place, each
+	// limit of the whole document, and ill-formed text. The detail is the message without `Lima: `, the line and the hint.
+	test('the detail of a diagnostic is what its message says of the condition', () => {
+		const deep = Array.from({ length: 18 }, (_, i) => '  '.repeat(i) + 'a:').join('\n')
+		for (const [input, detail, rest] of [
+			['a: True', 'unsupported YAML scalar: "True"', " at line 1. Quote the value or use Lima's spelling"],
+			['a: 1\nb: at line 2. Quoted\nb: 2', 'duplicate key: "b"', ' at line 3'],
+			['a: 1\nb: [[]]', 'forbidden nested collection: "[]"', ' at line 2'],
+			[`a:\n  ${'k'.repeat(129)}: 1`, `key length exceeds 128: "${'k'.repeat(120)}…"`, ' at line 2'],
+			['a: ' + 'x'.repeat(65536), 'document bytes exceeds 65536', ' at line 1'],
+			[Array.from({ length: 129 }, (_, i) => `k${i}: 1`).join('\n'), 'top-level entries exceeds 128', ' at line 1'],
+			[deep, 'container depth exceeds 16', ' at line 1'],
+			['a: 1\nb: \ud800', 'invalid Unicode scalar value: "\\ud800"', ' at line 2'],
+		]) {
+			const diagnostic = checkedInspection(input).diagnostics.at(-1)
+			assert.deepStrictEqual([diagnostic?.detail, diagnostic?.message], [detail, `Lima: ${detail}${rest}`])
+		}
 	})
 
 	test('the example of the README', () => {
 		const { value, diagnostics, keys, scalars } = inspectCore('version: 1.10\ndraft: True')
 		assert.deepStrictEqual(value, { __proto__: null, version: 1.1, draft: 'True' })
-		const { code, severity, position, hint } = diagnostics[0]
-		assert.deepStrictEqual({ code, severity, position, hint }, { code: 'UNSUPPORTED_YAML', severity: 'warning',
-			position: { line: 2, column: 8, offset: 21 }, hint: "Quote the value or use Lima's spelling" })
+		const { code, severity, position, detail, hint } = diagnostics[0]
+		assert.deepStrictEqual({ code, severity, position, detail, hint }, { code: 'UNSUPPORTED_YAML', severity: 'warning',
+			position: { line: 2, column: 8, offset: 21 }, detail: 'unsupported YAML scalar: "True"',
+			hint: "Quote the value or use Lima's spelling" })
 		assert.deepStrictEqual(keys[1], { path: ['draft'],
 			span: { start: { line: 2, column: 1, offset: 14 }, end: { line: 2, column: 6, offset: 19 } } })
 		assert.deepStrictEqual([scalars[0].path, scalars[0].kind, scalars[0].spelling], [['version'], 'float', '1.10'])

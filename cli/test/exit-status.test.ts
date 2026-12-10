@@ -1,9 +1,13 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { accessSync, chmodSync, constants, readFileSync, truncateSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { accessSync, chmodSync, closeSync, constants, openSync, readFileSync, truncateSync } from 'node:fs'
 import { join } from 'node:path'
+import { Writable } from 'node:stream'
 import { HELP } from '../src/arguments.ts'
-import { findingsOf, inTree, lima, native, page } from './run.ts'
+import { run } from '../src/lima.ts'
+import { reporters } from '../src/report.ts'
+import { COMMAND, findingsOf, inTree, lima, namesNothing, native, page } from './run.ts'
 
 const fine = page('title: Fine')
 const warned = page('version: 1.10')
@@ -77,14 +81,26 @@ describe('the exit status', () => {
 		}
 	})
 	test('2 for a file or a directory that cannot be read, also when another file has an error', { skip: readable }, () => {
-		inTree({ 'a.md': fine, 'b.md': refused, 'closed/c.md': refused }, root => {
+		inTree({ 'a.md': fine, 'b.md': refused, 'closed/c.md': refused, 'd.md': fine }, root => {
 			chmodSync(join(root, 'a.md'), 0o000)
+			chmodSync(join(root, 'd.md'), 0o000)
 			chmodSync(join(root, 'closed'), 0o000)
 			try {
-				const run = lima(root, 'check', '--format', 'json')
-				assert.strictEqual(run.status, 2)
-				assert.match(run.stderr, /^lima: closed: EACCES: [^\n]+\nlima: a\.md: EACCES: [^\n]+\n$/)
-				assert.deepStrictEqual(rulesOf(run.stdout), [['b.md', 'INVALID_FLOW_SYNTAX']])
+				// What could not be checked is said in the order of the paths: a directory that the walk could not read
+				// stands between two files that could not be read, whatever the order of the arguments. It is said once,
+				// also of what two arguments reach.
+				for (const paths of [[], ['d.md', 'closed', 'b.md', 'a.md'], ['closed', '.', 'd.md']]) {
+					const run = lima(root, 'check', '--format', 'json', ...paths)
+					assert.strictEqual(run.status, 2)
+					assert.match(run.stderr, /^lima: a\.md: EACCES: [^\n]+\nlima: closed: EACCES: [^\n]+\nlima: d\.md: EACCES: [^\n]+\n$/)
+					assert.deepStrictEqual(rulesOf(run.stdout), [['b.md', 'INVALID_FLOW_SYNTAX']])
+				}
+				// A path of the command line that cannot be reached is no usage error, and a usage error is all that a run says.
+				const below = lima(root, 'check', '--format', 'json', native('closed/c.md'), 'b.md')
+				assert.strictEqual(below.status, 2)
+				assert.match(below.stderr, /^lima: closed[\\/]c\.md: EACCES: [^\n]+\n$/)
+				assert.deepStrictEqual(rulesOf(below.stdout), [['b.md', 'INVALID_FLOW_SYNTAX']])
+				assert.deepStrictEqual(lima(root, 'check', native('closed/c.md'), 'absent.md', 'a.md'), { status: 2, stdout: '', stderr: namesNothing('absent.md') })
 			} finally {
 				chmodSync(join(root, 'closed'), 0o700)
 			}
@@ -108,6 +124,83 @@ describe('the exit status', () => {
 				const run = lima(root, ...args)
 				assert.deepStrictEqual([run.status, run.stdout], [2, ''], args.join(' '))
 				assert.match(run.stderr, /^lima: [^\n]+\nSee lima --help\n$/, args.join(' '))
+			}
+		})
+	})
+})
+
+describe('what a run cannot write, and what it does not expect', () => {
+	const fails = (code: string) => new Writable({
+		write(_chunk, _encoding, callback) { callback(Object.assign(new Error(`${code}: the stream fails`), { code })) },
+	})
+	function collected() {
+		const chunks: string[] = []
+		return { stream: new Writable({ write(chunk, _encoding, callback) { chunks.push(String(chunk)); callback() } }), text: () => chunks.join('') }
+	}
+	const program = { version: '1.2.3', reporters }
+
+	test('2 where standard output fails, for the report, the usage and the version, with the reason on standard error', async () => {
+		await inTree({ 'a.md': warned }, async root => {
+			for (const args of [['check', join(root, 'a.md')], ['check', '--format', 'json', join(root, 'a.md')], ['--help'], ['--version']]) {
+				// A device that is full, and a pipe that its reader has closed.
+				for (const code of ['ENOSPC', 'EPIPE']) {
+					const stderr = collected()
+					assert.strictEqual(await run(args, { ...program, stdout: fails(code), stderr: stderr.stream }), 2, args[0])
+					assert.strictEqual(stderr.text(), `lima: cannot write to standard output: ${code}: the stream fails\n`)
+				}
+				// A stream that is closed already says so to the write alone, in no event.
+				const [closed, stderr] = [collected(), collected()]
+				closed.stream.destroy()
+				assert.strictEqual(await run(args, { ...program, stdout: closed.stream, stderr: stderr.stream }), 2, args[0])
+				assert.match(stderr.text(), /^lima: cannot write to standard output: [^\n]+\n$/)
+				// Where standard error fails too, the status is all that is left.
+				assert.strictEqual(await run(args, { ...program, stdout: fails('ENOSPC'), stderr: fails('ENOSPC') }), 2, args[0])
+			}
+		})
+	})
+
+	test('the status of a run that writes is the status of its findings, and a report without text is not written', async () => {
+		await inTree({ 'a.md': warned, 'b.md': fine, 'c.md': refused }, async root => {
+			const [stdout, stderr] = [collected(), collected()]
+			assert.strictEqual(await run(['check', join(root, 'a.md'), '--fail-on-warnings'], { ...program, stdout: stdout.stream, stderr: stderr.stream }), 1)
+			assert.match(stdout.text(), /a\.md:2:10: warning lint\/float-spelling [^\n]+\n$/)
+			assert.strictEqual(await run(['--version'], { ...program, stdout: stdout.stream, stderr: stderr.stream }), 0)
+			assert.ok(stdout.text().endsWith('\n1.2.3\n'))
+			assert.strictEqual(stderr.text(), '')
+			// Nothing was found, so nothing is written to a stream that would fail. A problem still goes to standard error.
+			assert.strictEqual(await run(['check', join(root, 'b.md')], { ...program, stdout: fails('ENOSPC'), stderr: stderr.stream }), 0)
+			assert.strictEqual(stderr.text(), '')
+			assert.strictEqual(await run(['check', join(root, 'c.md')], { ...program, stdout: fails('ENOSPC'), stderr: fails('ENOSPC') }), 2)
+		})
+	})
+
+	// The command as a process, whose standard output is a file that was opened for reading.
+	test('2 where the standard output of the process cannot be written', () => {
+		inTree({ 'a.md': warned, 'read-only.txt': '' }, root => {
+			const readOnly = openSync(join(root, 'read-only.txt'), 'r')
+			try {
+				for (const args of [['check'], ['check', '--format', 'github'], ['check', '--format', 'json'], ['--help'], ['--version']]) {
+					const { error, status, stderr } = spawnSync(process.execPath, [COMMAND, ...args],
+						{ cwd: root, stdio: ['ignore', readOnly, 'pipe'], encoding: 'utf8', timeout: 120_000 })
+					if (error) throw error
+					assert.strictEqual(status, 2, args.join(' '))
+					assert.match(stderr, /^lima: cannot write to standard output: [^\n]+\n$/, args.join(' '))
+				}
+			} finally {
+				closeSync(readOnly)
+			}
+		})
+	})
+
+	// The command with reporters that throw: what the program does not expect is no finding and no usage error.
+	test('2 for an error of the program itself, with nothing on standard output and the error on standard error', () => {
+		inTree({ 'a.md': warned }, root => {
+			for (const format of ['text', 'github', 'json']) {
+				const { error, status, stdout, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, 'throwing-reporter.ts'), 'check', '--format', format],
+					{ cwd: root, encoding: 'utf8', timeout: 120_000 })
+				if (error) throw error
+				assert.deepStrictEqual([status, stdout], [2, ''], format)
+				assert.match(stderr, /^lima: internal error: Error: the reporter threw\n/, format)
 			}
 		})
 	})

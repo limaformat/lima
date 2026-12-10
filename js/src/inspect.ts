@@ -32,6 +32,8 @@ export type InspectedDiagnostic = Diagnostic & {
 	readonly severity: 'warning' | 'error'
 	/** The place of the occurrence, or `'document'` for a condition of the whole document, which has no column. */
 	readonly position: SourcePosition | 'document'
+	/** What the message says between `Lima: ` and ` at line`: the condition without its line and without its hint. */
+	readonly detail: string
 	/** The hint that ends the message, where the reader gives one. */
 	readonly hint?: string
 }
@@ -85,7 +87,7 @@ export function inspectCore<T extends Record<string, unknown> = Record<string, u
 	const keyPlaces = new Map<Value, Place>()
 	const sites: (Site & { position: { column: number } })[] = []
 	let lines: Line[] = []
-	let failure: { error: LimaError; position: SourcePosition } | undefined
+	let failure: { error: LimaError; detail: string; position: InspectedDiagnostic['position'] } | undefined
 
 	// A column counts code points (§1). It is filled in with all the others once the reading ends, so that each line
 	// is counted once.
@@ -94,19 +96,23 @@ export function inspectCore<T extends Record<string, unknown> = Record<string, u
 		sites.push({ line, physical, position: pending })
 		return pending
 	}
-	function report(severity: InspectedDiagnostic['severity'], diagnostic: Diagnostic,
+	function report(severity: InspectedDiagnostic['severity'], diagnostic: Diagnostic, detail: string,
 		place: InspectedDiagnostic['position'], hint?: string) {
-		diagnostics.push({ ...diagnostic, severity, position: place, ...(hint === undefined ? {} : { hint }) })
+		diagnostics.push({ ...diagnostic, severity, position: place, detail, ...(hint === undefined ? {} : { hint }) })
 	}
 	const inspection: InspectionEvents = {
 		lines(split) { lines = split },
-		warning(diagnostic, at, hint) { report('warning', diagnostic, position(lines[diagnostic.line - 1], at), hint) },
-		error(error, at) { failure = { error, position: position(lines[error.line! - 1], at) } },
+		warning(diagnostic, detail, at, hint) {
+			report('warning', diagnostic, detail, position(lines[diagnostic.line - 1], at), hint)
+		},
+		error(error, detail, at) { failure = { error, detail, position: position(lines[error.line! - 1], at) } },
+		documentLimit(error, detail) { failure = { error, detail, position: 'document' } },
 		// The reader refuses ill-formed text before it splits the lines (§2 step 3). The line of the offset starts after
 		// the last line break before it.
-		illFormed(error, offset) {
+		illFormed(error, detail, offset) {
 			const start = Math.max(input.lastIndexOf('\n', offset), input.lastIndexOf('\r', offset)) + 1
-			failure = { error, position: { line: error.line!, column: codePointCount(input.slice(start, offset)) + 1, offset } }
+			const column = codePointCount(input.slice(start, offset)) + 1
+			failure = { error, detail, position: { line: error.line!, column, offset } }
 		},
 		scalar(scalar, line, start, end) { scalarPlaces.set(scalar, { line, start, last: line, end }) },
 		// The body ends at the start of the line that follows it, or at the end of the input, where the last line ends.
@@ -125,10 +131,8 @@ export function inspectCore<T extends Record<string, unknown> = Record<string, u
 		if (!(error instanceof LimaError)) throw error
 		// An error that non-strict Core throws carries its code, its line and its message, and no other field (§10).
 		const diagnostic: Diagnostic = { code: error.code, line: error.line!, message: error.message }
-		if (failure?.error === error) report('error', diagnostic, failure.position)
-		// An error that names no place is a limit of the whole document (§10).
-		else if (error.code !== 'RESOURCE_LIMIT') throw new Error('Expected the place of a Core error', { cause: error })
-		else report('error', diagnostic, 'document')
+		if (failure?.error !== error) throw new Error('Expected the detail and the place of a Core error', { cause: error })
+		report('error', diagnostic, failure.detail, failure.position)
 	}
 
 	const keys: InspectedKey[] = []

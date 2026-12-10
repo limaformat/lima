@@ -4,7 +4,7 @@ import { documentLines, type Line } from './document.ts'
 import { checkPadding, LimaError, lineMessage, quotePreview, recover } from './errors.ts'
 import { readInline, scanInline } from './flow.ts'
 import { blockKey, checkKey, explicitKey, keyHint, memberName, quote, type Key } from './keys.ts'
-import { DEPTH, codePointCount, limit } from './limits.ts'
+import { DEPTH, codePointCount, documentLimit } from './limits.ts'
 import { absent, plain, type Reader } from './reader.ts'
 import { compareSites, withColumns } from './result.ts'
 import { mapping, sequence, type Mapping, type Scalar, type Sequence, type Value } from './value.ts'
@@ -28,7 +28,7 @@ export function readDocument(input: string, ctx: Reader) {
 	const state: BlockReader = { ctx, lines, lineIndex: 0 }
 	block(state, 0, root)
 	const invalid: Token[] = []
-	const hasTokens = checkDepth(root, 0, invalid)
+	const hasTokens = checkDepth(ctx, root, 0, invalid)
 	// Only surviving strings participate. Numeric mapping keys need not iterate in source order.
 	if (invalid.length && (ctx.strict || ctx.onWarning)) {
 		for (const [{ line, token }, column] of withColumns(invalid.sort(compareSites))) {
@@ -219,15 +219,15 @@ function block(state: BlockReader, base: number, parent?: Mapping | Sequence, co
 }
 
 // §2 steps 5–6. Check depth and look for tokens on surviving members.
-function checkDepth(value: Value, level: number, invalid: Token[]): boolean {
+function checkDepth(ctx: Reader, value: Value, level: number, invalid: Token[]): boolean {
 	if (value.kind !== 'mapping' && value.kind !== 'array') {
 		if (value.kind !== 'string' || !value.tokens?.length) return false
 		for (const token of value.tokens) if (token.kind === 'invalid') invalid.push(token)
 		return true
 	}
-	if (level > DEPTH) limit('container depth', DEPTH, 1)
+	if (level > DEPTH) documentLimit(ctx, 'container depth', DEPTH)
 	let hasTokens = false
 	for (const child of value.kind === 'mapping' ? Object.values(value.entries) : value.items)
-		if (checkDepth(child, level + 1, invalid)) hasTokens = true
+		if (checkDepth(ctx, child, level + 1, invalid)) hasTokens = true
 	return hasTokens
 }

@@ -21,11 +21,11 @@ Usage: lima check [options] [--] [path...]
 Check the front matter of Markdown files: what Lima rejects, and what it reads
 differently from what the author likely meant.
 
-A path is a file or a directory. A file is checked whatever its extension. A
-directory is walked recursively for .md, .markdown and .mdx files, hidden
-directories included, without .git and node_modules. Symbolic links are not
-followed. No pattern is expanded and no ignore file is read. Without a path,
-the working directory is checked.
+A path is a file or a directory, or a link to one. A file is checked whatever
+its extension. A directory is walked recursively for .md, .markdown and .mdx
+files, hidden directories included, without .git and node_modules, and without
+following a link. No pattern is expanded and no ignore file is read. Without a
+path, the working directory is checked.
 
 Options:
   --format text|github|json  How the findings are written (default: text)
@@ -38,7 +38,8 @@ Options:
 Exit status:
   0  Every file was checked, and none has an error
   1  A file has an error, or a warning with --fail-on-warnings
-  2  The check is incomplete: wrong usage, or a file that could not be read
+  2  The check is incomplete: wrong usage, a file that could not be read, or
+     output that could not be written
 ```
 
 ## Which files are checked
@@ -47,14 +48,28 @@ A path that names a file is checked whatever its extension. A path that names a 
 files whose names end in `.md`, `.markdown` or `.mdx`, in any case of these letters. The walk enters hidden
 directories, so that `.github/skills/` is checked, and passes by directories named `.git` and `node_modules`. No
 ignore file is read and no pattern is expanded: a shell expands `docs/*.md` before `lima` sees it, and a path that
-does not exist is a usage error. A file that several paths name is checked once. The output names each file by its
-path from the working directory and orders the files by these paths, by code units.
+names no file or directory is a usage error.
 
-A symbolic link or a junction is not followed. The walk passes one by. A path of the command line that is one, or
-that leads through one on its way from the working directory, is not supported and makes the run incomplete.
+A path of the command line goes to the operating system as it was typed, and the system resolves its `..`, a
+separator at its end and its links. A path that is a link, or that leads through one, is the file or the directory
+that the link leads to, and `page.md/` names nothing where `page.md` is a file. A walk does not follow a link that
+it finds, a symbolic link or a junction: it ends, and it stays in the tree that a path names. This is the one
+difference from yamllint in which files are selected: yamllint checks a linked file that a walk finds.
 
-A file is read as UTF-8, and a byte order mark at its start counts as the first character of the first line. A file
-that is not UTF-8, that is larger than 128 MiB or that cannot be read makes the run incomplete.
+A file is checked once, whatever paths reach it. It is known by its real path: where it is, without a link on the
+way and in the spelling of the file system. A link and the file that it leads to are one file, and so are
+`demo/SKILL.md` and `DEMO/SKILL.MD` where the file system knows no case. The output names each file by the path that
+led to it, from the working directory, and orders the files by these paths with `/`, by code units. Of several paths
+to one file, the first in that order names it. Where a `..` follows a link, the spelling of a path leads elsewhere
+than the system does, and the file is named by where it is. On Windows, no path leads from the working directory to
+a file on another volume, and the file is named by its absolute path.
+
+A file is read as UTF-8, and a byte order mark at its start counts as the first character of the first line. It is
+opened once and read to its end, or to one byte beyond 128 MiB. The run is incomplete for a file that is not UTF-8,
+that is larger than 128 MiB or that cannot be read, for a directory that cannot be read, and for a Markdown file or
+a directory whose name is not UTF-8: no text names such an entry, so it is reported with the bytes of its name and
+not checked. What could not be checked is written to standard error once the files are selected, in the order of the
+paths.
 
 ## What is reported
 
@@ -94,7 +109,8 @@ number is what is meant: quote a value only if its spelling matters.
 A file named `SKILL.md`, in any case of these letters, is also checked against the front matter rules of the
 [Agent Skills specification](https://agentskills.io/specification), as `docs/specification.mdx` of
 [agentskills/agentskills](https://github.com/agentskills/agentskills) has them at commit `83021e2`. `--profile skills` checks every file so, and
-`--profile none` no file.
+`--profile none` no file. The name of a file and its directory are those of its real path: a link to a `SKILL.md` is
+checked as that skill, in the directory where the skill is.
 
 | Rule id | Severity | Rule |
 | --- | --- | --- |
@@ -110,8 +126,9 @@ A file named `SKILL.md`, in any case of these letters, is also checked against t
 A finding stands at the value it concerns, at the key where the value is a collection, and at the opening fence for a
 required field that is missing. A character is a Unicode code point. Where the specification leaves a reading open,
 the profile reads as the specification's reference validator `skills-ref` does at the same commit: the letters and
-digits of a name are those of any script, and a name and the name of its directory are compared after NFKC
-normalisation. Front matter that Lima does not read has the error of Lima and no finding of the profile.
+digits of a name are those of any script, a name and the name of its directory are compared after NFKC
+normalisation, and a description is blank where Python's `str.strip()` leaves nothing of it. Front matter that Lima
+does not read has the error of Lima and no finding of the profile.
 
 ## Output formats
 
@@ -134,7 +151,8 @@ page.md:3:10: warning lint/float-spelling 1.10 reads as the number 1.1. Quote th
 ```
 
 `--format github` writes the workflow commands that GitHub Actions shows as annotations, with the rule id as the
-title and `/` in the path on every system.
+title and `/` in the path on every system. An absolute path of Windows is written the same way, and its colon is
+escaped as in every property: `file=D%3A/docs/page.md`.
 
 ```text
 ::warning file=page.md,line=4,col=8,title=UNSUPPORTED_YAML::unsupported YAML scalar: "True". Quote the value or use Lima's spelling
@@ -170,9 +188,11 @@ the shape of the object does.
 }
 ```
 
-A message can hold text of the file. In the JSON it is that text. As text, a control character or a line break in a
-line is written as its `\u` escape, and in a workflow command it is escaped as the command needs it. What is no
-finding goes to standard error: a file that cannot be read, a wrong command line. Lines end with LF on every system.
+A message and a path can hold text of the file and of its name. In the JSON it is that text. As text, a control
+character, a line break or a bidirectional control in a line is written as its `\u` escape, as the reader writes
+them in its own messages, and in a workflow command a character is escaped as the command needs it. What is no
+finding goes to standard error: a file that cannot be read, a wrong command line, output that cannot be written.
+Lines end with LF on every system.
 
 ## Exit status
 
@@ -180,7 +200,7 @@ finding goes to standard error: a file that cannot be read, a wrong command line
 | --- | --- |
 | `0` | Every file was checked, and none has an error. Warnings are written. |
 | `1` | Every file was checked, and one has an error, or a warning with `--fail-on-warnings`. |
-| `2` | The check is incomplete: a wrong command line, a path that does not exist, or a file that could not be read or decoded. It takes precedence over `1`. |
+| `2` | The check is incomplete: a wrong command line, a path that names nothing, a file that could not be read or decoded, or output that could not be written, to a full disk or to a pipe that its reader has closed. It takes precedence over `1`. |
 
 ## What it follows, and where it differs
 
@@ -192,7 +212,7 @@ yamllint's `github` format does, and names its rules by stable ids as ESLint doe
 | The format is `text` unless `--format` says otherwise. yamllint chooses its `github` format by itself when it runs in GitHub Actions. | The same command writes the same output on a desk and in CI. | A workflow passes `--format github`. |
 | Status `2` means an incomplete run and nothing else. yamllint also exits with 2 for a warning in its strict mode. | A pipeline tells a file that was not checked from a file with findings. | None. |
 | Paths are literal, and no configuration or ignore file is read. markdownlint-cli2 takes glob patterns and both tools read configuration files. | One behaviour in every shell and on every system, with nothing to quote. | A run cannot exclude a file below a directory it names, or turn a rule off. |
-| Symbolic links are not followed. | A file is checked once and under one name, and a walk ends. | A linked directory is checked by its own path. |
+| A walk passes a link by. yamllint checks a linked file that a walk finds. A path of the command line that is a link is followed by both. | A walk ends, and it checks nothing outside the tree that a path names. | A linked file or directory is checked by naming it, or under its own path. |
 
 ## License
 

@@ -30,9 +30,9 @@ describe('package export', () => {
 		assert.deepStrictEqual(inspectCore('a: 1.10\na: [[]]'), {
 			diagnostics: [
 				{ code: 'DUPLICATE_KEY', line: 2, key: 'a', message: 'Lima: duplicate key: "a" at line 2',
-					severity: 'warning', position: { line: 2, column: 1, offset: 8 } },
+					severity: 'warning', position: { line: 2, column: 1, offset: 8 }, detail: 'duplicate key: "a"' },
 				{ code: 'INVALID_FLOW_SYNTAX', line: 2, message: 'Lima: forbidden nested collection: "[]" at line 2',
-					severity: 'error', position: { line: 2, column: 5, offset: 12 } },
+					severity: 'error', position: { line: 2, column: 5, offset: 12 }, detail: 'forbidden nested collection: "[]"' },
 			],
 			keys: [],
 			scalars: [],
