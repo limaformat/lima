@@ -44,6 +44,10 @@ available "editor typechecks, tests, generated grammar and notices, builds and p
 go=true
 available "Go formatting, go vet, go test, the module as Go packs it, and the corpus and differential run through its probe" \
     "$(missing_tools go gofmt bun git)" || go=false
+# A checkout of a release tag takes no more than these, so a gate without Go has it too.
+tagged=true
+available "the tag of the command-line checker, released in a checkout of that tag" "$(missing_tools bun git)" ||
+    tagged=false
 
 python_minimum=$(sed -En 's/^requires-python = ">=([0-9]+\.[0-9]+)"$/\1/p' python/pyproject.toml)
 if [ -z "$python_minimum" ]; then
@@ -233,6 +237,19 @@ if "$editors"; then
     notices editors/vscode "$tmp/lima.vsix"
 fi
 
+# A release runs this gate on a checkout of its tag, which has no branch. The checkout here is one of the commit HEAD
+# and holds the committed scripts. Its tag is that of the command-line checker, which names the commit itself, and the
+# version job of release.yml releases that tag there.
+# The checkout has no older tag: release-tag.ts reads the tag it is given and a manifest, no tag of the repository.
+repository=$PWD
+if "$tagged"; then
+    git init --quiet "$tmp/tagged"
+    git -C "$tmp/tagged" fetch --quiet --no-tags "$repository" HEAD
+    git -C "$tmp/tagged" -c advice.detachedHead=false checkout --quiet --detach FETCH_HEAD
+    cli_tag=cli/v$(node -p 'require(process.argv[1]).version' "$tmp/tagged/cli/package.json")
+    git -C "$tmp/tagged" tag "$cli_tag"
+    (cd "$tmp/tagged" && bun scripts/release-tag.ts "$cli_tag" release.yml)
+fi
 if "$go"; then
     (
         cd go
@@ -253,16 +270,11 @@ if "$go"; then
     # of several modules, and the packer packs this one all the same: it runs here in a workspace of two.
     mkdir -p "$tmp/workspace/other"
     printf 'module example.com/other\n\ngo 1.22\n' > "$tmp/workspace/other/go.mod"
-    repository=$PWD
     (cd "$tmp/workspace" && go work init "$repository/go" ./other)
     go_module=$(GOWORK="$tmp/workspace/go.work" bun scripts/go-module-zip.ts "$tmp/go-module")
     notices go "$go_module"
-    # A release runs this gate on a checkout of its tag, which has no branch, and earlier release tags of Go lie in
-    # its history. Go then reads that history too, and the packer packs the commit all the same. The checkout here
-    # holds the committed scripts.
-    git init --quiet "$tmp/tagged"
-    git -C "$tmp/tagged" fetch --quiet --no-tags "$repository" HEAD
-    git -C "$tmp/tagged" -c advice.detachedHead=false checkout --quiet --detach FETCH_HEAD
+    # Earlier release tags of Go lie in the history of the checkout of a tag, here beside the tag of another package
+    # on the commit. Go then reads that history too, and the packer packs the commit all the same.
     git -C "$tmp/tagged" tag go/v2.0.0 HEAD~1
     notices go "$(bun "$tmp/tagged/scripts/go-module-zip.ts" "$tmp/go-module-tagged")"
     (

@@ -26,7 +26,7 @@ ISC = (REPOSITORY / 'LICENSE').read_bytes()
 UNICODE = (REPOSITORY / 'LICENSE-UNICODE').read_bytes()
 BUNDLED = b'vscode-jsonrpc 8.2.0\n\nCopyright (c) Microsoft Corporation\n'
 # Every directory that a release packs.
-PACKAGES = ['js', 'python', 'rust', 'go', 'editors/lsp', 'editors/vscode']
+PACKAGES = ['js', 'python', 'rust', 'go', 'cli', 'editors/lsp', 'editors/vscode']
 
 
 def package(directory: Path, bundled: bytes | None = None) -> Path:

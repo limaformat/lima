@@ -22,6 +22,7 @@ const manifests = (changed: Record<string, unknown> = {}): ReadManifest => {
 	const parsed: Record<string, unknown> = {
 		'js/package.json': { name: '@limaformat/lima', version: '2.1.0' },
 		'editors/lsp/package.json': { name: '@limaformat/lima-language-server', version: '2.1.0-rc.1' },
+		'cli/package.json': { name: '@limaformat/cli', version: '2.1.0' },
 		'python/pyproject.toml': pyproject({ version: '2.1.0rc1' }),
 		'rust/Cargo.toml': cargo('2.1.0'),
 		'go/go.mod': goMod('github.com/limaformat/lima/go/v2'),
@@ -41,6 +42,7 @@ describe('a release tag', () => {
 		const released: [string, Release][] = [
 			['v2.1.0', { directory: 'js', name: '@limaformat/lima', title: 'Lima', latest: true, version: '2.1.0', prerelease: false }],
 			['lsp/v2.1.0-rc.1', { directory: 'editors/lsp', name: '@limaformat/lima-language-server', title: 'Lima language server', latest: false, version: '2.1.0-rc.1', prerelease: true }],
+			['cli/v2.1.0', { directory: 'cli', name: '@limaformat/cli', title: 'Lima command-line checker', latest: false, version: '2.1.0', prerelease: false }],
 			['python/v2.1.0rc1', { directory: 'python', name: 'limaformat', title: 'Lima for Python', latest: false, version: '2.1.0rc1', prerelease: true }],
 			['rust/v2.1.0', { directory: 'rust', name: 'lima', title: 'Lima for Rust', latest: false, version: '2.1.0', prerelease: false }],
 			['go/v2.3.4', { directory: 'go', name: 'github.com/limaformat/lima/go/v2', title: 'Lima for Go', latest: false, version: '2.3.4', prerelease: false }],
@@ -54,6 +56,10 @@ describe('a release tag', () => {
 		refuses('v2.1.0-rc.1', manifests(), 'the tag v2.1.0-rc.1 is not v2.1.0, the version of js/package.json')
 		refuses('v', manifests(), 'the tag v is not v2.1.0, the version of js/package.json')
 		refuses('lsp/v2.1.0', manifests(), 'the tag lsp/v2.1.0 is not lsp/v2.1.0-rc.1, the version of editors/lsp/package.json')
+		refuses('cli/v2.1.1', manifests(), 'the tag cli/v2.1.1 is not cli/v2.1.0, the version of cli/package.json')
+		// The version of the Lima package is not that of the checker, which has a manifest of its own.
+		refuses('cli/v2.1.0', manifests({ 'cli/package.json': { name: '@limaformat/cli', version: '2.1.1' } }),
+			'the tag cli/v2.1.0 is not cli/v2.1.1, the version of cli/package.json')
 		refuses('python/v2.1.0', manifests(), 'the tag python/v2.1.0 is not python/v2.1.0rc1, the version of python/pyproject.toml')
 		refuses('rust/v2.1.00', manifests(), 'the tag rust/v2.1.00 is not rust/v2.1.0, the version of rust/Cargo.toml')
 	})
@@ -97,8 +103,8 @@ describe('a release tag', () => {
 	})
 
 	test('releases nothing in the workflow file of another registry', () => {
-		const tags = ['v2.1.0', 'lsp/v2.1.0-rc.1', 'python/v2.1.0rc1', 'rust/v2.1.0', 'go/v2.3.4']
-		const files = ['release.yml', 'release.yml', 'release-python.yml', 'release-rust.yml', 'release-go.yml']
+		const tags = ['v2.1.0', 'lsp/v2.1.0-rc.1', 'cli/v2.1.0', 'python/v2.1.0rc1', 'rust/v2.1.0', 'go/v2.3.4']
+		const files = ['release.yml', 'release.yml', 'release.yml', 'release-python.yml', 'release-rust.yml', 'release-go.yml']
 		assert.deepStrictEqual(PACKAGES.map((released) => released.workflow), files)
 		for (const [index, tag] of tags.entries()) {
 			for (const file of [...new Set(files), 'ci.yml', '']) {
@@ -107,14 +113,15 @@ describe('a release tag', () => {
 			}
 		}
 		// A tag of no package is that first, whatever the file.
-		refuses('vscode/v2.1.0', manifests(), 'the tag vscode/v2.1.0 is none of v<version>, lsp/v<version>, python/v<version>, ' +
-			'rust/v<version> and go/v<version>', 'release.yml')
+		refuses('vscode/v2.1.0', manifests(), 'the tag vscode/v2.1.0 is none of v<version>, lsp/v<version>, cli/v<version>, ' +
+			'python/v<version>, rust/v<version> and go/v<version>', 'release.yml')
 	})
 
 	test('releases nothing under a prefix of no package', () => {
-		const none = 'is none of v<version>, lsp/v<version>, python/v<version>, rust/v<version> and go/v<version>'
+		const none = 'is none of v<version>, lsp/v<version>, cli/v<version>, python/v<version>, rust/v<version> and go/v<version>'
+		// The action of the checker has no tag of its own: a workflow uses it at the tag of the checker.
 		for (const tag of ['', '2.1.0', 'V2.1.0', 'vscode/v2.1.0', 'docs/v2.1.0', 'python/2.1.0', 'rust/lima/v2.1.0',
-			'refs/tags/v2.1.0', 'go/v2.1.0/extra', 'lsp/', '/v2.1.0']) {
+			'refs/tags/v2.1.0', 'go/v2.1.0/extra', 'lsp/', '/v2.1.0', 'cli/2.1.0', 'check-v2.1.0', 'actions/check/v2.1.0']) {
 			refuses(tag, manifests(), `the tag ${tag} ${none}`)
 		}
 	})
@@ -157,6 +164,7 @@ describe('a release tag', () => {
 		stated('js/package.json', { version: null }, 'v2.1.0', 'expected a string as version in js/package.json, found null')
 		stated('js/package.json', [], 'v2.1.0', 'expected a string as version in js/package.json, found undefined')
 		stated('editors/lsp/package.json', { name: '2.1.0' }, 'lsp/v2.1.0', 'expected a string as version in editors/lsp/package.json, found undefined')
+		stated('cli/package.json', { name: '@limaformat/cli', version: ['2.1.0'] }, 'cli/v2.1.0', 'expected a string as version in cli/package.json, found ["2.1.0"]')
 
 		const python = (found: string) => `expected a string as project.version in python/pyproject.toml, found ${found}`
 		stated('python/pyproject.toml', pyproject({}), 'python/v2.1.0', python('undefined'))
@@ -196,13 +204,13 @@ describe('a release tag', () => {
 
 	test('reads the manifest of its own package alone, so that only a tag of the Go module needs Go', () => {
 		const read: string[] = []
-		for (const tag of ['v2.1.0', 'lsp/v2.1.0-rc.1', 'python/v2.1.0rc1', 'rust/v2.1.0', 'go/v2.3.4']) {
+		for (const tag of ['v2.1.0', 'lsp/v2.1.0-rc.1', 'cli/v2.1.0', 'python/v2.1.0rc1', 'rust/v2.1.0', 'go/v2.3.4']) {
 			releaseOf(tag, (path) => {
 				read.push(path)
 				return manifests()(path)
 			})
 		}
-		assert.deepStrictEqual(read, ['js/package.json', 'editors/lsp/package.json', 'python/pyproject.toml', 'rust/Cargo.toml', 'go/go.mod'])
+		assert.deepStrictEqual(read, ['js/package.json', 'editors/lsp/package.json', 'cli/package.json', 'python/pyproject.toml', 'rust/Cargo.toml', 'go/go.mod'])
 	})
 })
 
@@ -428,6 +436,7 @@ describe('this repository', { skip: withoutGo }, () => {
 	const tags = [
 		`v${string(json('js/package.json').version, 'version of js/package.json')}`,
 		`lsp/v${string(json('editors/lsp/package.json').version, 'version of editors/lsp/package.json')}`,
+		`cli/v${string(json('cli/package.json').version, 'version of cli/package.json')}`,
 		`python/v${string(toml('python/pyproject.toml').project?.version, 'project.version of python/pyproject.toml')}`,
 		`rust/v${string(toml('rust/Cargo.toml').package?.version, 'package.version of rust/Cargo.toml')}`,
 		`go/v${goMajor}.0.0`,
@@ -454,13 +463,17 @@ describe('this repository', { skip: withoutGo }, () => {
 		assert.deepStrictEqual(run('vscode/v2.1.0'), {
 			status: 1,
 			stdout: [''],
-			stderr: 'the tag vscode/v2.1.0 is none of v<version>, lsp/v<version>, python/v<version>, rust/v<version> and go/v<version>',
+			stderr: 'the tag vscode/v2.1.0 is none of v<version>, lsp/v<version>, cli/v<version>, python/v<version>, rust/v<version> and go/v<version>',
 		})
 		assert.deepStrictEqual(run(tags[0]!, 'release-python.yml'), {
 			status: 1, stdout: [''], stderr: `the tag ${tags[0]} is released by release.yml, not by release-python.yml`,
 		})
 		assert.deepStrictEqual(run(`go/v${goMajor}.0.0-20261208000000-deadbeef0000`, 'release-go.yml').status, 1)
 		assert.deepStrictEqual(run(`${tags[0]}-other`).status, 1)
+		// The checker has a manifest of its own: its tag at another version than cli/package.json states releases nothing.
+		const checker = tags[PACKAGES.findIndex((released) => released.directory === 'cli')]!
+		assert.deepStrictEqual(run(`${checker}-other`, 'release.yml'),
+			refusal(`the tag ${checker}-other is not ${checker}, the version of cli/package.json`))
 		for (const wrong of [[], ['v2.1.0', 'release.yml', 'lsp/v2.1.0']]) {
 			assert.deepStrictEqual(run(...wrong), { status: 2, stdout: [''], stderr: 'usage: bun scripts/release-tag.ts <tag> [<workflow file>]' })
 		}
@@ -726,9 +739,11 @@ describe('the release workflows', () => {
 		}
 	})
 
+	// The workflows, the actions they share, and the action that a workflow of another repository uses.
 	const actionFiles = [
 		...readdirSync(join(root, '.github/workflows')).map((name) => `.github/workflows/${name}`),
 		...readdirSync(join(root, '.github/actions')).map((name) => `.github/actions/${name}/action.yml`),
+		...readdirSync(join(root, 'actions')).map((name) => `actions/${name}/action.yml`),
 	]
 
 	test('read no secret: a registry accepts the release by trusted publishing', () => {

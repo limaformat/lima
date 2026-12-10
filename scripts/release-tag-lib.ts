@@ -25,6 +25,7 @@ export interface Package {
 export const PACKAGES: readonly Package[] = [
 	{ prefix: 'v', kind: 'npm', workflow: 'release.yml', directory: 'js', name: '@limaformat/lima', title: 'Lima', latest: true },
 	{ prefix: 'lsp/v', kind: 'npm', workflow: 'release.yml', directory: 'editors/lsp', name: '@limaformat/lima-language-server', title: 'Lima language server', latest: false },
+	{ prefix: 'cli/v', kind: 'npm', workflow: 'release.yml', directory: 'cli', name: '@limaformat/cli', title: 'Lima command-line checker', latest: false },
 	{ prefix: 'python/v', kind: 'python', workflow: 'release-python.yml', directory: 'python', name: 'limaformat', title: 'Lima for Python', latest: false },
 	{ prefix: 'rust/v', kind: 'rust', workflow: 'release-rust.yml', directory: 'rust', name: 'lima', title: 'Lima for Rust', latest: false },
 	{ prefix: 'go/v', kind: 'go', workflow: 'release-go.yml', directory: 'go', name: 'github.com/limaformat/lima/go', title: 'Lima for Go', latest: false },

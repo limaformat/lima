@@ -30,7 +30,7 @@ checks that need it and says so; CI requires every toolchain. The same gate chec
 `./check.sh` passes before every commit. It checks the test-file convention, the four implementations with their
 tests, the conformance corpus (for Python, Rust and Go through their probes, each with a differential run against
 TypeScript; Python's part is `scripts/check-python.sh`), the command-line checker by the command it builds, under Bun
-and Node.js, the formatting of Rust and Go, that `docs/facts.lima` and the
+and Node.js, and its action by the program it runs, the formatting of Rust and Go, that `docs/facts.lima` and the
 documents state what is measured, the rules of the release tags, the shape of the release workflows and the scripts
 they run, the license notices in every archive it packs (the Go module as Go packs the last commit), and strict Core
 readings against the reference YAML.
@@ -54,7 +54,7 @@ tree, so a campaign that could not start fails the gate. [Campaign report](docs/
 
 The major version of the TypeScript and Python packages, the Rust crate, the Go module, the command-line checker, the
 language server and the VS Code extension follows the language. The maintainer versions, tags and pushes each package
-when its release is ready. The command-line checker `@limaformat/cli` in `cli/` has no release tag yet.
+when its release is ready.
 
 A release workflow releases a package when its tag is pushed. Any other tag releases nothing.
 
@@ -62,6 +62,7 @@ A release workflow releases a package when its tag is pushed. Any other tag rele
 | --- | --- | --- | --- | --- |
 | `@limaformat/lima` | `js/` | `v<version>` | [`release.yml`](.github/workflows/release.yml) | staged on npm |
 | `@limaformat/lima-language-server` | `editors/lsp/` | `lsp/v<version>` | [`release.yml`](.github/workflows/release.yml) | staged on npm |
+| `@limaformat/cli` | `cli/` | `cli/v<version>` | [`release.yml`](.github/workflows/release.yml) | staged on npm |
 | `limaformat` | `python/` | `python/v<version>` | [`release-python.yml`](.github/workflows/release-python.yml) | on PyPI |
 | `lima` | `rust/` | `rust/v<version>` | [`release-rust.yml`](.github/workflows/release-rust.yml) | on crates.io |
 | `github.com/limaformat/lima/go/v2` | `go/` | `go/v<version>` | [`release-go.yml`](.github/workflows/release-go.yml) | by the Go module proxy, which reads the tag |
@@ -78,10 +79,10 @@ The maintainer makes each of these settings once.
 
 - The environment `release` in the repository's settings, with the maintainer as required reviewer. Its deployment
   branches and tags are "Selected branches and tags", with one rule for a tag per pattern: `v*`, `lsp/v*`,
-  `python/v*`, `rust/v*` and `go/v*`. A `*` matches no slash, so `v*` covers none of the others: add the three new
-  patterns beside the two of the npm packages. The environment needs no secret.
-- The two tag rulesets of the repository, each with all five patterns as its targets. Add `python/v*`, `rust/v*` and
-  `go/v*` to both.
+  `cli/v*`, `python/v*`, `rust/v*` and `go/v*`. A `*` matches no slash, so `v*` covers none of the others: every
+  pattern has a rule of its own, and `cli/v*` is the newest of them. The environment needs no secret.
+- The two tag rulesets of the repository, each with all six patterns as its targets. Add `cli/v*` to both: a
+  workflow of another repository runs the action of the command-line checker at such a tag.
 
   | Ruleset | Restricts | Bypass |
   | --- | --- | --- |
@@ -103,6 +104,19 @@ The maintainer makes each of these settings once.
 
   A new trusted publisher expires if no workflow run uses it before its deadline. Create it right before the package's
   first tag.
+
+  npm accepts a trusted publisher only for a package that exists, and has nothing like PyPI's pending publisher. A new
+  npm package therefore starts with a placeholder that the maintainer publishes once by hand, with 2FA: version
+  `0.0.0-bootstrap`, which holds a `package.json` and a README that points to the first release.
+
+  ```sh
+  npm publish --access public --tag bootstrap
+  npm deprecate <package>@0.0.0-bootstrap "Placeholder that sets up trusted publishing; use <first version> or later"
+  ```
+
+  npm sets `latest` to the placeholder all the same, and the registry adds a version `0.0.0-stage` of its own; deprecate
+  that one too. The first real version is then an ordinary release by its tag and takes `latest`. Remove the dist-tag
+  `bootstrap` afterwards: `npm dist-tag rm <package> bootstrap`. `@limaformat/cli` has its placeholder.
 - A pending publisher for `limaformat` on PyPI, under "Publishing" in the account settings, for GitHub Actions:
 
   | Field | Value |
@@ -135,7 +149,7 @@ Set the version in the package's manifest and date the release in the package's 
 
 | Package | The version is |
 | --- | --- |
-| The npm packages | `version` in the package's `package.json`. |
+| The npm packages | `version` in the package's `package.json`. For `@limaformat/cli`, `cli/README.md` names the tag of that version where it shows the action, which the gate compares. |
 | `limaformat` | `version` under `[project]` in `python/pyproject.toml`. A pre-release is `a<n>`, `b<n>` or `rc<n>` right after the patch number, as in `2.2.0rc1`. |
 | `lima` | `version` under `[package]` in `rust/Cargo.toml`. Then run `cargo update --workspace` in `rust/`, so that `rust/Cargo.lock` names it too. |
 | The Go module | The tag alone: `go/go.mod` states the module path, which ends in `/v<major>` from major version 2 on. The dated heading of `go/CHANGELOG.md` names the version. |
@@ -159,6 +173,9 @@ git push origin v<version>
 git tag -a lsp/v<version> -m "Lima language server <version>"
 git push origin lsp/v<version>
 
+git tag -a cli/v<version> -m "Lima command-line checker <version>"
+git push origin cli/v<version>
+
 git tag -a python/v<version> -m "Lima for Python <version>"
 git push origin python/v<version>
 
@@ -169,8 +186,8 @@ git tag -a go/v<version> -m "Lima for Go <version>"
 git push origin go/v<version>
 ```
 
-The language server bundles the Lima source of the commit its tag names, not a published `@limaformat/lima`. To release
-several packages from one source, put their tags on the same commit.
+The language server and the command-line checker bundle the Lima source of the commit their tag names, not a published
+`@limaformat/lima`. To release several packages from one source, put their tags on the same commit.
 
 The workflow of the tag:
 
@@ -219,6 +236,12 @@ npm view <package> dist-tags
 ```
 
 A version with a `-` goes to npm under the dist-tag `next`.
+
+The tag `cli/v<version>` is also the ref at which a workflow of another repository uses the action of the command-line
+checker, [`actions/check`](actions/check/action.yml): `uses: limaformat/lima/actions/check@cli/v<version>`. The action
+has no tag of its own. It runs the command from the source at its ref with the runner's Node.js, so at the tag it runs
+the command that the tag released, and it needs nothing from npm. CI runs the action on Linux, macOS and Windows from
+the checkout ([`ci.yml`](.github/workflows/ci.yml)), so the gate of a release has run the action of the tag.
 
 ### Python package and Rust crate
 

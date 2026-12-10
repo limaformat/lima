@@ -6,8 +6,8 @@
  *   bun scripts/release-tag.ts <tag> [<workflow file>]
  *
  * A tag is the prefix of one package followed by that package's version, as its manifest states it: v<version>,
- * lsp/v<version>, python/v<version>, rust/v<version> or go/v<version>. A Go module states no version, so the tag
- * supplies it and go/go.mod must name the module path of the tag's major version.
+ * lsp/v<version>, cli/v<version>, python/v<version>, rust/v<version> or go/v<version>. A Go module states no version,
+ * so the tag supplies it and go/go.mod must name the module path of the tag's major version.
  *
  * Prints the outputs of the version job, one name=value line each. Any other tag, a version that is not written in
  * its canonical form and a tag that differs from its manifest end with exit status 1 and the reason on standard error.

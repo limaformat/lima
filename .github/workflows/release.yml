@@ -3,6 +3,7 @@
 #
 #   v<version>       @limaformat/lima in js/
 #   lsp/v<version>   @limaformat/lima-language-server in editors/lsp/
+#   cli/v<version>   @limaformat/cli in cli/
 #
 # Each registry has a workflow file of its own, the only one its trusted publisher accepts: release.yml for npm,
 # release-python.yml for PyPI and release-rust.yml for crates.io. release-go.yml releases the Go module, which has no
@@ -20,6 +21,10 @@
 # A version with a pre-release part is a prerelease on GitHub and goes to npm under the dist-tag next, which staging
 # fixes.
 #
+# The command-line checker bundles the Lima source of the tagged commit as the language server does. Its tag is also
+# the ref at which a workflow of another repository uses its action (actions/check): the action runs the command from
+# the source at its ref, the one this workflow released for the tag, so it has no tag of its own.
+#
 # The build job hands on the ID of the artifact it uploaded, and every later job downloads that ID: an artifact that
 # was deleted, or replaced by another of its name, stops the release. No job that builds or publishes takes its tools
 # from a cache. Every action is pinned to a commit.
@@ -27,7 +32,7 @@ name: release
 
 on:
   push:
-    tags: ['v*', 'lsp/v*']
+    tags: ['v*', 'lsp/v*', 'cli/v*']
 
 permissions: {}
 
