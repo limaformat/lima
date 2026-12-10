@@ -1,6 +1,6 @@
 import { lookAhead, skipPadding, skipSpace } from './chars.ts'
 import { blockKey, type Key } from './keys.ts'
-import { LimaError, lineMessage, quoteText } from './errors.ts'
+import { LimaError, lineMessage, quoteText, type Context } from './errors.ts'
 import { DOCUMENT_BYTES, TOP_ENTRIES, limit } from './limits.ts'
 
 export interface Line {
@@ -16,7 +16,7 @@ export interface Line {
 const lineBreak = /(\r\n|\r|\n)/g
 
 // §2 step 3. Count bytes without encoding a second copy of the input.
-export function unicodeBytes(input: string): number {
+export function unicodeBytes(input: string, ctx: Context): number {
 	let bytes = 0
 	let offset = 0
 	for (const c of input) {
@@ -27,8 +27,10 @@ export function unicodeBytes(input: string): number {
 				if (match.index >= offset) break
 				line++
 			}
-			throw new LimaError({ code: 'INVALID_DOCUMENT', line,
+			const error = new LimaError({ code: 'INVALID_DOCUMENT', line,
 				message: lineMessage(line, `invalid Unicode scalar value: ${quoteText(c)}`) })
+			ctx.inspection?.illFormed(error, offset)
+			throw error
 		}
 		bytes += cp < 128 ? 1 : cp < 2048 ? 2 : cp < 65536 ? 3 : 4
 		offset += c.length
@@ -36,13 +38,13 @@ export function unicodeBytes(input: string): number {
 	return bytes
 }
 
-export function documentBytes(input: string): number {
+export function documentBytes(input: string, ctx: Context): number {
 	// Speed only: for ASCII the code-unit count equals the UTF-8 byte count.
-	return /[^\x00-\x7f]/.test(input) ? unicodeBytes(input) : input.length
+	return /[^\x00-\x7f]/.test(input) ? unicodeBytes(input, ctx) : input.length
 }
 
-export function documentLines(input: string): Line[] {
-	if (documentBytes(input) > DOCUMENT_BYTES) limit('document bytes', DOCUMENT_BYTES, 1)
+export function documentLines(input: string, ctx: Context): Line[] {
+	if (documentBytes(input, ctx) > DOCUMENT_BYTES) limit('document bytes', DOCUMENT_BYTES, 1)
 	const lines: Line[] = []
 	const parts = input.split(lineBreak)
 	let offset = 0, count = 0

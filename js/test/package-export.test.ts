@@ -26,7 +26,7 @@ describe('package export', () => {
 		})
 	})
 
-	it('inspects a document with the places of its diagnostics and scalars', () => {
+	it('inspects a document with the places of its diagnostics, keys and scalars', () => {
 		assert.deepStrictEqual(inspectCore('a: 1.10\na: [[]]'), {
 			diagnostics: [
 				{ code: 'DUPLICATE_KEY', line: 2, key: 'a', message: 'Lima: duplicate key: "a" at line 2',
@@ -34,9 +34,13 @@ describe('package export', () => {
 				{ code: 'INVALID_FLOW_SYNTAX', line: 2, message: 'Lima: forbidden nested collection: "[]" at line 2',
 					severity: 'error', position: { line: 2, column: 5, offset: 12 } },
 			],
+			keys: [],
 			scalars: [],
 		})
-		assert.deepStrictEqual(inspectCore('a: 1.10').scalars, [{ path: ['a'], kind: 'float', spelling: '1.10',
+		const { keys, scalars } = inspectCore('a: 1.10')
+		assert.deepStrictEqual(keys, [{ path: ['a'],
+			span: { start: { line: 1, column: 1, offset: 0 }, end: { line: 1, column: 2, offset: 1 } } }])
+		assert.deepStrictEqual(scalars, [{ path: ['a'], kind: 'float', spelling: '1.10',
 			span: { start: { line: 1, column: 4, offset: 3 }, end: { line: 1, column: 8, offset: 7 } } }])
 	})
 })

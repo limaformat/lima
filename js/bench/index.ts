@@ -20,6 +20,7 @@
  */
 
 import { parse, parseCore, parseReferences } from '../src/index'
+import { deepInput, manyKeys, mostlyReferenceFree, nearSizeLimit, nestedKeyCounts, nestedKeys, typical, wideArray } from './documents'
 import { createBench, log, JSON_OUTPUT, type BenchResult } from './helpers'
 
 const results: BenchResult[] = []
@@ -27,16 +28,6 @@ const bench = createBench(results)
 
 // ── Typical documents ────────────────────────────────────────────────────
 
-const typical = `title: My Blog Post
-slug: my-blog-post
-date: 2024-03-01T09:00:00Z
-draft: false
-author: Alice
-tags: [javascript, webdev, tutorial]
-excerpt: A short excerpt about the post, nothing fancy.
-readingTime: 4.5
-category: Engineering
-`
 bench('typical document (9 keys, no refs) — parseCore', () => parseCore(typical), 20000)
 const coreMode = { mode: 'core' as const }
 bench('typical document (9 keys, no refs) — parse core mode', () => parse(typical, coreMode), 20000)
@@ -53,18 +44,9 @@ bench('small document, 3 refs + 1 partial', () => parseReferences(withRefs, { pa
 
 // ── Near each resource limit ─────────────────────────────────────────────
 
-const nearSizeLimit =
-	'value: ' + 'x'.repeat(16384) + '\n' +
-	Array.from({ length: 3 }, (_, i) => `k${i}: ` + 'y'.repeat(16000)).join('\n') + '\n'
 bench(`near document-size limit (${new TextEncoder().encode(nearSizeLimit).length}B)`, () => parseCore(nearSizeLimit), 2000)
-
-const deepInput = 'a:\n' + Array.from({ length: 15 }, (_, i) => '  '.repeat(i + 1) + 'k:\n').join('') + '  '.repeat(16) + 'leaf: v\n'
 bench('max nesting depth (16 levels)', () => parseCore(deepInput), 20000)
-
-const manyKeys = Array.from({ length: 128 }, (_, i) => `k${i}: value${i}`).join('\n') + '\n'
 bench('128 top-level keys (Core boundary)', () => parseCore(manyKeys), 5000)
-
-const wideArray = 'items:\n' + Array.from({ length: 1000 }, (_, i) => `  - item${i}`).join('\n') + '\n'
 bench('wide block array (1000 items)', () => parseCore(wideArray), 2000)
 
 const interpHeavy =
@@ -100,20 +82,14 @@ const blockScalarWithContinuation =
 	'author: Alice\ndescription: |\n  Written by ${author} and\n  ^^edited by the team,\n  ^^published ${status}.\nstatus: today\n'
 bench('block scalar, refs after a ^^ continuation', () => parse(blockScalarWithContinuation), 20000)
 
-const mostlyReferenceFree =
-	'source: 42\nroot:\n' +
-	Array.from({ length: 80 }, (_, group) =>
-		`  group${group}:\n` + Array.from({ length: 10 }, (_, i) => `    inert${i}: value${group}_${i}`).join('\n')
-	).join('\n') +
-	'\n  active:\n    copy: ${source}\n'
 bench('mostly reference-free tree, one nested reference — parseCore', () => parseCore(mostlyReferenceFree), 500)
 bench('mostly reference-free tree, one nested reference — parse', () => parse(mostlyReferenceFree), 500)
 
 // ── Scaling sweeps: growth should stay linear ────────────────────────────
 
 log('\n--- key count (nested, short values to stay under the byte limit) ---')
-for (const n of [100, 200, 400, 800, 1600]) {
-	const doc = 'root:\n' + Array.from({ length: n }, (_, i) => `  k${i}: v${i}`).join('\n') + '\n'
+for (const n of nestedKeyCounts) {
+	const doc = nestedKeys(n)
 	bench(`${n} nested keys`, () => parseCore(doc), Math.max(50, Math.floor(20000 / n)))
 }
 

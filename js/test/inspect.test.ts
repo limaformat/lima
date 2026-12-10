@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isCallError } from '../src/api.ts'
-import { inspectCore, LimaError, outline, parseCore, type InspectedDiagnostic, type LimaDiagnosticCode } from '../src/index.ts'
+import { inspectCore, LimaError, outline, parse, parseCore, type InspectedDiagnostic, type LimaDiagnosticCode } from '../src/index.ts'
 import { loadSuite } from '../../corpus/runner/src/lima-2/suite.ts'
 import { checkedInspection } from './inspect-parity.ts'
 
@@ -65,6 +65,7 @@ const columns: Record<string, Pinned[]> = {
 	],
 	'Invalid escape': [
 		['a: "x\\q"', 'INVALID_ESCAPE', 'warning', [1, 6, 5]],
+		['k: "\\q😀\\z"', 'INVALID_ESCAPE', 'warning', [1, 5, 4], [1, 8, 8]],
 		['"\\q": 1', 'INVALID_ESCAPE', 'warning', [1, 2, 1]],
 	],
 	'Unclosed or mismatched flow collection, or text after its closer': [
@@ -124,13 +125,15 @@ const pinned = Object.values(columns).flat()
 describe('the Core inspection reads as non-strict parseCore', () => {
 	for (const { id, input } of inputs) test(id, () => { checkedInspection(input) })
 
-	test('the corpus delivers warnings, errors with and without a place, and hints through the inspection', () => {
-		const seen = { warning: 0, error: 0, document: 0, hint: 0, value: 0, scalars: 0 }
+	test('the corpus delivers warnings, errors with and without a place, hints, keys and scalars through the inspection', () => {
+		const seen = { warning: 0, error: 0, document: 0, hint: 0, value: 0, keys: 0, scalars: 0, blockScalars: 0 }
 		const codes = new Set<string>()
 		for (const { input } of inputs) {
 			const inspection = inspectCore(input)
 			if (inspection.value) seen.value++
+			seen.keys += inspection.keys.length
 			seen.scalars += inspection.scalars.length
+			seen.blockScalars += inspection.scalars.filter(scalar => scalar.span.end.line > scalar.span.start.line).length
 			for (const diagnostic of inspection.diagnostics) {
 				codes.add(diagnostic.code)
 				seen[diagnostic.severity]++
@@ -155,7 +158,7 @@ describe('the Core inspection reads as non-strict parseCore', () => {
 		const inspection = checkedInspection(input)
 		assert.deepStrictEqual(inspection.diagnostics.map(d => [d.severity, d.code, placed(d)]),
 			[['warning', 'UNSUPPORTED_YAML', [1, 4, 3]], ['error', 'INVALID_FLOW_SYNTAX', [2, 8, 15]]])
-		assert.deepStrictEqual({ ...inspection, diagnostics: [] }, { diagnostics: [], scalars: [] })
+		assert.deepStrictEqual({ ...inspection, diagnostics: [] }, { diagnostics: [], keys: [], scalars: [] })
 	})
 
 	test('a diagnostic keeps its language fields beside what the inspection adds', () => {
@@ -171,11 +174,13 @@ describe('the Core inspection reads as non-strict parseCore', () => {
 	})
 
 	test('the example of the README', () => {
-		const { value, diagnostics, scalars } = inspectCore('version: 1.10\ndraft: True')
+		const { value, diagnostics, keys, scalars } = inspectCore('version: 1.10\ndraft: True')
 		assert.deepStrictEqual(value, { __proto__: null, version: 1.1, draft: 'True' })
 		const { code, severity, position, hint } = diagnostics[0]
 		assert.deepStrictEqual({ code, severity, position, hint }, { code: 'UNSUPPORTED_YAML', severity: 'warning',
 			position: { line: 2, column: 8, offset: 21 }, hint: "Quote the value or use Lima's spelling" })
+		assert.deepStrictEqual(keys[1], { path: ['draft'],
+			span: { start: { line: 2, column: 1, offset: 14 }, end: { line: 2, column: 6, offset: 19 } } })
 		assert.deepStrictEqual([scalars[0].path, scalars[0].kind, scalars[0].spelling], [['version'], 'float', '1.10'])
 	})
 
@@ -189,6 +194,43 @@ describe('the Core inspection reads as non-strict parseCore', () => {
 		assert.equal(value?.a.b, 1)
 		assert.deepStrictEqual([Object.getPrototypeOf(value), Object.getPrototypeOf(value?.a)], [null, null])
 	})
+})
+
+describe('a reading takes no listener from Object.prototype', () => {
+	// A document that is read with warnings, one that ends in an error with a place, and ill-formed text.
+	const read = 'a: True # note\nb: |\n  text\nc: {d: 1, e: "\\q"}\n"a": [x, y]\n'
+	const inputs = [read, read + 'f: [[]]', 'a: \ud800']
+	const collected = (reader: typeof parseCore) => (input: string) => {
+		const warnings: unknown[] = []
+		return [reader(input, { strict: false, onWarning: warning => { warnings.push(warning) } }), warnings]
+	}
+	const readings: Record<string, (input: string) => unknown> = {
+		parseCore: collected(parseCore),
+		'parseCore without a callback': input => parseCore(input, { strict: false }),
+		parse: collected(parse),
+		outline,
+		inspectCore,
+	}
+	// What a reading returns, or the error of the language that it throws.
+	function outcome(reading: (input: string) => unknown, input: string) {
+		try { return reading(input) } catch (error) {
+			if (!(error instanceof LimaError)) throw error
+			return { ...error, message: error.message }
+		}
+	}
+	for (const listener of ['onWarning', 'editor', 'inspection']) {
+		for (const [name, reading] of Object.entries(readings)) {
+			test(`${name} with an inherited ${listener}`, () => {
+				const expected = inputs.map(input => outcome(reading, input))
+				let inherited
+				Object.defineProperty(Object.prototype, listener, { configurable: true,
+					get() { throw new Error(`${listener} was read from Object.prototype`) } })
+				try { inherited = inputs.map(input => outcome(reading, input)) }
+				finally { Reflect.deleteProperty(Object.prototype, listener) }
+				assert.deepStrictEqual(inherited, expected)
+			})
+		}
+	}
 })
 
 describe('the column of a diagnostic', () => {
@@ -302,6 +344,64 @@ describe('the hint of a diagnostic', () => {
 	})
 })
 
+describe('the keys of an inspection', () => {
+	const keys = (input: string) => checkedInspection(input).keys.map(({ path, span }) =>
+		[path.join('.'), input.slice(span.start.offset, span.end.offset), span.start.line, span.start.column, span.end.column])
+
+	test('each mapping member of the value has its key as written, in the order of the input', () => {
+		const input = [
+			'title: x',
+			'"quoted key": 1',
+			'list: []',
+			'map: {}',
+			'nested:',
+			'  inner: {a: 1, "b c": x, \'d\': }',
+			'  𐐀𐐁: 😀',
+			'  rows: [{p: 1}, {}]',
+			'  items:',
+			'    - name: n',
+			'      size: 2',
+			'    - other:',
+			'empty:',
+		].join('\n')
+		assert.deepStrictEqual(keys(input), [
+			['title', 'title', 1, 1, 6],
+			['quoted key', '"quoted key"', 2, 1, 13],
+			['list', 'list', 3, 1, 5],
+			['map', 'map', 4, 1, 4],
+			['nested', 'nested', 5, 1, 7],
+			['nested.inner', 'inner', 6, 3, 8],
+			['nested.inner.a', 'a', 6, 11, 12],
+			['nested.inner.b c', '"b c"', 6, 17, 22],
+			['nested.inner.d', "'d'", 6, 27, 30],
+			['nested.𐐀𐐁', '𐐀𐐁', 7, 3, 5],
+			['nested.rows', 'rows', 8, 3, 7],
+			['nested.rows.0.p', 'p', 8, 11, 12],
+			['nested.items', 'items', 9, 3, 8],
+			['nested.items.0.name', 'name', 10, 7, 11],
+			['nested.items.0.size', 'size', 11, 7, 11],
+			['nested.items.1.other', 'other', 12, 7, 12],
+			['empty', 'empty', 13, 1, 6],
+		])
+		assert.deepStrictEqual(inspectCore(input).keys[1], { path: ['quoted key'],
+			span: { start: { line: 2, column: 1, offset: 9 }, end: { line: 2, column: 13, offset: 21 } } })
+	})
+
+	test('the later of two duplicates is the key of the member, and what its value replaced has no keys', () => {
+		assert.deepStrictEqual(keys('a:\n  b: 1\nk: 2\n"a": {c: 1, c: 2}'),
+			[['k', 'k', 3, 1, 2], ['a', '"a"', 4, 1, 4], ['a.c', 'c', 4, 13, 14]])
+	})
+
+	test('only what the value holds has a key', () => {
+		// A skipped line, a member with an invalid key, a flow mapping kept as text and an item kept as text have none.
+		// A pair in a flow sequence is a mapping of one member.
+		assert.deepStrictEqual(keys('a:\n  x y: 1\n  b: {c: 1, d e: 2}\nf: {g: 1, h}\ni: [j: 1, k: [l]]\n2: two\n1: one'), [
+			['a', 'a', 1, 1, 2], ['a.b', 'b', 3, 3, 4], ['a.b.c', 'c', 3, 7, 8], ['f', 'f', 4, 1, 2], ['i', 'i', 5, 1, 2],
+			['i.0.j', 'j', 5, 5, 6], ['2', '2', 6, 1, 2], ['1', '1', 7, 1, 2],
+		])
+	})
+})
+
 describe('the scalars of an inspection', () => {
 	const span = (line: number, column: number, offset: number, length: number) =>
 		({ start: { line, column, offset }, end: { line, column: column + length, offset: offset + length } })
@@ -339,8 +439,8 @@ describe('the scalars of an inspection', () => {
 			{ path: ['ratio', 'tall'], kind: 'string', spelling: "'it''s'", span: span(3, 30, 67, 7) },
 			{ path: ['steps', '0'], kind: 'float', spelling: '0.5', span: span(5, 5, 87, 3) },
 			{ path: ['steps', '1', 'name'], kind: 'string', spelling: 'first', span: span(6, 11, 101, 5) },
-			{ path: ['steps', '1', 'note'], kind: 'string', spelling: '|\n      one\n      ^^two',
-				span: { start: { line: 7, column: 11, offset: 129 }, end: { line: 9, column: 12, offset: 152 } } },
+			{ path: ['steps', '1', 'note'], kind: 'string', spelling: '|\n      one\n      ^^two\n\n',
+				span: { start: { line: 7, column: 11, offset: 129 }, end: { line: 11, column: 1, offset: 154 } } },
 			{ path: ['count'], kind: 'int', spelling: '3', span: span(11, 8, 161, 1) },
 			{ path: ['due'], kind: 'instant', spelling: '2026-12-07', span: span(12, 6, 168, 10) },
 			{ path: ['none'], kind: 'null', spelling: 'null', span: span(13, 7, 185, 4) },
@@ -355,16 +455,31 @@ describe('the scalars of an inspection', () => {
 		assert.deepStrictEqual(scalars.map(s => [s.kind, s.spelling]), [['float', '1.10']])
 	})
 
-	test('a block scalar runs from its marker to the last line that gives it text', () => {
-		const spans = (input: string) => checkedInspection(input).scalars.map(s => [s.path.join('.'), s.spelling, s.span.end.line])
-		// Empty lines and a bare join marker after the last text are outside the span, and so is the next entry.
+	test('a block scalar runs from its marker to the end of the body that the reader took', () => {
+		const spans = (input: string) => checkedInspection(input).scalars
+			.map(s => [s.path.join('.'), s.spelling, s.span.end.line, s.span.end.column])
+		// The body ends before the first line that the reader did not take for it, with its last line break. A body
+		// line that gives the value no text is in the span, as a bare join marker and an empty line are.
+		assert.deepStrictEqual(spans('a: |\r\n  ^^\r\nb: 1'), [['a', '|\r\n  ^^\r\n', 3, 1], ['b', '1', 3, 5]])
 		assert.deepStrictEqual(spans('a: |-\r\n  one\r\n\r\n  two\r\n  ^^\r\n\r\nb: 1'),
-			[['a', '|-\r\n  one\r\n\r\n  two', 4], ['b', '1', 7]])
-		assert.deepStrictEqual(spans('a: >\n  one\n  two\n\nb: >-\n\n  three'), [['a', '>\n  one\n  two', 3], ['b', '>-\n\n  three', 7]])
-		// A header without text is the whole scalar.
-		assert.deepStrictEqual(spans('a: |\n\nb: |-\nc: >\n  \nd: 1'), [['a', '|', 1], ['b', '|-', 3], ['c', '>', 4], ['d', '1', 6]])
+			[['a', '|-\r\n  one\r\n\r\n  two\r\n  ^^\r\n\r\n', 7, 1], ['b', '1', 7, 5]])
+		assert.deepStrictEqual(spans('s:\n  - k: |\n      x\n  # c\n  - y'), [['s.0.k', '|\n      x\n', 4, 1], ['s.1', 'y', 5, 6]])
+		// Two folded scalars that differ in their value differ in their spelling: the line break that the value keeps.
+		const folded = (input: string) => { const { value, scalars } = checkedInspection(input); return [value?.a, scalars[0].spelling] }
+		assert.deepStrictEqual(folded('a: >\n  x\nb: 1'), ['x\n', '>\n  x\n'])
+		assert.deepStrictEqual(folded('a: >\n  x'), ['x', '>\n  x'])
+		// A body that reaches the end of the input ends there, with or without a last line break.
+		assert.deepStrictEqual(spans('a: >\n  one\n  two\n\nb: >-\n\n  three'),
+			[['a', '>\n  one\n  two\n\n', 5, 1], ['b', '>-\n\n  three', 7, 8]])
+		assert.deepStrictEqual(spans('a: |\n  x\n'), [['a', '|\n  x\n', 3, 1]])
+		assert.deepStrictEqual(spans('a: |\n  x\n\n  \n'), [['a', '|\n  x\n\n  \n', 5, 1]])
+		// A header without a body ends at the start of the next line, and at the end of the input after its padding.
+		assert.deepStrictEqual(spans('a: |\n\nb: |-\nc: >\n  \nd: 1'),
+			[['a', '|\n\n', 3, 1], ['b', '|-\n', 4, 1], ['c', '>\n  \n', 6, 1], ['d', '1', 6, 5]])
+		assert.deepStrictEqual(spans('a: |'), [['a', '|', 1, 5]])
+		assert.deepStrictEqual(spans('a: |-  '), [['a', '|-  ', 1, 8]])
 		// A folded header that YAML rejects stays text, with its own span.
-		assert.deepStrictEqual(spans('a: >\n   \n  x'), [['a', '>', 1]])
+		assert.deepStrictEqual(spans('a: >\n   \n  x'), [['a', '>', 1, 5]])
 	})
 
 	test('a null that no text spells has an empty span where its text would start', () => {

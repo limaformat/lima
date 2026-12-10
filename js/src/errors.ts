@@ -55,12 +55,16 @@ export type Diagnostic = LimaDiagnostic & { line: number }
 export interface DiagnosticEvents {
 	warning(diagnostic: Diagnostic, at: number, hint?: string): void
 	error(error: LimaError, at: number): void
+	/** The error of ill-formed text, which the reader refuses before it has lines: its offset is in the input. */
+	illFormed(error: LimaError, offset: number): void
 }
 
+// A listener is a field of the context's own, heard or not: one that the context lacked would be read from
+// Object.prototype.
 export interface Context {
 	strict: boolean
-	onWarning?: (diagnostic: Diagnostic) => void
-	inspection?: DiagnosticEvents
+	onWarning: ((diagnostic: Diagnostic) => void) | undefined
+	inspection: DiagnosticEvents | undefined
 }
 
 export function quoteText(text: string): string {

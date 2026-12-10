@@ -5,6 +5,7 @@ import { documentBytes, unicodeBytes } from '../src/document.ts'
 import { copyPartials } from '../src/partials.ts'
 import { readDocument } from '../src/block.ts'
 import { evaluate } from '../src/evaluate.ts'
+import { reader } from '../src/reader.ts'
 import type { Value } from '../src/value.ts'
 
 test('a cycle still examines required siblings for a blocking hard failure', () => {
@@ -66,8 +67,9 @@ test('cached top-level keys and nested keys use the same boundaries and decoding
 
 test('ASCII document sizes agree with the general UTF-8 count', () => {
 	const ascii = Array.from({ length: 128 }, (_, i) => String.fromCharCode(i)).join('')
+	const ctx = reader({ strict: true, references: false })
 	for (const text of ['', ascii, ascii.repeat(512), ascii.repeat(512) + 'x'])
-		assert.equal(documentBytes(text), unicodeBytes(text))
+		assert.equal(documentBytes(text, ctx), unicodeBytes(text, ctx))
 })
 
 test('document instants and supplied UTC text agree across leap years and the epoch', () => {
@@ -128,7 +130,7 @@ test('a hard failure in a cycle blocks a spelling that would otherwise overflow'
 })
 
 test('node IDs distinguish nulls and insertion roots across a single call', () => {
-	const ctx = { nextId: 0, strict: true, references: true }
+	const ctx = reader({ strict: true, references: true })
 	const partials = copyPartials(ctx, { p: { n: null } })
 	const { root } = readDocument('a: [null, null]\nb: $(p)\nc: ${b}', ctx)
 	const result = evaluate(root, partials, ctx)

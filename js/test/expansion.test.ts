@@ -5,6 +5,7 @@ import { parse } from '../src/api.ts'
 import { readDocument } from '../src/block.ts'
 import { evaluate } from '../src/evaluate.ts'
 import { copyPartials } from '../src/partials.ts'
+import { reader } from '../src/reader.ts'
 import { checkResult, type Insertion } from '../src/result.ts'
 import { scanTokens } from '../src/tokens.ts'
 import { mapping, native, sequence } from '../src/value.ts'
@@ -12,7 +13,7 @@ import { mapping, native, sequence } from '../src/value.ts'
 test('repeated insertions complete a wide partial once at the same edge budget', () => {
 	const width = 64
 	const copies = 16
-	const ctx = { nextId: 0, strict: true, references: true }
+	const ctx = reader({ strict: true, references: true })
 	const partials = copyPartials(ctx, { p: Array.from({ length: width }, () => ({})) })
 	const { root } = readDocument(Array.from({ length: copies }, (_, i) => `k${i}: $(p)`).join('\n'), ctx)
 	const before = ctx.nextId
@@ -62,7 +63,7 @@ test('checking the logical size of repeated copies visits their backing collecti
 })
 
 test('cycles stop the repeated demand before spending the remaining edge budget', () => {
-	const ctx = { nextId: 0, strict: false, references: true }
+	const ctx = reader({ strict: false, references: true })
 	const { root } = readDocument('alias: ${alias}\nfield: ${alias.x}', ctx)
 	const alias = root.entries.alias
 	assert.ok(alias.kind === 'string' && alias.tokens?.length === 1)

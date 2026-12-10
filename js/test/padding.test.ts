@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { skipPadding, skipSpace, trimEnd, trimPadding, white } from '../src/chars.ts'
 import { checkPadding } from '../src/errors.ts'
 import { parseCore } from '../src/index.ts'
+import { reader } from '../src/reader.ts'
 
 test('the whitespace fast path agrees with the full character class', () => {
 	for (let code = 0; code <= 0xffff; code++) {
@@ -28,7 +29,7 @@ test('padding and whitespace scans stay inside the specified slice', () => {
 test('a padding boundary contains only whitespace', () => {
 	for (const run of ['x', ' \t\u00a0x']) {
 		for (const strict of [true, false]) {
-			assert.throws(() => checkPadding(run, 0, run.length, { strict }, 1), /Expected whitespace at a padding boundary/)
+			assert.throws(() => checkPadding(run, 0, run.length, reader({ strict, references: false }), 1), /Expected whitespace at a padding boundary/)
 		}
 	}
 })

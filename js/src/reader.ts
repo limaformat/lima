@@ -20,14 +20,30 @@ export interface EditorEvents {
 export interface InspectionEvents extends DiagnosticEvents {
 	/** The lines of the document, once the reader has split it. */
 	lines(lines: Line[]): void
-	/** A scalar as it is read: its text runs from start in line to end in last, which is line unless named. */
-	scalar(scalar: Scalar, line: Line, start: number, end: number, last?: Line): void
+	/** A scalar as it is read: its text stands from start to end in line. */
+	scalar(scalar: Scalar, line: Line, start: number, end: number): void
+	/** A block scalar once its body is read: its marker stands at start in line, and the line of index next follows it. */
+	blockScalar(scalar: Scalar, line: Line, start: number, next: number): void
+	/** A member of a mapping once its value is read: its key stands from key.start to key.end in line. */
+	member(value: Value, line: Line, key: Key): void
 }
 
 export interface Reader extends Context, Nodes {
 	references: boolean
-	editor?: EditorEvents
-	inspection?: InspectionEvents
+	editor: EditorEvents | undefined
+	inspection: InspectionEvents | undefined
+}
+
+// The state of one reading. Every listener becomes a field of its own (Context, errors.ts), and only the caller's own
+// fields are taken. Speed only: the fields are written out, because a state made by an object spread reads slower.
+export function reader(fields: { strict: boolean; references: boolean; onWarning?: Context['onWarning'];
+	editor?: EditorEvents; inspection?: InspectionEvents }): Reader {
+	return {
+		nextId: 0, strict: fields.strict, references: fields.references,
+		onWarning: Object.hasOwn(fields, 'onWarning') ? fields.onWarning : undefined,
+		editor: Object.hasOwn(fields, 'editor') ? fields.editor : undefined,
+		inspection: Object.hasOwn(fields, 'inspection') ? fields.inspection : undefined,
+	}
 }
 
 // A scalar whose text stands from start to end in its line, which the inspection hears.

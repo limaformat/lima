@@ -1,7 +1,7 @@
 import { readDocument } from './block.ts'
 import type { Context, Diagnostic } from './errors.ts'
 import { evaluate } from './evaluate.ts'
-import type { Reader } from './reader.ts'
+import { reader, type Reader } from './reader.ts'
 import { copyPartials, plainObject } from './partials.ts'
 import { mapping, native, type Mapping } from './value.ts'
 
@@ -47,7 +47,7 @@ function shared({ strict, onWarning }: CoreOptions, references: boolean): Reader
 	// §2. The callback is the caller's function, called with the diagnostic alone. Called as a member of the reader's
 	// state it would receive that state as its receiver.
 	const deliver: Context['onWarning'] = onWarning && (diagnostic => { onWarning(diagnostic) })
-	return { nextId: 0, references, strict: strict ?? true, onWarning: deliver }
+	return reader({ strict: strict ?? true, references, onWarning: deliver })
 }
 
 // Keep the abstract kinds until the binding materialises the returned tree.

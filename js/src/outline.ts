@@ -6,7 +6,7 @@ import { referenceTargets } from './evaluate.ts'
 import type { Token } from './tokens.ts'
 import type { Mapping, Value } from './value.ts'
 import { separator } from './keys.ts'
-import type { EditorEvents } from './reader.ts'
+import { reader, type EditorEvents } from './reader.ts'
 
 export interface LimaPoint {
 	/** One-based source line. */
@@ -97,7 +97,7 @@ export function outline(input: string): LimaOutline {
 			comments.push({ start: point(line, start), end: point(line, line.text.length) })
 		},
 	}
-	const ctx = { nextId: 0, strict: false, onWarning: report, references: true, editor }
+	const ctx = reader({ strict: false, references: true, onWarning: report, editor })
 	let root: Mapping
 	try { root = readDocument(input, ctx).root }
 	catch (error) {

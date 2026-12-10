@@ -7,7 +7,7 @@ import { blockKey, checkKey, explicitKey, keyHint, memberName, quote, type Key }
 import { DEPTH, codePointCount, limit } from './limits.ts'
 import { absent, plain, type Reader } from './reader.ts'
 import { compareSites, withColumns } from './result.ts'
-import { mapping, sequence, type Mapping, type Sequence, type Value } from './value.ts'
+import { mapping, sequence, type Mapping, type Scalar, type Sequence, type Value } from './value.ts'
 
 import { blockScalarHint } from './scalars.ts'
 import type { Token } from './tokens.ts'
@@ -22,7 +22,7 @@ function checkDashGap(text: string, i: number, ctx: Reader, line: number) {
 }
 
 export function readDocument(input: string, ctx: Reader) {
-	const lines = documentLines(input)
+	const lines = documentLines(input, ctx)
 	ctx.inspection?.lines(lines)
 	const root = mapping(ctx)
 	const state: BlockReader = { ctx, lines, lineIndex: 0 }
@@ -70,6 +70,13 @@ function peek(state: BlockReader): Line | undefined {
 	}
 }
 
+// A block scalar whose marker stands at start in line, once its body is read: the cursor is at the line that follows
+// the body, which the inspection hears.
+function withBody(state: BlockReader, line: Line, start: number, scalar: Scalar | undefined): Scalar | undefined {
+	if (scalar) state.ctx.inspection?.blockScalar(scalar, line, start, state.lineIndex)
+	return scalar
+}
+
 function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column = line.indent) {
 	const { ctx } = state
 	const text = line.text
@@ -85,10 +92,10 @@ function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column
 			recover(ctx, 'UNSUPPORTED_YAML', line.number, start, 'comment after block scalar header',
 				{ hint: blockScalarHint })
 			value = plain(ctx, line, start, scan.end, spelling)
-		} else value = literalScalar(state, column, { line, key: key.start, start, end: scan.end }, ctx, spelling)
+		} else value = withBody(state, line, start, literalScalar(state, column, line, ctx, spelling))
 	} else if (isFoldedHeader(spelling) && !scan.hasComment) {
 		// §4.1 step 1. YAML defines the folded body. Where YAML rejects it, the header is the scalar of §6 step 1.
-		value = foldedScalar(state, column, { line, key: key.start, start, end: scan.end }, ctx, spelling)
+		value = withBody(state, line, start, foldedScalar(state, column, line, start, ctx, spelling))
 			?? readInline(ctx, line, scan)
 	} else if (scan.start < scan.end) value = readInline(ctx, line, scan)
 	else {
@@ -100,6 +107,7 @@ function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column
 	// An entry without a value of its own is null where its text would start.
 	parent.entries[name] = value ?? absent(ctx, line, start)
 	recordDefinition?.(parent.entries[name])
+	ctx.inspection?.member(parent.entries[name], line, key)
 	ctx.editor?.path.pop()
 }
 

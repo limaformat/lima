@@ -1,5 +1,5 @@
 import { inspectCore, LimaError, outline, parse, parseCore, parseReferences, splitFrontMatter } from '@limaformat/lima'
-import type { CoreInspection, CoreOptions, Diagnostic, FrontMatterFinding, FrontMatterSplit, InspectedDiagnostic, InspectedScalar, LimaOutline, ParseOptions, ReferencesOptions, SourcePosition, SourceSpan } from '@limaformat/lima'
+import type { CoreInspection, CoreOptions, Diagnostic, FrontMatterFinding, FrontMatterSplit, InspectedDiagnostic, InspectedKey, InspectedScalar, LimaOutline, ParseOptions, ReferencesOptions, SourcePosition, SourceSpan } from '@limaformat/lima'
 
 const document = 'title: Hello'
 const onWarning = (warning: Diagnostic) => console.warn(warning.message)
@@ -23,3 +23,5 @@ export const warning: Diagnostic | undefined = diagnostic
 export const place: SourcePosition | 'document' | undefined = diagnostic?.position
 const scalar: InspectedScalar | undefined = inspection.scalars[0]
 export const span: SourceSpan | undefined = scalar?.span
+const key: InspectedKey | undefined = inspection.keys[0]
+export const keySpan: SourceSpan | undefined = key?.span

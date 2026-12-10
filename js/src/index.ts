@@ -2,4 +2,4 @@ export { parseCore, parse, parseReferences, type CoreOptions, type ParseMode, ty
 export { LimaError, type Diagnostic, type LimaDiagnostic, type LimaDiagnosticCode } from './errors.ts'
 export { outline, type LimaPoint, type LimaSpan, type LimaOutlineKey, type LimaOutlineReference, type LimaOutline } from './outline.ts'
 export { splitFrontMatter, type FrontMatterFinding, type FrontMatterSplit } from './front-matter.ts'
-export { inspectCore, type CoreInspection, type InspectedDiagnostic, type InspectedScalar, type SourcePosition, type SourceSpan } from './inspect.ts'
+export { inspectCore, type CoreInspection, type InspectedDiagnostic, type InspectedKey, type InspectedScalar, type SourcePosition, type SourceSpan } from './inspect.ts'

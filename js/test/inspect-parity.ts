@@ -34,6 +34,13 @@ function leaves(value: unknown, path: string[] = []): [string[], unknown][] {
 	return [[path, value]]
 }
 
+// The members of the mappings of a returned value by their paths.
+function members(value: unknown, path: string[] = []): string[][] {
+	if (Array.isArray(value)) return value.flatMap((item, index) => members(item, [...path, String(index)]))
+	if (value === null || typeof value !== 'object' || value instanceof Date) return []
+	return Object.entries(value).flatMap(([key, member]) => [[...path, key], ...members(member, [...path, key])])
+}
+
 const kindOf = (value: unknown, spelling: string): string[] =>
 	value === null ? ['null'] : value instanceof Date ? ['instant'] : typeof value === 'boolean' ? ['bool']
 		: typeof value === 'string' ? ['string'] : /^-?[0-9]+$/.test(spelling) ? ['int'] : ['float']
@@ -74,9 +81,26 @@ export function checkedInspection(input: string): CoreInspection {
 		}
 	}
 
-	// The value is parseCore's, and without one there are no scalars.
+	// The value is parseCore's, and without one there are no keys and no scalars.
 	assert.equal('value' in inspection, !thrown)
 	assert.deepStrictEqual(inspection.value, value)
+
+	// The keys are those of the members of the value's mappings, in the order of the input.
+	assert.deepStrictEqual(inspection.keys.map(key => JSON.stringify(key.path)).sort(),
+		(thrown ? [] : members(value)).map(path => JSON.stringify(path)).sort())
+	const keyEnds = new Map<string, number>()
+	let keyEnd = 0
+	for (const { path, span } of inspection.keys) {
+		located(span.start)
+		located(span.end)
+		assert.ok(span.start.offset >= keyEnd && span.end.offset > span.start.offset, JSON.stringify(span))
+		assert.equal(span.end.line, span.start.line)
+		keyEnd = span.end.offset
+		keyEnds.set(JSON.stringify(path), keyEnd)
+		// What spells a key reads as that key when it stands alone.
+		const spelling = input.slice(span.start.offset, span.end.offset)
+		assert.deepStrictEqual(Object.keys(parseCore(`${spelling}: 1`, { strict: false })), [path.at(-1)], spelling)
+	}
 	const expectedLeaves = thrown ? [] : leaves(value)
 	assert.deepStrictEqual(inspection.scalars.map(scalar => JSON.stringify(scalar.path)).sort(),
 		expectedLeaves.map(([path]) => JSON.stringify(path)).sort())
@@ -89,10 +113,13 @@ export function checkedInspection(input: string): CoreInspection {
 		assert.ok(span.start.offset >= end && span.end.offset >= span.start.offset, JSON.stringify(span))
 		end = span.end.offset
 		assert.equal(spelling, input.slice(span.start.offset, span.end.offset))
+		// The value of a member stands after its key.
+		assert.ok(span.start.offset >= (keyEnds.get(JSON.stringify(path)) ?? 0), JSON.stringify(path))
 		const leaf = byPath.get(JSON.stringify(path))
 		assert.ok(kindOf(leaf, spelling).includes(kind), `${kind} at ${JSON.stringify(path)}`)
-		// What a typed scalar spells reads as its value when it stands alone.
-		if (kind !== 'string' && spelling !== '')
+		// What spells a typed scalar or a block scalar, the one scalar of more than a line, reads as its value when it
+		// stands alone.
+		if (kind !== 'string' && spelling !== '' || /[\r\n]/.test(spelling))
 			assert.deepStrictEqual(parseCore(`x: ${spelling}`, { strict: false }).x, leaf, spelling)
 	}
 	return inspection

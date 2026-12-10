@@ -154,6 +154,7 @@ function readMember(state: FlowReader, parent: Mapping, key: Key, item: Item, le
 	if (!child) return false
 	parent.entries[name] = child
 	recordDefinition?.(child)
+	ctx.inspection?.member(child, line, key)
 	ctx.editor?.path.pop()
 	return true
 }
