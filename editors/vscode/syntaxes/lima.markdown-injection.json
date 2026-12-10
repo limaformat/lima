@@ -2,14 +2,14 @@
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "name": "Lima frontmatter (Markdown injection)",
   "scopeName": "lima.frontmatter.injection",
-  "comment": "Highlights a Lima frontmatter block delimited by --- fences at the very start of a Markdown or MDX document. \\A anchors the opening fence to the first line so ordinary --- thematic breaks lower in the document are not affected.",
+  "comment": "Highlights a Lima frontmatter block delimited by --- fences at the very start of a Markdown or MDX document, as docs/front-matter-fences.md splits it. \\A anchors the opening fence to the first line, after one optional byte order mark, so ordinary --- thematic breaks lower in the document are not affected.",
   "injectionSelector": "L:text.html.markdown, L:source.mdx",
   "patterns": [
     { "include": "#lima-frontmatter" }
   ],
   "repository": {
     "lima-frontmatter": {
-      "begin": "\\A(-{3})[ \\t]*$",
+      "begin": "\\A\uFEFF?(-{3})[ \\t]*$",
       "beginCaptures": {
         "1": { "name": "punctuation.definition.frontmatter.begin.lima" }
       },

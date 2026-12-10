@@ -31,16 +31,24 @@ for (const c of cases) test(`front matter case ${c.id}`, () => {
 			documentEnd: utf16Offset(c.input, expect.documentEnd),
 			bodyStart: utf16Offset(c.input, expect.bodyStart),
 		})
-		// §4 step 3: each position of the document, up to its end, lies in the input at its line moved by the start
-		// line and at the same column.
-		for (const [index, text] of expect.document.split(/\r\n|\r|\n/).entries()) {
-			for (let column = 1; column <= [...text].length + 1; column++) {
-				assert.equal(utf16Offset(c.input, { line: split.documentStartLine + index, column }),
-					split.documentStart + utf16Offset(expect.document, { line: index + 1, column }))
-			}
+		assert.ok(split.kind === 'present')
+		// §4 step 3: line l of the document is line documentStartLine + l - 1 of the input. The document is the input
+		// between its boundaries, so a line of it that starts where that line of the input starts holds the same
+		// characters in the same columns. One walk over the line starts of the input and the lines of the document.
+		assert.equal(c.input.slice(split.documentStart, split.documentEnd), split.document)
+		const lineStarts = [0, ...Array.from(c.input.matchAll(/\r\n|\r|\n/g), found => found.index + found[0].length)]
+		let line = split.documentStartLine
+		let offset = split.documentStart
+		for (const text of split.document.match(/[^\r\n]*(?:\r\n|\r|\n)/g) ?? []) {
+			assert.equal(lineStarts[line - 1], offset, `line ${line}`)
+			line++
+			offset += text.length
 		}
+		// The end of the document is column 1 of the closing line.
+		assert.equal(lineStarts[line - 1], split.documentEnd)
+		// The reader reads the document that the split gives.
+		if (c.parseCore) assert.deepEqual(runModes({ ...c.parseCore, input: split.document }, binding), [])
 	}
-	if (c.parseCore) assert.deepEqual(runModes(c.parseCore, binding), [])
 })
 
 test('the worked example has the offsets 6, 23 and 28, and the 1 of 1.10 at line 2, column 10 of the file', () => {

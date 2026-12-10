@@ -1,0 +1,8 @@
+{
+  "id": "nul-stays-in-document-and-body",
+  "specVersion": "1.0",
+  "rules": ["2/step-4/on-a-closer-the", "3/kind-2/present"],
+  "notes": "U+0000 stays in the document and the body as it is: the procedure changes no character, where micromark's preprocessing replaces it with U+FFFD.",
+  "input": "---\na: \u0000\n---\nbody \u0000\n",
+  "expect": {"kind": "present", "document": "a: \u0000\n", "body": "body \u0000\n", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "3", "column": "1"}, "bodyStart": {"line": "4", "column": "1"}}
+}

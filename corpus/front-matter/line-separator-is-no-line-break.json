@@ -1,0 +1,8 @@
+{
+  "id": "line-separator-is-no-line-break",
+  "specVersion": "1.0",
+  "rules": ["2/step-1/read-physical-lines-from", "2/step-2/on-the-first-line", "3/kind-1/none"],
+  "notes": "U+2028 is no line break, so the first line is ---, U+2028 and ---, which is no fence line.",
+  "input": "---\u2028---",
+  "expect": {"kind": "none", "body": "---\u2028---"}
+}

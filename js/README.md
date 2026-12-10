@@ -107,7 +107,8 @@ if (split.kind === 'present') {
 
 `splitFrontMatter(input)` splits a Markdown file as the [front matter fences](https://github.com/limaformat/lima/blob/main/docs/front-matter-fences.md)
 companion specifies. The first line opens when it is three hyphens and optional spaces or tabs, after one optional
-byte order mark. The next such line closes. Lines end at CRLF, CR or LF. The result's `kind` is one of three:
+byte order mark. The next line of three hyphens and optional spaces or tabs closes: a byte order mark is passed over
+on the first line only. Lines end at CRLF, CR or LF. The result's `kind` is one of three:
 
 | `kind` | Members |
 | --- | --- |

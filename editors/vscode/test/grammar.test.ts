@@ -13,6 +13,7 @@ import * as oniguruma from "vscode-oniguruma";
 import * as textmate from "vscode-textmate";
 import { loadSuite } from "../../../corpus/runner/src/lima-2/suite.ts";
 import { outline, parse, parseCore, LimaError } from "../../../js/src/index.ts";
+import { limaDocumentText } from "../../shared/document-text.js";
 
 const HERE = import.meta.dir;
 const GRAMMAR = join(HERE, "..", "syntaxes", "lima.tmLanguage.json");
@@ -490,6 +491,19 @@ test("Markdown front matter reads Lima 2.0 as a .lima file does", async () => {
     expect(has(t, key, "entity.name.tag.lima"), key).toBe(true);
   }
   expect(has(t, "not", "entity.name.tag.lima")).toBe(false);
+});
+
+test("the injection opens front matter where the diagnostics adapter does, after at most one byte order mark", async () => {
+  const opened: [boolean, boolean][] = [];
+  for (const marks of ["", "\uFEFF", "\uFEFF\uFEFF"]) {
+    const markdown = `${marks}---\ntitle: Hello\n---\n# Post\n`;
+    const t = await scopesFor(markdown, "lima.frontmatter.injection");
+    opened.push([
+      t.some(([text, scopes]) => text === "title" && carries(scopes, "meta.embedded.block.lima")),
+      limaDocumentText("markdown", markdown)?.kind === "lima",
+    ]);
+  }
+  expect(opened).toEqual([[true, true], [true, true], [false, false]]);
 });
 
 test("adjacent fences in Markdown hold no front matter, and the text after them is not Lima", async () => {
