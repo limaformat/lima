@@ -26,3 +26,10 @@ The package's major version follows the Lima language's major version.
 - Warnings are advisory. The exit status is 0 for a run without an error, 1 for an error, or for a warning with
   `--fail-on-warnings`, and 2 for a run that is incomplete: a wrong command line, a file that could not be read, or
   output that could not be written.
+- The GitHub Action `limaformat/lima/actions/check` runs the command in a workflow, at the tag of a release:
+  `uses: limaformat/lima/actions/check@cli/v<version>`. It is a JavaScript action that runs
+  `lima check --format github` from the source at that tag, with the runner's own Node.js: it installs nothing, and it
+  leaves the job's `PATH` and Node.js alone. It has inputs for the paths, the profile and `--fail-on-warnings`, and the
+  exit status of the command as its output. On a runner whose Node.js is older than the minimum of the command, it
+  ends with status 2.
+  [GitHub Actions](https://github.com/limaformat/lima/blob/main/cli/README.md#github-actions)

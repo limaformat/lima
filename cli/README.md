@@ -223,17 +223,68 @@ Lines end with LF on every system.
 | `1` | Every file was checked, and one has an error, or a warning with `--fail-on-warnings`. |
 | `2` | The check is incomplete: a wrong command line, a path that names nothing, a file that could not be read or decoded, or output that could not be written, to a full disk or to a pipe that its reader has closed. It takes precedence over `1`. |
 
+## GitHub Actions
+
+The action checks the repository of a workflow, and GitHub shows each finding as an annotation at its line.
+
+```yaml
+- uses: limaformat/lima/actions/check@cli/v2.1.0
+```
+
+It runs after the step that checks the repository out, and runs `lima check --format github` in the workspace of the
+job, where a relative path starts. The step ends with the [exit status](#exit-status) of the command: an error fails
+it, and a warning does not unless `fail-on-warnings` says so. What keeps the command from running ends the step with
+status `2`.
+
+```yaml
+- uses: limaformat/lima/actions/check@cli/v2.1.0
+  with:
+    paths: |
+      docs
+      README.md
+    fail-on-warnings: true
+```
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `paths` | The workspace | The files and directories to check, one on each line. A line is one path as it is written, whatever it holds: nothing splits it, expands it or reads it as an option. |
+| `profile` | Each file named `SKILL.md` | `skills` or `none`, as [`--profile`](#agent-skills-profile) takes them. |
+| `fail-on-warnings` | `false` | `true` fails the step for a warning too. |
+
+| Output | Meaning |
+| --- | --- |
+| `exit-status` | The [exit status](#exit-status) of the command, by which a later step tells findings that fail the step, `1`, from an incomplete check, `2`. It is empty where the command did not run, as on a runner that is too old. |
+
+The ref names the version. GitHub fetches the action with the whole repository at that ref, and the action runs the
+command from the source there: at the tag `cli/v2.1.0`, the command of that release, so the action and the command
+are of one release. A release tag is never moved. Whoever pins a commit names the commit of a release tag: the action
+at any other commit runs the command of that commit. Dependabot's version updates for `github-actions` move a ref
+`cli/v<version>` to the tag of a newer release.
+
+The action is a JavaScript action. The runner runs it with its own Node.js 24, which runs the TypeScript of the command
+as it is, and the action installs nothing and builds nothing. The later steps of the job find the same `PATH` and the
+same `node` as before it, and the workspace gets no file. It needs no network beyond GitHub fetching the action. The
+command needs Node.js <!-- facts:packages.node_minimum_version -->24.18.0<!-- /facts --> or later, which GitHub's hosted runners have. An older runner, as a
+self-hosted runner or one of GitHub Enterprise Server can be, brings an older Node.js 24: there the step ends with
+status `2` and a line that names both versions and says that the runner is too old, and no file is checked. A Node.js
+that strips no types, as a job can ask for with `NODE_OPTIONS=--no-experimental-strip-types`, ends the step with status
+`2` and a line that says so. The action runs on Linux, macOS and Windows runners. What it runs is in
+[`action.yml`](https://github.com/limaformat/lima/blob/main/actions/check/action.yml).
+
 ## What it follows, and where it differs
 
 `lima check` selects files as yamllint does, uses the exit statuses of markdownlint-cli2, writes annotations as
-yamllint's `github` format does, and names its rules by stable ids as ESLint does.
+yamllint's `github` format does, and names its rules by stable ids as ESLint does. Its action is a JavaScript action
+that leaves the job's Node.js alone, as the actions of markdownlint-cli2, Vale and Biome are.
 
 | Difference | What users gain | What it costs |
 | --- | --- | --- |
-| The format is `text` unless `--format` says otherwise. yamllint chooses its `github` format by itself when it runs in GitHub Actions. | The same command writes the same output on a desk and in CI. | A workflow passes `--format github`. |
+| The format is `text` unless `--format` says otherwise. yamllint chooses its `github` format by itself when it runs in GitHub Actions. | The same command writes the same output on a desk and in CI. | A workflow passes `--format github`, as the action does. |
 | Status `2` means an incomplete run and nothing else. yamllint also exits with 2 for a warning in its strict mode. | A pipeline tells a file that was not checked from a file with findings. | None. |
 | Paths are literal, and no configuration or ignore file is read. markdownlint-cli2 takes glob patterns and both tools read configuration files. | One behaviour in every shell and on every system, with nothing to quote. | A run cannot exclude a file below a directory it names, or turn a rule off. |
 | A walk passes a link by. yamllint checks a linked file that a walk finds. A path of the command line that is a link is followed by both. | A walk ends, and it checks nothing outside the tree that a path names. | A linked file or directory is checked by naming it, or under its own path. |
+| The action has no input for the version: its ref names it. The actions of Vale and Biome take a `version`. | The `uses:` line is the one place that names a version, and the action runs the command that it was tested with. | A workflow moves to a new release by changing the ref. |
+| The action runs the command from the source at its ref. markdownlint-cli2's action runs a bundle committed with it, and the actions of Vale and Biome download a release. | Nothing is built, fetched or installed for a run: the ref is all of it. | A runner whose Node.js is older than the minimum of the command cannot run it. |
 
 ## License
 

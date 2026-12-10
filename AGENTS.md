@@ -15,6 +15,10 @@
 - `cli/` is `@limaformat/cli`, the command `lima check`, built on the TypeScript reader. `cli/README.md` says what it
   does, outside the language specification. Its Agent Skills profile follows the Agent Skills specification at the
   commit that `cli/src/skills.ts` names.
+- `actions/check/` is the GitHub Action of `lima check`, which `cli/README.md` describes. At a ref it runs the checker
+  from the source at that ref with the runner's Node.js, so a workflow uses it at the tag of a release,
+  `cli/v<version>`, and it has no tag of its own. Its program is tested in `cli/test/`, and `action.yml` in
+  `js/test/`.
 - `docs/lima-core-1.0-spec.md` and `docs/lima-references-2.0-spec.md` are
   normative for the earlier Core and References implementations.
 - `docs/lima-references-1.0-spec.md` is frozen; it is normative only for the
@@ -66,7 +70,8 @@
   version in `js/package.json` matches the pin in `mise.toml`. CI runs `./check.sh` at that version on Linux, macOS and
   Windows (in Git Bash) with the minimum Python, then the Python checks (`scripts/check-python.sh`) with the newest
   Python pinned in the workflow, and builds and checks the Python sdist and wheel as a release does. The extra Linux
-  job overrides only Node.js to test the newest version.
+  job overrides only Node.js to test the newest version. A further job uses the action of the command-line checker on
+  the three systems, from the checkout, with no tool set up.
 - Use Bun as the package manager, the runtime for repository scripts, and one of the two test runners.
 - In `js/`, `corpus/runner/`, `compat/` and `cli/`, use `node:test` and `node:assert/strict` in
   `<package>/test/**/*.test.ts`. The gate reports dot-prefixed test files, test files in dot directories, and

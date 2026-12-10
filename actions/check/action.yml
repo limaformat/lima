@@ -1,0 +1,39 @@
+# The action of the command-line checker. A workflow of another repository uses it at the tag of a release,
+#
+#   - uses: limaformat/lima/actions/check@cli/v<version>
+#
+# and it runs `lima check --format github`, whose findings GitHub shows as annotations. cli/README.md describes it for
+# its users.
+#
+# It is a JavaScript action: the runner runs main.mjs with its own Node.js. That program checks the Node.js, and then
+# runs the checker in its own process from the source in the checkout of the action, the repository at the ref of the
+# workflow (check.mts), as Node.js strips the types of TypeScript itself. It installs nothing and builds nothing, and
+# it leaves the job's PATH and Node.js alone.
+# The runner hands each input to the program in the environment, and a step's output is what the program writes.
+# Lima's CI runs the action from its checkout (ci.yml).
+name: lima check
+description: Check the front matter of Markdown files with lima check, and annotate what it finds
+inputs:
+  paths:
+    description: >-
+      The files and directories to check, one on each line. A line is one path as it is written, whatever it holds.
+      Without a path, the working directory is checked.
+    default: ''
+  profile:
+    description: >-
+      `skills` checks every file as an Agent Skills SKILL.md, and `none` no file. Without a profile, each file named
+      SKILL.md is checked so.
+    default: ''
+  fail-on-warnings:
+    description: Whether a warning fails the step as an error does, `true` or `false`.
+    default: 'false'
+outputs:
+  exit-status:
+    description: >-
+      The exit status of `lima check`, by which a later step tells findings that fail the step, `1`, from a check
+      that is incomplete, `2`. It is empty where the command did not run.
+runs:
+  # The major version of Node.js alone: the runner brings the one it has. The checker needs the minimum that the
+  # engines of cli/package.json state, and the program stops with status 2 on an older one, before any TypeScript.
+  using: node24
+  main: main.mjs

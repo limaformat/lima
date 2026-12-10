@@ -59,6 +59,11 @@ describe('the package', () => {
 		}
 	})
 
+	// Node.js strips the types of the source, and takes JSON only whole and with its type (src/main.ts).
+	test('the command runs as its source has it too, with the version of the manifest', () => {
+		assert.strictEqual(succeed(process.execPath, [join(PACKAGE, 'src', 'main.ts'), '--version'], PACKAGE), `${manifest.version}\n`)
+	})
+
 	test('the README shows the usage as the command writes it, and what the command writes for the example', () => {
 		const readme = readFileSync(join(PACKAGE, 'README.md'), 'utf8')
 		assert.ok(readme.includes('```text\n' + HELP + '```\n'), 'the usage')

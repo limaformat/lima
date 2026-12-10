@@ -108,3 +108,69 @@ jobs:
           "$PYTHON" python/scripts/check_archives.py "$archives" limaformat "$version"
           "$PYTHON" python/scripts/check_notices.py python "$archives"/*
           "$PYTHON" python/scripts/check_wheel.py "$archives"/limaformat-*.whl
+
+  # The action of the command-line checker as a workflow of another repository uses it (actions/check), from this
+  # checkout: the runner runs it with its own Node.js, and the job sets up no tool. Each use goes on whatever its
+  # outcome, and the last step compares the outcomes and the exit statuses that the action gives as its output: a step
+  # that fails for another reason than its findings fails the job. The workspace is the same after the uses as before
+  # them, file by file with the files that git ignores, and so is the PATH of the job. The files have their findings
+  # behind characters that are not ASCII, so the annotations of a run show whether GitHub counts a column as the
+  # command does, in code points. Every run has these annotations: they are no fault of it.
+  action:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # --untracked-files=all has git name each file of a directory that it ignores, not the directory alone.
+      - name: Note the state of the workspace, with the files that git ignores, and the PATH before the action is used
+        run: |
+          git status --porcelain --ignored --untracked-files=all > "$RUNNER_TEMP/workspace-before"
+          printf '%s\n' "$PATH" > "$RUNNER_TEMP/path-before"
+      - id: error
+        name: Check a file with an error, which fails the step
+        uses: ./actions/check
+        continue-on-error: true
+        with:
+          paths: actions/check/fixtures/error
+      - id: warnings
+        name: Check two files with warnings alone, which pass the step
+        uses: ./actions/check
+        continue-on-error: true
+        with:
+          paths: |
+            actions/check/fixtures/warnings/page.md
+            actions/check/fixtures/warnings/second page.md
+      - id: strict
+        name: Check the files with warnings alone once more, which fail the step with fail-on-warnings
+        uses: ./actions/check
+        continue-on-error: true
+        with:
+          paths: actions/check/fixtures/warnings
+          fail-on-warnings: true
+      - name: Check the outcome and the exit status of each use, and that the action left the workspace and the PATH as they were
+        env:
+          OUTCOMES: ${{ steps.error.outcome }} ${{ steps.warnings.outcome }} ${{ steps.strict.outcome }}
+          STATUSES: ${{ steps.error.outputs.exit-status }} ${{ steps.warnings.outputs.exit-status }} ${{ steps.strict.outputs.exit-status }}
+        run: |
+          # Status 1 is that of a finding. An incomplete check ends with 2, and a use that ran no command has none.
+          if [ "$OUTCOMES" != 'failure success failure' ] || [ "$STATUSES" != '1 0 1' ]; then
+            printf 'Expected the outcomes failure, success and failure with the exit statuses 1, 0 and 1, found: %s with %s\n' "$OUTCOMES" "$STATUSES" >&2
+            exit 1
+          fi
+          if ! git status --porcelain --ignored --untracked-files=all | diff "$RUNNER_TEMP/workspace-before" -; then
+            printf 'The action changed the workspace: the lines above are the difference in git status\n' >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "$PATH" | diff "$RUNNER_TEMP/path-before" -; then
+            printf 'The action changed the PATH of the job: the lines above are the difference\n' >&2
+            exit 1
+          fi
