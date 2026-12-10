@@ -87,13 +87,16 @@ export function lineMessage(line: number, detail: string, hint?: string): string
 }
 
 // §10. Strict mode refuses the condition. Non-strict mode warns and the caller applies the recovery. The occurrence
-// stands at the offset at of its line.
+// stands at the offset at of its line. Only the record's own hint and key count: one that it lacks would be read from
+// Object.prototype.
 export function recover(ctx: Context, code: LimaDiagnosticCode, line: number, at: number, detail: string,
 	extra?: { key?: string; hint?: string }) {
-	const diagnostic: Diagnostic = { code, line, message: lineMessage(line, detail, extra?.hint) }
-	if (extra?.key !== undefined) diagnostic.key = extra.key
+	const hint = extra && Object.hasOwn(extra, 'hint') ? extra.hint : undefined
+	const key = extra && Object.hasOwn(extra, 'key') ? extra.key : undefined
+	const message = lineMessage(line, detail, hint)
+	const diagnostic: Diagnostic = key === undefined ? { code, line, message } : { code, line, message, key }
 	if (ctx.strict) throw new LimaError(diagnostic)
-	ctx.inspection?.warning(diagnostic, at, extra?.hint)
+	ctx.inspection?.warning(diagnostic, at, hint)
 	ctx.onWarning?.(diagnostic)
 }
 

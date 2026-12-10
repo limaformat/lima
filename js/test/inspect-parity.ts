@@ -41,12 +41,32 @@ function members(value: unknown, path: string[] = []): string[][] {
 	return Object.entries(value).flatMap(([key, member]) => [[...path, key], ...members(member, [...path, key])])
 }
 
+// §5.3. The index of the first line after the body of a block scalar, read from the lines alone: its header is the
+// line of index header, and the header's key stands at the offset k. Undefined where YAML rejects a folded body.
+function bodyEnd(lines: string[], header: number, k: number, folded: boolean): number | undefined {
+	// An empty line of a literal body holds spaces and tabs, and one of a folded body spaces only.
+	const empty = folded ? /^ *$/ : /^[ \t]*$/
+	const leadingSpaces = (line: string) => /^ */.exec(line)![0].length
+	let next = header + 1
+	let longestEmpty = 0
+	for (; next < lines.length && empty.test(lines[next]); next++) longestEmpty = Math.max(longestEmpty, lines[next].length)
+	// The first line with text fixes the indentation of the body where it has more than k leading spaces.
+	const indentation = next < lines.length ? leadingSpaces(lines[next]) : 0
+	if (indentation <= k) return next
+	if (folded && longestEmpty > indentation) return undefined
+	while (next < lines.length && (empty.test(lines[next]) || leadingSpaces(lines[next]) >= indentation)) next++
+	return next
+}
+
 const kindOf = (value: unknown, spelling: string): string[] =>
 	value === null ? ['null'] : value instanceof Date ? ['instant'] : typeof value === 'boolean' ? ['bool']
 		: typeof value === 'string' ? ['string'] : /^-?[0-9]+$/.test(spelling) ? ['int'] : ['float']
 
-/** Inspect the input, check the inspection against non-strict parseCore and its own promises, and return it. */
-export function checkedInspection(input: string): CoreInspection {
+/**
+ * Inspect the input, check the inspection against non-strict parseCore and its own promises, and return it. A test of
+ * this check passes an inspection of its own.
+ */
+export function checkedInspection(input: string, inspection: CoreInspection = inspectCore(input)): CoreInspection {
 	const delivered: Diagnostic[] = []
 	let value: unknown
 	let thrown: LimaError | undefined
@@ -56,8 +76,8 @@ export function checkedInspection(input: string): CoreInspection {
 		if (!(error instanceof LimaError)) throw error
 		thrown = error
 	}
-	const inspection = inspectCore(input)
 	const offsets = positionOffsets(input)
+	const lines = input.split(/\r\n|\r|\n/)
 	const located = (position: SourcePosition) => {
 		assert.equal(position.offset, offsets[position.line - 1]?.[position.column - 1], JSON.stringify(position))
 	}
@@ -114,12 +134,22 @@ export function checkedInspection(input: string): CoreInspection {
 		end = span.end.offset
 		assert.equal(spelling, input.slice(span.start.offset, span.end.offset))
 		// The value of a member stands after its key.
-		assert.ok(span.start.offset >= (keyEnds.get(JSON.stringify(path)) ?? 0), JSON.stringify(path))
+		const afterKey = keyEnds.get(JSON.stringify(path))
+		assert.ok(span.start.offset >= (afterKey ?? 0), JSON.stringify(path))
 		const leaf = byPath.get(JSON.stringify(path))
 		assert.ok(kindOf(leaf, spelling).includes(kind), `${kind} at ${JSON.stringify(path)}`)
-		// What spells a typed scalar or a block scalar, the one scalar of more than a line, reads as its value when it
-		// stands alone.
-		if (kind !== 'string' && spelling !== '' || /[\r\n]/.test(spelling))
+		// A block scalar is told from the source at the start of its span, whatever the span: the text of a mapping
+		// member that is a marker at the end of its line. Its key stands after the line's indentation and dash.
+		const line = lines[span.start.line - 1]
+		const marker = /^(\|-?|>-?)[ \t]*$/.exec(line.slice(span.start.offset - offsets[span.start.line - 1][0]))?.[1]
+		const next = marker !== undefined && kind === 'string' && afterKey !== undefined
+			? bodyEnd(lines, span.start.line - 1, /^ *(?:-[ \t]+)?/.exec(line)![0].length, marker[0] === '>') : undefined
+		// It runs to the start of the first line after its body, or to the end of the input. Where YAML rejects a folded
+		// body, the marker is the scalar.
+		if (next !== undefined)
+			assert.equal(spelling, input.slice(span.start.offset, offsets[next]?.[0] ?? input.length), 'the span of a block scalar')
+		// What spells a typed scalar or a block scalar reads as its value when it stands alone.
+		if (kind !== 'string' && spelling !== '' || next !== undefined)
 			assert.deepStrictEqual(parseCore(`x: ${spelling}`, { strict: false }).x, leaf, spelling)
 	}
 	return inspection

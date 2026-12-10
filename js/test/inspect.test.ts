@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isCallError } from '../src/api.ts'
-import { inspectCore, LimaError, outline, parse, parseCore, type InspectedDiagnostic, type LimaDiagnosticCode } from '../src/index.ts'
+import { inspectCore, LimaError, outline, parse, parseCore, type CoreInspection, type InspectedDiagnostic, type LimaDiagnosticCode, type SourcePosition } from '../src/index.ts'
 import { loadSuite } from '../../corpus/runner/src/lima-2/suite.ts'
 import { checkedInspection } from './inspect-parity.ts'
 
@@ -196,10 +196,11 @@ describe('the Core inspection reads as non-strict parseCore', () => {
 	})
 })
 
-describe('a reading takes no listener from Object.prototype', () => {
-	// A document that is read with warnings, one that ends in an error with a place, and ill-formed text.
+describe('a reading takes nothing from Object.prototype', () => {
+	// A document that is read with warnings, one that ends in an error with a place, ill-formed text, a duplicate key,
+	// whose warning has a key and no hint, and a YAML spelling, whose warning has a hint and no key.
 	const read = 'a: True # note\nb: |\n  text\nc: {d: 1, e: "\\q"}\n"a": [x, y]\n'
-	const inputs = [read, read + 'f: [[]]', 'a: \ud800']
+	const inputs = [read, read + 'f: [[]]', 'a: \ud800', 'a: 1\na: 2', 'a: True']
 	const collected = (reader: typeof parseCore) => (input: string) => {
 		const warnings: unknown[] = []
 		return [reader(input, { strict: false, onWarning: warning => { warnings.push(warning) } }), warnings]
@@ -207,6 +208,7 @@ describe('a reading takes no listener from Object.prototype', () => {
 	const readings: Record<string, (input: string) => unknown> = {
 		parseCore: collected(parseCore),
 		'parseCore without a callback': input => parseCore(input, { strict: false }),
+		'strict parseCore': input => parseCore(input),
 		parse: collected(parse),
 		outline,
 		inspectCore,
@@ -218,16 +220,23 @@ describe('a reading takes no listener from Object.prototype', () => {
 			return { ...error, message: error.message }
 		}
 	}
-	for (const listener of ['onWarning', 'editor', 'inspection']) {
+	// A listener that a context lacked, which throws when it is read. A hint and a key that the record of a warning
+	// lacked are values, as an assignment to Object.prototype leaves them, which would show in the message and as a
+	// field: the outline looks for the key of a diagnostic that has none.
+	const refusing = (name: string): PropertyDescriptor => ({ get() { throw new Error(`${name} was read from Object.prototype`) } })
+	const inherited: Record<string, PropertyDescriptor> = {
+		onWarning: refusing('onWarning'), editor: refusing('editor'), inspection: refusing('inspection'),
+		hint: { value: 'An inherited hint', writable: true }, key: { value: 'inherited', writable: true },
+	}
+	for (const [property, descriptor] of Object.entries(inherited)) {
 		for (const [name, reading] of Object.entries(readings)) {
-			test(`${name} with an inherited ${listener}`, () => {
+			test(`${name} with an inherited ${property}`, () => {
 				const expected = inputs.map(input => outcome(reading, input))
-				let inherited
-				Object.defineProperty(Object.prototype, listener, { configurable: true,
-					get() { throw new Error(`${listener} was read from Object.prototype`) } })
-				try { inherited = inputs.map(input => outcome(reading, input)) }
-				finally { Reflect.deleteProperty(Object.prototype, listener) }
-				assert.deepStrictEqual(inherited, expected)
+				let outcomes
+				Object.defineProperty(Object.prototype, property, { ...descriptor, configurable: true })
+				try { outcomes = inputs.map(input => outcome(reading, input)) }
+				finally { Reflect.deleteProperty(Object.prototype, property) }
+				assert.deepStrictEqual(outcomes, expected)
 			})
 		}
 	}
@@ -399,6 +408,27 @@ describe('the keys of an inspection', () => {
 			['a', 'a', 1, 1, 2], ['a.b', 'b', 3, 3, 4], ['a.b.c', 'c', 3, 7, 8], ['f', 'f', 4, 1, 2], ['i', 'i', 5, 1, 2],
 			['i.0.j', 'j', 5, 5, 6], ['2', '2', 6, 1, 2], ['1', '1', 7, 1, 2],
 		])
+	})
+})
+
+describe('the parity check', () => {
+	test('refuses a block scalar whose span is not its marker with its whole body', () => {
+		// The inspection of the input with the span of its first scalar ending elsewhere.
+		function respanned(input: string, end: SourcePosition): CoreInspection {
+			const inspection = inspectCore(input)
+			const [{ span: { start }, ...scalar }, ...others] = inspection.scalars
+			return { ...inspection, scalars: [{ ...scalar, spelling: input.slice(start.offset, end.offset), span: { start, end } }, ...others] }
+		}
+		// A span cut back to its marker, and two spans without a body line that gives the value no text.
+		const spans: [input: string, end: SourcePosition][] = [
+			['a: >\n  x', { line: 1, column: 5, offset: 4 }],
+			['a: |\r\n  ^^\r\nb: 1', { line: 1, column: 5, offset: 4 }],
+			['a: |\n  x\n  ^^\nb: 1', { line: 3, column: 1, offset: 9 }],
+		]
+		for (const [input, end] of spans) {
+			checkedInspection(input)
+			assert.throws(() => checkedInspection(input, respanned(input, end)), { message: /^the span of a block scalar/ }, input)
+		}
 	})
 })
 
