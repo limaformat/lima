@@ -1,7 +1,7 @@
 {
   "buckets": {
     "lima-2": {
-      "description": "Lima 2.1 TypeScript implementation, including the editor outline and the front matter splitter. Excludes generated Unicode table data.",
+      "description": "Lima 2.1 TypeScript implementation, including the editor outline, the front matter splitter and the Core inspection. Excludes generated Unicode table data.",
       "entries": [
         { "file": "js/src/api.ts" },
         { "file": "js/src/block.ts" },
@@ -13,6 +13,7 @@
         { "file": "js/src/flow.ts" },
         { "file": "js/src/front-matter.ts" },
         { "file": "js/src/index.ts" },
+        { "file": "js/src/inspect.ts" },
         { "file": "js/src/key-grammar.ts" },
         { "file": "js/src/keys.ts" },
         { "file": "js/src/limits.ts" },
@@ -26,21 +27,21 @@
       ]
     },
     "lima-2-core": {
-      "description": "Declarations used by parseCore, including the complete bodies of shared reader and option-dispatch functions. Excludes reference scanning and resolution, partial ingestion, the editor outline and generated Unicode data.",
+      "description": "Declarations used by parseCore, including the complete bodies of shared reader and option-dispatch functions. Excludes reference scanning and resolution, partial ingestion, the editor outline, the Core inspection and generated Unicode data.",
       "entries": [
         { "file": "js/src/api.ts", "exclude": ["evaluate", "ReferencesOptions", "isCallError", "parse", "parseReferences"] },
         { "file": "js/src/block.ts", "exclude": ["Token"] },
         { "file": "js/src/block-scalar.ts", "exclude": ["scanTokens"] },
         { "file": "js/src/chars.ts" },
         { "file": "js/src/document.ts" },
-        { "file": "js/src/errors.ts" },
+        { "file": "js/src/errors.ts", "exclude": ["DiagnosticEvents"] },
         { "file": "js/src/flow.ts" },
         { "file": "js/src/index.ts", "include": ["parseCore", "LimaError"] },
         { "file": "js/src/key-grammar.ts" },
         { "file": "js/src/keys.ts" },
         { "file": "js/src/limits.ts", "exclude": ["PARTIAL_COUNT", "PARTIAL_NODES", "RESULT_NODES", "EDGES"] },
         { "file": "js/src/partials.ts", "include": ["hasMappingPrototype", "instantMilliseconds", "plainObject"] },
-        { "file": "js/src/reader.ts", "exclude": ["Key", "scanTokens", "EditorEvents"] },
+        { "file": "js/src/reader.ts", "exclude": ["Key", "scanTokens", "EditorEvents", "InspectionEvents"] },
         { "file": "js/src/scalars.ts", "exclude": ["scalarText"] },
         { "file": "js/src/value.ts", "exclude": ["Token"] }
       ]

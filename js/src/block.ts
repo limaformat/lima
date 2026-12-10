@@ -5,9 +5,9 @@ import { checkPadding, LimaError, lineMessage, quotePreview, recover } from './e
 import { readInline, scanInline } from './flow.ts'
 import { blockKey, checkKey, explicitKey, keyHint, memberName, quote, type Key } from './keys.ts'
 import { DEPTH, codePointCount, limit } from './limits.ts'
-import { plain, type Reader } from './reader.ts'
+import { absent, plain, type Reader } from './reader.ts'
 import { compareSites, withColumns } from './result.ts'
-import { mapping, nil, sequence, type Mapping, type Sequence, type Value } from './value.ts'
+import { mapping, sequence, type Mapping, type Sequence, type Value } from './value.ts'
 
 import { blockScalarHint } from './scalars.ts'
 import type { Token } from './tokens.ts'
@@ -18,11 +18,12 @@ const dash = (text: string, i: number): boolean =>
 
 // §1. Where an item could begin, other whitespace after a dash is reported. It stays text, so no item begins.
 function checkDashGap(text: string, i: number, ctx: Reader, line: number) {
-	if (text[i] === '-' && white(text, i + 1) && !padding(text, i + 1)) checkPadding(text[i + 1], ctx, line)
+	if (text[i] === '-' && white(text, i + 1) && !padding(text, i + 1)) checkPadding(text, i + 1, i + 2, ctx, line)
 }
 
 export function readDocument(input: string, ctx: Reader) {
 	const lines = documentLines(input)
+	ctx.inspection?.lines(lines)
 	const root = mapping(ctx)
 	const state: BlockReader = { ctx, lines, lineIndex: 0 }
 	block(state, 0, root)
@@ -62,7 +63,7 @@ function peek(state: BlockReader): Line | undefined {
 			if (line.text[first] === '#') ctx.editor?.comment(line, first)
 		} else {
 			if (line.text[line.indent] !== '\t') return line
-			recover(ctx, 'INVALID_INDENTATION', line.number, `U+0009 in indentation: ${quotePreview(line.text.trim())}`,
+			recover(ctx, 'INVALID_INDENTATION', line.number, line.indent, `U+0009 in indentation: ${quotePreview(line.text.trim())}`,
 				{ hint: 'Indent with spaces' })
 		}
 		state.lineIndex++
@@ -81,13 +82,14 @@ function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column
 	let value: Value | undefined
 	if (isLiteralHeader(spelling)) {
 		if (scan.hasComment) {
-			recover(ctx, 'UNSUPPORTED_YAML', line.number, 'comment after block scalar header',
+			recover(ctx, 'UNSUPPORTED_YAML', line.number, start, 'comment after block scalar header',
 				{ hint: blockScalarHint })
 			value = plain(ctx, line, start, scan.end, spelling)
-		} else value = literalScalar(state, column, line, ctx, spelling)
+		} else value = literalScalar(state, column, { line, key: key.start, start, end: scan.end }, ctx, spelling)
 	} else if (isFoldedHeader(spelling) && !scan.hasComment) {
 		// §4.1 step 1. YAML defines the folded body. Where YAML rejects it, the header is the scalar of §6 step 1.
-		value = foldedScalar(state, column, line, ctx, spelling) ?? readInline(ctx, line, scan)
+		value = foldedScalar(state, column, { line, key: key.start, start, end: scan.end }, ctx, spelling)
+			?? readInline(ctx, line, scan)
 	} else if (scan.start < scan.end) value = readInline(ctx, line, scan)
 	else {
 		const next = peek(state)
@@ -95,7 +97,8 @@ function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column
 		else if (next && next.indent === column && dash(next.text, column))
 			value = block(state, column, sequence(ctx), true)
 	}
-	parent.entries[name] = value ?? nil(ctx)
+	// An entry without a value of its own is null where its text would start.
+	parent.entries[name] = value ?? absent(ctx, line, start)
 	recordDefinition?.(parent.entries[name])
 	ctx.editor?.path.pop()
 }
@@ -103,9 +106,9 @@ function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column
 function skipped(state: BlockReader, line: Line, unrecognised = false, key?: Key) {
 	const { ctx } = state
 	const spelling = quotePreview(line.text.trim())
-	if (unrecognised) recover(ctx, 'UNRECOGNIZED_LINE', line.number, `unrecognised line: ${spelling}`,
+	if (unrecognised) recover(ctx, 'UNRECOGNIZED_LINE', line.number, line.indent, `unrecognised line: ${spelling}`,
 		{ hint: keyHint(key?.spelling ?? line.text.slice(line.indent), key !== undefined) })
-	else recover(ctx, 'INVALID_INDENTATION', line.number, `unexpected indentation: ${spelling}`,
+	else recover(ctx, 'INVALID_INDENTATION', line.number, line.indent, `unexpected indentation: ${spelling}`,
 		{ hint: keyHint(line.text.slice(line.indent), false) ?? 'Use a mapping key with | or |- for multiline text' })
 	if (ctx.editor) scanInline(line, line.contentStart, ctx)
 }
@@ -117,7 +120,7 @@ function mappingMember(state: BlockReader, line: Line, parent?: Mapping): Mappin
 	if (explicitKey(line.text, line.indent, line.text.length, ctx, line.number)) return parent
 	const keyStart = skipSpace(line.text, line.indent, line.text.length)
 	const key = line.indent === 0 ? line.topKey : blockKey(line.text, keyStart, line.indent)
-	if (key) checkPadding(line.text.slice(line.indent, keyStart), ctx, line.number)
+	if (key) checkPadding(line.text, line.indent, keyStart, ctx, line.number)
 	if (!key || !checkKey(line.text, key, ctx, line.number)) {
 		skipped(state, line, line.indent === 0 || key !== undefined || quote(line.text[line.indent]), key)
 		return parent
@@ -150,27 +153,27 @@ function item(state: BlockReader, line: Line): Value | undefined {
 	const { ctx } = state
 	const text = line.text
 	const start = skipPadding(text, line.indent + 1, text.length)
-	if (start === text.length) return nil(ctx)
+	if (start === text.length) return absent(ctx, line, start)
 	const opener = lookAhead(text, start)
 	if (opener === '[' || opener === '{') {
 		const scan = scanInline(line, start, ctx)
 		if (opener !== '[' || scan.flow!.frames.get(start)!.close !== scan.end - 1) return readInline(ctx, line, scan)
-		recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `sequence inside block sequence: ${quotePreview(text.slice(scan.start, scan.end))}`)
-		return nil(ctx)
+		recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, line.indent, `sequence inside block sequence: ${quotePreview(text.slice(scan.start, scan.end))}`)
+		return absent(ctx, line, start)
 	}
 	checkDashGap(text, start, ctx, line.number)
 	if (dash(text, start)) {
-		recover(ctx, 'INVALID_INDENTATION', line.number, `nested block sequence: ${quotePreview(text.trim())}`)
+		recover(ctx, 'INVALID_INDENTATION', line.number, line.indent, `nested block sequence: ${quotePreview(text.trim())}`)
 		for (let next; (next = peek(state)) && next.indent > line.indent;) state.lineIndex++
-		return nil(ctx)
+		return absent(ctx, line, start)
 	}
 	const keyStart = skipSpace(text, start, text.length)
 	const key = blockKey(text, keyStart, start)
 	if (key) {
-		checkPadding(text.slice(start, keyStart), ctx, line.number)
+		checkPadding(text, start, keyStart, ctx, line.number)
 		if (!explicitKey(text, start, text.length, ctx, line.number)) {
 			if (checkKey(text, key, ctx, line.number)) return objectItem(state, line, key)
-			recover(ctx, 'UNRECOGNIZED_LINE', line.number, `invalid key in sequence item: ${quotePreview(text.trim())}`,
+			recover(ctx, 'UNRECOGNIZED_LINE', line.number, line.indent, `invalid key in sequence item: ${quotePreview(text.trim())}`,
 				{ hint: keyHint(key.spelling) })
 		}
 		const scan = scanInline(line, start, ctx, keyStart)
@@ -178,13 +181,13 @@ function item(state: BlockReader, line: Line): Value | undefined {
 	}
 	const scan = scanInline(line, start, ctx)
 	if (isLiteralHeader(text.slice(start, scan.end)))
-		recover(ctx, 'UNSUPPORTED_YAML', line.number, `bare block scalar in sequence item: ${quotePreview(text.slice(line.indent, scan.end))}`,
+		recover(ctx, 'UNSUPPORTED_YAML', line.number, line.indent, `bare block scalar in sequence item: ${quotePreview(text.slice(line.indent, scan.end))}`,
 			{ hint: 'Put multiline text under a mapping key with | or |-, or quote a one-line string' })
 	return readInline(ctx, line, scan)
 }
 
-// §5.1 steps 4–5. Retry by leaving state.lineIndex untouched at dedent.
-function block(state: BlockReader, base: number, parent?: Mapping | Sequence, compact = false): Value {
+// §5.1 steps 4–5. Retry by leaving state.lineIndex untouched at dedent. A block of skipped lines only has no value.
+function block(state: BlockReader, base: number, parent?: Mapping | Sequence, compact = false): Mapping | Sequence | undefined {
 	const { ctx } = state
 	for (let line; (line = peek(state));) {
 		const isItem = dash(line.text, line.indent)
@@ -204,7 +207,7 @@ function block(state: BlockReader, base: number, parent?: Mapping | Sequence, co
 			else parent = mappingMember(state, line, parent)
 		}
 	}
-	return parent ?? nil(ctx)
+	return parent
 }
 
 // §2 steps 5–6. Check depth and look for tokens on surviving members.

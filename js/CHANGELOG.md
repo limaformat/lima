@@ -12,6 +12,14 @@ The package's major version follows the Lima language's major version.
   `none` when the first line is no fence, `present` with the document, the body and their positions, or
   `malformed` with the finding `frontmatter/unclosed` when no fence closes. The document keeps the line break before
   the closing fence, and a byte order mark before the opening fence is passed over.
+- `inspectCore(input)` reads a document exactly as `parseCore(input, { strict: false })` does and returns its value,
+  its diagnostics and the scalars of the value with their places, for a tool that checks front matter. It is a
+  tooling interface outside the language specification. Each diagnostic keeps its fields and adds its `severity`
+  (a warning, or the error that `parseCore` throws), its `position` with the column of the occurrence, or `'document'`
+  for a limit of the whole document, and its `hint` as a field of its own. Each scalar has its `path`, `kind`,
+  `spelling` as the input has it and `span`: `version: 1.10` is the float `1.1` with the spelling `1.10`. A position
+  is a line, a column in code points and a UTF-16 offset, as `splitFrontMatter` gives its boundaries.
+  [Core inspection](https://github.com/limaformat/lima/blob/main/js/README.md#core-inspection)
 
 ## [2.1.0] — 2026-12-09
 

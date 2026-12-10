@@ -14,9 +14,9 @@ error and its source position. [Corpus](https://github.com/limaformat/lima/tree/
 
 The front matter survey records agreement with the reference reader and counts each kind of refusal. [Measurement and migration table](https://github.com/limaformat/lima/blob/main/docs/migrating-from-yaml.md#measured-front-matter)
 
-The Core reader contains <!-- facts:typescript_2.reader_words.lima_core.code -->6,880<!-- /facts --> code words, compared with <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> for js-yaml's `load` path.
-The full TypeScript implementation, including References, the editor outline and the front matter splitter, contains <!-- facts:typescript_2.implementation_words.code -->10,690<!-- /facts --> code words.
-The whole npm tarballs are <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->53<!-- /facts --> kB for Lima and <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> kB for js-yaml.
+The Core reader contains <!-- facts:typescript_2.reader_words.lima_core.code -->7,142<!-- /facts --> code words, compared with <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> for js-yaml's `load` path.
+The full TypeScript implementation, including References, the editor outline, the front matter splitter and the Core inspection, contains <!-- facts:typescript_2.implementation_words.code -->11,582<!-- /facts --> code words.
+The whole npm tarballs are <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->57.5<!-- /facts --> kB for Lima and <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> kB for js-yaml.
 The Lima specification is <!-- facts:word_counts.specifications.lima_2 -->21,115<!-- /facts --> words against <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> for YAML 1.2.2. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
 
 ## Install and parse
@@ -119,6 +119,67 @@ on the first line only. Lines end at CRLF, CR or LF. The result's `kind` is one 
 The document keeps the line break before the closing fence, which a `|` or `>` body at its end reads. A diagnostic
 at `line` of the document is at line `documentStartLine + line - 1` of the file, in the same column. An input that
 is not a string is a call error.
+
+### Core inspection
+
+```ts
+import { inspectCore } from '@limaformat/lima'
+
+const { value, diagnostics, scalars } = inspectCore('version: 1.10\ndraft: True')
+// value is { version: 1.1, draft: "True" }.
+// diagnostics[0] is the UNSUPPORTED_YAML warning for True, with severity "warning",
+// position { line: 2, column: 8, offset: 21 } and hint "Quote the value or use Lima's spelling".
+// scalars[0] is the float at path ["version"], with spelling "1.10" and its span.
+```
+
+`inspectCore(input)` reads a document exactly as `parseCore(input, { strict: false })` does and returns what a
+checking tool reports: where each diagnostic and each scalar stands, and how the scalar is spelled. It is a tooling
+interface of this package, outside the language specification: a position, a severity and a hint are no fields of the
+specification's diagnostics, and the conformance corpus does not test them. It reads Core only and takes no options.
+An input that is not a string is a call error.
+
+| Member | Content |
+| --- | --- |
+| `value` | The mapping that `parseCore` returns. Absent where `parseCore` throws. |
+| `diagnostics` | Every warning that `onWarning` receives, in that order, then the error that `parseCore` throws, if any. The inspection stops at that error and does not read on as `outline` does. Each diagnostic keeps its fields (`code`, `message`, `line`, `key`) and adds `severity` (`warning` or `error`), `position`, and `hint` where its message ends with one. |
+| `scalars` | Every scalar of `value` in the order of the input: its `path` (an item of a sequence by its index), `kind` (`string`, `int`, `float`, `bool`, `null` or `instant`), `spelling` (the text in the input, a quoted string with its quotes) and `span` (`start` and exclusive `end`). |
+
+A position is `{ line, column, offset }`, as `splitFrontMatter` gives its boundaries: a one-based line, a one-based
+column in Unicode code points and a zero-based offset in UTF-16 code units from the start of the input. For the place
+in a Markdown file, add `documentStartLine - 1` to the line and `documentStart` to the offset.
+
+A float's spelling is the text that the reader converted: `1.10` for the value `1.1`. The span of a block scalar runs
+from its `|` or `>` to the end of the last line that gives it text. A null that no text spells, as in an entry without
+a value or an empty flow item, has an empty span where its text would start.
+
+The `position` of a diagnostic points at one character. A condition of the whole document has the position
+`'document'` and no column.
+
+| Condition | Code | The column points at |
+| --- | --- | --- |
+| Ill-formed input text | `INVALID_DOCUMENT` | The first ill-formed character |
+| Document byte limit, top-level entry limit or depth limit | `RESOURCE_LIMIT` | Nothing: the position is `'document'` |
+| Key length | `RESOURCE_LIMIT` | The first character of the key |
+| String length of an inline value | `RESOURCE_LIMIT` | The first character of the value |
+| Block scalar length | `RESOURCE_LIMIT` | The first character of the header's key |
+| Duplicate key | `DUPLICATE_KEY` | The first character of the later key |
+| Tab in indentation | `INVALID_INDENTATION` | The tab |
+| Skipped line | `INVALID_INDENTATION`, `UNRECOGNIZED_LINE` | The first character after the line's indentation |
+| Item with an invalid key, with a second dash, a flow sequence or a bare `\|` | `INVALID_FLOW_SYNTAX`, `INVALID_INDENTATION`, `UNRECOGNIZED_LINE`, `UNSUPPORTED_YAML` | The item's dash, the outer of two |
+| Unclosed quote, or text after a closing quote | `INVALID_QUOTE` | The opening quote |
+| Invalid escape | `INVALID_ESCAPE` | The backslash |
+| Unclosed or mismatched flow collection, or text after its closer | `INVALID_FLOW_SYNTAX` | The collection's opening bracket or brace |
+| Forbidden nested flow collection | `INVALID_FLOW_SYNTAX` | The nested collection's opening bracket or brace |
+| Empty flow item | `INVALID_FLOW_SYNTAX` | The comma that ends the item |
+| Trailing comma | `INVALID_FLOW_SYNTAX` | That comma |
+| Flow mapping item without a separator or with an invalid key, or a pair in a flow sequence | `INVALID_FLOW_SYNTAX` | The first character of the item |
+| Unsupported YAML spelling of a value, number out of range, or invalid date or date-time | `INVALID_DATE`, `INVALID_NUMBER`, `UNSUPPORTED_YAML` | The first character of the value |
+| Folded header, comment after a `\|` header, or `\|` in a flow collection | `UNSUPPORTED_YAML` | The header's `\|` or `>` |
+| Explicit key indicator | `UNSUPPORTED_YAML` | The `?` |
+| Typed unquoted key | `UNSUPPORTED_YAML` | The first character of the key |
+| Whitespace other than a space or tab at a boundary | `UNSUPPORTED_YAML` | That character |
+| Tab on an empty block scalar line | `INVALID_INDENTATION` | The first tab of the line |
+| Excess indentation on a leading empty block scalar line | `INVALID_INDENTATION` | The first space beyond the indentation of the first line of text |
 
 ### Editor outlines
 

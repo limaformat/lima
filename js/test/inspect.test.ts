@@ -1,0 +1,395 @@
+import { describe, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { isCallError } from '../src/api.ts'
+import { inspectCore, LimaError, outline, parseCore, type InspectedDiagnostic, type LimaDiagnosticCode } from '../src/index.ts'
+import { loadSuite } from '../../corpus/runner/src/lima-2/suite.ts'
+import { checkedInspection } from './inspect-parity.ts'
+
+const { cases } = loadSuite(join(import.meta.dirname, '..', '..', 'corpus'))
+const inputs = cases.flatMap(c => typeof c.input === 'string' ? [{ id: c.id, input: c.input }] : [])
+
+const placed = (diagnostic: InspectedDiagnostic) => diagnostic.position === 'document' ? 'document'
+	: [diagnostic.position.line, diagnostic.position.column, diagnostic.position.offset]
+
+// One entry for each row of the README's table of columns, by its condition, with at least one document that pins the
+// place: a code, its severity, and the line, column and offset, or 'document', of each diagnostic with that code.
+type Place = [line: number, column: number, offset: number] | 'document'
+type Pinned = [input: string, code: LimaDiagnosticCode, severity: 'warning' | 'error', ...places: Place[]]
+const columns: Record<string, Pinned[]> = {
+	'Ill-formed input text': [
+		['a: ok\r\nb: 😀\ud800', 'INVALID_DOCUMENT', 'error', [2, 5, 12]],
+		['a\rb\n\n😀😀\udc00\ud800', 'INVALID_DOCUMENT', 'error', [4, 3, 9]],
+		['\ud800', 'INVALID_DOCUMENT', 'error', [1, 1, 0]],
+	],
+	'Document byte limit, top-level entry limit or depth limit': [
+		['a: ' + 'x'.repeat(65536), 'RESOURCE_LIMIT', 'error', 'document'],
+		[Array.from({ length: 129 }, (_, i) => `k${i}: 1`).join('\n'), 'RESOURCE_LIMIT', 'error', 'document'],
+		[Array.from({ length: 18 }, (_, i) => '  '.repeat(i) + 'a:').join('\n'), 'RESOURCE_LIMIT', 'error', 'document'],
+	],
+	'Key length': [
+		[`a:\n  ${'k'.repeat(129)}: 1`, 'RESOURCE_LIMIT', 'error', [2, 3, 5]],
+		[`a: {b: 1, "${'k'.repeat(129)}": 1}`, 'RESOURCE_LIMIT', 'error', [1, 11, 10]],
+	],
+	'String length of an inline value': [
+		[`a: [x, ${'y'.repeat(16385)}]`, 'RESOURCE_LIMIT', 'error', [1, 8, 7]],
+		[`a: "${'y'.repeat(16385)}"`, 'RESOURCE_LIMIT', 'error', [1, 4, 3]],
+	],
+	'Block scalar length': [
+		[`a:\n  - k: |\n      ${'x'.repeat(16385)}`, 'RESOURCE_LIMIT', 'error', [2, 5, 7]],
+		[`k: >-\n  ${'x'.repeat(16385)}`, 'RESOURCE_LIMIT', 'error', [1, 1, 0]],
+	],
+	'Duplicate key': [
+		['a: 1\n"a": 2', 'DUPLICATE_KEY', 'warning', [2, 1, 5]],
+		['m: {a: 1, a: 2}', 'DUPLICATE_KEY', 'warning', [1, 11, 10]],
+	],
+	'Tab in indentation': [['a:\n  \tb: 1', 'INVALID_INDENTATION', 'warning', [2, 3, 5]]],
+	'Skipped line': [
+		['a: 1\n  b', 'INVALID_INDENTATION', 'warning', [2, 3, 7]],
+		['a:\n  - x\n  k: v', 'INVALID_INDENTATION', 'warning', [3, 3, 11]],
+		['a:\n  b: 1\n  junk', 'INVALID_INDENTATION', 'warning', [3, 3, 12]],
+		['"a: 1', 'UNRECOGNIZED_LINE', 'warning', [1, 1, 0]],
+		['a: 1\n- x', 'UNRECOGNIZED_LINE', 'warning', [2, 1, 5]],
+		['a:\n  b: 1\n  c d: 2', 'UNRECOGNIZED_LINE', 'warning', [3, 3, 12]],
+	],
+	'Item with an invalid key, with a second dash, a flow sequence or a bare `\\|`': [
+		['a:\n  - b c: 1', 'UNRECOGNIZED_LINE', 'warning', [2, 3, 5]],
+		['a:\n  - - x', 'INVALID_INDENTATION', 'warning', [2, 3, 5]],
+		['a:\n  - [x]', 'INVALID_FLOW_SYNTAX', 'warning', [2, 3, 5]],
+		['a:\n  - |', 'UNSUPPORTED_YAML', 'warning', [2, 3, 5]],
+	],
+	'Unclosed quote, or text after a closing quote': [
+		['a: "x', 'INVALID_QUOTE', 'warning', [1, 4, 3]],
+		["a: [x, 'y' z]", 'INVALID_QUOTE', 'warning', [1, 8, 7]],
+	],
+	'Invalid escape': [
+		['a: "x\\q"', 'INVALID_ESCAPE', 'warning', [1, 6, 5]],
+		['"\\q": 1', 'INVALID_ESCAPE', 'warning', [1, 2, 1]],
+	],
+	'Unclosed or mismatched flow collection, or text after its closer': [
+		['a: [x', 'INVALID_FLOW_SYNTAX', 'warning', [1, 4, 3]],
+		['a: [x] y', 'INVALID_FLOW_SYNTAX', 'warning', [1, 4, 3]],
+		['a: [x, {b: 1} y]', 'INVALID_FLOW_SYNTAX', 'warning', [1, 8, 7]],
+	],
+	'Forbidden nested flow collection': [['a: [x, [y]]', 'INVALID_FLOW_SYNTAX', 'error', [1, 8, 7]]],
+	'Empty flow item': [
+		['a: [x, , y]', 'INVALID_FLOW_SYNTAX', 'warning', [1, 8, 7]],
+		['a: {, b: 1}', 'INVALID_FLOW_SYNTAX', 'warning', [1, 5, 4]],
+	],
+	'Trailing comma': [['a: [x, y,]', 'INVALID_FLOW_SYNTAX', 'warning', [1, 9, 8]]],
+	'Flow mapping item without a separator or with an invalid key, or a pair in a flow sequence': [
+		['a: {b: 1, c}', 'INVALID_FLOW_SYNTAX', 'warning', [1, 11, 10]],
+		['a: {b: 1,  c d: 1}', 'INVALID_FLOW_SYNTAX', 'warning', [1, 12, 11]],
+		['a: [x,  b: 1]', 'INVALID_FLOW_SYNTAX', 'warning', [1, 9, 8]],
+	],
+	'Unsupported YAML spelling of a value, number out of range, or invalid date or date-time': [
+		['a: &x 1', 'UNSUPPORTED_YAML', 'warning', [1, 4, 3]],
+		['a: [x, True]', 'UNSUPPORTED_YAML', 'warning', [1, 8, 7]],
+		['a: {b: 1e999}', 'INVALID_NUMBER', 'warning', [1, 8, 7]],
+		['a: 9007199254740993', 'INVALID_NUMBER', 'warning', [1, 4, 3]],
+		['a:\n  - 2024-02-30', 'INVALID_DATE', 'warning', [2, 5, 7]],
+		['a: 2024-01-01 10:00', 'INVALID_DATE', 'warning', [1, 4, 3]],
+	],
+	'Folded header, comment after a `\\|` header, or `\\|` in a flow collection': [
+		['a:\n  - b:  >\n      x', 'UNSUPPORTED_YAML', 'warning', [2, 9, 11]],
+		['a: | # c', 'UNSUPPORTED_YAML', 'warning', [1, 4, 3]],
+		['a: [x, |-]', 'UNSUPPORTED_YAML', 'warning', [1, 8, 7]],
+	],
+	'Explicit key indicator': [
+		['a:\n  ? b', 'UNSUPPORTED_YAML', 'warning', [2, 3, 5]],
+		['a: [x, ? b]', 'UNSUPPORTED_YAML', 'warning', [1, 8, 7]],
+	],
+	'Typed unquoted key': [
+		['a:\n  1.5: x', 'UNSUPPORTED_YAML', 'warning', [2, 3, 5]],
+		['a: {b: 1, 0x1F: 2}', 'UNSUPPORTED_YAML', 'warning', [1, 11, 10]],
+	],
+	'Whitespace other than a space or tab at a boundary': [
+		['a: x \u00a0', 'UNSUPPORTED_YAML', 'warning', [1, 6, 5]],
+		['a: b\u3000#c', 'UNSUPPORTED_YAML', 'warning', [1, 5, 4]],
+		['a \u00a0: b', 'UNSUPPORTED_YAML', 'warning', [1, 3, 2]],
+		['a: [x,\u00a0y]', 'UNSUPPORTED_YAML', 'warning', [1, 7, 6]],
+		['a: {b:  \u00a0c}', 'UNSUPPORTED_YAML', 'warning', [1, 9, 8]],
+		['a:\n  \u00a0b: 1', 'UNSUPPORTED_YAML', 'warning', [2, 3, 5]],
+		['a:\n  - \u00a0b: 1', 'UNSUPPORTED_YAML', 'warning', [2, 5, 7]],
+		['a:\n  - x\n  -\u00a0y', 'UNSUPPORTED_YAML', 'warning', [3, 4, 12]],
+		['a:\n  - -\u00a0y', 'UNSUPPORTED_YAML', 'warning', [2, 6, 8]],
+		['\u00a0"k\u2009#h": 1', 'UNSUPPORTED_YAML', 'warning', [1, 1, 0], [1, 4, 3]],
+	],
+	'Tab on an empty block scalar line': [['a: |\n  x\n  \t \t\n  y', 'INVALID_INDENTATION', 'warning', [3, 3, 11]]],
+	'Excess indentation on a leading empty block scalar line': [['a: |\n     \n  x', 'INVALID_INDENTATION', 'warning', [2, 3, 7]]],
+}
+const pinned = Object.values(columns).flat()
+
+describe('the Core inspection reads as non-strict parseCore', () => {
+	for (const { id, input } of inputs) test(id, () => { checkedInspection(input) })
+
+	test('the corpus delivers warnings, errors with and without a place, and hints through the inspection', () => {
+		const seen = { warning: 0, error: 0, document: 0, hint: 0, value: 0, scalars: 0 }
+		const codes = new Set<string>()
+		for (const { input } of inputs) {
+			const inspection = inspectCore(input)
+			if (inspection.value) seen.value++
+			seen.scalars += inspection.scalars.length
+			for (const diagnostic of inspection.diagnostics) {
+				codes.add(diagnostic.code)
+				seen[diagnostic.severity]++
+				if (diagnostic.position === 'document') seen.document++
+				if (diagnostic.hint !== undefined) seen.hint++
+			}
+		}
+		for (const [kind, count] of Object.entries(seen)) assert.ok(count >= 10, `${kind}: ${count}`)
+		// Every code that the Core reader produces on the corpus has a column pinned below.
+		assert.deepStrictEqual([...codes].sort(), [...new Set(pinned.map(([, code]) => code))].sort())
+	})
+
+	test('it stops at the first error as parseCore does, where the editor reads on', () => {
+		const input = 'a: True\nb: [x, [y]]\nc: True\n'
+		const warnings: unknown[] = []
+		assert.throws(() => parseCore(input, { strict: false, onWarning: warning => { warnings.push(warning.line) } }),
+			{ code: 'INVALID_FLOW_SYNTAX', line: 2 })
+		assert.deepStrictEqual(warnings, [1])
+		// The editor's recovery reads past the forbidden collection to the warning of line 3.
+		assert.deepStrictEqual(outline(input).diagnostics.map(({ code, line }) => [code, line]),
+			[['UNSUPPORTED_YAML', 1], ['UNSUPPORTED_YAML', 3]])
+		const inspection = checkedInspection(input)
+		assert.deepStrictEqual(inspection.diagnostics.map(d => [d.severity, d.code, placed(d)]),
+			[['warning', 'UNSUPPORTED_YAML', [1, 4, 3]], ['error', 'INVALID_FLOW_SYNTAX', [2, 8, 15]]])
+		assert.deepStrictEqual({ ...inspection, diagnostics: [] }, { diagnostics: [], scalars: [] })
+	})
+
+	test('a diagnostic keeps its language fields beside what the inspection adds', () => {
+		assert.deepStrictEqual(inspectCore('a: 1\n"a": True\nb: [[]]').diagnostics, [
+			{ code: 'DUPLICATE_KEY', line: 2, key: 'a', message: 'Lima: duplicate key: "a" at line 2',
+				severity: 'warning', position: { line: 2, column: 1, offset: 5 } },
+			{ code: 'UNSUPPORTED_YAML', line: 2,
+				message: 'Lima: unsupported YAML scalar: "True" at line 2. Quote the value or use Lima\'s spelling',
+				severity: 'warning', position: { line: 2, column: 6, offset: 10 }, hint: "Quote the value or use Lima's spelling" },
+			{ code: 'INVALID_FLOW_SYNTAX', line: 3, message: 'Lima: forbidden nested collection: "[]" at line 3',
+				severity: 'error', position: { line: 3, column: 5, offset: 19 } },
+		])
+	})
+
+	test('the example of the README', () => {
+		const { value, diagnostics, scalars } = inspectCore('version: 1.10\ndraft: True')
+		assert.deepStrictEqual(value, { __proto__: null, version: 1.1, draft: 'True' })
+		const { code, severity, position, hint } = diagnostics[0]
+		assert.deepStrictEqual({ code, severity, position, hint }, { code: 'UNSUPPORTED_YAML', severity: 'warning',
+			position: { line: 2, column: 8, offset: 21 }, hint: "Quote the value or use Lima's spelling" })
+		assert.deepStrictEqual([scalars[0].path, scalars[0].kind, scalars[0].spelling], [['version'], 'float', '1.10'])
+	})
+
+	test('an input that is not a string is a call error', () => {
+		for (const input of [undefined, null, 1, {}, ['a: 1']])
+			assert.throws(() => inspectCore(input as string), error => isCallError(error) && !(error instanceof LimaError))
+	})
+
+	test('a value has a null prototype and can be typed by the caller', () => {
+		const { value } = inspectCore<{ a: { b: number } }>('a: {b: 1}')
+		assert.equal(value?.a.b, 1)
+		assert.deepStrictEqual([Object.getPrototypeOf(value), Object.getPrototypeOf(value?.a)], [null, null])
+	})
+})
+
+describe('the column of a diagnostic', () => {
+	for (const [condition, rows] of Object.entries(columns)) {
+		for (const [input, code, severity, ...places] of rows) {
+			test(`${condition}: ${JSON.stringify(input.length > 60 ? input.slice(0, 60) + '…' : input)}`, () => {
+				const found = checkedInspection(input).diagnostics.filter(d => d.code === code)
+				assert.deepStrictEqual(found.map(d => [d.severity, placed(d)]), places.map(place => [severity, place]))
+			})
+		}
+	}
+
+	test('every Core code has a pinned column', () => {
+		const core: LimaDiagnosticCode[] = ['DUPLICATE_KEY', 'INVALID_DATE', 'INVALID_DOCUMENT', 'INVALID_ESCAPE', 'INVALID_FLOW_SYNTAX',
+			'INVALID_INDENTATION', 'INVALID_NUMBER', 'INVALID_QUOTE', 'RESOURCE_LIMIT', 'UNRECOGNIZED_LINE', 'UNSUPPORTED_YAML']
+		assert.deepStrictEqual([...new Set(pinned.map(([, code]) => code))].sort(), core)
+	})
+
+	test('the README has one row for each condition pinned here, with its codes', () => {
+		const readme = readFileSync(join(import.meta.dirname, '..', 'README.md'), 'utf8')
+		const table = /^\| Condition \| Code \| The column points at \|\n\|(?: --- \|){3}\n((?:\|.*\n)+)/m.exec(readme)
+		assert.ok(table, 'the table of columns')
+		const rows = table[1].trimEnd().split('\n').map(row => row.split(/(?<!\\)\|/).map(cell => cell.trim()))
+		assert.deepStrictEqual(rows.map(([, condition, codes]) => [condition, codes]),
+			Object.entries(columns).map(([condition, examples]) =>
+				[condition, [...new Set(examples.map(([, code]) => code))].sort().map(code => '`' + code + '`').join(', ')]))
+	})
+
+	test('counts code points: a supplementary character and a tab are one column each', () => {
+		const input = 'k: [😀😀,\t1e999, "\\q"]\r\n𐐀:\t[😀, [y]]'
+		const { diagnostics } = checkedInspection(input)
+		assert.deepStrictEqual(diagnostics.map(d => [d.code, placed(d)]), [
+			['INVALID_NUMBER', [1, 9, 10]],
+			['INVALID_ESCAPE', [1, 17, 18]],
+			['INVALID_FLOW_SYNTAX', [2, 8, 33]],
+		])
+		assert.equal(input.slice(33, 36), '[y]')
+		assert.deepStrictEqual(checkedInspection('𐐀: [😀😀,\t1.50]').scalars.map(s => [s.spelling, s.span]), [
+			['😀😀', { start: { line: 1, column: 5, offset: 5 }, end: { line: 1, column: 7, offset: 9 } }],
+			['1.50', { start: { line: 1, column: 9, offset: 11 }, end: { line: 1, column: 13, offset: 15 } }],
+		])
+	})
+
+	test('diagnostics that the reader delivers against the order of a line each have their own column', () => {
+		// A key's escape is reported before the key is found to be a duplicate, and whitespace at the end of a value
+		// before the value is read.
+		const { diagnostics } = checkedInspection('𐐀: {a: 1, "a\\q": 2, "a\\q": 3}\n𐐁: "\\q"\u00a0')
+		assert.deepStrictEqual(diagnostics.map(d => [d.code, placed(d)]), [
+			['INVALID_ESCAPE', [1, 13, 13]], ['INVALID_ESCAPE', [1, 23, 23]], ['DUPLICATE_KEY', [1, 21, 21]],
+			['UNSUPPORTED_YAML', [2, 8, 39]], ['INVALID_QUOTE', [2, 4, 35]],
+		])
+	})
+})
+
+describe('the hint of a diagnostic', () => {
+	const blockScalar = 'Use a mapping key with | or |- for multiline text and ^^ to join lines, or quote a one-line string'
+	const multiline = 'Use a mapping key with | or |- for multiline text'
+	const padding = 'Use a space or tab for padding, or quote the text'
+	// One document for each place where the reader writes a hint, and for each hint of a key.
+	const hints: [input: string, code: LimaDiagnosticCode, hint: string][] = [
+		['a: x\u00a0', 'UNSUPPORTED_YAML', padding],
+		['a: "\\0"', 'INVALID_ESCAPE', 'Write \\u0000 for U+0000'],
+		['a: "\\ud83d"', 'INVALID_ESCAPE', 'Write the scalar literally or with one eight-digit \\U escape'],
+		['? a', 'UNSUPPORTED_YAML', 'Use an ordinary mapping entry, or quote the text'],
+		['1.5: x', 'UNSUPPORTED_YAML', 'Quote the key to keep its spelling'],
+		['a: |+', 'UNSUPPORTED_YAML', blockScalar],
+		['a: *x', 'UNSUPPORTED_YAML', 'Quote the value to keep its text'],
+		['a: 9007199254740993', 'INVALID_NUMBER', 'Quote the value to keep its text'],
+		['a: 2024-01-01 10:00', 'INVALID_DATE', 'Use T and a zone such as Z or +01:00. Add seconds (:00) if omitted, or quote the value'],
+		['a: 2024-02-30 10:00:00 +0100', 'INVALID_DATE', 'A component of the date, time or offset is out of range. Correct it, or quote the value'],
+		['a: 2024-01-01 10:00:00 +0100', 'INVALID_DATE', "Lima's spelling is 2024-01-01T10:00:00+01:00"],
+		['a: 2024-01-01T10:00:00.5Z', 'INVALID_DATE', "Lima's spelling is 2024-01-01T10:00:00Z, in whole seconds: the fraction is dropped"],
+		['a: True', 'UNSUPPORTED_YAML', "Quote the value or use Lima's spelling"],
+		['a: |\n  x\n\t\n  y', 'INVALID_INDENTATION', 'Use only spaces on empty lines'],
+		['a: |\n     \n  x', 'INVALID_INDENTATION', 'Use an empty line or align it with the first text line'],
+		['a: >\n  x', 'UNSUPPORTED_YAML', blockScalar],
+		['a:\n  \tb: 1', 'INVALID_INDENTATION', 'Indent with spaces'],
+		['a: | # c', 'UNSUPPORTED_YAML', blockScalar],
+		['a:\n  - |', 'UNSUPPORTED_YAML', 'Put multiline text under a mapping key with | or |-, or quote a one-line string'],
+		['a: "x', 'INVALID_QUOTE', `Close quoted values on the same line. ${multiline}`],
+		['a: [|]', 'UNSUPPORTED_YAML', blockScalar],
+		['a: [x', 'INVALID_FLOW_SYNTAX', 'Close the collection on the same line. For multiple lines, use dash items or indented mapping entries'],
+		['a: [x] y', 'INVALID_FLOW_SYNTAX', 'Quote the entire value to keep the trailing text'],
+		['a: [b: 1]', 'INVALID_FLOW_SYNTAX', 'Quote the item or write {key: value}'],
+		// The hints of a key, at each place that asks for one: a skipped line of either kind, an item and a flow member.
+		['\u00a0junk', 'UNRECOGNIZED_LINE', 'U+00A0 before key. Use spaces for indentation'],
+		['%YAML 1.2', 'UNRECOGNIZED_LINE', 'Remove the YAML directive and strip surrounding front matter delimiters'],
+		['---', 'UNRECOGNIZED_LINE', 'YAML document marker. Strip surrounding front matter delimiters'],
+		['key：value', 'UNRECOGNIZED_LINE', 'Use U+003A followed by a space, tab or line end'],
+		['<<: x', 'UNRECOGNIZED_LINE', 'YAML merge keys are unsupported'],
+		['a.b: 1', 'UNRECOGNIZED_LINE', 'Write "a:" with "b:" indented below it'],
+		['a b: 1', 'UNRECOGNIZED_LINE', 'Quote a key containing whitespace'],
+		['a: 1\n  ...', 'INVALID_INDENTATION', 'YAML document marker. Strip surrounding front matter delimiters'],
+		['a: 1\n  b', 'INVALID_INDENTATION', multiline],
+		['a:\n  - b c: 1', 'UNRECOGNIZED_LINE', 'Quote a key containing whitespace'],
+		['a: {b c: 1}', 'INVALID_FLOW_SYNTAX', 'Quote a key containing whitespace'],
+	]
+	for (const [input, code, hint] of hints) {
+		test(`${code} ${JSON.stringify(input)}`, () => {
+			const [diagnostic, ...others] = checkedInspection(input).diagnostics
+			assert.deepStrictEqual([diagnostic.code, diagnostic.hint, others], [code, hint, []])
+			assert.ok(diagnostic.message.endsWith(`. ${hint}`), diagnostic.message)
+		})
+	}
+
+	test('a diagnostic without a hint has no such field', () => {
+		for (const input of ['a: 1\na: 2', 'a: 1e999', 'a: 2024-02-30', 'junk', 'a: [x, , y]', 'a: [[]]', 'a: "\\q"']) {
+			const [diagnostic] = checkedInspection(input).diagnostics
+			assert.equal('hint' in diagnostic, false, input)
+		}
+	})
+})
+
+describe('the scalars of an inspection', () => {
+	const span = (line: number, column: number, offset: number, length: number) =>
+		({ start: { line, column, offset }, end: { line, column: column + length, offset: offset + length } })
+
+	test('each scalar has its path, kind, spelling and span', () => {
+		const input = [
+			'version: 1.10',
+			'sizes: [2.50, "two", ~]',
+			'ratio: {wide: 1.0e1, "tall": \'it\'\'s\'}',
+			'steps:',
+			'  - 0.5',
+			'  - name: first # the first',
+			'    note: |',
+			'      one',
+			'      ^^two',
+			'',
+			'count: 3',
+			'due: 2026-12-07',
+			'none: null',
+			'empty:',
+			'draft: true',
+			'',
+		].join('\n')
+		const { value, scalars } = checkedInspection(input)
+		assert.deepStrictEqual(value, { __proto__: null,
+			version: 1.1, sizes: [2.5, 'two', null], ratio: { __proto__: null, wide: 10, tall: "it's" },
+			steps: [0.5, { __proto__: null, name: 'first', note: 'one two\n' }],
+			count: 3, due: new Date('2026-12-07T00:00:00Z'), none: null, empty: null, draft: true })
+		assert.deepStrictEqual(scalars, [
+			{ path: ['version'], kind: 'float', spelling: '1.10', span: span(1, 10, 9, 4) },
+			{ path: ['sizes', '0'], kind: 'float', spelling: '2.50', span: span(2, 9, 22, 4) },
+			{ path: ['sizes', '1'], kind: 'string', spelling: '"two"', span: span(2, 15, 28, 5) },
+			{ path: ['sizes', '2'], kind: 'null', spelling: '~', span: span(2, 22, 35, 1) },
+			{ path: ['ratio', 'wide'], kind: 'float', spelling: '1.0e1', span: span(3, 15, 52, 5) },
+			{ path: ['ratio', 'tall'], kind: 'string', spelling: "'it''s'", span: span(3, 30, 67, 7) },
+			{ path: ['steps', '0'], kind: 'float', spelling: '0.5', span: span(5, 5, 87, 3) },
+			{ path: ['steps', '1', 'name'], kind: 'string', spelling: 'first', span: span(6, 11, 101, 5) },
+			{ path: ['steps', '1', 'note'], kind: 'string', spelling: '|\n      one\n      ^^two',
+				span: { start: { line: 7, column: 11, offset: 129 }, end: { line: 9, column: 12, offset: 152 } } },
+			{ path: ['count'], kind: 'int', spelling: '3', span: span(11, 8, 161, 1) },
+			{ path: ['due'], kind: 'instant', spelling: '2026-12-07', span: span(12, 6, 168, 10) },
+			{ path: ['none'], kind: 'null', spelling: 'null', span: span(13, 7, 185, 4) },
+			{ path: ['empty'], kind: 'null', spelling: '', span: span(14, 7, 196, 0) },
+			{ path: ['draft'], kind: 'bool', spelling: 'true', span: span(15, 8, 204, 4) },
+		])
+	})
+
+	test('a float keeps the spelling that the reader converted', () => {
+		const { value, scalars } = checkedInspection('version: 1.10')
+		assert.equal(value?.version, 1.1)
+		assert.deepStrictEqual(scalars.map(s => [s.kind, s.spelling]), [['float', '1.10']])
+	})
+
+	test('a block scalar runs from its marker to the last line that gives it text', () => {
+		const spans = (input: string) => checkedInspection(input).scalars.map(s => [s.path.join('.'), s.spelling, s.span.end.line])
+		// Empty lines and a bare join marker after the last text are outside the span, and so is the next entry.
+		assert.deepStrictEqual(spans('a: |-\r\n  one\r\n\r\n  two\r\n  ^^\r\n\r\nb: 1'),
+			[['a', '|-\r\n  one\r\n\r\n  two', 4], ['b', '1', 7]])
+		assert.deepStrictEqual(spans('a: >\n  one\n  two\n\nb: >-\n\n  three'), [['a', '>\n  one\n  two', 3], ['b', '>-\n\n  three', 7]])
+		// A header without text is the whole scalar.
+		assert.deepStrictEqual(spans('a: |\n\nb: |-\nc: >\n  \nd: 1'), [['a', '|', 1], ['b', '|-', 3], ['c', '>', 4], ['d', '1', 6]])
+		// A folded header that YAML rejects stays text, with its own span.
+		assert.deepStrictEqual(spans('a: >\n   \n  x'), [['a', '>', 1]])
+	})
+
+	test('a null that no text spells has an empty span where its text would start', () => {
+		const empty = (input: string) => checkedInspection(input).scalars
+			.map(s => [s.path.join('.'), s.kind, s.spelling, s.span.start.line, s.span.start.column, s.span.end.column])
+		assert.deepStrictEqual(empty('a:\nb:  # none\nc:\n  junk\nd: [x, , {e: }]\n'), [
+			['a', 'null', '', 1, 3, 3], ['b', 'null', '', 2, 5, 5], ['c', 'null', '', 3, 3, 3],
+			['d.0', 'string', 'x', 5, 5, 6], ['d.1', 'null', '', 5, 8, 8], ['d.2.e', 'null', '', 5, 14, 14],
+		])
+		// The items of a block sequence: a bare dash, a comment, and the two forms that become one null.
+		assert.deepStrictEqual(empty('s:\n  -\n  -  # none\n  -  - x\n  - [y]\n  - z'), [
+			['s.0', 'null', '', 2, 4, 4], ['s.1', 'null', '', 3, 6, 6], ['s.2', 'null', '', 4, 6, 6],
+			['s.3', 'null', '', 5, 5, 5], ['s.4', 'string', 'z', 6, 5, 6],
+		])
+	})
+
+	test('a value kept as text has the span of that text, and only what the value holds is listed', () => {
+		const kept = (input: string) => checkedInspection(input).scalars.map(s => [s.path.join('.'), s.kind, s.spelling])
+		assert.deepStrictEqual(kept('a: [x, y\nb: {c: 1, d}\nc: | # no\nd:\n  - e f: 1\ne: [p: 1, q: [r]]'), [
+			['a', 'string', '[x, y'], ['b', 'string', '{c: 1, d}'], ['c', 'string', '|'], ['d.0', 'string', 'e f: 1'],
+			['e.0.p', 'int', '1'], ['e.1', 'string', 'q: [r]'],
+		])
+		// The last of two duplicates wins, a skipped member is not read, and mapping keys that are numbers keep the
+		// order of the input.
+		assert.deepStrictEqual(kept('k: 1\n2: two\n1: one\nk: [a, b]\nm: {x y: 1, z: 2}'),
+			[['2', 'string', 'two'], ['1', 'string', 'one'], ['k.0', 'string', 'a'], ['k.1', 'string', 'b'], ['m.z', 'int', '2']])
+	})
+})

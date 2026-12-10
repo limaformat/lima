@@ -12,34 +12,48 @@ export interface Cursor {
 	lineIndex: number
 }
 
+/** The header of a block scalar: its line, and the offsets in it of its key and of the two ends of its marker. */
+export interface Header {
+	line: Line
+	key: number
+	start: number
+	end: number
+}
+
 // The value of a block scalar while its lines are joined. Each retained line keeps its physical line and offset for
 // its tokens (§9.1). A separator, the space or the line breaks that joining supplies, is outside every scanned span.
-function joining(ctx: Reader, header: Line) {
+function joining(ctx: Reader, header: Header) {
 	const pieces: string[] = []
 	const tokens: Token[] = []
 	let size = 0
 	let units = 0
+	let last: Line | undefined
 	return {
 		started: () => pieces.length > 0,
 		// §7. The string is over the bound as soon as it would be if this line were its last, with the final break it
 		// would then have.
 		add(separator: string, text: string, line: Line, physical: number, finalBreak: string) {
 			size += separator.length + codePointCount(text)
-			if (size + finalBreak.length > STRING_LENGTH) limit('block scalar length', STRING_LENGTH, header.number, header.text.trim())
+			if (size + finalBreak.length > STRING_LENGTH)
+				limit('block scalar length', STRING_LENGTH, header.line.number, header.line.text.trim(), { ctx, at: header.key })
 			if (ctx.references) tokens.push(...scanTokens(text, line, physical, units + separator.length))
 			units += separator.length + text.length
 			pieces.push(separator, text)
+			last = line
 		},
+		// The scalar's text runs from its marker to the end of the last line that gave the value text.
 		scalar(finalBreak: string): Scalar {
 			ctx.editor?.tokens.push(...tokens)
 			if (pieces.length > 0) pieces.push(finalBreak)
-			return { id: ctx.nextId++, kind: 'string', value: pieces.join(''), tokens }
+			const scalar: Scalar = { id: ctx.nextId++, kind: 'string', value: pieces.join(''), tokens }
+			ctx.inspection?.scalar(scalar, header.line, header.start, last?.text.length ?? header.end, last)
+			return scalar
 		},
 	}
 }
 
 // §5.3 steps 1–4. The body of a literal header is Lima's own.
-export function literalScalar(cursor: Cursor, k: number, header: Line, ctx: Reader, marker: '|' | '|-'): Scalar {
+export function literalScalar(cursor: Cursor, k: number, header: Header, ctx: Reader, marker: '|' | '|-'): Scalar {
 	const { lines } = cursor
 	const first = cursor.lineIndex
 	// Locate the first nonempty line before assigning any indentation to blank lines.
@@ -57,10 +71,10 @@ export function literalScalar(cursor: Cursor, k: number, header: Line, ctx: Read
 		const line = lines[i]
 		// Every nonempty body line reaches the margin in spaces (step 1).
 		if (/^ *\t[ \t]*$/.test(line.text))
-			recover(ctx, 'INVALID_INDENTATION', line.number, 'tab on an empty block scalar line',
+			recover(ctx, 'INVALID_INDENTATION', line.number, line.text.indexOf('\t'), 'tab on an empty block scalar line',
 				{ hint: 'Use only spaces on empty lines' })
 		else if (i < firstText && line.text.length > margin)
-			recover(ctx, 'INVALID_INDENTATION', line.number, 'excess indentation on a leading empty block scalar line',
+			recover(ctx, 'INVALID_INDENTATION', line.number, margin, 'excess indentation on a leading empty block scalar line',
 				{ hint: 'Use an empty line or align it with the first text line' })
 	}
 	// Step 4. Clip supplies a final break, also at the end of input. Strip has none.
@@ -91,7 +105,7 @@ export function literalScalar(cursor: Cursor, k: number, header: Line, ctx: Read
 // §5.3 step 5. YAML 1.2.2 defines the extent and the value of a folded body, and this function follows YAML's text,
 // with the key's offset as the parent indentation. Returns undefined where YAML rejects the body: nothing is
 // consumed or reported then, and the caller reads the header as a scalar.
-export function foldedScalar(cursor: Cursor, k: number, header: Line, ctx: Reader, marker: '>' | '>-'): Scalar | undefined {
+export function foldedScalar(cursor: Cursor, k: number, header: Header, ctx: Reader, marker: '>' | '>-'): Scalar | undefined {
 	const { lines } = cursor
 	const empty = /^ *$/
 	// YAML §8.1.1.1. The first line that is not only spaces fixes the content indentation if it is deeper than the
@@ -102,7 +116,8 @@ export function foldedScalar(cursor: Cursor, k: number, header: Line, ctx: Reade
 	const indent = lines[firstText]?.indent
 	const margin = indent !== undefined && indent > k ? indent : Infinity
 	if (longestEmpty > margin) return
-	recover(ctx, 'UNSUPPORTED_YAML', header.number, `folded block scalar: ${quotePreview(marker)}`, { hint: blockScalarHint })
+	recover(ctx, 'UNSUPPORTED_YAML', header.line.number, header.start, `folded block scalar: ${quotePreview(marker)}`,
+		{ hint: blockScalarHint })
 	// YAML §8.1.1.2. Strip excludes the final break. Clip keeps the one that ends the last content line, and the last
 	// line of the input may have none.
 	const finalBreak = (last: number) => marker === '>-' || last === lines.length - 1 ? '' : '\n'

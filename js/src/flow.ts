@@ -1,11 +1,11 @@
 import { commentStart, lookAhead, nextCodePoint, padding, skipPadding, skipSpace, startsComment, trimEnd, trimPadding, type CommentScan } from './chars.ts'
 import type { Line } from './document.ts'
-import { checkPadding, LimaError, lineMessage, quotePreview, recover } from './errors.ts'
+import { checkPadding, quotePreview, recover, refuse } from './errors.ts'
 import { checkKey, decode, explicitKey, keyAt, keyHint, memberName, quote, quoteEnd, separator, type Key } from './keys.ts'
 import { tooLong, limit, STRING_LENGTH } from './limits.ts'
-import { plain, type Reader } from './reader.ts'
+import { absent, placed, plain, type Reader } from './reader.ts'
 import { blockScalarHint, convert } from './scalars.ts'
-import { mapping, nil, sequence, type Mapping, type Value } from './value.ts'
+import { mapping, sequence, type Mapping, type Value } from './value.ts'
 
 type Item = { start: number; end: number; colon: number }
 type Frame = {
@@ -21,7 +21,7 @@ type Frame = {
 // §4.1 step 4. Trimming removes padding only. Other whitespace at the edge is reported and stays text (§1).
 function valueEnd(text: string, start: number, end: number, ctx: Reader, line: number): number {
 	const last = trimPadding(text, start, end)
-	checkPadding(text.slice(trimEnd(text, start, last), last), ctx, line)
+	checkPadding(text, trimEnd(text, start, last), last, ctx, line)
 	return last
 }
 
@@ -29,8 +29,8 @@ function valueEnd(text: string, start: number, end: number, ctx: Reader, line: n
 // diagnosed leading whitespace passes the end of that run as checked.
 export function scanInline(line: Line, start: number, ctx: Reader, checked = start) {
 	const text = line.text
-	const scan: CommentScan = { start, onWide: i => checkPadding(text[i], ctx, line.number) }
-	checkPadding(text.slice(checked, skipSpace(text, checked, text.length)), ctx, line.number)
+	const scan: CommentScan = { start, onWide: i => checkPadding(text, i, i + 1, ctx, line.number) }
+	checkPadding(text, checked, skipSpace(text, checked, text.length), ctx, line.number)
 	const opener = lookAhead(text, start)
 	let flow
 	let end
@@ -104,33 +104,35 @@ interface FlowReader {
 function read(state: FlowReader, start: number, end: number, level: number, mappingAllowed: boolean): Value | undefined {
 	const { ctx, line, scan } = state
 	const text = line.text
-	if (start === end) return nil(ctx)
+	if (start === end) return absent(ctx, line, start)
 	if (quote(text[start])) {
 		const close = quoteEnd(text, start, end)
 		if (close !== end - 1) {
 			const detail = close === end ? 'unclosed quoted value' : 'text after closing quote'
-			recover(ctx, 'INVALID_QUOTE', line.number, `${detail}: ${quotePreview(text.slice(start, end))}`,
+			recover(ctx, 'INVALID_QUOTE', line.number, start, `${detail}: ${quotePreview(text.slice(start, end))}`,
 				{ hint: 'Close quoted values on the same line. Use a mapping key with | or |- for multiline text' })
 			return plain(ctx, line, start, end)
 		}
 		const value = decode(text, start, end - 1, ctx, line.number)
-		if (tooLong(value, STRING_LENGTH)) limit('string length', STRING_LENGTH, line.number, text.slice(start, end))
-		return { id: ctx.nextId++, kind: 'string', value }
+		if (tooLong(value, STRING_LENGTH))
+			limit('string length', STRING_LENGTH, line.number, text.slice(start, end), { ctx, at: start })
+		return placed(ctx, line, start, end, { id: ctx.nextId++, kind: 'string', value })
 	}
 	const frame = scan.flow?.frames.get(start)
 	if (!frame) {
 		const spelling = text.slice(start, end)
 		if (explicitKey(text, start, end, ctx, line.number)) return plain(ctx, line, start, end)
 		if (level > 0 && (spelling === '|' || spelling === '|-'))
-			recover(ctx, 'UNSUPPORTED_YAML', line.number, 'block scalar header in flow collection',
+			recover(ctx, 'UNSUPPORTED_YAML', line.number, start, 'block scalar header in flow collection',
 				{ hint: blockScalarHint })
-		return convert(spelling, ctx, line.number) ?? plain(ctx, line, start, end, spelling)
+		const converted = convert(spelling, ctx, line.number, start)
+		return converted ? placed(ctx, line, start, end, converted) : plain(ctx, line, start, end, spelling)
 	}
 	if (frame.close !== end - 1) {
 		const spelling = quotePreview(text.slice(start, end))
-		if (frame.close < 0) recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `unclosed or mismatched flow collection: ${spelling}`,
+		if (frame.close < 0) recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, start, `unclosed or mismatched flow collection: ${spelling}`,
 			{ hint: 'Close the collection on the same line. For multiple lines, use dash items or indented mapping entries' })
-		else recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `text after closing flow collection: ${spelling}`,
+		else recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, start, `text after closing flow collection: ${spelling}`,
 			{ hint: 'Quote the entire value to keep the trailing text' })
 		return plain(ctx, line, start, end)
 	}
@@ -147,7 +149,7 @@ function readMember(state: FlowReader, parent: Mapping, key: Key, item: Item, le
 	ctx.editor?.path.push(name)
 	const bound = checkedEnd ?? item.end
 	const start = skipPadding(text, key.colon + 1, bound)
-	checkPadding(text.slice(start, skipSpace(text, start, trimPadding(text, start, bound))), ctx, line.number)
+	checkPadding(text, start, skipSpace(text, start, trimPadding(text, start, bound)), ctx, line.number)
 	const child = read(state, start, checkedEnd ?? valueEnd(text, start, bound, ctx, line.number), level + 1, false)
 	if (!child) return false
 	parent.entries[name] = child
@@ -177,8 +179,7 @@ function readCollection(state: FlowReader, frame: Frame, start: number, end: num
 	const isMap = frame.closer === '}'
 	if (level > 0 && !(mappingAllowed && isMap)) {
 		if (ctx.editor) return undefined
-		throw new LimaError({ code: 'INVALID_FLOW_SYNTAX', line: line.number,
-			message: lineMessage(line.number, `forbidden nested collection: ${quotePreview(text.slice(start, end))}`) })
+		refuse(ctx, 'INVALID_FLOW_SYNTAX', line.number, start, `forbidden nested collection: ${quotePreview(text.slice(start, end))}`)
 	}
 	const parent = isMap ? mapping(ctx) : sequence(ctx)
 	const mark = ctx.editor?.mark()
@@ -187,14 +188,15 @@ function readCollection(state: FlowReader, frame: Frame, start: number, end: num
 		const first = skipPadding(text, item.start, item.end)
 		const last = trimPadding(text, first, item.end)
 		const keyStart = skipSpace(text, first, last)
-		checkPadding(text.slice(first, keyStart), ctx, line.number)
+		checkPadding(text, first, keyStart, ctx, line.number)
 		if (first === last) {
 			if (frame.items.length > 1) {
 				const trailing = item.end === frame.close
 				const detail = trailing ? 'trailing comma' : 'empty flow item'
 				collectionSpelling ??= quotePreview(text.slice(start, end))
-				recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `${detail} in ${collectionSpelling}`)
-				if (parent.kind === 'array' && !trailing) parent.items.push(nil(ctx))
+				// The comma that ends an empty item, or the last comma, which starts an empty one.
+				recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, trailing ? item.start - 1 : item.end, `${detail} in ${collectionSpelling}`)
+				if (parent.kind === 'array' && !trailing) parent.items.push(absent(ctx, line, first))
 			}
 			continue
 		}
@@ -204,13 +206,13 @@ function readCollection(state: FlowReader, frame: Frame, start: number, end: num
 				if (mark !== undefined) ctx.editor!.rewind(mark)
 				// The item's trailing edge is checked before the whole mapping becomes text.
 				valueEnd(text, first, item.end, ctx, line.number)
-				if (!explicit) recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `missing flow mapping separator: ${quotePreview(text.slice(first, last))}`)
+				if (!explicit) recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, first, `missing flow mapping separator: ${quotePreview(text.slice(first, last))}`)
 				return plain(ctx, line, start, end)
 			}
 			if (explicit) continue
 			const key = keyAt(text, keyStart, item.colon, first)
 			if (!checkKey(text, key, ctx, line.number)) {
-				recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, `invalid flow mapping key: ${quotePreview(key.spelling)}`,
+				recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, first, `invalid flow mapping key: ${quotePreview(key.spelling)}`,
 					{ hint: keyHint(key.spelling) })
 				continue
 			}
@@ -221,7 +223,7 @@ function readCollection(state: FlowReader, frame: Frame, start: number, end: num
 			let child
 			if (item.colon >= 0) {
 				const explicit = explicitKey(text, first, last, ctx, line.number)
-				if (!explicit) recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, 'implicit mapping in flow sequence',
+				if (!explicit) recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, first, 'implicit mapping in flow sequence',
 					{ hint: 'Quote the item or write {key: value}' })
 				child = (explicit ? undefined : readPair(state, item, first, keyStart, end, level)) ?? plain(ctx, line, first, end)
 			} else child = read(state, first, end, level + 1, true)

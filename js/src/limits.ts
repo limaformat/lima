@@ -1,5 +1,5 @@
 // §7. All maxima are inclusive.
-import { LimaError, lineMessage, quotePreview } from './errors.ts'
+import { LimaError, lineMessage, quotePreview, refuse, type Context } from './errors.ts'
 
 export const DOCUMENT_BYTES = 65536
 export const TOP_ENTRIES = 128
@@ -11,8 +11,12 @@ export const PARTIAL_NODES = 4096
 export const RESULT_NODES = 65536
 export const EDGES = 8
 
-export function limit(quantity: string, maximum: number, line: number, source?: string): never {
+// A limit of the whole document is reported at line 1 and names no site (§10). The limit of a key or a string names
+// the offset of its occurrence in the line.
+export function limit(quantity: string, maximum: number, line: number, source?: string,
+	site?: { ctx: Context; at: number }): never {
 	const detail = `${quantity} exceeds ${maximum}${source === undefined ? '' : `: ${quotePreview(source)}`}`
+	if (site) refuse(site.ctx, 'RESOURCE_LIMIT', line, site.at, detail)
 	throw new LimaError({ code: 'RESOURCE_LIMIT', line, message: lineMessage(line, detail) })
 }
 

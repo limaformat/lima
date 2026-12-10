@@ -15,7 +15,10 @@ const conditions = {
 } satisfies Record<string, { code: LimaDiagnosticCode; message: string }>
 export type Failure = { kind: keyof typeof conditions; site: Token }
 
-export function compareSites(a: Token, b: Token): number {
+/** A place in a line by its offset: a token's, or one that a tool names (inspect.ts). */
+export interface Site { line: Line; physical: number }
+
+export function compareSites(a: Site, b: Site): number {
 	if (a.line.number !== b.line.number) return a.line.number - b.line.number
 	return a.physical - b.physical
 }
@@ -96,7 +99,7 @@ export function checkResult(root: Value, insertions: Map<number, Insertion>, ini
 }
 
 /** Each site with its column, for sites in physical order. Code points are counted once along a line (§1). */
-export function* withColumns(sites: Token[]): Generator<[Token, number]> {
+export function* withColumns<S extends Site>(sites: S[]): Generator<[S, number]> {
 	let line: Line | undefined, offset = 0, column = 1
 	for (const site of sites) {
 		if (site.line !== line) {

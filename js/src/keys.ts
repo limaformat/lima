@@ -51,7 +51,7 @@ export function decode(text: string, start: number, close: number, ctx: Context,
 			const spelling = body.slice(escape, copied)
 			const hint = type === '0' ? 'Write \\u0000 for U+0000'
 				: digits === count && n >= 0xd800 && n <= 0xdfff ? 'Write the scalar literally or with one eight-digit \\U escape' : undefined
-			recover(ctx, 'INVALID_ESCAPE', line, `invalid escape: ${quoteText(spelling)}`, { hint })
+			recover(ctx, 'INVALID_ESCAPE', line, start + 1 + escape, `invalid escape: ${quoteText(spelling)}`, { hint })
 			out.push(spelling)
 		}
 	}
@@ -68,7 +68,8 @@ export function separator(text: string, i: number): boolean {
 // A leading question mark is the YAML explicit-key indicator only at a boundary.
 export function explicitKey(text: string, start: number, end: number, ctx: Context, line: number): boolean {
 	if (text[start] !== '?' || start + 1 !== end && !padding(text, start + 1)) return false
-	recover(ctx, 'UNSUPPORTED_YAML', line, 'explicit YAML key', { hint: 'Use an ordinary mapping entry, or quote the text' })
+	recover(ctx, 'UNSUPPORTED_YAML', line, start, 'explicit YAML key',
+		{ hint: 'Use an ordinary mapping entry, or quote the text' })
 	return true
 }
 
@@ -125,20 +126,20 @@ export function blockKey(text: string, start: number, rawStart = start): Key | u
 
 // §3 step 2. Diagnose the key's comment scan and its edge before applying invalid-key recovery.
 export function checkKey(text: string, key: Key, ctx: Context, line: number): boolean {
-	for (const offset of key.wideBeforeHash ?? []) checkPadding(text[offset], ctx, line)
-	checkPadding(text.slice(key.paddingStart, key.colon), ctx, line)
+	for (const offset of key.wideBeforeHash ?? []) checkPadding(text, offset, offset + 1, ctx, line)
+	checkPadding(text, key.paddingStart, key.colon, ctx, line)
 	return key.valid
 }
 
 // §3 step 3. Called only after ownership, kind and lexical validity are established.
 export function memberName(text: string, key: Key, parent: Mapping, ctx: Context, line: number): string {
-	if (key.typed) recover(ctx, 'UNSUPPORTED_YAML', line, `typed YAML key: ${quotePreview(key.spelling)}`,
+	if (key.typed) recover(ctx, 'UNSUPPORTED_YAML', line, key.start, `typed YAML key: ${quotePreview(key.spelling)}`,
 		{ hint: 'Quote the key to keep its spelling' })
 	const name = quote(text[key.start]) ? decode(text, key.start, key.end - 1, ctx, line)
 		: key.spelling
-	if (tooLong(name, KEY_LENGTH)) limit('key length', KEY_LENGTH, line, key.spelling)
+	if (tooLong(name, KEY_LENGTH)) limit('key length', KEY_LENGTH, line, key.spelling, { ctx, at: key.start })
 	if (parent.entries[name] !== undefined)
-		recover(ctx, 'DUPLICATE_KEY', line, `duplicate key: ${quoteText(name)}`, { key: name })
+		recover(ctx, 'DUPLICATE_KEY', line, key.start, `duplicate key: ${quoteText(name)}`, { key: name })
 	return name
 }
 

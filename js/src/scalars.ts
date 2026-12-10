@@ -77,14 +77,14 @@ export function keyRequiresQuotes(text: string): boolean {
 	}
 }
 
-// An unconverted spelling remains a source string under §4.1.
-export function convert(text: string, ctx: Context & Nodes, line: number): Scalar | undefined {
+// An unconverted spelling remains a source string under §4.1. The spelling stands at the offset at of its line.
+export function convert(text: string, ctx: Context & Nodes, line: number, at: number): Scalar | undefined {
 	const form = typedPrefix.test(text) ? scalarForm(text) : undefined
 	if (unsupported.test(text)) {
 		const hint = text[0] === '|' || text[0] === '>'
 			? blockScalarHint
 			: 'Quote the value to keep its text'
-		recover(ctx, 'UNSUPPORTED_YAML', line, `unsupported YAML spelling: ${quotePreview(text)}`, { hint })
+		recover(ctx, 'UNSUPPORTED_YAML', line, at, `unsupported YAML spelling: ${quotePreview(text)}`, { hint })
 	} else if (form === 'null') return nil(ctx)
 	else if (form === 'bool') return { id: ctx.nextId++, kind: 'bool', value: text === 'true' }
 	else if (form === 'int' || form === 'float') {
@@ -92,14 +92,14 @@ export function convert(text: string, ctx: Context & Nodes, line: number): Scala
 		if (form === 'float') {
 			if (Number.isFinite(value) && (value !== 0 || !/[1-9]/.test(text.split(/[eE]/, 1)[0])))
 				return { id: ctx.nextId++, kind: 'float', spelling: text, value: value === 0 ? 0 : value }
-			recover(ctx, 'INVALID_NUMBER', line, `number outside binary64 range: ${quotePreview(text)}`)
+			recover(ctx, 'INVALID_NUMBER', line, at, `number outside binary64 range: ${quotePreview(text)}`)
 		} else if (Number.isSafeInteger(value)) return { id: ctx.nextId++, kind: 'int', spelling: text, value: value === 0 ? 0 : value }
-		else recover(ctx, 'INVALID_NUMBER', line, `integer outside safe range: ${quotePreview(text)}`,
+		else recover(ctx, 'INVALID_NUMBER', line, at, `integer outside safe range: ${quotePreview(text)}`,
 			{ hint: 'Quote the value to keep its text' })
 	} else if (form === 'date') {
 		const seconds = epochSeconds(text)
 		if (seconds !== undefined) return { id: ctx.nextId++, kind: 'instant', spelling: text, epochSeconds: seconds }
-		recover(ctx, 'INVALID_DATE', line, `invalid date: ${quotePreview(text)}`)
+		recover(ctx, 'INVALID_DATE', line, at, `invalid date: ${quotePreview(text)}`)
 	} else if (form === 'timestamp') {
 		const loose = looseDateTime.exec(text)
 		let hint = 'Use T and a zone such as Z or +01:00. Add seconds (:00) if omitted, or quote the value'
@@ -111,10 +111,10 @@ export function convert(text: string, ctx: Context & Nodes, line: number): Scala
 			hint = seconds === undefined ? 'A component of the date, time or offset is out of range. Correct it, or quote the value'
 				: `Lima's spelling is ${spelling}${fraction === undefined ? '' : ', in whole seconds: the fraction is dropped'}`
 		}
-		recover(ctx, 'INVALID_DATE', line, `timestamp outside Lima's date grammar: ${quotePreview(text)}`, { hint })
+		recover(ctx, 'INVALID_DATE', line, at, `timestamp outside Lima's date grammar: ${quotePreview(text)}`, { hint })
 		if (seconds !== undefined) return { id: ctx.nextId++, kind: 'instant', spelling: text, epochSeconds: seconds }
 	} else if (form === 'yaml')
-		recover(ctx, 'UNSUPPORTED_YAML', line, `unsupported YAML scalar: ${quotePreview(text)}`,
+		recover(ctx, 'UNSUPPORTED_YAML', line, at, `unsupported YAML scalar: ${quotePreview(text)}`,
 			{ hint: "Quote the value or use Lima's spelling" })
 }
 

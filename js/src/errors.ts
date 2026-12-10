@@ -48,9 +48,19 @@ export class LimaError extends Error {
 
 export type Diagnostic = LimaDiagnostic & { line: number }
 
+/**
+ * What a tool hears of a diagnostic beyond its language fields (inspect.ts): the offset of its occurrence in its line,
+ * in UTF-16 code units, and its hint. parseCore and parse pass no such listener.
+ */
+export interface DiagnosticEvents {
+	warning(diagnostic: Diagnostic, at: number, hint?: string): void
+	error(error: LimaError, at: number): void
+}
+
 export interface Context {
 	strict: boolean
 	onWarning?: (diagnostic: Diagnostic) => void
+	inspection?: DiagnosticEvents
 }
 
 export function quoteText(text: string): string {
@@ -72,22 +82,31 @@ export function lineMessage(line: number, detail: string, hint?: string): string
 	return `Lima: ${detail} at line ${line}${hint ? `. ${hint}` : ''}`
 }
 
-// §10. Strict mode refuses the condition. Non-strict mode warns and the caller applies the recovery.
-export function recover(ctx: Context, code: LimaDiagnosticCode, line: number, detail: string,
+// §10. Strict mode refuses the condition. Non-strict mode warns and the caller applies the recovery. The occurrence
+// stands at the offset at of its line.
+export function recover(ctx: Context, code: LimaDiagnosticCode, line: number, at: number, detail: string,
 	extra?: { key?: string; hint?: string }) {
 	const diagnostic: Diagnostic = { code, line, message: lineMessage(line, detail, extra?.hint) }
 	if (extra?.key !== undefined) diagnostic.key = extra.key
 	if (ctx.strict) throw new LimaError(diagnostic)
+	ctx.inspection?.warning(diagnostic, at, extra?.hint)
 	ctx.onWarning?.(diagnostic)
 }
 
-/** The scanner has delimited a run of whitespace. Report its first non-padding character. */
-export function checkPadding(run: string, ctx: Context, line: number) {
-	const first = skipPadding(run, 0, run.length)
-	if (first < run.length) {
-		if (skipSpace(run, first, run.length) !== run.length) throw new Error('Expected whitespace at a padding boundary')
-		const cp = run.charCodeAt(first).toString(16).toUpperCase().padStart(4, '0')
-		recover(ctx, 'UNSUPPORTED_YAML', line, `U+${cp} in structural whitespace`,
+// §10. Both modes refuse the condition, which stands at the offset at of its line.
+export function refuse(ctx: Context, code: LimaDiagnosticCode, line: number, at: number, detail: string): never {
+	const error = new LimaError({ code, line, message: lineMessage(line, detail) })
+	ctx.inspection?.error(error, at)
+	throw error
+}
+
+/** The scanner has delimited a run of whitespace, from start to end. Report its first non-padding character. */
+export function checkPadding(text: string, start: number, end: number, ctx: Context, line: number) {
+	const first = skipPadding(text, start, end)
+	if (first < end) {
+		if (skipSpace(text, first, end) !== end) throw new Error('Expected whitespace at a padding boundary')
+		const cp = text.charCodeAt(first).toString(16).toUpperCase().padStart(4, '0')
+		recover(ctx, 'UNSUPPORTED_YAML', line, first, `U+${cp} in structural whitespace`,
 			{ hint: 'Use a space or tab for padding, or quote the text' })
 	}
 }
