@@ -54,6 +54,8 @@ The TypeScript package implements Lima <!-- facts:language.version -->2.1.0<!-- 
 The Python package `limaformat` implements it too. [Package](python/)
 So does the Go module `github.com/limaformat/lima/go/v2`. [Module](go/)
 The Rust crate `lima` implements it as well. [Crate](rust/)
+`lima check` reads the front matter of your Markdown files as Lima does and reports what Lima rejects and what it
+reads differently, without anyone switching parsers. [Command-line checker](cli/)
 Editor support ships as a [VS Code extension](editors/vscode/) and a [Language Server Protocol server](editors/lsp/).
 
 The name stands for *LIMA Is Metadata Annotation*.

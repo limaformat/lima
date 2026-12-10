@@ -29,7 +29,8 @@ checks that need it and says so; CI requires every toolchain. The same gate chec
 
 `./check.sh` passes before every commit. It checks the test-file convention, the four implementations with their
 tests, the conformance corpus (for Python, Rust and Go through their probes, each with a differential run against
-TypeScript; Python's part is `scripts/check-python.sh`), the formatting of Rust and Go, that `docs/facts.lima` and the
+TypeScript; Python's part is `scripts/check-python.sh`), the command-line checker by the command it builds, under Bun
+and Node.js, the formatting of Rust and Go, that `docs/facts.lima` and the
 documents state what is measured, the rules of the release tags, the shape of the release workflows and the scripts
 they run, the license notices in every archive it packs (the Go module as Go packs the last commit), and strict Core
 readings against the reference YAML.
@@ -43,7 +44,7 @@ tree, so a campaign that could not start fails the gate. [Campaign report](docs/
 
 - Everything in the repository is English: code, comments, documentation, commits.
 - A commit says what it changes in its first line, and why in its body where that is not plain.
-- Tests in `js/`, `corpus/runner/` and `compat/` use `node:test` and `node:assert/strict` in
+- Tests in `js/`, `corpus/runner/`, `compat/` and `cli/` use `node:test` and `node:assert/strict` in
   `<package>/test/**/*.test.ts`; in each of those directories `bun run test` runs them under Bun, `bun run test:node`
   under Node.js. Python tests use pytest in `python/tests/test_*.py`; run `python -m pytest` in `python/`. Go tests use
   the `testing` package in `go/**/*_test.go`; run `go test ./...` in `go/`.
@@ -51,8 +52,9 @@ tree, so a campaign that could not start fails the gate. [Campaign report](docs/
 
 ## Releasing
 
-The major version of the TypeScript and Python packages, the Rust crate, the Go module, the language server and the VS
-Code extension follows the language. The maintainer versions, tags and pushes each package when its release is ready.
+The major version of the TypeScript and Python packages, the Rust crate, the Go module, the command-line checker, the
+language server and the VS Code extension follows the language. The maintainer versions, tags and pushes each package
+when its release is ready. The command-line checker `@limaformat/cli` in `cli/` has no release tag yet.
 
 A release workflow releases a package when its tag is pushed. Any other tag releases nothing.
 

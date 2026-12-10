@@ -12,6 +12,9 @@
 - `docs/front-matter-fences.md` is a companion to `docs/lima-spec.md`, normative only for splitting a Markdown file
   at its front matter fences; the language specification does not depend on it. TypeScript implements it, and its
   cases are in `corpus/front-matter/`.
+- `cli/` is `@limaformat/cli`, the command `lima check`, built on the TypeScript reader. `cli/README.md` says what it
+  does, outside the language specification. Its Agent Skills profile follows the Agent Skills specification at the
+  commit that `cli/src/skills.ts` names.
 - `docs/lima-core-1.0-spec.md` and `docs/lima-references-2.0-spec.md` are
   normative for the earlier Core and References implementations.
 - `docs/lima-references-1.0-spec.md` is frozen; it is normative only for the
@@ -45,7 +48,8 @@
   prefer the redesign that deletes code.
 - **Readable code before line count.** A budget cuts scope, never clarity.
 - **The gate guards against mistakes, not against circumvention.** CI, developers and isolated runners use
-  `./check.sh` to check the implementations, conformance, the editors and generated facts without writing tracked files.
+  `./check.sh` to check the implementations, conformance, the command-line checker, the editors and generated facts
+  without writing tracked files.
   It checks the test-file convention on the working tree, including ignored files and excluding `node_modules/`,
   `.git/` and the top-level `editors/`.
 - **A comparison with the previous release accepts a change;** it is not kept as a permanent gate.
@@ -64,7 +68,7 @@
   Python pinned in the workflow, and builds and checks the Python sdist and wheel as a release does. The extra Linux
   job overrides only Node.js to test the newest version.
 - Use Bun as the package manager, the runtime for repository scripts, and one of the two test runners.
-- In `js/`, `corpus/runner/` and `compat/`, use `node:test` and `node:assert/strict` in
+- In `js/`, `corpus/runner/`, `compat/` and `cli/`, use `node:test` and `node:assert/strict` in
   `<package>/test/**/*.test.ts`. The gate reports dot-prefixed test files, test files in dot directories, and
   directory symlinks under the test roots. Run `bun run test` for Bun and `bun run test:node` for Node.
 - In `python/`, use pytest in `python/tests/test_*.py` and run `python -m pytest`. In `go/`, use the `testing`
