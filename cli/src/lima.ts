@@ -1,8 +1,8 @@
 // A run of the command `lima`. Findings go to standard output, and everything else to standard error.
-import { basename, dirname } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 import { HELP, parseCommand, UsageError, type CheckCommand, type Format } from './arguments.ts'
 import { checkText } from './check.ts'
-import { inOutputOrder, reasonOf, selectFiles } from './files.ts'
+import { byCodeUnits, inOutputOrder, reasonOf, selectFiles } from './files.ts'
 import type { Finding } from './finding.ts'
 import { readText } from './read.ts'
 import { onOneLine } from './report.ts'
@@ -15,7 +15,7 @@ export interface Program {
 	readonly stderr: NodeJS.WritableStream
 }
 
-// The file of a skill, also where the file system knows no case. Without the u flag, i folds the ASCII letters only.
+// The file of a skill, in any case of its letters. Without the u flag, i folds the ASCII letters only.
 const SKILL_FILE = /^skill\.md$/i
 
 /** Output that could not be written. Its message says why. */
@@ -36,9 +36,26 @@ function write(stream: NodeJS.WritableStream, text: string): Promise<void> {
 	})
 }
 
+/** A path that could not be checked, and why. */
+export interface Problem {
+	readonly path: string
+	readonly reason: string
+}
+
+/**
+ * What standard error says of the paths that could not be checked, a line for each, in the order of the output and not
+ * in the order in which a directory lists its entries. Two names that are not UTF-8 can show as one path: their
+ * reasons hold their bytes, two digits for each, so the order of the reasons is the order of the bytes. A directory
+ * that two paths reach is read twice and has one line.
+ */
+export function problemLines(problems: readonly Problem[]): string[] {
+	const ordered = [...problems].sort((a, b) => inOutputOrder(a.path, b.path) || byCodeUnits(a.reason, b.reason))
+	return [...new Set(ordered.map(({ path, reason }) => onOneLine(`${path}: ${reason}`)))]
+}
+
 /** Check the files and write what was found. The result is the exit status. */
 async function check(command: CheckCommand, program: Program, complain: (message: string) => Promise<void>): Promise<number> {
-	const problems: { path: string; reason: string }[] = []
+	const problems: Problem[] = []
 	const problem = (path: string, reason: string) => { problems.push({ path, reason }) }
 	const findings: Finding[] = []
 	for (const { path, name } of await selectFiles(command.paths, problem)) {
@@ -49,15 +66,14 @@ async function check(command: CheckCommand, program: Program, complain: (message
 			problem(name, reasonOf(error))
 			continue
 		}
-		// What a file is called and where it is, the file system says: the real path has its spelling.
-		const skill = command.profile === 'skills' || command.profile === undefined && SKILL_FILE.test(basename(path))
-		for (const finding of checkText(source, skill ? basename(dirname(path)) : undefined)) findings.push({ file: name, ...finding })
+		// A file is a skill by the path that led to it, and a skill of the directory on that path: an agent finds a skill
+		// where it is linked, and `skills-ref` takes the name of the directory as it is given.
+		const reached = resolve(name)
+		const skill = command.profile === 'skills' || command.profile === undefined && SKILL_FILE.test(basename(reached))
+		for (const finding of checkText(source, skill ? basename(dirname(reached)) : undefined)) findings.push({ file: name, ...finding })
 	}
-	// What could not be checked is said once the files are known, in the order of the output and not in the order in
-	// which a directory lists its entries. A directory that two paths reach is read twice and has one message.
-	const messages = problems.sort((a, b) => inOutputOrder(a.path, b.path))
-		.map(({ path, reason }) => onOneLine(`${path}: ${reason}`))
-	for (const message of new Set(messages)) await complain(message)
+	// What could not be checked is said once the files are known.
+	for (const line of problemLines(problems)) await complain(line)
 	const report = program.reporters[command.format](findings)
 	// A report without findings can be empty. Then nothing is written, and nothing can fail.
 	if (report !== '') await output(program, report)

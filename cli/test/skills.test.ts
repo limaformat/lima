@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { symlinkSync } from 'node:fs'
+import { mkdirSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { findingsOf, inTree, lima, native, page, refusedLink } from './run.ts'
 
@@ -189,15 +189,37 @@ describe('which files the profile reads', () => {
 		for (const name of ['SKILLS.md', 'SKILL.mdx', 'my-SKILL.md', 'SKILL.md.txt', 'README.md']) assert.deepStrictEqual(rulesOf(`demo/${name}`, native(`demo/${name}`)), [], name)
 	})
 
-	// A link is the file that it leads to, under the name of the link: a skill by the name that the file has, in the
-	// directory where the file is.
-	test('a link to a skill is read as a skill of the directory of the skill, and a link named SKILL.md to another file is none', { skip: refusedLink('file') }, () => {
-		inTree({ 'demo/SKILL.md': page('name: docs', description), 'docs/plain.md': page('title: Plain') }, root => {
-			symlinkSync(join(root, 'demo', 'SKILL.md'), join(root, 'docs', 'notes.md'), 'file')
-			symlinkSync(join(root, 'docs', 'plain.md'), join(root, 'docs', 'SKILL.md'), 'file')
-			const run = lima(root, 'check', '--format', 'json', native('docs/notes.md'), native('docs/SKILL.md'))
-			assert.deepStrictEqual(findingsOf(run).map(f => [f.file, f.ruleId, f.message]),
-				[[native('docs/notes.md'), 'skills/name', 'name must be the name of the directory of the file, "demo"']])
+	// A file is a skill by the path that led to it, and of the directory on that path: an agent finds a skill where it
+	// is linked. The file itself is one file, whatever leads to it.
+	const found = (root: string, ...paths: string[]) =>
+		findingsOf(lima(root, 'check', '--format', 'json', ...paths.map(native))).map(f => [f.file, f.ruleId, f.message])
+	const named = (file: string, directory: string) => [native(file), 'skills/name', `name must be the name of the directory of the file, "${directory}"`]
+
+	test('a SKILL.md that is a link to a file of another name is a skill of its directory, and a link of another name to a SKILL.md is none', { skip: refusedLink('file') }, () => {
+		inTree({ 'shared/pdf.md': page('name: other', description), 'store/SKILL.md': page('name: other', description) }, root => {
+			mkdirSync(join(root, 'demo'))
+			symlinkSync(join(root, 'shared', 'pdf.md'), join(root, 'demo', 'SKILL.md'), 'file')
+			symlinkSync(join(root, 'store', 'SKILL.md'), join(root, 'demo', 'notes.md'), 'file')
+			assert.deepStrictEqual(found(root, 'demo/SKILL.md'), [named('demo/SKILL.md', 'demo')])
+			assert.deepStrictEqual(found(root, 'shared/pdf.md'), [])
+			// The link and the file are one file, under the first of the two names, which is the name of a skill.
+			assert.deepStrictEqual(found(root, 'shared/pdf.md', 'demo/SKILL.md'), [named('demo/SKILL.md', 'demo')])
+			assert.deepStrictEqual(found(root, 'demo/notes.md'), [])
+			assert.deepStrictEqual(found(root, 'store/SKILL.md'), [named('store/SKILL.md', 'store')])
+		})
+	})
+
+	test('a skill in a directory that is a link is checked against the name of the link, as a path of the command line', { skip: refusedLink('junction') }, () => {
+		// The unknown field shows that the file is read as a skill where its name is right.
+		inTree({ 'store/pdf-tools-1.2/SKILL.md': page('name: pdf-tools', description, 'extra: 1') }, root => {
+			mkdirSync(join(root, 'skills'))
+			symlinkSync(join(root, 'store', 'pdf-tools-1.2'), join(root, 'skills', 'pdf-tools'), 'junction')
+			const unknown = (file: string) => [native(file), 'skills/unknown-field', 'the Agent Skills specification names no field "extra"']
+			for (const path of ['skills/pdf-tools', 'skills/pdf-tools/SKILL.md'])
+				assert.deepStrictEqual(found(root, path), [unknown('skills/pdf-tools/SKILL.md')], path)
+			// A walk passes the link by and reaches the file in its own directory.
+			const own = 'store/pdf-tools-1.2/SKILL.md'
+			assert.deepStrictEqual(found(root, '.'), [named(own, 'pdf-tools-1.2'), unknown(own)])
 		})
 	})
 

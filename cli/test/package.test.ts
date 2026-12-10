@@ -32,10 +32,12 @@ describe('the package', () => {
 
 	test('the archive holds the command, the documents and the licenses, and the command runs from it alone', () => {
 		const unpacked = mkdtempSync(join(tmpdir(), 'lima-cli-'))
-		// Of the directory of the build, the archive holds the command and nothing that another build has left there.
-		const leftOver = join(dirname(COMMAND), 'left-over.js')
+		// Of the directory of the build, the archive holds the command and nothing that another build has left there:
+		// here a directory that this test makes under a name of its own, which is all that it removes there.
+		let leftOver
 		try {
-			writeFileSync(leftOver, '')
+			leftOver = mkdtempSync(join(dirname(COMMAND), 'left-over-'))
+			writeFileSync(join(leftOver, 'stray.js'), '')
 			// The archive holds the command as it is built, without building it anew under the tests that run it.
 			succeed('bun', ['pm', 'pack', '--ignore-scripts', '--destination', unpacked, '--quiet'], PACKAGE)
 			const archives = readdirSync(unpacked)
@@ -52,7 +54,7 @@ describe('the package', () => {
 			assert.strictEqual(succeed(process.execPath, [command, '--version'], unpacked), `${manifest.version}\n`)
 			inTree({ 'a.md': page('title: Fine') }, root => assert.strictEqual(succeed(process.execPath, [command, 'check'], root), ''))
 		} finally {
-			rmSync(leftOver, { force: true })
+			if (leftOver !== undefined) rmSync(leftOver, { recursive: true, force: true })
 			rmSync(unpacked, { recursive: true, force: true })
 		}
 	})

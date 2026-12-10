@@ -1,5 +1,6 @@
 // Which files a run checks. An explicit file is checked whatever its extension, and a directory is walked for Markdown
 // files, as yamllint selects its files. No pattern is expanded and no ignore file is read.
+import type { Dirent } from 'node:fs'
 import { lstat, readdir, realpath, stat } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
 import { UsageError } from './arguments.ts'
@@ -24,35 +25,49 @@ const PRUNED = new Set(['.git', 'node_modules'])
 /** A path with `/` between its parts on every platform, as an annotation names a file and as the output is ordered. */
 export const withSlashes = (path: string): string => sep === '/' ? path : path.replaceAll(sep, '/')
 
+export const byCodeUnits = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0
+
 /** The order of the output: by the paths with `/`, by code units. */
-export function inOutputOrder(a: string, b: string): number {
-	const [first, second] = [withSlashes(a), withSlashes(b)]
-	return first < second ? -1 : first > second ? 1 : 0
-}
+export const inOutputOrder = (a: string, b: string): number => byCodeUnits(withSlashes(a), withSlashes(b))
 
 /** The path from the working directory, or `.` for the working directory itself. */
 const fromWorkingDirectory = (path: string): string => relative(process.cwd(), path) || '.'
 
 export const reasonOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-interface Entry {
-	/** The name as the bytes that the file system has: decoded, a name that is not UTF-8 would be another name. */
+// Only a path that is UTF-8 is opened: the text of other bytes would name another entry. Such a path is reported with
+// its bytes and not checked, in two places: the real path of a path of the command line, and a name in a walk.
+const isUtf8 = (bytes: Buffer): boolean => Buffer.from(bytes.toString('utf8'), 'utf8').equals(bytes)
+const notUtf8 = (what: string, bytes: Buffer): string =>
+	`${what} that is not valid UTF-8: bytes ${Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join(' ')}`
+
+/** What a listing says an entry is. */
+type EntryType = Pick<Dirent, 'isBlockDevice' | 'isCharacterDevice' | 'isDirectory' | 'isFIFO' | 'isFile' | 'isSocket' | 'isSymbolicLink'>
+
+/** An entry as a directory lists it: its name as the bytes that the file system has, and its type. */
+export interface ListedEntry {
 	readonly name: Buffer
-	/** What the entry itself is. A symbolic link or a junction is neither a directory nor a file. */
-	readonly kind: 'directory' | 'file' | 'other'
+	readonly type: EntryType
 }
 
-const kindOf = (entry: { isDirectory(): boolean; isFile(): boolean }): Entry['kind'] =>
-	entry.isDirectory() ? 'directory' : entry.isFile() ? 'file' : 'other'
+/** How the entries of a directory are listed. A test lists them as a file system without types does. */
+export type ListEntries = (directory: string) => Promise<ListedEntry[]>
 
-async function entriesOf(directory: string): Promise<Entry[]> {
-	const listed: ({ name: Buffer; isDirectory(): boolean; isFile(): boolean } | Buffer)[] =
-		await readdir(directory, { withFileTypes: true, encoding: 'buffer' })
-	// Bun 1.4.5 answers this call with the names alone. There each entry is asked what it is, and lstat does not follow
-	// a link either.
-	return Promise.all(listed.map(async entry => Buffer.isBuffer(entry)
-		? { name: entry, kind: kindOf(await lstat(Buffer.concat([Buffer.from(directory + sep), entry]))) }
-		: { name: entry.name, kind: kindOf(entry) }))
+// Node gives the names as buffers. Bun 1.4.5 gives no types with them, and with latin1 it gives each byte of a name as
+// one character.
+const listEntries: ListEntries = async directory => process.versions.bun === undefined
+	? (await readdir(directory, { withFileTypes: true, encoding: 'buffer' })).map(entry => ({ name: entry.name, type: entry }))
+	: (await readdir(directory, { withFileTypes: true, encoding: 'latin1' })).map(entry => ({ name: Buffer.from(entry.name, 'latin1'), type: entry }))
+
+/**
+ * What an entry is: a directory, a file, or neither, as a symbolic link or a junction is. Where the file system lists
+ * an entry without a type, the entry is asked itself, and lstat follows no link either.
+ */
+async function kindOf(directory: string, { name, type }: ListedEntry): Promise<'directory' | 'file' | 'other'> {
+	const typed = type.isDirectory() || type.isFile() || type.isSymbolicLink() || type.isBlockDevice()
+		|| type.isCharacterDevice() || type.isFIFO() || type.isSocket()
+	const entry = typed ? type : await lstat(Buffer.concat([Buffer.from(directory + sep), name]))
+	return entry.isDirectory() ? 'directory' : entry.isFile() ? 'file' : 'other'
 }
 
 /**
@@ -60,23 +75,30 @@ async function entriesOf(directory: string): Promise<Entry[]> {
  * link is passed by: the walk ends, and it stays in the tree that a path names.
  */
 async function walk(directory: string, name: string, select: (path: string, name: string) => void,
-	problem: ReportProblem): Promise<void> {
+	problem: ReportProblem, list: ListEntries): Promise<void> {
 	let entries
 	try {
-		entries = await entriesOf(directory)
+		entries = await list(directory)
 	} catch (error) {
 		problem(name, reasonOf(error))
 		return
 	}
 	for (const entry of entries) {
-		const text = entry.name.toString('utf8')
-		const wanted = entry.kind === 'directory' ? !PRUNED.has(text) : entry.kind === 'file' && MARKDOWN.test(text)
-		if (!wanted) continue
 		// The text of a name that is not UTF-8 names no entry: it shows which one is meant, beside its bytes.
-		if (!Buffer.from(text, 'utf8').equals(entry.name)) {
-			const bytes = Array.from(entry.name, byte => byte.toString(16).padStart(2, '0')).join(' ')
-			problem(join(name, text), `has a name that is not valid UTF-8: bytes ${bytes}`)
-		} else if (entry.kind === 'directory') await walk(join(directory, text), join(name, text), select, problem)
+		const text = entry.name.toString('utf8')
+		// Neither a directory of such a name is checked nor a file of it.
+		if (PRUNED.has(text)) continue
+		let kind
+		try {
+			kind = await kindOf(directory, entry)
+		} catch (error) {
+			// An entry that cannot be asked is left out, and the others of its directory are checked.
+			problem(join(name, text), reasonOf(error))
+			continue
+		}
+		if (kind === 'other' || kind === 'file' && !MARKDOWN.test(text)) continue
+		if (!isUtf8(entry.name)) problem(join(name, text), notUtf8('has a name', entry.name))
+		else if (kind === 'directory') await walk(join(directory, text), join(name, text), select, problem, list)
 		else select(join(directory, text), join(name, text))
 	}
 }
@@ -86,17 +108,18 @@ async function walk(directory: string, name: string, select: (path: string, name
  * Where a `..` follows a link, the spelling leads elsewhere than the system does, and the entry is named by where it
  * is.
  */
-async function nameOf(argument: string, real: string): Promise<string> {
+async function nameOf(argument: string, real: Buffer): Promise<string> {
 	const spelled = resolve(argument)
-	const sameEntry = await realpath(spelled).then(path => path === real, () => false)
-	return fromWorkingDirectory(sameEntry ? spelled : real)
+	const sameEntry = await realpath(spelled, { encoding: 'buffer' }).then(path => path.equals(real), () => false)
+	return fromWorkingDirectory(sameEntry ? spelled : real.toString('utf8'))
 }
 
 /**
  * The files that the paths of a command line select, each once, in the order of the output. A path that names nothing
  * is a usage error. Any other path that cannot be checked is reported as a problem.
  */
-export async function selectFiles(paths: readonly string[], problem: ReportProblem): Promise<SelectedFile[]> {
+export async function selectFiles(paths: readonly string[], problem: ReportProblem,
+	list: ListEntries = listEntries): Promise<SelectedFile[]> {
 	const nothing = (argument: string) => new UsageError(`${JSON.stringify(argument)} names no file or directory. ` +
 		'A path is a file or a directory, and a directory is walked recursively: no pattern is expanded')
 	// Every path is found before a directory is read, so that a usage error is all that such a run says.
@@ -106,8 +129,12 @@ export async function selectFiles(paths: readonly string[], problem: ReportProbl
 		try {
 			// The path goes to the system as it was typed, which resolves its `..`, a separator at its end and its links.
 			// This realpath is fs.realpath.native, and its answer is the identity of the entry.
-			real = await realpath(argument)
-			entry = await stat(real)
+			real = await realpath(argument, { encoding: 'buffer' })
+			if (!isUtf8(real)) {
+				problem(argument, notUtf8('leads to a path', real))
+				continue
+			}
+			entry = await stat(real.toString('utf8'))
 		} catch (error) {
 			const { code } = error as NodeJS.ErrnoException
 			if (code === 'ENOENT' || code === 'ENOTDIR') throw nothing(argument)
@@ -117,7 +144,7 @@ export async function selectFiles(paths: readonly string[], problem: ReportProbl
 		// A separator at the end asks for a directory. POSIX refuses another entry itself. On Windows, Node resolves a
 		// path by its spelling before the system sees it (path.toNamespacedPath), and the separator with it.
 		if ((argument.endsWith(sep) || argument.endsWith('/')) && !entry.isDirectory()) throw nothing(argument)
-		found.push({ real, entry, name: await nameOf(argument, real) })
+		found.push({ real: real.toString('utf8'), entry, name: await nameOf(argument, real) })
 	}
 
 	// A file that several paths reach has the first of their names in the order of the output, whatever the order of
@@ -128,7 +155,7 @@ export async function selectFiles(paths: readonly string[], problem: ReportProbl
 		if (known === undefined || inOutputOrder(name, known) < 0) selected.set(path, name)
 	}
 	for (const { real, entry, name } of found) {
-		if (entry.isDirectory()) await walk(real, name, select, problem)
+		if (entry.isDirectory()) await walk(real, name, select, problem, list)
 		else if (entry.isFile()) select(real, name)
 		else problem(name, 'is neither a file nor a directory')
 	}

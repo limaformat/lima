@@ -64,12 +64,17 @@ to one file, the first in that order names it. Where a `..` follows a link, the 
 than the system does, and the file is named by where it is. On Windows, no path leads from the working directory to
 a file on another volume, and the file is named by its absolute path.
 
+A file is checked only when its path is valid UTF-8. Any other path is reported on standard error with its bytes
+and skipped, and the run is incomplete: no text names such a file, and the text of its bytes can name another. The
+rule holds in two places: for the real path that a path of the command line leads to, and for the name of a Markdown
+file or of a directory that a walk finds. It cannot hold for a path of the command line as it is typed. Node.js
+decodes the arguments before the program sees them, so an argument that is not UTF-8 arrives as other text, which
+names nothing or names another file.
+
 A file is read as UTF-8, and a byte order mark at its start counts as the first character of the first line. It is
 opened once and read to its end, or to one byte beyond 128 MiB. The run is incomplete for a file that is not UTF-8,
-that is larger than 128 MiB or that cannot be read, for a directory that cannot be read, and for a Markdown file or
-a directory whose name is not UTF-8: no text names such an entry, so it is reported with the bytes of its name and
-not checked. What could not be checked is written to standard error once the files are selected, in the order of the
-paths.
+that is larger than 128 MiB or that cannot be read, and for a directory that cannot be read. What could not be
+checked is written to standard error once the files are selected, in the order of the paths.
 
 ## What is reported
 
@@ -109,8 +114,14 @@ number is what is meant: quote a value only if its spelling matters.
 A file named `SKILL.md`, in any case of these letters, is also checked against the front matter rules of the
 [Agent Skills specification](https://agentskills.io/specification), as `docs/specification.mdx` of
 [agentskills/agentskills](https://github.com/agentskills/agentskills) has them at commit `83021e2`. `--profile skills` checks every file so, and
-`--profile none` no file. The name of a file and its directory are those of its real path: a link to a `SKILL.md` is
-checked as that skill, in the directory where the skill is.
+`--profile none` no file.
+
+A file is a skill by the path that led to it, and a skill of the directory on that path, as an agent finds a skill
+where it is linked: a `SKILL.md` that is a link to a file of another name is checked as a skill of the directory of
+the link, and a skill in a linked directory that a path of the command line names is checked against the name of the
+link. On macOS and Windows, a path that is typed in another case than the file system has is checked against the
+name as it was typed: `DEMO/SKILL.md` is a skill of the directory `DEMO`, also where the file system calls it `demo`.
+Of several paths to one file, the one that names the file in the output decides.
 
 | Rule id | Severity | Rule |
 | --- | --- | --- |

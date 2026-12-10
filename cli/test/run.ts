@@ -62,6 +62,10 @@ export const namesNothing = (path: string): string => `lima: ${JSON.stringify(pa
 /** A file whose front matter is these lines, and a body. */
 export const page = (...lines: string[]): string => ['---', ...lines, '---', 'Body', ''].join('\n')
 
+// What a system says where it cannot make a link: Windows of a user without the privilege (EPERM), and a file system
+// without links (EPERM on Linux, ENOTSUP or EOPNOTSUPP elsewhere, ENOSYS where the call is not there at all).
+const NO_LINK = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS'])
+
 /**
  * Why this system does not let the test make such a link, or false where it does. A junction is what Windows lets any
  * user make, and elsewhere it is a symbolic link like another. Any other failure is a failure of the test.
@@ -72,8 +76,9 @@ export function refusedLink(type: 'file' | 'junction'): string | false {
 			symlinkSync(join(root, type === 'file' ? 'target.md' : 'target'), join(root, 'link'), type)
 			return false
 		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code !== 'EPERM') throw error
-			return `this system does not let the test make a link to a ${type === 'file' ? 'file' : 'directory'} (EPERM)`
+			const { code } = error as NodeJS.ErrnoException
+			if (code === undefined || !NO_LINK.has(code)) throw error
+			return `this system does not let the test make a link to a ${type === 'file' ? 'file' : 'directory'} (${code})`
 		}
 	})
 }

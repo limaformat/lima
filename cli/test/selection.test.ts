@@ -1,7 +1,9 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
-import { join, parse, relative, sep } from 'node:path'
+import { join, parse, relative, resolve, sep } from 'node:path'
+import { selectFiles, type ListEntries } from '../src/files.ts'
+import { problemLines, type Problem } from '../src/lima.ts'
 import { findingsOf, inTree, lima, namesNothing, native, page, refusedLink } from './run.ts'
 
 // Every file has one finding, so the files of the findings are the files that were checked, in the order of the output.
@@ -150,47 +152,133 @@ describe('links', () => {
 describe('one file under two spellings', () => {
 	const twoCases = inTree({ 'demo/SKILL.md': '' }, root =>
 		existsSync(join(root, 'DEMO', 'SKILL.MD')) ? false : 'the file system of the temporary directory tells DEMO from demo')
-	test('where the file system knows no case, the spellings of a file are one file, and a skill by the name that the file system has', { skip: twoCases }, () => {
+	test('where the file system knows no case, the spellings of a file are one file, and a skill of the directory as it was typed', { skip: twoCases }, () => {
 		inTree({ 'demo/SKILL.md': page('name: demo', 'description: Shows a skill. Use it when writing one.', 'v: 1.0') }, root => {
-			// Each check of the file has these two findings. The directory of the skill is demo, whatever was typed.
-			const once = (file: string) => [[file, 'lint/float-spelling'], [file, 'skills/unknown-field']]
 			const found = (...paths: string[]) => findingsOf(lima(root, 'check', '--format', 'json', ...paths)).map(finding => [finding.file, finding.ruleId])
-			assert.deepStrictEqual(found(native('DEMO/SKILL.MD')), once(native('DEMO/SKILL.MD')))
-			assert.deepStrictEqual(found('demo', native('DEMO/SKILL.MD')), once(native('DEMO/SKILL.MD')))
-			assert.deepStrictEqual(found(native('DEMO/SKILL.MD'), 'demo'), once(native('DEMO/SKILL.MD')))
+			// Each check of the file has the first two findings. The name of the skill is that of its directory as the path
+			// has it, so the directory DEMO has the third.
+			const once = (file: string) => [[file, 'lint/float-spelling'], [file, 'skills/unknown-field']]
+			const typed = (file: string) => [[file, 'lint/float-spelling'], [file, 'skills/name'], [file, 'skills/unknown-field']]
+			assert.deepStrictEqual(found('demo'), once(native('demo/SKILL.md')))
+			assert.deepStrictEqual(found(native('DEMO/SKILL.MD')), typed(native('DEMO/SKILL.MD')))
+			// The file is one file, under the first of its names.
+			assert.deepStrictEqual(found('demo', native('DEMO/SKILL.MD')), typed(native('DEMO/SKILL.MD')))
+			assert.deepStrictEqual(found(native('DEMO/SKILL.MD'), 'demo'), typed(native('DEMO/SKILL.MD')))
 			// A walk has the name of an entry from the file system, below the path as it was typed.
-			assert.deepStrictEqual(found('DEMO', 'demo'), once(native('DEMO/SKILL.md')))
+			assert.deepStrictEqual(found('DEMO', 'demo'), typed(native('DEMO/SKILL.md')))
 		})
 	})
 })
 
-describe('a name that is not UTF-8', () => {
-	// c, the byte E9, which is no UTF-8 without two bytes after it, and an extension.
-	const named = (extension: string) => Buffer.from([0x63, 0xe9, ...Buffer.from(extension)])
+describe('a path that is not UTF-8', () => {
+	// A letter and a byte that is no UTF-8 where it stands, then an extension.
+	const named = (byte: number, extension: string) => Buffer.from([0x63, byte, ...Buffer.from(extension)])
 	const at = (directory: string | Buffer, name: Buffer) => Buffer.concat([Buffer.from(directory), Buffer.from(sep), name])
+	const bytesOf = (path: Buffer) => Array.from(path, byte => byte.toString(16).padStart(2, '0')).join(' ')
 	const noSuchName = inTree({}, root => {
 		try {
-			writeFileSync(at(root, named('.md')), '')
+			writeFileSync(at(root, named(0xe9, '.md')), '')
 		} catch (error) {
 			return `this file system does not take a name that is not UTF-8 (${(error as NodeJS.ErrnoException).code})`
 		}
-		return readdirSync(root, { encoding: 'buffer' }).some(name => name.equals(named('.md'))) ? false
+		return readdirSync(root, { encoding: 'buffer' }).some(name => name.equals(named(0xe9, '.md'))) ? false
 			: 'this file system keeps another name than the bytes that it was given'
 	})
 
-	test('is reported with its bytes where the walk selects it, and the run is incomplete', { skip: noSuchName }, () => {
+	test('is reported with the bytes of the name where the walk selects it, and the run is incomplete', { skip: noSuchName }, () => {
 		inTree({ 'docs/a.md': flagged, 'docs/z.md': new Uint8Array([0x80]) }, root => {
 			const docs = join(root, 'docs')
-			writeFileSync(at(docs, named('.md')), flagged)
+			// Four names that show as one path. They are said in the order of their bytes, whatever the directory lists first.
+			for (const byte of [0xe9, 0x80, 0xff, 0xe8]) writeFileSync(at(docs, named(byte, '.md')), flagged)
 			// A file that the walk does not select, and a directory that it would enter.
-			writeFileSync(at(docs, named('.txt')), flagged)
-			mkdirSync(at(docs, named('')))
-			writeFileSync(at(at(docs, named('')), Buffer.from('page.md')), flagged)
+			writeFileSync(at(docs, named(0xe9, '.txt')), flagged)
+			mkdirSync(at(docs, named(0xe9, '')))
+			writeFileSync(at(at(docs, named(0xe9, '')), Buffer.from('page.md')), flagged)
 			assert.deepStrictEqual(checked(root), { status: 2, files: [native('docs/a.md')], stderr: [
 				`lima: ${native('docs/c\uFFFD')}: has a name that is not valid UTF-8: bytes 63 e9\n`,
+				`lima: ${native('docs/c\uFFFD.md')}: has a name that is not valid UTF-8: bytes 63 80 2e 6d 64\n`,
+				`lima: ${native('docs/c\uFFFD.md')}: has a name that is not valid UTF-8: bytes 63 e8 2e 6d 64\n`,
 				`lima: ${native('docs/c\uFFFD.md')}: has a name that is not valid UTF-8: bytes 63 e9 2e 6d 64\n`,
+				`lima: ${native('docs/c\uFFFD.md')}: has a name that is not valid UTF-8: bytes 63 ff 2e 6d 64\n`,
 				`lima: ${native('docs/z.md')}: is not valid UTF-8\n`,
 			].join('') })
+		})
+	})
+
+	// The text of the byte FF is U+FFFD, which a file beside it has in its name. A link leads to the first of the two,
+	// and the second is not checked in its place.
+	const noLink = noSuchName || noFileLink || noDirectoryLink
+	test('is reported with its bytes where a path of the command line leads to it, and no file of the same text is checked for it', { skip: noLink }, () => {
+		inTree({ 'c\uFFFD.md': flagged, 'c\uFFFD/page.md': flagged }, root => {
+			writeFileSync(at(root, named(0xff, '.md')), page('w: 2.50'))
+			mkdirSync(at(root, named(0xff, '')))
+			writeFileSync(at(at(root, named(0xff, '')), Buffer.from('page.md')), page('w: 2.50'))
+			symlinkSync(named(0xff, '.md'), join(root, 'alias.md'), 'file')
+			symlinkSync(at(root, named(0xff, '')), join(root, 'alias'), 'junction')
+			const refused = (path: string, real: Buffer) => `lima: ${path}: leads to a path that is not valid UTF-8: bytes ${bytesOf(real)}\n`
+			assert.deepStrictEqual(checked(root, 'alias.md'), { status: 2, files: [], stderr: refused('alias.md', at(root, named(0xff, '.md'))) })
+			assert.deepStrictEqual(checked(root, 'alias'), { status: 2, files: [], stderr: refused('alias', at(root, named(0xff, ''))) })
+			const below = native('alias/page.md')
+			assert.deepStrictEqual(checked(root, below),
+				{ status: 2, files: [], stderr: refused(below, at(at(root, named(0xff, '')), Buffer.from('page.md'))) })
+			// The file and the directory that have the text in their names are checked under their own names.
+			assert.deepStrictEqual(checked(root, 'alias.md', 'c\uFFFD.md', 'c\uFFFD'), { status: 2, files: ['c\uFFFD.md', native('c\uFFFD/page.md')],
+				stderr: refused('alias.md', at(root, named(0xff, '.md'))) })
+		})
+	})
+})
+
+describe('a file system that lists its entries without their types', () => {
+	// What a listing says of an entry whose type the file system did not give, and of a file.
+	const untyped = {
+		isBlockDevice: () => false, isCharacterDevice: () => false, isDirectory: () => false, isFIFO: () => false,
+		isFile: () => false, isSocket: () => false, isSymbolicLink: () => false,
+	}
+	const file = { ...untyped, isFile: () => true }
+	const tree = { 'docs/a.md': flagged, 'docs/sub/b.md': flagged, 'docs/notes.txt': flagged, 'docs/node_modules/c.md': flagged }
+	const selected = async (root: string, list: ListEntries) => {
+		const problems: string[][] = []
+		const files = await selectFiles([root], (path, reason) => { problems.push([resolve(path), reason]) }, list)
+		return { files: files.map(({ path }) => relative(root, path)), problems }
+	}
+
+	test('each entry is asked what it is, and one that cannot be asked is reported and left out, not its directory', async () => {
+		await inTree(tree, async root => {
+			if (!noFileLink) symlinkSync(join(root, 'docs', 'a.md'), join(root, 'docs', 'link.md'), 'file')
+			// The entries of a directory without their types, and in docs one that is gone before it is asked.
+			const list: ListEntries = async directory => {
+				const names = readdirSync(directory, { encoding: 'buffer' })
+				if (directory === join(root, 'docs')) names.push(Buffer.from('gone.md'))
+				return names.map(name => ({ name, type: untyped }))
+			}
+			const { files, problems } = await selected(root, list)
+			assert.deepStrictEqual(files, ['docs/a.md', 'docs/sub/b.md'].map(native))
+			assert.deepStrictEqual(problems.map(([path]) => path), [join(root, 'docs', 'gone.md')])
+			assert.match(problems[0][1], /^ENOENT: /)
+		})
+	})
+
+	// Four names that show as one path, of which the directory lists the last first. No file system needs to take such
+	// a name for this: the names are reported and never opened.
+	test('names that are not UTF-8 and show as one path are said in the order of their bytes, whatever the directory lists first', async () => {
+		await inTree({ 'docs/a.md': flagged }, async root => {
+			const names = [[0xff], [0xe9, 0x80], [0xe9], [0x80]].map(bytes => Buffer.from([0x63, ...bytes, ...Buffer.from('.md')]))
+			const list: ListEntries = async directory => directory === join(root, 'docs') ? names.map(name => ({ name, type: file }))
+				: readdirSync(directory, { encoding: 'buffer' }).map(name => ({ name, type: untyped }))
+			const problems: Problem[] = []
+			assert.deepStrictEqual(await selectFiles([root], (path, reason) => { problems.push({ path, reason }) }, list), [])
+			const shown = join(relative(process.cwd(), root), 'docs', 'c\uFFFD.md')
+			assert.deepStrictEqual(problemLines(problems), ['63 80 2e 6d 64', '63 e9 2e 6d 64', '63 e9 80 2e 6d 64', '63 ff 2e 6d 64']
+				.map(bytes => `${shown}: has a name that is not valid UTF-8: bytes ${bytes}`))
+		})
+	})
+
+	test('an entry that the listing gives a type is not asked', async () => {
+		await inTree(tree, async root => {
+			// In docs, a file that is not there: asked, it would be reported.
+			const list: ListEntries = async directory => directory === join(root, 'docs') ? [{ name: Buffer.from('gone.md'), type: file }]
+				: readdirSync(directory, { encoding: 'buffer' }).map(name => ({ name, type: untyped }))
+			assert.deepStrictEqual(await selected(root, list), { files: [native('docs/gone.md')], problems: [] })
 		})
 	})
 })

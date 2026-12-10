@@ -11,13 +11,15 @@ The package's major version follows the Lima language's major version.
   differently from what the author likely meant, each finding with its file, line, column in code points, rule id,
   message and hint. A file is checked whatever its extension, and a directory is walked for `.md`, `.markdown` and
   `.mdx` files. A path may be a link or lead through one, a walk passes links by, and a file that several paths reach
-  is checked once. [Which files are checked](https://github.com/limaformat/lima/blob/main/cli/README.md#which-files-are-checked)
+  is checked once. A file is checked only when its path is valid UTF-8.
+  [Which files are checked](https://github.com/limaformat/lima/blob/main/cli/README.md#which-files-are-checked)
 - The findings are the diagnostics of non-strict Lima Core under their codes, a recovery as a warning and what the
   reader refuses as an error, `frontmatter/unclosed` for front matter that does not close, and
   `lint/float-spelling` for a float whose spelling its number does not keep, such as `1.10`.
 - A file named `SKILL.md` is also checked against the front matter rules of the Agent Skills specification, under
-  rule ids that start with `skills/`. `--profile skills` and `--profile none` select the profile for every file or
-  for none. [Agent Skills profile](https://github.com/limaformat/lima/blob/main/cli/README.md#agent-skills-profile)
+  rule ids that start with `skills/`, as a skill of the directory on the path that led to it. `--profile skills` and
+  `--profile none` select the profile for every file or for none.
+  [Agent Skills profile](https://github.com/limaformat/lima/blob/main/cli/README.md#agent-skills-profile)
 - `--format text`, the default, writes one line for each finding, `--format github` workflow commands for
   annotations in GitHub Actions, and `--format json` one versioned object.
 - Warnings are advisory. The exit status is 0 for a run without an error, 1 for an error, or for a warning with
