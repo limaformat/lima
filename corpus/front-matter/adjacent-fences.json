@@ -1,0 +1,8 @@
+{
+  "id": "adjacent-fences",
+  "specVersion": "1.0",
+  "rules": ["2/step-3/visit-the-following-lines", "2/step-4/on-a-closer-the", "3/kind-2/present", "4/step-1/the-document-starts-at"],
+  "notes": "The line right after the opener closes, and the document is empty.",
+  "input": "---\n---\nBody text\n",
+  "expect": {"kind": "present", "document": "", "body": "Body text\n", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "2", "column": "1"}, "bodyStart": {"line": "3", "column": "1"}}
+}

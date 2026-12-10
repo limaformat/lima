@@ -1,0 +1,8 @@
+{
+  "id": "lone-cr-breaks",
+  "specVersion": "1.0",
+  "rules": ["2/step-1/read-physical-lines-from", "2/step-4/on-a-closer-the"],
+  "notes": "A lone CR is one line break.",
+  "input": "---\rtitle: x\r---\rbody\r",
+  "expect": {"kind": "present", "document": "title: x\r", "body": "body\r", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "3", "column": "1"}, "bodyStart": {"line": "4", "column": "1"}}
+}

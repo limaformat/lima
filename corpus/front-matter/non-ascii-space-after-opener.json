@@ -1,0 +1,8 @@
+{
+  "id": "non-ascii-space-after-opener",
+  "specVersion": "1.0",
+  "rules": ["2/step-2/on-the-first-line", "3/kind-1/none"],
+  "notes": "A no-break space after the hyphens is no padding.",
+  "input": "---\u00a0\na: 1\n---\n",
+  "expect": {"kind": "none", "body": "---\u00a0\na: 1\n---\n"}
+}

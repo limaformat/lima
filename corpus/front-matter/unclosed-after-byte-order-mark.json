@@ -1,0 +1,8 @@
+{
+  "id": "unclosed-after-byte-order-mark",
+  "specVersion": "1.0",
+  "rules": ["2/step-2/on-the-first-line", "2/step-5/at-the-end-of", "4/step-4/the-finding-of-a"],
+  "notes": "The finding is at the first hyphen, column 2 after U+FEFF.",
+  "input": "\ufeff---\ntitle: x\n",
+  "expect": {"kind": "malformed", "finding": {"id": "frontmatter/unclosed", "line": "1", "column": "2"}}
+}

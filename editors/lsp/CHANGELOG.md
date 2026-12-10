@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Front matter is split by the parser's `splitFrontMatter`, as the front matter fences companion specifies. A
+  Markdown or MDX file whose opening fence follows a byte order mark now has its front matter checked. Front matter
+  that opens and never closes is reported as `frontmatter/unclosed` at its opening fence, where nothing was reported.
+
 ## 2.1.0 — 2026-12-09
 
 - The bundled parser reads Lima 2.1. With `strict` off, every recovery is a warning. Among them are the three YAML

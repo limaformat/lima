@@ -213,10 +213,11 @@ function checkPositions(input: string, expect: Record<string, Outcome>) {
  * Check the suite as a whole: case IDs are unique, every rule of the specification is cited and every cited rule
  * exists, and the examples of each section are numbered from one without a gap. Returns the case of each example.
  */
-export function checkCoverage(cases: Case[], spec: Pick<ReturnType<typeof readSpec>, 'rules'>): Map<string, Case> {
+export function checkCoverage<C extends Pick<Case, 'id' | 'rules' | 'examples'>>(cases: C[],
+	spec: Pick<ReturnType<typeof readSpec>, 'rules'>): Map<string, C> {
 	const ids = new Set<string>()
 	const covered = new Set<string>()
-	const examples = new Map<string, Case>()
+	const examples = new Map<string, C>()
 	const shown = new Map<string, number>()
 	for (const c of cases) {
 		if (ids.has(c.id)) throw new Error(`duplicate case ${c.id}`)

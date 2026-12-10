@@ -87,10 +87,12 @@ export class ReferenceResolver {
     }
 
     const selected = limaDocumentText(document.languageId, document.getText());
-    const source = selected && {
-      index: createReferenceIndex(selected.text, strict),
-      lineOffset: selected.lineOffset,
-    };
+    const source = selected?.kind === "lima"
+      ? {
+          index: createReferenceIndex(selected.text, strict),
+          lineOffset: selected.lineOffset,
+        }
+      : null;
     this.documents.set(uri, {
       version: document.version,
       languageId: document.languageId,

@@ -14,7 +14,7 @@ type Meta = Record<string, unknown>
 // Keep ordinary host TypeErrors at the public boundary. The binding can
 // recognise its own call errors independently of their diagnostic wording.
 const argumentErrors = new WeakSet<TypeError>()
-function argumentError(detail: string): TypeError {
+export function argumentError(detail: string): TypeError {
 	const error = new TypeError('Lima: ' + detail)
 	argumentErrors.add(error)
 	return error

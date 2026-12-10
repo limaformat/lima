@@ -376,7 +376,7 @@ test("semantic tokens mark keys and comments as outline() reads them", async () 
   }
 });
 
-test("findings on one line keep their order and ranges, and empty front matter has none", async () => {
+test("findings on one line keep their order and ranges, empty front matter has none, and unclosed front matter one", async () => {
   const [clientStream, serverStream] = duplexPair();
   const server = createLimaLanguageServer(serverStream, serverStream, { debounceMs: 0 });
   const client = createProtocolConnection(clientStream, clientStream);
@@ -419,6 +419,16 @@ test("findings on one line keep their order and ranges, and empty front matter h
     // The second fence closes the block, so the rule below the text is Markdown's.
     const empty = await diagnosticsOf("file:///empty.md", "markdown", "---\n---\nBody text\n---\n");
     expect(empty.diagnostics).toEqual([]);
+
+    // A byte order mark before the opening fence leaves the front matter to Lima.
+    const marked = await diagnosticsOf("file:///marked.md", "markdown", "\uFEFF---\nwhen: 2024-13-99\n---\n");
+    expect(marked.diagnostics.map(({ code, range }) => [code, range.start.line])).toEqual([["INVALID_DATE", 1]]);
+
+    // Front matter that never closes is no Lima text: its one finding covers the hyphens of the opening fence.
+    const unclosed = await diagnosticsOf("file:///unclosed.md", "markdown", "\uFEFF---\nwhen: 2024-13-99\n");
+    expect(unclosed.diagnostics.map(({ code, severity, range }) => [code, severity, range.start, range.end])).toEqual([
+      ["frontmatter/unclosed", 1, { line: 0, character: 1 }, { line: 0, character: 4 }],
+    ]);
 
     await client.sendRequest(ShutdownRequest.type);
   } finally {

@@ -1,7 +1,7 @@
 {
   "buckets": {
     "lima-2": {
-      "description": "Lima 2.1 TypeScript implementation, including the editor outline. Excludes generated Unicode table data.",
+      "description": "Lima 2.1 TypeScript implementation, including the editor outline and the front matter splitter. Excludes generated Unicode table data.",
       "entries": [
         { "file": "js/src/api.ts" },
         { "file": "js/src/block.ts" },
@@ -11,6 +11,7 @@
         { "file": "js/src/errors.ts" },
         { "file": "js/src/evaluate.ts" },
         { "file": "js/src/flow.ts" },
+        { "file": "js/src/front-matter.ts" },
         { "file": "js/src/index.ts" },
         { "file": "js/src/key-grammar.ts" },
         { "file": "js/src/keys.ts" },

@@ -9,6 +9,9 @@
 ## Specifications
 
 - `docs/lima-spec.md` specifies Lima 2.1, implemented in TypeScript, Python, Rust and Go.
+- `docs/front-matter-fences.md` is a companion to `docs/lima-spec.md`, normative only for splitting a Markdown file
+  at its front matter fences; the language specification does not depend on it. TypeScript implements it, and its
+  cases are in `corpus/front-matter/`.
 - `docs/lima-core-1.0-spec.md` and `docs/lima-references-2.0-spec.md` are
   normative for the earlier Core and References implementations.
 - `docs/lima-references-1.0-spec.md` is frozen; it is normative only for the

@@ -29,7 +29,8 @@ The real Lima parser runs as you type — over `.lima` files and the
 frontmatter block of Markdown / MDX — and reports the specification's own
 diagnostics: duplicate keys, invalid dates, unknown escape sequences,
 unterminated strings, bad flow syntax, resource-limit violations, and the
-rest, each with its diagnostic code.
+rest, each with its diagnostic code. Front matter that opens with `---` and
+never closes is reported as `frontmatter/unclosed` at its opening fence.
 
 Checking is **strict by default** (an editor is where you want that
 feedback). Settings:

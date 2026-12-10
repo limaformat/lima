@@ -1,0 +1,8 @@
+{
+  "id": "three-hyphen-opener-and-closer",
+  "specVersion": "1.0",
+  "rules": ["2/step-2/on-the-first-line", "2/step-3/visit-the-following-lines", "2/step-4/on-a-closer-the", "3/kind-2/present"],
+  "notes": "The opening line and the closing line are three hyphens. The body after the closing line break is empty.",
+  "input": "---\ntitle: x\n---\n",
+  "expect": {"kind": "present", "document": "title: x\n", "body": "", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "3", "column": "1"}, "bodyStart": {"line": "4", "column": "1"}}
+}

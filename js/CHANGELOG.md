@@ -5,6 +5,14 @@ All notable changes to `@limaformat/lima` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
+## [Unreleased]
+
+- `splitFrontMatter(input)` splits a Markdown file at its front matter fences, as the new companion specification
+  says. [Front matter fences](https://github.com/limaformat/lima/blob/main/docs/front-matter-fences.md) It returns
+  `none` when the first line is no fence, `present` with the document, the body and their positions, or
+  `malformed` with the finding `frontmatter/unclosed` when no fence closes. The document keeps the line break before
+  the closing fence, and a byte order mark before the opening fence is passed over.
+
 ## [2.1.0] — 2026-12-09
 
 Lima 2.1 changes non-strict mode: it reads three YAML forms that strict mode refuses, and every recovery warns. Strict

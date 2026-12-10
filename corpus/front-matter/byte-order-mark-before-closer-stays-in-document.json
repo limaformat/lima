@@ -1,0 +1,8 @@
+{
+  "id": "byte-order-mark-before-closer-stays-in-document",
+  "specVersion": "1.0",
+  "rules": ["2/step-2/on-the-first-line", "2/step-5/at-the-end-of"],
+  "notes": "U+FEFF is passed over on the first line only, so this line does not close.",
+  "input": "---\na: 1\n\ufeff---\n",
+  "expect": {"kind": "malformed", "finding": {"id": "frontmatter/unclosed", "line": "1", "column": "1"}}
+}

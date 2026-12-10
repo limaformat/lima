@@ -1,0 +1,8 @@
+{
+  "id": "opener-trailing-padding",
+  "specVersion": "1.0",
+  "rules": ["2/step-2/on-the-first-line"],
+  "notes": "Spaces and tabs may follow the three hyphens of the opener.",
+  "input": "--- \t\ntitle: x\n---\nbody",
+  "expect": {"kind": "present", "document": "title: x\n", "body": "body", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "3", "column": "1"}, "bodyStart": {"line": "4", "column": "1"}}
+}

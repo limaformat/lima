@@ -187,7 +187,8 @@ function diagnosticsOf(
 ): Diagnostic[] {
   const target = limaDocumentText(document.languageId, document.getText());
   if (!target) return [];
-  const findings = check(target.text, config);
+  const findings =
+    target.kind === "lima" ? check(target.text, config) : [target.finding];
   const ranges = findingRanges(findings, target.lineOffset, (line) =>
     lspLineText(document, line),
   );

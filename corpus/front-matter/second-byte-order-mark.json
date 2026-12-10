@@ -1,0 +1,8 @@
+{
+  "id": "second-byte-order-mark",
+  "specVersion": "1.0",
+  "rules": ["2/step-2/on-the-first-line", "3/kind-1/none"],
+  "notes": "Only one U+FEFF is passed over.",
+  "input": "\ufeff\ufeff---\na: 1\n---\n",
+  "expect": {"kind": "none", "body": "\ufeff\ufeff---\na: 1\n---\n"}
+}

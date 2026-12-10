@@ -42,7 +42,7 @@ spelling. The hints below also cover common mistakes at the YAML boundary. [Diag
 | A second occurrence of the same key | Reports `DUPLICATE_KEY` on the later line. | Choose one value, or give the values distinct keys. |
 | Tab or non-space whitespace before a key, or misaligned siblings | Reports the offending line. Whitespace hints identify the character. | Indent with ordinary spaces and align sibling keys or dashes. A tab immediately after the colon is a valid separator. |
 | Fullwidth colon `：` or missing separator | Cannot recognise the entry. | Use ASCII `:` followed by a space or tab, or end a block line with `:`. |
-| YAML directives (`%YAML`, `%TAG`), document markers (`---`, `...`) or a multi-document stream | Rejects the directive or marker. | Strip front matter delimiters in the caller and pass one document mapping per call. |
+| YAML directives (`%YAML`, `%TAG`), document markers (`---`, `...`) or a multi-document stream | Rejects the directive or marker. | Split the file at its front matter fences with `splitFrontMatter` ([Front matter fences](front-matter-fences.md)) and pass one document mapping per call. |
 | A top-level sequence, scalar or flow collection | Expects block mapping entries at the root. | Give the value a field name, such as `tags: [news, local]`. |
 | `\0`, a surrogate escape or a pair such as `\uD83D\uDE00` in double quotes | Reports `INVALID_ESCAPE`. | Use `\u0000` for NUL. Write `😀` or a single `\U0001F600` for that character. For other unsupported YAML escapes use the literal character or its Unicode scalar escape. |
 | Input, key, string, nesting or entry count beyond a resource limit | Reports `RESOURCE_LIMIT`. | Reduce or split the metadata. [Inclusive bounds](lima-spec.md#7-resource-limits) |

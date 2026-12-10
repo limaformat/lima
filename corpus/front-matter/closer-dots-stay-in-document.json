@@ -1,0 +1,8 @@
+{
+  "id": "closer-dots-stay-in-document",
+  "specVersion": "1.0",
+  "rules": ["2/step-3/visit-the-following-lines"],
+  "notes": "A YAML document end marker does not close the block.",
+  "input": "---\ntitle: x\n...\n---\nbody\n",
+  "expect": {"kind": "present", "document": "title: x\n...\n", "body": "body\n", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "4", "column": "1"}, "bodyStart": {"line": "5", "column": "1"}}
+}

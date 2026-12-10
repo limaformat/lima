@@ -1,0 +1,8 @@
+{
+  "id": "closer-fourth-hyphen-stays-in-document",
+  "specVersion": "1.0",
+  "rules": ["2/step-3/visit-the-following-lines"],
+  "notes": "Four hyphens do not close the block.",
+  "input": "---\na: 1\n----\n---\n",
+  "expect": {"kind": "present", "document": "a: 1\n----\n", "body": "", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "4", "column": "1"}, "bodyStart": {"line": "5", "column": "1"}}
+}

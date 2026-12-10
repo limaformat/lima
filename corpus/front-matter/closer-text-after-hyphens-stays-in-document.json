@@ -1,0 +1,8 @@
+{
+  "id": "closer-text-after-hyphens-stays-in-document",
+  "specVersion": "1.0",
+  "rules": ["2/step-3/visit-the-following-lines"],
+  "notes": "Text after the hyphens, also after padding, does not close the block.",
+  "input": "---\na: 1\n---text\n--- #\n---\nbody",
+  "expect": {"kind": "present", "document": "a: 1\n---text\n--- #\n", "body": "body", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "5", "column": "1"}, "bodyStart": {"line": "6", "column": "1"}}
+}

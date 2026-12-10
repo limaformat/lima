@@ -1,0 +1,8 @@
+{
+  "id": "opener-padding-then-text",
+  "specVersion": "1.0",
+  "rules": ["2/step-2/on-the-first-line", "3/kind-1/none"],
+  "notes": "Text after the padding of an opener makes it no fence line.",
+  "input": "--- text\ntitle: x\n---\n",
+  "expect": {"kind": "none", "body": "--- text\ntitle: x\n---\n"}
+}

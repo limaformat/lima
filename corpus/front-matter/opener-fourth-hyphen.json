@@ -1,0 +1,8 @@
+{
+  "id": "opener-fourth-hyphen",
+  "specVersion": "1.0",
+  "rules": ["2/step-2/on-the-first-line", "3/kind-1/none"],
+  "notes": "Four hyphens are no fence line.",
+  "input": "----\ntitle: x\n---\nbody",
+  "expect": {"kind": "none", "body": "----\ntitle: x\n---\nbody"}
+}

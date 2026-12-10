@@ -1,0 +1,8 @@
+{
+  "id": "thematic-break-after-adjacent-fences",
+  "specVersion": "1.0",
+  "rules": ["2/step-3/visit-the-following-lines", "3/kind-2/present"],
+  "notes": "After adjacent fences, a later --- is a thematic break of the Markdown body.",
+  "input": "---\n---\n# Title\n\n---\n\nText\n",
+  "expect": {"kind": "present", "document": "", "body": "# Title\n\n---\n\nText\n", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "2", "column": "1"}, "bodyStart": {"line": "3", "column": "1"}}
+}

@@ -24,9 +24,9 @@ The dated front matter survey records which documents both readers accepted and 
 
 | Measurement | Lima | YAML comparison |
 | --- | ---: | ---: |
-| Reader code, in words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->6,879<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
-| Complete implementation, in code words | <!-- facts:typescript_2.implementation_words.code -->10,479<!-- /facts --> including References and editor outline | |
-| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->51.2<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
+| Reader code, in words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->6,880<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
+| Complete implementation, in code words | <!-- facts:typescript_2.implementation_words.code -->10,690<!-- /facts --> including References, editor outline and front matter splitter | |
+| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->53<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
 | Specification, in words | Lima <!-- facts:word_counts.specifications.lima_2 -->21,115<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 The reader comparison counts source code separately from comments and excludes generated Unicode data.
@@ -35,7 +35,8 @@ The tarballs include everything shipped. [Counting method](js/scripts/wordcount.
 ## Read a document
 
 Install `@limaformat/lima` with `npm install @limaformat/lima` or `bun add @limaformat/lima`.
-Pass the text between the front matter fences to `parseCore` for YAML-style data or `parse` to enable references.
+`splitFrontMatter` splits a Markdown file at its front matter fences as the [companion specification](docs/front-matter-fences.md) says.
+Pass the text between them to `parseCore` for YAML-style data or `parse` to enable references.
 
 ```ts
 import { parse } from '@limaformat/lima'

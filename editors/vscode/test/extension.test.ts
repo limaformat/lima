@@ -193,6 +193,18 @@ test("Lima diagnostics reach the editor with code, line and hint", async () => {
     { code: "UNSUPPORTED_YAML", range: { startLine: 2 } },
   ]);
 
+  // front matter that never closes gets one finding at its opening fence
+  openDocument?.(textDocument("file:///unclosed.md", "markdown", "---\ntitle: ok\nbody: >\n"));
+  expect(published.get("file:///unclosed.md")).toMatchObject([
+    {
+      code: "frontmatter/unclosed",
+      source: "lima",
+      severity: 0,
+      message: expect.stringContaining("Close the front matter with a line ---"),
+      range: { startLine: 0, startCharacter: 0, endLine: 0, endCharacter: 3 },
+    },
+  ]);
+
   openDocument?.(
     textDocument("file:///ok.lima", "lima", "link: https://example.org/x#top\nauthor: # who\n  name: Alice\n"),
   );

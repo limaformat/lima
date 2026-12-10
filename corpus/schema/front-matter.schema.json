@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lima.dev/schema/front-matter.schema.json",
+  "title": "Front matter fences conformance case",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "specVersion": {
+      "const": "1.0"
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "notes": {
+      "type": "string"
+    },
+    "input": {
+      "type": "string"
+    },
+    "expect": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/none"
+        },
+        {
+          "$ref": "#/$defs/present"
+        },
+        {
+          "$ref": "#/$defs/malformed"
+        }
+      ]
+    },
+    "parseCore": {
+      "$ref": "#/$defs/parseCore"
+    }
+  },
+  "required": [
+    "id",
+    "specVersion",
+    "rules",
+    "input",
+    "expect"
+  ],
+  "$defs": {
+    "none": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "none"
+        },
+        "body": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "body"
+      ]
+    },
+    "present": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "present"
+        },
+        "document": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "documentStart": {
+          "$ref": "#/$defs/position"
+        },
+        "documentEnd": {
+          "$ref": "#/$defs/position"
+        },
+        "bodyStart": {
+          "$ref": "#/$defs/position"
+        }
+      },
+      "required": [
+        "kind",
+        "document",
+        "body",
+        "documentStart",
+        "documentEnd",
+        "bodyStart"
+      ]
+    },
+    "malformed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "malformed"
+        },
+        "finding": {
+          "$ref": "#/$defs/finding"
+        }
+      },
+      "required": [
+        "kind",
+        "finding"
+      ]
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "const": "frontmatter/unclosed"
+        },
+        "line": {
+          "$ref": "#/$defs/integer"
+        },
+        "column": {
+          "$ref": "#/$defs/integer"
+        }
+      },
+      "required": [
+        "id",
+        "line",
+        "column"
+      ]
+    },
+    "position": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "line": {
+          "$ref": "#/$defs/integer"
+        },
+        "column": {
+          "$ref": "#/$defs/integer"
+        }
+      },
+      "required": [
+        "line",
+        "column"
+      ]
+    },
+    "parseCore": {
+      "description": "The document of a present result read by parseCore: the Lima specification's rules that the reading cites, and its outcomes as a Lima 2.1 case gives them. The Lima 2.1 schema and decoder check the outcomes.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "expect": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "rules",
+        "expect"
+      ]
+    },
+    "integer": {
+      "description": "A line or a column: a JSON string holding its decimal spelling, such as \"1\", as in a Lima 2.1 case. The runner's decoder checks it."
+    }
+  }
+}

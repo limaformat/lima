@@ -1,0 +1,8 @@
+{
+  "id": "closer-trailing-padding",
+  "specVersion": "1.0",
+  "rules": ["2/step-3/visit-the-following-lines", "2/step-4/on-a-closer-the"],
+  "notes": "Spaces and tabs may follow the three hyphens of the closer, and the body starts after its line break.",
+  "input": "---\ntitle: x\n--- \t \nbody\n",
+  "expect": {"kind": "present", "document": "title: x\n", "body": "body\n", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "3", "column": "1"}, "bodyStart": {"line": "4", "column": "1"}}
+}

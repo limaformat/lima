@@ -141,13 +141,16 @@ function refresh(
     return;
   }
 
-  const findings = check(target.text, {
-    strict: documentStrict(document),
-    ignoreUnresolvedReferences: cfg.get<boolean>(
-      "diagnostics.ignoreUnresolvedReferences",
-      true,
-    ),
-  });
+  const findings =
+    target.kind === "lima"
+      ? check(target.text, {
+          strict: documentStrict(document),
+          ignoreUnresolvedReferences: cfg.get<boolean>(
+            "diagnostics.ignoreUnresolvedReferences",
+            true,
+          ),
+        })
+      : [target.finding];
 
   const ranges = findingRanges(findings, target.lineOffset, (line) =>
     safeLineText(document, line),

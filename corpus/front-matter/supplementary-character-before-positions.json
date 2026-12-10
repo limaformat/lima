@@ -1,0 +1,8 @@
+{
+  "id": "supplementary-character-before-positions",
+  "specVersion": "1.0",
+  "rules": ["2/step-1/read-physical-lines-from", "2/step-2/on-the-first-line", "4/step-1/the-document-starts-at", "4/step-2/the-document-ends-at", "4/step-3/a-position-at-line"],
+  "notes": "In UTF-16 code units the document starts at 6 and ends at 23, and the body starts at 28. The 1 of 1.10 is at line 1, column 10 of the document, and at line 2, column 10 of the input.",
+  "input": "\ufeff---\r\nkey: [\ud83d\ude00, 1.10]\r\n---\r\nbody",
+  "expect": {"kind": "present", "document": "key: [\ud83d\ude00, 1.10]\r\n", "body": "body", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "3", "column": "1"}, "bodyStart": {"line": "4", "column": "1"}}
+}

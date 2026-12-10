@@ -66,7 +66,7 @@ export function documentSemanticTokens(
   text: string,
 ): SemanticToken[] {
   const target = limaDocumentText(languageId, text);
-  if (!target) return [];
+  if (target?.kind !== "lima") return [];
   const byteOrderMark = target.text.startsWith("\uFEFF") ? 1 : 0;
   return outlineTokens(outline(target.text), target.lineOffset, byteOrderMark);
 }

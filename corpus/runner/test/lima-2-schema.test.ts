@@ -2,11 +2,16 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import lima from '../../schema/lima-2.schema.json' with { type: 'json' }
 import shared from '../../schema/case.schema.json' with { type: 'json' }
+import frontMatter from '../../schema/front-matter.schema.json' with { type: 'json' }
 import { validate } from '../src/lima-2/schema.ts'
 
-const schemas = { lima, shared }
+const schemas = { lima, shared, frontMatter }
 type Resource = keyof typeof schemas
 type Address = `${Resource}#${string}`
+// The schema of a suite's cases. Lima's refers to the shared one, so a rule of the shared schema is checked from Lima's.
+type Root = 'lima' | 'frontMatter'
+const rootOf = (address: Address): Root => address.startsWith('frontMatter#') ? 'frontMatter' : 'lima'
+const check = (value: unknown, root: Root, modified: typeof schemas = schemas) => validate(value, modified[root], modified.shared)
 type Fields = Record<string, unknown>
 
 const omit = Symbol('omit property')
@@ -102,8 +107,9 @@ function rejects(prefix: Address, valid: unknown, examples: Rejection[], scope =
 		const fieldPath = location(scope, field)
 		const reportedPath = caseLocation(location(scope, reportedAt))
 		rejectionRules.add(address)
+		const root = rootOf(address)
 		test(`${address} rejects an edit at ${caseLocation(fieldPath)}`, () => {
-			assert.doesNotThrow(() => validate(valid), 'starting case must be valid')
+			assert.doesNotThrow(() => check(valid, root), 'starting case must be valid')
 
 			let invalid = replacement
 			if (fieldPath) {
@@ -119,9 +125,9 @@ function rejects(prefix: Address, valid: unknown, examples: Rejection[], scope =
 				}
 			}
 
-			assertRejected(() => validate(invalid), reportedPath, reason)
+			assertRejected(() => check(invalid, root), reportedPath, reason)
 			const modified = withoutRule(address)
-			assert.doesNotThrow(() => validate(invalid, modified.lima, modified.shared), 'editing just this rule must admit the case')
+			assert.doesNotThrow(() => check(invalid, root, modified), 'editing just this rule must admit the case')
 		})
 	}
 }
@@ -305,6 +311,69 @@ for (const [address, invalid, path, after] of [
 	})
 }
 
+// The schema of the front matter fences suite.
+// A clone keeps one object shared, so each position is an object of its own.
+const position = () => ({ line: '1', column: '1' })
+const fence = { id: 'schema-case', specVersion: '1.0', rules: ['one'], input: '', expect: { kind: 'none', body: '' } }
+const fencePresent = { ...fence, expect: { kind: 'present', document: '', body: '', documentStart: position(),
+	documentEnd: position(), bodyStart: position() } }
+const fenceMalformed = { ...fence, expect: { kind: 'malformed', finding: { id: 'frontmatter/unclosed', ...position() } } }
+rejects('frontMatter#', fence, [
+	['type', '', false, 'expected object'],
+	['additionalProperties', 'extra', true, 'unknown field'],
+	['properties/id/type', 'id', 3, 'expected string'],
+	['properties/id/pattern', 'id', 'UPPER', 'invalid spelling'],
+	['properties/specVersion/const', 'specVersion', '2.1', 'expected 1.0'],
+	['properties/notes/type', 'notes', false, 'expected string'],
+	['properties/input/type', 'input', false, 'expected string'],
+	['properties/expect/oneOf', 'expect', {}, alternative],
+	...['id', 'specVersion', 'rules', 'input', 'expect'].map((key): Rejection => [`required/${key}`, key, omit, `missing ${key}`, '']),
+])
+rejects('frontMatter#/properties/rules', fence, [
+	['type', '', 'one', 'expected array'],
+	['items/type', '0', false, 'expected string'],
+	['minItems', '', [], 'too few items'],
+	['uniqueItems', '', ['one', 'one'], 'duplicate item'],
+], 'rules')
+for (const [name, valid, members] of [
+	['none', fence, { body: false }],
+	['present', fencePresent, { document: false, body: false }],
+	['malformed', fenceMalformed, {}],
+] as const) {
+	const keys = Object.keys(valid.expect)
+	rejects(`frontMatter#/$defs/${name}`, valid, [
+		['type', '', false, 'expected object'],
+		['additionalProperties', 'extra', true, 'unknown field'],
+		['properties/kind/const', 'kind', 'other', `expected ${name}`],
+		...Object.entries(members).map(([key, value]): Rejection => [`properties/${key}/type`, key, value, 'expected string']),
+		...keys.map((key): Rejection => [`required/${key}`, key, omit, `missing ${key}`, '']),
+	], 'expect')
+}
+for (const [prefix, valid, scope, keys] of [
+	['frontMatter#/$defs/position', fencePresent, 'expect.bodyStart', ['line', 'column']],
+	['frontMatter#/$defs/finding', fenceMalformed, 'expect.finding', ['id', 'line', 'column']],
+] as const) {
+	rejects(prefix, valid, [
+		['type', '', false, 'expected object'],
+		['additionalProperties', 'extra', true, 'unknown field'],
+		...keys.map((key): Rejection => [`required/${key}`, key, omit, `missing ${key}`, '']),
+	], scope)
+}
+rejects('frontMatter#/$defs/finding', fenceMalformed, [
+	['properties/id/const', 'id', 'frontmatter/other', 'expected frontmatter/unclosed'],
+], 'expect.finding')
+const reading = { ...fencePresent, parseCore: { rules: ['one'], expect: {} } }
+rejects('frontMatter#/$defs/parseCore', reading, [
+	['type', '', false, 'expected object'],
+	['additionalProperties', 'extra', true, 'unknown field'],
+	['properties/rules/type', 'rules', 'one', 'expected array'],
+	['properties/rules/items/type', 'rules.0', false, 'expected string'],
+	['properties/rules/minItems', 'rules', [], 'too few items'],
+	['properties/rules/uniqueItems', 'rules', ['one', 'one'], 'duplicate item'],
+	['properties/expect/type', 'expect', [], 'expected object'],
+	...['rules', 'expect'].map((key): Rejection => [`required/${key}`, key, omit, `missing ${key}`, '']),
+], 'parseCore')
+
 function schemaRules(): Set<Address> {
 	const rules = new Set<Address>()
 	const visited = new Set<Address>()
@@ -353,10 +422,11 @@ function schemaRules(): Set<Address> {
 	}
 
 	visit('lima#')
+	visit('frontMatter#')
 	return rules
 }
 
-test('every reachable Lima 2.0 schema rule has a rejecting case or a checked overlap', () => {
+test('every reachable rule of the Lima 2.1 and the front matter case schemas has a rejecting case or a checked overlap', () => {
 	const rules = schemaRules()
 	const covered = new Set([...rejectionRules, ...overlappingRules])
 	assert.deepEqual({

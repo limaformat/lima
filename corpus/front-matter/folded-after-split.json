@@ -1,0 +1,9 @@
+{
+  "id": "folded-after-split",
+  "specVersion": "1.0",
+  "rules": ["2/step-4/on-a-closer-the"],
+  "notes": "The document keeps the line break before the closer, and non-strict mode reads the folded body with it as \"a\\n\". Without that line break it would read \"a\".",
+  "input": "---\ntext: >\n  a\n---\n",
+  "expect": {"kind": "present", "document": "text: >\n  a\n", "body": "", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "4", "column": "1"}, "bodyStart": {"line": "5", "column": "1"}},
+  "parseCore": {"rules": ["5.3/step-5/a-folded-body-is"], "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}}, "nonStrict": {"result": {"text": "a\n"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}}}
+}

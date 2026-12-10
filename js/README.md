@@ -14,16 +14,16 @@ error and its source position. [Corpus](https://github.com/limaformat/lima/tree/
 
 The front matter survey records agreement with the reference reader and counts each kind of refusal. [Measurement and migration table](https://github.com/limaformat/lima/blob/main/docs/migrating-from-yaml.md#measured-front-matter)
 
-The Core reader contains <!-- facts:typescript_2.reader_words.lima_core.code -->6,879<!-- /facts --> code words, compared with <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> for js-yaml's `load` path.
-The full TypeScript implementation, including References and the editor outline, contains <!-- facts:typescript_2.implementation_words.code -->10,479<!-- /facts --> code words.
-The whole npm tarballs are <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->51.2<!-- /facts --> kB for Lima and <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> kB for js-yaml.
+The Core reader contains <!-- facts:typescript_2.reader_words.lima_core.code -->6,880<!-- /facts --> code words, compared with <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> for js-yaml's `load` path.
+The full TypeScript implementation, including References, the editor outline and the front matter splitter, contains <!-- facts:typescript_2.implementation_words.code -->10,690<!-- /facts --> code words.
+The whole npm tarballs are <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->53<!-- /facts --> kB for Lima and <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> kB for js-yaml.
 The Lima specification is <!-- facts:word_counts.specifications.lima_2 -->21,115<!-- /facts --> words against <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> for YAML 1.2.2. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
 
 ## Install and parse
 
 Version <!-- facts:packages.versions.typescript -->2.1.0<!-- /facts --> runs on Bun or Node.js <!-- facts:packages.node_minimum_version -->24.18.0<!-- /facts --> or later, with <!-- facts:packages.runtime_dependencies_by_package.typescript -->0<!-- /facts --> runtime dependencies. Install with
 `npm install @limaformat/lima` or `bun add @limaformat/lima`. Pass the raw string **between** the
-front matter delimiters. Your Markdown reader handles the fences and body.
+front matter fences. [`splitFrontMatter`](#front-matter-fences) finds them in a Markdown file.
 
 ```ts
 import { parse, parseCore } from '@limaformat/lima'
@@ -92,6 +92,32 @@ const warnings: Diagnostic[] = []
 const page = parseCore('draft: True', { strict: false, onWarning: w => warnings.push(w) })
 // page.draft is "True". warnings[0].code is "UNSUPPORTED_YAML".
 ```
+
+### Front matter fences
+
+```ts
+import { parseCore, splitFrontMatter } from '@limaformat/lima'
+
+const split = splitFrontMatter('---\ntitle: Field notes\n---\n# Field notes\n')
+if (split.kind === 'present') {
+  const page = parseCore(split.document)
+  // page.title is "Field notes". split.body is "# Field notes\n".
+}
+```
+
+`splitFrontMatter(input)` splits a Markdown file as the [front matter fences](https://github.com/limaformat/lima/blob/main/docs/front-matter-fences.md)
+companion specifies. The first line opens when it is three hyphens and optional spaces or tabs, after one optional
+byte order mark. The next such line closes. Lines end at CRLF, CR or LF. The result's `kind` is one of three:
+
+| `kind` | Members |
+| --- | --- |
+| `none` | `body`, the whole input. The first line does not open. |
+| `present` | `document` and `body`, `documentStartLine` (always 2), and the zero-based UTF-16 offsets `documentStart`, `documentEnd` (exclusive) and `bodyStart`. |
+| `malformed` | `finding` with `id` `frontmatter/unclosed`, the one-based `line` and code-point `column` of the opener's first hyphen, and a `hint`. No line closes. |
+
+The document keeps the line break before the closing fence, which a `|` or `>` body at its end reads. A diagnostic
+at `line` of the document is at line `documentStartLine + line - 1` of the file, in the same column. An input that
+is not a string is a call error.
 
 ### Editor outlines
 

@@ -1,0 +1,8 @@
+{
+  "id": "lone-opener-with-line-break",
+  "specVersion": "1.0",
+  "rules": ["2/step-5/at-the-end-of", "3/kind-3/malformed"],
+  "notes": "A file that is only --- and a line break is malformed.",
+  "input": "---\n",
+  "expect": {"kind": "malformed", "finding": {"id": "frontmatter/unclosed", "line": "1", "column": "1"}}
+}

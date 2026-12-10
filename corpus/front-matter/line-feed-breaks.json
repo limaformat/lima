@@ -1,0 +1,8 @@
+{
+  "id": "line-feed-breaks",
+  "specVersion": "1.0",
+  "rules": ["2/step-1/read-physical-lines-from", "2/step-4/on-a-closer-the", "3/kind-2/present"],
+  "notes": "LF ends each line, and the document keeps its last line break.",
+  "input": "---\ntitle: x\n---\nbody\n",
+  "expect": {"kind": "present", "document": "title: x\n", "body": "body\n", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "3", "column": "1"}, "bodyStart": {"line": "4", "column": "1"}}
+}

@@ -1,0 +1,8 @@
+{
+  "id": "indented-opener",
+  "specVersion": "1.0",
+  "rules": ["2/step-2/on-the-first-line", "3/kind-1/none"],
+  "notes": "An indented --- is no fence line.",
+  "input": "  ---\ntitle: x\n---\n",
+  "expect": {"kind": "none", "body": "  ---\ntitle: x\n---\n"}
+}

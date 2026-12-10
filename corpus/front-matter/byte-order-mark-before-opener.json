@@ -1,0 +1,8 @@
+{
+  "id": "byte-order-mark-before-opener",
+  "specVersion": "1.0",
+  "rules": ["2/step-2/on-the-first-line", "3/kind-2/present", "4/step-1/the-document-starts-at"],
+  "notes": "One leading U+FEFF is passed over for the opening test.",
+  "input": "\ufeff---\ntitle: x\n---\nbody\n",
+  "expect": {"kind": "present", "document": "title: x\n", "body": "body\n", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "3", "column": "1"}, "bodyStart": {"line": "4", "column": "1"}}
+}

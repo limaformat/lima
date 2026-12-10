@@ -1,0 +1,9 @@
+{
+  "id": "literal-clip-after-split",
+  "specVersion": "1.0",
+  "rules": ["2/step-4/on-a-closer-the"],
+  "notes": "The document keeps the line break before the closer. A clip body ends with one LF.",
+  "input": "---\ntext: |\n  a\n---\nbody\n",
+  "expect": {"kind": "present", "document": "text: |\n  a\n", "body": "body\n", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "4", "column": "1"}, "bodyStart": {"line": "5", "column": "1"}},
+  "parseCore": {"rules": ["5.3/step-4/remove-trailing-zero-length"], "expect": {"both": {"result": {"text": "a\n"}}}}
+}
