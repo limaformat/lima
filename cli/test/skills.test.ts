@@ -1,7 +1,9 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, symlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, win32 } from 'node:path'
+import { nameFrom } from '../src/files.ts'
+import { skillDirectory } from '../src/lima.ts'
 import { findingsOf, inTree, lima, native, page, refusedLink } from './run.ts'
 
 // The rules of the Agent Skills specification (docs/specification.mdx of github.com/agentskills/agentskills at commit
@@ -221,6 +223,23 @@ describe('which files the profile reads', () => {
 			const own = 'store/pdf-tools-1.2/SKILL.md'
 			assert.deepStrictEqual(found(root, '.'), [named(own, 'pdf-tools-1.2'), unknown(own)])
 		})
+	})
+
+	// The paths of Windows, where demo and DEMO are one directory. The name in the output is the path from the working
+	// directory, which from inside that directory no longer says how the directory was typed.
+	test('a skill is read by the path as it was typed, whatever working directory shortens its name in the output', () => {
+		const typed = { path: 'C:\\work\\demo\\SKILL.md', reached: 'C:\\work\\DEMO\\skill.MD' }
+		const files = ['C:\\work', 'C:\\work\\demo', 'D:\\'].map(workingDirectory => ({ ...typed, name: nameFrom(workingDirectory, typed.reached, win32) }))
+		assert.deepStrictEqual(files.map(file => file.name), ['DEMO\\skill.MD', 'skill.MD', 'C:\\work\\DEMO\\skill.MD'])
+		for (const file of files) {
+			assert.strictEqual(skillDirectory(file, undefined, win32), 'DEMO', file.name)
+			assert.strictEqual(skillDirectory(file, 'skills', win32), 'DEMO', file.name)
+			assert.strictEqual(skillDirectory(file, 'none', win32), undefined, file.name)
+		}
+		// By its name alone, a file is no skill without the profile for every file, and a skill of its directory with it.
+		const notes = { path: 'C:\\work\\demo\\notes.md', reached: 'C:\\work\\DEMO\\notes.md', name: 'notes.md' }
+		assert.deepStrictEqual([skillDirectory(notes, undefined, win32), skillDirectory(notes, 'skills', win32)], [undefined, 'DEMO'])
+		assert.strictEqual(nameFrom('C:\\work\\DEMO', 'C:\\work\\demo', win32), '.')
 	})
 
 	test('--profile none reads no file as a skill, and --profile skills every file', () => {

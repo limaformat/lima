@@ -2,7 +2,7 @@
 // files, as yamllint selects its files. No pattern is expanded and no ignore file is read.
 import type { Dirent } from 'node:fs'
 import { lstat, readdir, realpath, stat } from 'node:fs/promises'
-import { join, relative, resolve, sep } from 'node:path'
+import systemPath, { join, resolve, sep, type PlatformPath } from 'node:path'
 import { UsageError } from './arguments.ts'
 
 export interface SelectedFile {
@@ -11,7 +11,12 @@ export interface SelectedFile {
 	 * file once however the arguments reach it.
 	 */
 	readonly path: string
-	/** The path that the output names the file by: the way the arguments reach it, from the working directory. */
+	/**
+	 * The absolute path as the arguments reach the file: a path of the command line as it was typed, and below it the
+	 * names that a walk finds. The Agent Skills profile reads the name of the file and of its directory from it.
+	 */
+	readonly reached: string
+	/** The path that the output names the file by: `reached` from the working directory. */
 	readonly name: string
 }
 
@@ -30,8 +35,15 @@ export const byCodeUnits = (a: string, b: string): number => a < b ? -1 : a > b 
 /** The order of the output: by the paths with `/`, by code units. */
 export const inOutputOrder = (a: string, b: string): number => byCodeUnits(withSlashes(a), withSlashes(b))
 
-/** The path from the working directory, or `.` for the working directory itself. */
-const fromWorkingDirectory = (path: string): string => relative(process.cwd(), path) || '.'
+/**
+ * The path that the output names an entry by: the path that reached it, from a working directory, or `.` for the
+ * working directory itself. Where the file system knows no case, the name does not keep how the path was typed: on
+ * Windows, `C:\work\DEMO\SKILL.md` is `SKILL.md` from `C:\work\demo`. A test gives the paths of another system.
+ */
+export const nameFrom = (workingDirectory: string, reached: string, { relative }: Pick<PlatformPath, 'relative'> = systemPath): string =>
+	relative(workingDirectory, reached) || '.'
+
+const fromWorkingDirectory = (reached: string): string => nameFrom(process.cwd(), reached)
 
 export const reasonOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
@@ -71,16 +83,16 @@ async function kindOf(directory: string, { name, type }: ListedEntry): Promise<'
 }
 
 /**
- * Select the Markdown files below a directory. It is read by its real path and named by the path that led to it. A
- * link is passed by: the walk ends, and it stays in the tree that a path names.
+ * Select the Markdown files below a directory. It is read by its real path, and its entries are reached by the path
+ * that reached it. A link is passed by: the walk ends, and it stays in the tree that a path names.
  */
-async function walk(directory: string, name: string, select: (path: string, name: string) => void,
+async function walk(directory: string, reached: string, select: (path: string, reached: string) => void,
 	problem: ReportProblem, list: ListEntries): Promise<void> {
 	let entries
 	try {
 		entries = await list(directory)
 	} catch (error) {
-		problem(name, reasonOf(error))
+		problem(fromWorkingDirectory(reached), reasonOf(error))
 		return
 	}
 	for (const entry of entries) {
@@ -93,25 +105,25 @@ async function walk(directory: string, name: string, select: (path: string, name
 			kind = await kindOf(directory, entry)
 		} catch (error) {
 			// An entry that cannot be asked is left out, and the others of its directory are checked.
-			problem(join(name, text), reasonOf(error))
+			problem(fromWorkingDirectory(join(reached, text)), reasonOf(error))
 			continue
 		}
 		if (kind === 'other' || kind === 'file' && !MARKDOWN.test(text)) continue
-		if (!isUtf8(entry.name)) problem(join(name, text), notUtf8('has a name', entry.name))
-		else if (kind === 'directory') await walk(join(directory, text), join(name, text), select, problem, list)
-		else select(join(directory, text), join(name, text))
+		if (!isUtf8(entry.name)) problem(fromWorkingDirectory(join(reached, text)), notUtf8('has a name', entry.name))
+		else if (kind === 'directory') await walk(join(directory, text), join(reached, text), select, problem, list)
+		else select(join(directory, text), join(reached, text))
 	}
 }
 
 /**
- * The name of a path of the command line in the output: the path from the working directory, without `.` and `..`.
- * Where a `..` follows a link, the spelling leads elsewhere than the system does, and the entry is named by where it
- * is.
+ * The absolute path by which a path of the command line reaches its entry: the path as it was typed, without `.` and
+ * `..`. Where a `..` follows a link, the spelling leads elsewhere than the system does, and the entry is reached by
+ * where it is.
  */
-async function nameOf(argument: string, real: Buffer): Promise<string> {
+async function reachedBy(argument: string, real: Buffer): Promise<string> {
 	const spelled = resolve(argument)
-	const sameEntry = await realpath(spelled, { encoding: 'buffer' }).then(path => path.equals(real), () => false)
-	return fromWorkingDirectory(sameEntry ? spelled : real.toString('utf8'))
+	const sameEntry = await realpath(spelled, { encoding: 'buffer' }).then(found => found.equals(real), () => false)
+	return sameEntry ? spelled : real.toString('utf8')
 }
 
 /**
@@ -144,20 +156,22 @@ export async function selectFiles(paths: readonly string[], problem: ReportProbl
 		// A separator at the end asks for a directory. POSIX refuses another entry itself. On Windows, Node resolves a
 		// path by its spelling before the system sees it (path.toNamespacedPath), and the separator with it.
 		if ((argument.endsWith(sep) || argument.endsWith('/')) && !entry.isDirectory()) throw nothing(argument)
-		found.push({ real: real.toString('utf8'), entry, name: await nameOf(argument, real) })
+		found.push({ real: real.toString('utf8'), entry, reached: await reachedBy(argument, real) })
 	}
 
-	// A file that several paths reach has the first of their names in the order of the output, whatever the order of
-	// the arguments: a link and what it leads to, or two spellings where the file system knows no case.
-	const selected = new Map<string, string>()
-	const select = (path: string, name: string) => {
+	// A file that several paths reach is the file of the path whose name is the first in the order of the output,
+	// whatever the order of the arguments: a link and what it leads to, or two spellings where the file system knows
+	// no case.
+	const selected = new Map<string, SelectedFile>()
+	const select = (path: string, reached: string) => {
+		const file = { path, reached, name: fromWorkingDirectory(reached) }
 		const known = selected.get(path)
-		if (known === undefined || inOutputOrder(name, known) < 0) selected.set(path, name)
+		if (known === undefined || inOutputOrder(file.name, known.name) < 0) selected.set(path, file)
 	}
-	for (const { real, entry, name } of found) {
-		if (entry.isDirectory()) await walk(real, name, select, problem, list)
-		else if (entry.isFile()) select(real, name)
-		else problem(name, 'is neither a file nor a directory')
+	for (const { real, entry, reached } of found) {
+		if (entry.isDirectory()) await walk(real, reached, select, problem, list)
+		else if (entry.isFile()) select(real, reached)
+		else problem(fromWorkingDirectory(reached), 'is neither a file nor a directory')
 	}
-	return [...selected].map(([path, name]) => ({ path, name })).sort((a, b) => inOutputOrder(a.name, b.name))
+	return [...selected.values()].sort((a, b) => inOutputOrder(a.name, b.name))
 }

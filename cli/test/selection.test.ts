@@ -166,6 +166,12 @@ describe('one file under two spellings', () => {
 			assert.deepStrictEqual(found(native('DEMO/SKILL.MD'), 'demo'), typed(native('DEMO/SKILL.MD')))
 			// A walk has the name of an entry from the file system, below the path as it was typed.
 			assert.deepStrictEqual(found('DEMO', 'demo'), typed(native('DEMO/SKILL.md')))
+			// From inside the directory, the name in the output can lose how the directory was typed. The skill is still
+			// read by the path as it was typed.
+			const inside = join(root, 'demo')
+			const absolute = join(root, 'DEMO', 'SKILL.md')
+			assert.deepStrictEqual(findingsOf(lima(inside, 'check', '--format', 'json', absolute)).map(finding => [finding.file, finding.ruleId]),
+				typed(relative(inside, absolute)))
 		})
 	})
 })

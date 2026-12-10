@@ -1,8 +1,8 @@
 // A run of the command `lima`. Findings go to standard output, and everything else to standard error.
-import { basename, dirname, resolve } from 'node:path'
+import systemPath, { type PlatformPath } from 'node:path'
 import { HELP, parseCommand, UsageError, type CheckCommand, type Format } from './arguments.ts'
 import { checkText } from './check.ts'
-import { byCodeUnits, inOutputOrder, reasonOf, selectFiles } from './files.ts'
+import { byCodeUnits, inOutputOrder, reasonOf, selectFiles, type SelectedFile } from './files.ts'
 import type { Finding } from './finding.ts'
 import { readText } from './read.ts'
 import { onOneLine } from './report.ts'
@@ -36,6 +36,18 @@ function write(stream: NodeJS.WritableStream, text: string): Promise<void> {
 	})
 }
 
+/**
+ * The name of the directory that a file is a skill of, or undefined for a file that is not read as a skill. A file is
+ * a skill by the path that reached it, and a skill of the directory on that path: an agent finds a skill where it is
+ * linked, and `skills-ref` takes the name of the directory as it is given. The name of the file in the output does not
+ * tell, since it is that path shortened from the working directory. A test gives the paths of another system.
+ */
+export function skillDirectory({ reached }: SelectedFile, profile: CheckCommand['profile'],
+	{ basename, dirname }: Pick<PlatformPath, 'basename' | 'dirname'> = systemPath): string | undefined {
+	const skill = profile === 'skills' || profile === undefined && SKILL_FILE.test(basename(reached))
+	return skill ? basename(dirname(reached)) : undefined
+}
+
 /** A path that could not be checked, and why. */
 export interface Problem {
 	readonly path: string
@@ -58,19 +70,15 @@ async function check(command: CheckCommand, program: Program, complain: (message
 	const problems: Problem[] = []
 	const problem = (path: string, reason: string) => { problems.push({ path, reason }) }
 	const findings: Finding[] = []
-	for (const { path, name } of await selectFiles(command.paths, problem)) {
+	for (const file of await selectFiles(command.paths, problem)) {
 		let source
 		try {
-			source = await readText(path)
+			source = await readText(file.path)
 		} catch (error) {
-			problem(name, reasonOf(error))
+			problem(file.name, reasonOf(error))
 			continue
 		}
-		// A file is a skill by the path that led to it, and a skill of the directory on that path: an agent finds a skill
-		// where it is linked, and `skills-ref` takes the name of the directory as it is given.
-		const reached = resolve(name)
-		const skill = command.profile === 'skills' || command.profile === undefined && SKILL_FILE.test(basename(reached))
-		for (const finding of checkText(source, skill ? basename(dirname(reached)) : undefined)) findings.push({ file: name, ...finding })
+		for (const finding of checkText(source, skillDirectory(file, command.profile))) findings.push({ file: file.name, ...finding })
 	}
 	// What could not be checked is said once the files are known.
 	for (const line of problemLines(problems)) await complain(line)

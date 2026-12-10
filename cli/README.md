@@ -76,6 +76,11 @@ opened once and read to its end, or to one byte beyond 128 MiB. The run is incom
 that is larger than 128 MiB or that cannot be read, and for a directory that cannot be read. What could not be
 checked is written to standard error once the files are selected, in the order of the paths.
 
+One more limitation is Node.js's own. Where a file system lists its entries without their types, Node.js asks each
+entry what it is while it reads the directory, and an entry that vanishes in that moment fails the reading of the
+whole directory. The directory is then reported as one that cannot be read, its other files are not checked, and the
+run is incomplete.
+
 ## What is reported
 
 The front matter is the text between two lines of `---`, as the
@@ -120,7 +125,8 @@ A file is a skill by the path that led to it, and a skill of the directory on th
 where it is linked: a `SKILL.md` that is a link to a file of another name is checked as a skill of the directory of
 the link, and a skill in a linked directory that a path of the command line names is checked against the name of the
 link. On macOS and Windows, a path that is typed in another case than the file system has is checked against the
-name as it was typed: `DEMO/SKILL.md` is a skill of the directory `DEMO`, also where the file system calls it `demo`.
+name as it was typed, from whatever working directory: `DEMO/SKILL.md` is a skill of the directory `DEMO`, also
+where the file system calls it `demo`.
 Of several paths to one file, the one that names the file in the output decides.
 
 | Rule id | Severity | Rule |
