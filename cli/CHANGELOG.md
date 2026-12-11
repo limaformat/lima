@@ -5,7 +5,7 @@ All notable changes to `@limaformat/cli` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
-## [Unreleased]
+## [2.1.0] — 2026-12-11
 
 - `lima check [path…]` checks the front matter of Markdown files and reports what Lima rejects and what it reads
   differently from what the author likely meant, each finding with its file, line, column in code points, rule id,
