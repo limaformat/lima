@@ -14,6 +14,7 @@ import (
 	"os"
 	"runtime/debug"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -107,7 +108,7 @@ func capabilities() map[string]any {
 		"invalid-mode":     true,
 		"core-partials":    true,
 		"null-text":        "a Go string and a Go byte slice have no null: a nil []byte is the empty document",
-		"splitFrontMatter": "this module does not split at the front matter fences yet",
+		"splitFrontMatter": true,
 		"inherited-option": "a Go struct has no inherited members",
 		"unknown-option":   "the options are a struct in Go, so an option that is not declared cannot be passed",
 		"null:strict":      typedOption,
@@ -156,8 +157,13 @@ type request struct {
 	Strict        *bool   `json:"strict"`
 }
 
+// JSON's null leaves a Go value as it is, without an error. A tagged value never holds null: the null value is
+// {"type": "null"}, which holds no value.
 func decode[T any](raw json.RawMessage, what string) (T, error) {
 	var value T
+	if string(raw) == "null" {
+		return value, fmt.Errorf("malformed %s: null", what)
+	}
 	if err := json.Unmarshal(raw, &value); err != nil {
 		return value, fmt.Errorf("malformed %s %s: %w", what, raw, err)
 	}
@@ -472,6 +478,142 @@ func diagnostic(d lima.Diagnostic) (map[string]tagged, error) {
 	return members, nil
 }
 
+// The position of a boundary that the binding gives as a byte offset (§4 of the companion): its line is one more
+// than the line breaks before it, and its column one more than the code points before it on that line. An offset
+// that is none of the input, or that lies between a CR and its LF or within the bytes of a character, would convert
+// to the position of another offset, so it is refused first. Each character of an input that hostString gives, an
+// encoded surrogate too, starts at a byte that is no UTF-8 continuation byte.
+func positionAt(input string, offset int, name string) (line, column int, err error) {
+	switch {
+	case offset < 0 || offset > len(input):
+		return 0, 0, fmt.Errorf("%s %d is no offset of an input of %d bytes", name, offset, len(input))
+	case offset > 0 && offset < len(input) && input[offset-1] == '\r' && input[offset] == '\n':
+		return 0, 0, fmt.Errorf("%s %d lies between a CR and its LF", name, offset)
+	case offset < len(input) && !utf8.RuneStart(input[offset]):
+		return 0, 0, fmt.Errorf("%s %d lies inside a character", name, offset)
+	}
+	line, column = 1, 1
+	for i := 0; i < offset; i++ {
+		switch c := input[i]; {
+		case c == '\n' || c == '\r' && (i+1 == len(input) || input[i+1] != '\n'):
+			line, column = line+1, 1
+		case utf8.RuneStart(c):
+			column++
+		}
+	}
+	return line, column, nil
+}
+
+func taggedPosition(line, column int) map[string]tagged {
+	return map[string]tagged{"line": taggedInt(int64(line)), "column": taggedInt(int64(column))}
+}
+
+// The result with the members of its kind alone (§3 of the companion).
+func membersOfItsKind(split lima.FrontMatterSplit) (lima.FrontMatterSplit, error) {
+	own := lima.FrontMatterSplit{Kind: split.Kind}
+	switch split.Kind {
+	case lima.FrontMatterNone:
+		own.Body = split.Body
+	case lima.FrontMatterPresent:
+		own.Document, own.Body, own.DocumentStartLine = split.Document, split.Body, split.DocumentStartLine
+		own.DocumentStart, own.DocumentEnd, own.BodyStart = split.DocumentStart, split.DocumentEnd, split.BodyStart
+	case lima.FrontMatterMalformed:
+		own.Finding = split.Finding
+	default:
+		return own, fmt.Errorf("the result has the kind %q", split.Kind)
+	}
+	return own, nil
+}
+
+// A split as the protocol writes it, after the checks of the result as the binding returned it: it holds the members
+// of its kind and every other member is empty. Every position of a document or a body comes from the binding's offset
+// alone, and the result's document start line (§4 step 1) must be the line of the document's start. A finding has
+// its hint, whose wording the binding's own tests check.
+//
+// The document and the body are the input at their offsets, and a none result's body is the whole input (§3 of the
+// companion). They are compared as bytes before they are written: the wire writes a supplementary character and its
+// two surrogates, each encoded on its own, as the same code units.
+func splitResponse(input string, split lima.FrontMatterSplit) (map[string]any, error) {
+	own, err := membersOfItsKind(split)
+	if err != nil {
+		return nil, err
+	}
+	if own != split {
+		return nil, fmt.Errorf("a %s result holds a member of another kind: %+v", split.Kind, split)
+	}
+	response := map[string]any{}
+	text := map[string]string{"kind": string(split.Kind)}
+	switch split.Kind {
+	case lima.FrontMatterNone:
+		if split.Body != input {
+			return nil, fmt.Errorf("the body %q of a none result is not the input", split.Body)
+		}
+		text["body"] = split.Body
+	case lima.FrontMatterPresent:
+		text["document"], text["body"] = split.Document, split.Body
+		boundaries := map[string]int{"documentStart": split.DocumentStart, "documentEnd": split.DocumentEnd, "bodyStart": split.BodyStart}
+		for name, offset := range boundaries {
+			line, column, err := positionAt(input, offset, name)
+			if err != nil {
+				return nil, err
+			}
+			if name == "documentStart" && line != split.DocumentStartLine {
+				return nil, fmt.Errorf("the result names %d as its document start line, and its document starts on line %d",
+					split.DocumentStartLine, line)
+			}
+			response[name] = taggedPosition(line, column)
+		}
+		if split.DocumentStart > split.DocumentEnd {
+			return nil, fmt.Errorf("the document starts at %d, after its end at %d", split.DocumentStart, split.DocumentEnd)
+		}
+		if split.Document != input[split.DocumentStart:split.DocumentEnd] || split.Body != input[split.BodyStart:] {
+			return nil, fmt.Errorf("the document %q or the body %q is not the input at its offsets", split.Document, split.Body)
+		}
+	case lima.FrontMatterMalformed:
+		finding := split.Finding
+		if finding.Line < 1 || finding.Column < 1 || strings.TrimSpace(finding.Hint) == "" {
+			return nil, fmt.Errorf("the finding %+v lacks a line or a column from 1, or a hint", finding)
+		}
+		members := taggedPosition(finding.Line, finding.Column)
+		if members["id"], err = taggedString(finding.ID); err != nil {
+			return nil, err
+		}
+		response["finding"] = members
+	}
+	for name, value := range text {
+		if response[name], err = taggedString(value); err != nil {
+			return nil, err
+		}
+	}
+	return response, nil
+}
+
+// A split request has its id, its entry and the whole Markdown file as its text, and no other member. It is read
+// from its line, so a member of a call to a reader is refused also where it is null or false, which the request of
+// a call holds as absent.
+func respondSplit(line []byte) (map[string]any, error) {
+	var request struct {
+		ID    string  `json:"id"`
+		Entry string  `json:"entry"`
+		Text  *tagged `json:"text"`
+	}
+	if err := decodeLine(line, &request); err != nil {
+		return nil, fmt.Errorf("a split request has an id, an entry and a text, and no other member: %w", err)
+	}
+	if request.Text == nil {
+		return nil, errors.New("a split request has a text")
+	}
+	input, err := hostString(*request.Text)
+	if err != nil {
+		return nil, err
+	}
+	split, err := splitResponse(input, lima.SplitFrontMatter(input))
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"split": split}, nil
+}
+
 // Only the public call's own error is a Lima error or a call error. Encoding its outcome is the probe's work, so
 // warnings are collected as native diagnostics and encoded after the call, where a failure fails the probe.
 func respond(request *request) (map[string]any, error) {
@@ -532,12 +674,17 @@ func respond(request *request) (map[string]any, error) {
 	return nil, fmt.Errorf("the call returned an error that is neither a LimaError nor a CallError: %w", err)
 }
 
+// Decode a request line into value, refusing a member that the type of value does not declare.
+func decodeLine(line []byte, value any) error {
+	decoder := json.NewDecoder(bytes.NewReader(line))
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(value)
+}
+
 // The response to one request line. A failure of the probe itself, a panic included, is an exception.
 func answer(line []byte) (response map[string]any) {
 	var request request
-	decoder := json.NewDecoder(bytes.NewReader(line))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&request); err != nil {
+	if err := decodeLine(line, &request); err != nil {
 		fmt.Fprintf(os.Stderr, "malformed request %s: %v\n", line, err)
 		os.Exit(1)
 	}
@@ -546,7 +693,12 @@ func answer(line []byte) (response map[string]any) {
 			response = map[string]any{"id": request.ID, "exception": fmt.Sprintf("panic: %v\n%s", cause, debug.Stack())}
 		}
 	}()
-	response, err := respond(&request)
+	var err error
+	if request.Entry == "splitFrontMatter" {
+		response, err = respondSplit(line)
+	} else {
+		response, err = respond(&request)
+	}
 	if err != nil {
 		response = map[string]any{"exception": err.Error()}
 	}

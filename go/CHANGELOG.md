@@ -12,6 +12,21 @@ releases through 0.9.0 counted on their own. The last of them implemented
 and [Lima References
 2.1](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md).
 
+## [Unreleased]
+
+### Added
+
+- `SplitFrontMatter(input)` splits a Markdown file at its front matter fences,
+  as the companion specification [Front matter
+  fences](https://github.com/limaformat/lima/blob/main/docs/front-matter-fences.md)
+  says and as the TypeScript package's `splitFrontMatter` does. Its
+  `FrontMatterSplit` is of the kind `FrontMatterNone` when the first line is
+  no fence, `FrontMatterPresent` with the document, the body and their byte
+  offsets, or `FrontMatterMalformed` with the finding `frontmatter/unclosed`
+  when no fence closes. The document keeps the line break before the closing
+  fence, and a byte order mark before the opening fence is passed over. The
+  input is a string or a byte slice, as for `Parse`, and every input splits.
+
 ## [2.1.0] — 2026-12-09
 
 The module is now `github.com/limaformat/lima/go/v2` and implements Lima 2.1,

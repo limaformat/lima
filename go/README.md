@@ -17,7 +17,7 @@ go get github.com/limaformat/lima/go/v2
 import "github.com/limaformat/lima/go/v2"
 ```
 
-The package name is `lima`. Pass the text **between** the front matter delimiters. Your Markdown reader handles the fences and the body.
+The package name is `lima`. Pass the text **between** the front matter fences. [`SplitFrontMatter`](#front-matter-fences) finds them in a Markdown file.
 
 ```go
 text := "title: Field notes\npublished: 2026-12-07\nbyline: ${title} by $(author)"
@@ -81,6 +81,32 @@ A partial is read by the kind of its values, through reflection that calls none 
 
 Integers stay integers through copies and interpolate in base ten. One outside ±(2⁵³ − 1) is refused. Floats interpolate in ECMAScript's notation (§9.3), so `1e21` reads `1e21` and `1e20` reads `100000000000000000000`. A `time.Time` is the instant it names whatever its location, rounded down to a whole second. Its UTC year must be 1 through 9999. All partials are validated and copied in code point order before the document is read, including unused entries. The node budget of §7 bounds what validation stores, not how long it scans. A supplied map is scanned in full, each key once. The budget can still reach one key for each node it has left, and one more. At most twice that many keys are held during the scan, and the first of them in sorted order are kept. Their values are validated in that order until the first failure.
 
+## Front matter fences
+
+```go
+split := lima.SplitFrontMatter("---\ntitle: Field notes\n---\n# Field notes\n")
+if split.Kind == lima.FrontMatterPresent {
+	page, err := lima.ParseCore(split.Document, lima.CoreOptions{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(page["title"])     // Field notes
+	fmt.Printf("%q\n", split.Body) // "# Field notes\n"
+}
+```
+
+`SplitFrontMatter(input)` splits a Markdown file as the [front matter fences](https://github.com/limaformat/lima/blob/main/docs/front-matter-fences.md) companion specifies. The first line opens when it is three hyphens and optional spaces or tabs, after one optional byte order mark. The next line of three hyphens and optional spaces or tabs closes: a byte order mark is passed over on the first line only. Lines end at CRLF, CR or LF. The result is a `FrontMatterSplit`, and its `Kind` is one of three. A field that its kind does not list holds its zero value.
+
+| `Kind` | Fields |
+| --- | --- |
+| `FrontMatterNone` | `Body`, the whole input. The first line does not open. |
+| `FrontMatterPresent` | `Document` and `Body`, `DocumentStartLine` (always 2), and the zero-based byte offsets `DocumentStart`, `DocumentEnd` (exclusive) and `BodyStart`. |
+| `FrontMatterMalformed` | `Finding`, a `FrontMatterFinding` with the `ID` `frontmatter/unclosed`, the one-based `Line` and code-point `Column` of the opener's first hyphen, and a `Hint`. No line closes. |
+
+The document keeps the line break before the closing fence, which a `|` or `>` body at its end reads. A diagnostic at `Line` of the document is at line `DocumentStartLine + Line - 1` of the file, in the same column. The offsets count bytes, as Go indexes a string or a byte slice: `input[DocumentStart:DocumentEnd]` is the document and `input[BodyStart:]` the body.
+
+`input` is a `string` or a `[]byte`, or a value of a type defined on either, as for `Parse`. A byte slice is copied, and `Document` and `Body` are strings. The split reads line breaks, hyphens, spaces, tabs and a leading byte order mark, and neither checks nor changes the rest: bytes that are not UTF-8 stay in the document or the body, and `ParseCore` refuses them in the document. So every input splits, and `SplitFrontMatter` returns no error.
+
 ## Where Go decides
 
 The specification leaves these to the binding (§2).
@@ -101,6 +127,8 @@ The readers recurse as the TypeScript reference does. The document bound limits 
 
 The corpus runner executes every Lima 2.1 case through a probe of this module, as text and as bytes, in both strict settings and as called, and compares values, selected errors and warnings. Calls that only JavaScript can express, such as option accessors, array holes or an unknown option, are listed with the reason Go cannot express them. A differential run compares the module with the TypeScript reference on generated documents. [Probe protocol](https://github.com/limaformat/lima/blob/main/corpus/lima-2/protocol.md)
 
-From `go/`, run the module's own tests with `go test ./...`. From `corpus/runner/`, run `bun src/lima-2.ts --probe go run -C ../../go ./internal/probe` for the corpus and `bun src/lima-2/differential.ts --probe go run -C ../../go ./internal/probe` for the differential.
+The probe also runs every case of the [front matter fences suite](https://github.com/limaformat/lima/tree/main/corpus/front-matter), converting each byte offset of a split to the line and code-point column that a case writes, and a differential run compares the split with the TypeScript reference on generated Markdown files.
+
+From `go/`, run the module's own tests with `go test ./...`. From `corpus/runner/`, run `bun src/lima-2.ts --probe go run -C ../../go ./internal/probe` for the corpus and `bun src/lima-2/differential.ts --probe go run -C ../../go ./internal/probe` for the differential, and `bun src/front-matter.ts` and `bun src/front-matter-differential.ts` with the same probe for the split.
 
 [ISC license](https://github.com/limaformat/lima/blob/main/go/LICENSE) · [Unicode license of the key tables](https://github.com/limaformat/lima/blob/main/go/LICENSE-UNICODE)

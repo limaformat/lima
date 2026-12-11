@@ -8,8 +8,11 @@
 // A value is a map[string]any, a []any, a string, an int64, a float64, a bool, nil or a time.Time in UTC. A refused
 // document or partial is a *LimaError, and a call that breaks the call contract a *CallError.
 //
+// SplitFrontMatter finds the document in a Markdown file: the text between its front matter fences.
+//
 // The specification is https://github.com/limaformat/lima/blob/main/docs/lima-spec.md. Section numbers in this
-// package's comments refer to it.
+// package's comments refer to it, except those of SplitFrontMatter, which refer to its companion
+// https://github.com/limaformat/lima/blob/main/docs/front-matter-fences.md.
 package lima
 
 import "fmt"
