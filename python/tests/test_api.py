@@ -301,6 +301,38 @@ def test_the_byte_limit_counts_utf8_bytes_of_text_and_bytes():
         assert 'document bytes' in raised.value.message
 
 
+class Claims(str):
+    """Text that claims to be ASCII and spells itself as one byte a character."""
+
+    def isascii(self):
+        return True
+
+    def encode(self, *args):
+        return b'x' * len(self)
+
+
+class Spells(bytes):
+    """Bytes that decode to other text."""
+
+    def decode(self, *args):
+        return 'k: other'
+
+    def isascii(self):
+        return True
+
+
+@pytest.mark.parametrize('call', [parse, parse_core])
+def test_a_subclass_of_str_or_bytes_is_read_as_its_characters_or_bytes(call):
+    # Only the document's bytes are over the limit: a comment has no length of its own.
+    over = 'k: x\n# ' + 'é' * 32766
+    assert len(over) <= 65536 < len(over.encode())
+    for source in (over, Claims(over), over.encode(), Spells(over.encode())):
+        with pytest.raises(LimaError) as raised:
+            call(source)
+        assert (raised.value.code, raised.value.line) == ('RESOURCE_LIMIT', 1)
+    assert call(Claims('k: x')) == call(Spells(b'k: x')) == {'k': 'x'}
+
+
 def deepest_documents():
     """The deepest nesting the byte limit allows, as mapping levels and as object items in compact sequences."""
     def fill(first, line_at):

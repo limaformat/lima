@@ -14,6 +14,9 @@ The package's major version follows the Lima language's major version.
   offsets in code points, or `FrontMatterMalformed` with the finding `frontmatter/unclosed` when no fence closes.
   The document keeps the line break before the closing fence, and a byte order mark before the opening fence is
   passed over. The fences suite runs through the probe, and a differential run compares the split with TypeScript's.
+- `parse` and `parse_core` read a subclass of `str` or `bytes` as its characters or bytes, without its own methods.
+  Before, a subclass whose `isascii` or `encode` said otherwise could bring a document past the limit of 65,536
+  bytes, and one whose `decode` returned other text was read as that text.
 
 ## [2.1.0] — 2026-12-09
 
