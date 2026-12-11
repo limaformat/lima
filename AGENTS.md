@@ -10,8 +10,8 @@
 
 - `docs/lima-spec.md` specifies Lima 2.1, implemented in TypeScript, Python, Rust and Go.
 - `docs/front-matter-fences.md` is a companion to `docs/lima-spec.md`, normative only for splitting a Markdown file
-  at its front matter fences; the language specification does not depend on it. TypeScript and Python implement it,
-  and its cases are in `corpus/front-matter/`.
+  at its front matter fences; the language specification does not depend on it. TypeScript, Python, Rust and Go
+  implement it, and its cases are in `corpus/front-matter/`.
 - `cli/` is `@limaformat/cli`, the command `lima check`, built on the TypeScript reader. `cli/README.md` says what it
   does, outside the language specification. Its Agent Skills profile follows the Agent Skills specification at the
   commit that `cli/src/skills.ts` names.
