@@ -7,7 +7,10 @@ use std::io::{self, BufRead, Write};
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Mutex;
 
-use lima::{parse, parse_core, CoreOptions, Diagnostic, Instant, LimaError, Mapping, ParseMode, ParseOptions, Value};
+use lima::{
+    parse, parse_core, split_front_matter, CoreOptions, Diagnostic, FrontMatterSplit, Instant, LimaError, Mapping,
+    ParseMode, ParseOptions, Value,
+};
 use serde_json::{json, Map, Number, Value as Json};
 
 const NO_ACCESSORS: &str = "a field of a Rust struct is a value, without accessors or property attributes";
@@ -129,7 +132,7 @@ fn capabilities() -> Json {
     declare("parseReferences".to_owned(), None);
     declare("lone-surrogate".to_owned(), Some("a Rust string holds Unicode scalar values only"));
     declare("null-text".to_owned(), Some("a Rust document is text or bytes, never null"));
-    declare("splitFrontMatter".to_owned(), Some("this crate does not split at the front matter fences yet"));
+    declare("splitFrontMatter".to_owned(), None);
     declare("unknown-option".to_owned(), Some("a Rust options struct has only its declared fields"));
     declare("inherited-option".to_owned(), Some("a Rust struct has no inherited members"));
     declare("invalid-mode".to_owned(), Some("ParseMode has only the two modes"));
@@ -385,6 +388,19 @@ fn typed(value: &Value) -> Result<Json, String> {
 /// Where the last panic happened, for its report.
 static PANIC_LOCATION: Mutex<Option<String>> = Mutex::new(None);
 
+/// A public call of the crate. A panic in it is the probe's exception, with the place where it happened.
+fn guarded<T>(call: impl FnOnce() -> T) -> Result<T, String> {
+    panic::catch_unwind(AssertUnwindSafe(call)).map_err(|payload| {
+        let message = match (payload.downcast_ref::<String>(), payload.downcast_ref::<&str>()) {
+            (Some(message), _) => message.clone(),
+            (_, Some(message)) => (*message).to_owned(),
+            _ => "a panic without a message".to_owned(),
+        };
+        let location = PANIC_LOCATION.lock().ok().and_then(|mut location| location.take());
+        format!("panic at {}: {message}", location.as_deref().unwrap_or("an unknown place"))
+    })
+}
+
 /// The public call. With `strict` it supplies that strictness and a callback that collects the warnings.
 #[allow(deprecated)]
 fn call(
@@ -429,11 +445,80 @@ fn call(
     })
 }
 
+/// The line and column of a boundary that the crate gives as a byte offset (§4 of the companion): the line is one
+/// more than the line breaks before it, and the column one more than the code points before it on that line. An
+/// offset that is none of the input, or that lies between a CR and its LF or inside a character, would convert to the
+/// position of another offset, so it is refused first.
+fn position_at(input: &str, offset: usize, name: &str) -> Result<(usize, usize), String> {
+    if offset > input.len() {
+        return Err(format!("{name} {offset} is no offset of an input of {} bytes", input.len()));
+    }
+    if !input.is_char_boundary(offset) {
+        return Err(format!("{name} {offset} lies inside a character"));
+    }
+    let (before, after) = input.split_at(offset);
+    if before.ends_with('\r') && after.starts_with('\n') {
+        return Err(format!("{name} {offset} lies between a CR and its LF"));
+    }
+    let lines: Vec<&str> = before.split("\r\n").flat_map(|text| text.split(['\r', '\n'])).collect();
+    let column = lines.last().map_or(0, |text| text.chars().count()) + 1;
+    Ok((lines.len(), column))
+}
+
+fn tagged_position((line, column): (usize, usize)) -> Json {
+    json!({"line": tagged_int(line), "column": tagged_int(column)})
+}
+
+/// The split of a file as a response writes it: the crate's result, or a faulty one in a test. The type of the result
+/// holds what the protocol checks of its members: each kind has its own members and no others,
+/// an offset, a line and a column are integers, and text is a `str`. What the type leaves open is checked before any
+/// of it is written. Every position of a document or a body comes from the crate's offset alone, and the document
+/// start line must be the line of its offset. The finding's line and column count from 1, and its hint, whose wording
+/// the crate's own tests check, is not empty.
+fn split_response(input: &str, split: FrontMatterSplit<'_>) -> Result<Json, String> {
+    Ok(match split {
+        FrontMatterSplit::None { body } => json!({"kind": tagged_string("none"), "body": tagged_string(body)}),
+        FrontMatterSplit::Present { document, body, document_start_line, document_start, document_end, body_start } => {
+            let start = position_at(input, document_start, "document_start")?;
+            if document_start_line != start.0 {
+                return Err(format!(
+                    "the result names {document_start_line} as its document start line, and its document starts on \
+                     line {}",
+                    start.0
+                ));
+            }
+            json!({
+                "kind": tagged_string("present"),
+                "document": tagged_string(document),
+                "body": tagged_string(body),
+                "documentStart": tagged_position(start),
+                "documentEnd": tagged_position(position_at(input, document_end, "document_end")?),
+                "bodyStart": tagged_position(position_at(input, body_start, "body_start")?),
+            })
+        }
+        FrontMatterSplit::Malformed { finding } => {
+            if finding.line < 1 || finding.column < 1 {
+                return Err(format!("the finding lies at line {}, column {}", finding.line, finding.column));
+            }
+            if finding.hint.trim().is_empty() {
+                return Err(format!("the finding has the hint {:?}", finding.hint));
+            }
+            let (id, line, column) = (tagged_string(finding.id), tagged_int(finding.line), tagged_int(finding.column));
+            json!({"kind": tagged_string("malformed"), "finding": {"id": id, "line": line, "column": column}})
+        }
+    })
+}
+
 /// The response to a call. Only the public call's own outcome is a result or a Lima error: the types of the API
 /// hold the call contract, so a Rust call makes no call error. A failure of the probe itself and a panic are an
 /// `Err`, which becomes an exception.
 fn respond(request: &Map<String, Json>) -> Result<Map<String, Json>, String> {
     let entry = text_of(request.get("entry").ok_or("a request names its entry")?, "entry")?;
+    if entry == "splitFrontMatter" {
+        let input = host_string(request.get("text").ok_or("a split request has text")?, "text")?;
+        let split = guarded(|| split_front_matter(&input))?;
+        return Ok(Map::from_iter([("split".to_owned(), split_response(&input, split)?)]));
+    }
     if request.contains_key("inheritedMode") {
         return Err("an inherited option is not declared".to_owned());
     }
@@ -444,23 +529,11 @@ fn respond(request: &Map<String, Json>) -> Result<Map<String, Json>, String> {
     let document = document(request)?;
     let supplied = supplied_options(request)?;
     let mut warnings = Vec::new();
-    let outcome = panic::catch_unwind(AssertUnwindSafe(|| call(entry, &document, &supplied, strict, &mut warnings)));
     let mut response = Map::new();
-    match outcome {
-        Ok(called) => match called? {
-            Ok(Value::Mapping(members)) => response.insert("result".to_owned(), typed(&Value::Mapping(members))?),
-            Ok(other) => return Err(format!("the call returned {other:?}, not a mapping")),
-            Err(error) => response.insert("error".to_owned(), diagnostic(&error)),
-        },
-        Err(payload) => {
-            let message = match (payload.downcast_ref::<String>(), payload.downcast_ref::<&str>()) {
-                (Some(message), _) => message.clone(),
-                (_, Some(message)) => (*message).to_owned(),
-                _ => "a panic without a message".to_owned(),
-            };
-            let location = PANIC_LOCATION.lock().ok().and_then(|mut location| location.take());
-            return Err(format!("panic at {}: {message}", location.as_deref().unwrap_or("an unknown place")));
-        }
+    match guarded(|| call(entry, &document, &supplied, strict, &mut warnings))?? {
+        Ok(Value::Mapping(members)) => response.insert("result".to_owned(), typed(&Value::Mapping(members))?),
+        Ok(other) => return Err(format!("the call returned {other:?}, not a mapping")),
+        Err(error) => response.insert("error".to_owned(), diagnostic(&error)),
     };
     response.insert("warnings".to_owned(), warnings.iter().map(diagnostic).collect());
     Ok(response)
@@ -499,4 +572,65 @@ fn main() -> io::Result<()> {
         }
     }
     output.flush()
+}
+
+#[cfg(test)]
+mod tests {
+    use lima::{split_front_matter, FrontMatterFinding, FrontMatterSplit};
+
+    use super::{split_response, tagged_position as position};
+
+    /// The worked example of the companion (§4): a byte order mark, CRLF line breaks and a supplementary character.
+    /// Its document starts at byte 8 and ends at byte 27, the 1 of 1.10 is byte 20, and its body starts at byte 32.
+    const WORKED_EXAMPLE: &str = "\u{feff}---\r\nkey: [😀, 1.10]\r\n---\r\nbody";
+
+    /// A result with front matter, as a faulty splitter could give it for the worked example.
+    fn present(document_start_line: usize, document_end: usize, body_start: usize) -> FrontMatterSplit<'static> {
+        FrontMatterSplit::Present {
+            document: "",
+            body: "",
+            document_start_line,
+            document_start: 8,
+            document_end,
+            body_start,
+        }
+    }
+
+    fn malformed(line: usize, column: usize, hint: &'static str) -> FrontMatterSplit<'static> {
+        FrontMatterSplit::Malformed { finding: FrontMatterFinding { id: "frontmatter/unclosed", line, column, hint } }
+    }
+
+    #[test]
+    fn positions_count_line_breaks_and_code_points_before_a_byte_offset() {
+        let response = split_response(WORKED_EXAMPLE, split_front_matter(WORKED_EXAMPLE)).unwrap();
+        assert_eq!(response["documentStart"], position((2, 1)));
+        assert_eq!(response["documentEnd"], position((3, 1)));
+        assert_eq!(response["bodyStart"], position((4, 1)));
+        // The 1 of 1.10 lies after the four bytes of the supplementary character, and the end of the input after body.
+        let response = split_response(WORKED_EXAMPLE, present(2, 20, WORKED_EXAMPLE.len())).unwrap();
+        assert_eq!((&response["documentEnd"], &response["bodyStart"]), (&position((2, 10)), &position((4, 5))));
+    }
+
+    #[test]
+    fn an_offset_that_would_convert_to_the_position_of_another_is_refused() {
+        for (split, refusal) in [
+            (present(2, 27, 37), "body_start 37 is no offset of an input of 36 bytes"),
+            (present(2, 26, 32), "document_end 26 lies between a CR and its LF"),
+            (present(2, 16, 32), "document_end 16 lies inside a character"),
+        ] {
+            assert_eq!(split_response(WORKED_EXAMPLE, split), Err(refusal.to_owned()));
+        }
+    }
+
+    #[test]
+    fn a_result_is_refused_where_its_type_leaves_a_fault_open() {
+        for (split, refusal) in [
+            (present(1, 27, 32), "the result names 1 as its document start line, and its document starts on line 2"),
+            (malformed(0, 1, "Close the front matter"), "the finding lies at line 0, column 1"),
+            (malformed(1, 0, "Close the front matter"), "the finding lies at line 1, column 0"),
+            (malformed(1, 1, " "), "the finding has the hint \" \""),
+        ] {
+            assert_eq!(split_response(WORKED_EXAMPLE, split), Err(refusal.to_owned()));
+        }
+    }
 }

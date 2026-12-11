@@ -20,8 +20,8 @@ Release 0.9.0, the last before this one, implemented the earlier Core 1.3 and Re
 
 ## Install and parse
 
-Install with `cargo add lima`. Pass the text **between** the front matter delimiters. Your Markdown reader handles
-the fences and body.
+Install with `cargo add lima`. Pass the text **between** the front matter fences.
+[`split_front_matter`](#front-matter-fences) finds them in a Markdown file.
 
 ```rust
 use lima::{parse, parse_core, CoreOptions, Instant, Mapping, ParseMode, ParseOptions, Value};
@@ -95,6 +95,38 @@ assert_eq!(warnings.len(), 1);
 its subject and, where the specification has one, a hint at what to write instead. Its wording is the crate's own and
 may change between releases; the code and the other fields are the contract.
 
+## Front matter fences
+
+```rust
+use lima::{parse_core, split_front_matter, CoreOptions, FrontMatterSplit, Value};
+
+let file = "---\ntitle: Field notes\n---\n# Field notes\n";
+let FrontMatterSplit::Present { document, body, .. } = split_front_matter(file) else {
+    panic!("the file has front matter");
+};
+let page = parse_core(document, CoreOptions::default())?;
+assert_eq!(page.get("title").and_then(Value::as_str), Some("Field notes"));
+assert_eq!(body, "# Field notes\n");
+# Ok::<(), lima::LimaError>(())
+```
+
+`split_front_matter(input)` splits a Markdown file as the [front matter fences](https://github.com/limaformat/lima/blob/main/docs/front-matter-fences.md)
+companion specifies. The first line opens when it is three hyphens and optional spaces or tabs, after one optional
+byte order mark. The next line of three hyphens and optional spaces or tabs closes: a byte order mark is passed over
+on the first line only. Lines end at CRLF, CR, LF or the end of the input. The result is a `FrontMatterSplit` that
+borrows the input, one of three variants:
+
+| Variant | Fields |
+| --- | --- |
+| `None` | `body`, the whole input. The first line does not open. |
+| `Present` | `document` and `body`, `document_start_line` (always 2), and the zero-based offsets `document_start`, `document_end` (exclusive) and `body_start`. An offset counts UTF-8 bytes and lies on a character boundary, so `&input[document_start..document_end]` is the document. |
+| `Malformed` | `finding`, a `FrontMatterFinding` with `id` `"frontmatter/unclosed"`, the one-based `line` and code-point `column` of the opener's first hyphen, and a `hint`. No line closes. |
+
+The document keeps the line break before the closing fence, which a `|` or `>` body at its end reads. A diagnostic
+at `line` of the document is at line `document_start_line + line - 1` of the file, in the same column. The input is a
+`&str`, so the split has no call error: bytes, which `parse` reads, do not compile here. Decode a file first;
+`std::str::from_utf8` keeps a byte order mark as U+FEFF, which the opening fence may follow.
+
 ## Partials
 
 A partial is a `Value`, and the partial set is a `Mapping` that `ParseMode::References` borrows. All partials are
@@ -164,7 +196,9 @@ optimised build on x86-64 and about 350 KiB in an unoptimised one. The crate has
 The corpus runner executes every Lima 2.1 case through a probe of this crate (`examples/probe.rs`), as text and as
 UTF-8 bytes, in both strict settings and as called, and compares values, selected errors and warnings. Calls that
 only JavaScript can express, such as option accessors or array holes, are listed with the reason Rust cannot express
-them. A differential run compares the crate with the TypeScript reference on generated documents. [Probe
+them. A differential run compares the crate with the TypeScript reference on generated documents. The cases of the
+front matter fences and a differential run of the split go through the same probe, which converts the byte offsets of
+a split to lines and columns on its own. [Probe
 protocol](https://github.com/limaformat/lima/blob/main/corpus/lima-2/protocol.md)
 
 From `rust/`, run the crate's own tests with `cargo test`. From `corpus/runner/`, run the corpus and the
@@ -173,6 +207,8 @@ differential:
 ```sh
 bun src/lima-2.ts --probe cargo run --quiet --locked --manifest-path ../../rust/Cargo.toml --example probe
 bun src/lima-2/differential.ts --probe cargo run --quiet --locked --manifest-path ../../rust/Cargo.toml --example probe
+bun src/front-matter.ts --probe cargo run --quiet --locked --manifest-path ../../rust/Cargo.toml --example probe
+bun src/front-matter-differential.ts --probe cargo run --quiet --locked --manifest-path ../../rust/Cargo.toml --example probe
 ```
 
 `cargo bench --bench cross_language` measures the scenarios that the TypeScript and Go benchmarks share. It is not

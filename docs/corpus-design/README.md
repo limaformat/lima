@@ -438,8 +438,8 @@ bun run run
 Python, Rust and Go run the same suite through their probes
 (`bun src/lima-2.ts --probe <command>`, `corpus/lima-2/protocol.md`). The
 front matter fences suite (`corpus/front-matter/`) runs through a probe by
-`bun src/front-matter.ts --probe <command>`: TypeScript splits, and the
-probes of Python, Rust and Go declare that they do not split yet. No
+`bun src/front-matter.ts --probe <command>`: TypeScript and Rust split, and
+the probes of Python and Go declare that they do not split yet. No
 implementation in this repository reads the earlier suites any more. They stay
 as the record of the earlier specifications: <!-- facts:corpus.default.core_cases -->650<!-- /facts --> Core <!-- facts:language.core_version -->1.3<!-- /facts -->
 cases after applying the manifest supersessions and <!-- facts:corpus.default.references_cases -->156<!-- /facts --> References <!-- facts:language.references_version -->2.1<!-- /facts -->

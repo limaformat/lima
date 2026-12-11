@@ -10,6 +10,20 @@ releases through 0.9.0 counted on their own. The last of them implemented
 and [Lima References
 2.1](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md).
 
+## [Unreleased]
+
+### Added
+
+- `split_front_matter(input)` splits a Markdown file at its front matter
+  fences, as the companion specification says. [Front matter
+  fences](https://github.com/limaformat/lima/blob/main/docs/front-matter-fences.md)
+  It returns a `FrontMatterSplit` that borrows the input: `None` when the
+  first line is no fence, `Present` with the document, the body and their
+  offsets in UTF-8 bytes, or `Malformed` with a `FrontMatterFinding` whose
+  `id` is `frontmatter/unclosed` when no fence closes. The document keeps the
+  line break before the closing fence, and a byte order mark before the
+  opening fence is passed over.
+
 ## [2.1.0] — 2026-12-09
 
 The crate now implements [Lima

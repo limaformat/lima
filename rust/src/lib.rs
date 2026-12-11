@@ -3,6 +3,7 @@
 //!
 //! [`parse`] reads a document with its references resolved, and [`parse_core`] reads Lima Core, where a reference
 //! is text. Both return the document's mapping as a [`Value`], or the one [`LimaError`] the specification selects.
+//! [`split_front_matter`] finds the document in a Markdown file, between its front matter fences.
 //!
 //! ```
 //! use lima::{parse, ParseOptions, Value};
@@ -25,6 +26,7 @@ mod document;
 mod errors;
 mod evaluate;
 mod flow;
+mod front_matter;
 mod key_grammar;
 mod keys;
 mod limits;
@@ -40,6 +42,7 @@ mod value;
 pub use api::parse_references;
 pub use api::{parse, parse_core, CoreOptions, ParseMode, ParseOptions, WarningCallback};
 pub use errors::{Diagnostic, LimaDiagnosticCode, LimaError};
+pub use front_matter::{split_front_matter, FrontMatterFinding, FrontMatterSplit};
 pub use value::{Instant, Mapping, Value};
 
 /// The examples of the README, compiled and run with the documentation tests.

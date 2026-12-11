@@ -14,7 +14,7 @@ pub(crate) struct Line<'a> {
 }
 
 /// The end of the physical line break at `offset`, if one starts there: CRLF, CR or LF.
-fn line_break_end(bytes: &[u8], offset: usize) -> Option<usize> {
+pub(crate) fn line_break_end(bytes: &[u8], offset: usize) -> Option<usize> {
     match bytes.get(offset) {
         Some(b'\r') if bytes.get(offset + 1) == Some(&b'\n') => Some(offset + 2),
         Some(b'\r' | b'\n') => Some(offset + 1),

@@ -17,6 +17,11 @@ readme = "README.md"
 [dev-dependencies]
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
+# The probe's own tests: how it converts the byte offsets of a split to positions, and the results it refuses.
+[[example]]
+name = "probe"
+test = true
+
 [[bench]]
 name = "cross_language"
 harness = false
