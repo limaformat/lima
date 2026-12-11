@@ -2,6 +2,7 @@
 while it encodes the outcome, such as a diagnostic field of the wrong type, fails the probe, as does a split result
 that the wire would show as a correct one."""
 import dataclasses
+import json
 import types
 
 import pytest
@@ -172,3 +173,12 @@ def test_a_malformed_result_with_a_body_property_fails_the_probe(monkeypatch):
     assert 'split' in probe.answer(split_request('---'))
     monkeypatch.setattr(FrontMatterMalformed, 'body', property(lambda result: ''), raising=False)
     assert set(probe.answer(split_request('---'))) == {'id', 'exception'}
+
+
+def test_a_line_that_names_a_member_twice_fails_the_probe():
+    line = json.dumps(split_request('---'))
+    assert set(probe.answer_line(line)) == {'id', 'split'}
+    twice = line[:-1] + ', "entry": "parse"}'
+    nested = line.replace('"type": "string"', '"type": "string", "type": "string"')
+    for faulty in (twice, nested):
+        assert set(probe.answer_line(faulty)) == {'id', 'exception'}

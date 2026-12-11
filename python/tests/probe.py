@@ -363,10 +363,28 @@ def answer(request):
     return {'id': request['id'], **response}
 
 
+def unique_members(pairs):
+    """An object of a request line whose members are each named once. json.loads would keep the last of two silently."""
+    names = [name for name, _ in pairs]
+    if len(set(names)) != len(names):
+        raise ValueError(f'a member is named twice: {sorted({name for name in names if names.count(name) > 1})}')
+    return dict(pairs)
+
+
+def answer_line(line):
+    """The response to one line as the runner writes it. A line that names a member twice, at any depth, fails the
+    probe: its response is an exception under the line's id."""
+    try:
+        request = json.loads(line, object_pairs_hook=unique_members)
+    except ValueError:
+        return {'id': json.loads(line)['id'], 'exception': traceback.format_exc()}
+    return answer(request)
+
+
 def main():
     output = sys.stdout.buffer
     for line in sys.stdin.buffer:
-        response = answer(json.loads(line))
+        response = answer_line(line)
         output.write(json.dumps(response, ensure_ascii=True, allow_nan=False).encode('ascii') + b'\n')
         output.flush()
 
