@@ -2,7 +2,7 @@
 //!
 //! Reads one JSON request per line on standard input and writes one JSON response per line on standard output.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::io::{self, BufRead, Write};
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Mutex;
@@ -539,9 +539,63 @@ fn respond(request: &Map<String, Json>) -> Result<Map<String, Json>, String> {
     Ok(response)
 }
 
-/// The response to one request line.
+/// Refuses a request line in which an object names a member twice, at any depth: serde_json keeps the last of the two
+/// without a word. The line is JSON that serde_json has read, so only its strings and brackets need a look, and a name
+/// is compared as serde_json decodes it.
+fn check_unique_members(line: &str) -> Result<(), String> {
+    let bytes = line.as_bytes();
+    // The names so far of each open object, and None for each open array.
+    let mut open: Vec<Option<HashSet<String>>> = Vec::new();
+    let mut at_name = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'{' => {
+                open.push(Some(HashSet::new()));
+                at_name = true;
+            }
+            b'[' => {
+                open.push(None);
+                at_name = false;
+            }
+            b'}' | b']' => {
+                open.pop();
+                at_name = false;
+            }
+            b',' => at_name = matches!(open.last(), Some(Some(_))),
+            b'"' => {
+                let start = i;
+                i += 1;
+                while bytes[i] != b'"' {
+                    // An escape takes the character after the backslash, also a quote.
+                    i += if bytes[i] == b'\\' { 2 } else { 1 };
+                }
+                if let (true, Some(Some(names))) = (at_name, open.last_mut()) {
+                    let name: String = serde_json::from_str(&line[start..=i]).map_err(|error| error.to_string())?;
+                    if names.contains(&name) {
+                        return Err(format!("an object names the member {name:?} twice"));
+                    }
+                    names.insert(name);
+                    at_name = false;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    Ok(())
+}
+
+/// A request line as JSON, each member of each object named once.
+fn read_request(line: &str) -> Result<Json, String> {
+    let request = serde_json::from_str(line).map_err(|error| error.to_string())?;
+    check_unique_members(line)?;
+    Ok(request)
+}
+
+/// The response to one request line. A line that is no request has no id that the probe could repeat.
 fn answer(line: &str) -> Json {
-    let request: Json = match serde_json::from_str(line) {
+    let request = match read_request(line) {
         Ok(request) => request,
         Err(error) => return json!({"id": Json::Null, "exception": format!("malformed request: {error}")}),
     };
@@ -578,7 +632,9 @@ fn main() -> io::Result<()> {
 mod tests {
     use lima::{split_front_matter, FrontMatterFinding, FrontMatterSplit};
 
-    use super::{split_response, tagged_position as position};
+    use serde_json::json;
+
+    use super::{answer, split_response, tagged_position as position};
 
     /// The worked example of the companion (§4): a byte order mark, CRLF line breaks and a supplementary character.
     /// Its document starts at byte 8 and ends at byte 27, the 1 of 1.10 is byte 20, and its body starts at byte 32.
@@ -631,6 +687,32 @@ mod tests {
             (malformed(1, 1, " "), "the finding has the hint \" \""),
         ] {
             assert_eq!(split_response(WORKED_EXAMPLE, split), Err(refusal.to_owned()));
+        }
+    }
+
+    #[test]
+    fn a_request_line_that_names_a_member_twice_is_refused_at_any_depth() {
+        // Well formed: two objects may name the same member.
+        let request = concat!(
+            r#"{"id":"a","entry":"parse","text":{"type":"string","value":"a: 1"},"#,
+            r#""options":{"type":"mapping","value":[[{"type":"string","value":"strict"},"#,
+            r#"{"type":"bool","value":true}]]}}"#,
+        );
+        assert!(answer(request).get("result").is_some(), "{}", answer(request));
+        for (member, twice, name) in [
+            (r#""id":"a""#, r#""id":"a","id":"b""#, "id"),
+            (r#""entry":"parse""#, r#""entry":"parse","entry":"parseCore""#, "entry"),
+            // The same name written with an escape, and after an object that a member holds.
+            (r#""entry":"parse""#, r#""entry":"parse","\u0065ntry":"parseCore""#, "entry"),
+            (r#","options""#, r#","entry":"parseCore","options""#, "entry"),
+            // In the object of a member, and in an object inside two arrays.
+            (r#""value":"a: 1""#, r#""value":"a: 1","value":"b: 2""#, "value"),
+            (r#""value":true"#, r#""value":true,"value":false"#, "value"),
+        ] {
+            let line = request.replacen(member, twice, 1);
+            assert_ne!(line, request);
+            let refusal = format!("malformed request: an object names the member {name:?} twice");
+            assert_eq!(answer(&line), json!({"id": null, "exception": refusal}), "{line}");
         }
     }
 }
