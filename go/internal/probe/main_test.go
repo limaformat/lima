@@ -166,6 +166,12 @@ func TestOnlyTheCallsOwnErrorIsAnOutcome(t *testing.T) {
 		{[]byte(`{"id":"x","entry":"splitFrontMatter","text":{"type":"string","value":"---"},"strict":true}`), "exception"},
 		{[]byte(`{"id":"x","entry":"splitFrontMatter","text":{"type":"string","value":"---"},"strict":null}`), "exception"},
 		{[]byte(`{"id":"x","entry":"splitFrontMatter","text":{"type":"string","value":"---"},"capabilities":false}`), "exception"},
+		// A member named twice, at any depth, is refused: Go's decoder would keep the last of them.
+		{[]byte(`{"id":"x","entry":"splitFrontMatter","entry":"parse","text":{"type":"string","value":"a: 1"},"strict":true}`), "exception"},
+		{[]byte(`{"id":"x","id":"x","entry":"parse","text":{"type":"string","value":"a: 1"},"strict":true}`), "exception"},
+		{[]byte(`{"id":"x","entry":"parse","text":{"type":"string","value":"junk","value":"a: 1"},"strict":true}`), "exception"},
+		{[]byte(`{"id":"x","entry":"parse","text":{"type":"string","value":"a: 1"},` +
+			`"options":{"type":"mapping","value":[[{"type":"string","value":"mode","value":"strict"},{"type":"bool","value":true}]]}}`), "exception"},
 		// No tagged value is null: a null mapping is no empty one.
 		{[]byte(`{"id":"x","entry":"parse","text":{"type":"string","value":"a: 1"},"options":{"type":"mapping","value":null}}`), "exception"},
 	}
@@ -354,14 +360,28 @@ func TestASplitRequestIsReadStrictly(t *testing.T) {
 	}
 }
 
-func TestAnObjectHasExactlyItsMembersEachOnce(t *testing.T) {
+func TestAnObjectHasExactlyItsMembers(t *testing.T) {
 	members, err := objectMembers([]byte(` {"b": [1, {"a": 2}], "a": null} `+"\n"), "a", "b")
 	if err != nil || string(members["a"]) != "null" || string(members["b"]) != `[1, {"a": 2}]` {
 		t.Errorf("objectMembers = %q, %v", members, err)
 	}
-	for _, data := range []string{`{"a": 1}`, `{"a": 1, "b": 2, "c": 3}`, `{"a": 1, "a": 1, "b": 2}`, `{"a": 1, "b": 2} 3`, `[]`, `"a"`} {
+	for _, data := range []string{`{"a": 1}`, `{"a": 1, "b": 2, "c": 3}`, `{"a": 1, "b": 2} 3`, `[]`, `"a"`} {
 		if members, err := objectMembers([]byte(data), "a", "b"); err == nil {
 			t.Errorf("objectMembers(%s) = %q; want a fault", data, members)
+		}
+	}
+}
+
+func TestEachObjectNamesEachMemberOnce(t *testing.T) {
+	// A name may recur in another object, nested or beside, and a string value may spell a name.
+	for _, line := range []string{`{"a": {"a": 1, "b": [{"a": 1}, {"a": 2}]}, "b": "a"}`, `[{"a": 1}, {"a": 1}]`, `"a"`, `{}`} {
+		if err := eachMemberOnce([]byte(line)); err != nil {
+			t.Errorf("eachMemberOnce(%s) = %v", line, err)
+		}
+	}
+	for _, line := range []string{`{"a": 1, "a": 1}`, `{"a": {"b": 1, "c": 2, "b": 1}}`, `{"a": [1, [{"b": null, "b": null}]]}`, `[{"a": 1, "a": 2}]`} {
+		if err := eachMemberOnce([]byte(line)); err == nil {
+			t.Errorf("eachMemberOnce(%s) = nil; want a fault", line)
 		}
 	}
 }

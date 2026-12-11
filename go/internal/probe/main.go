@@ -599,7 +599,8 @@ func splitResponse(input string, split lima.FrontMatterSplit) (map[string]any, e
 	return response, nil
 }
 
-// The members of a JSON text that is one object of exactly the given members, each named once, as raw values.
+// The members of a JSON text that is one object of exactly the given members, as raw values. answer has refused a
+// member named twice.
 func objectMembers(data []byte, names ...string) (map[string]json.RawMessage, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
@@ -614,9 +615,6 @@ func objectMembers(data []byte, names ...string) (map[string]json.RawMessage, er
 		name, isName := token.(string)
 		if !isName || !slices.Contains(names, name) {
 			return nil, fmt.Errorf("the member %v is none of %v", token, names)
-		}
-		if _, repeated := members[name]; repeated {
-			return nil, fmt.Errorf("the member %q is named twice", name)
 		}
 		var value json.RawMessage
 		if err := decoder.Decode(&value); err != nil {
@@ -761,6 +759,51 @@ func respond(request *request) (map[string]any, error) {
 	return nil, fmt.Errorf("the call returned an error that is neither a LimaError nor a CallError: %w", err)
 }
 
+// Whether the first JSON value of a line names each member of each of its objects once, at any depth. Go's decoder
+// keeps the last of a member named twice.
+func eachMemberOnce(line []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(line))
+	first, err := decoder.Token()
+	if err != nil {
+		return err
+	}
+	return membersOnce(decoder, first)
+}
+
+// Walk the value that starts with token: the members of an object, the items of an array, or a scalar.
+func membersOnce(decoder *json.Decoder, token json.Token) error {
+	if token != json.Delim('{') && token != json.Delim('[') {
+		return nil
+	}
+	names := map[string]bool{}
+	for decoder.More() {
+		if token == json.Delim('{') {
+			nameToken, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			name, isName := nameToken.(string)
+			if !isName {
+				return fmt.Errorf("an object member named by %v", nameToken)
+			}
+			if names[name] {
+				return fmt.Errorf("the member %q is named twice", name)
+			}
+			names[name] = true
+		}
+		value, err := decoder.Token()
+		if err != nil {
+			return err
+		}
+		if err := membersOnce(decoder, value); err != nil {
+			return err
+		}
+	}
+	// The closing brace or bracket.
+	_, err := decoder.Token()
+	return err
+}
+
 // Decode a request line into value, refusing a member that the type of value does not declare.
 func decodeLine(line []byte, value any) error {
 	decoder := json.NewDecoder(bytes.NewReader(line))
@@ -771,7 +814,8 @@ func decodeLine(line []byte, value any) error {
 // The response to one request line. A failure of the probe itself, a panic included, is an exception.
 //
 // The id and the entry point are read leniently first: the entry point chooses how the request is read, and the id
-// names the response. The reading it chooses refuses whatever is malformed, a split request with an exception.
+// names the response. The reading it chooses refuses whatever is malformed, a split request with an exception. A
+// member named twice, at any depth, is an exception for every request.
 func answer(line []byte) (response map[string]any) {
 	var head struct {
 		ID    string `json:"id"`
@@ -790,10 +834,12 @@ func answer(line []byte) (response map[string]any) {
 			response = map[string]any{"id": head.ID, "exception": fmt.Sprintf("panic: %v\n%s", cause, debug.Stack())}
 		}
 	}()
-	var err error
-	if head.Entry == "splitFrontMatter" {
+	err := eachMemberOnce(line)
+	switch {
+	case err != nil:
+	case head.Entry == "splitFrontMatter":
 		response, err = respondSplit(line)
-	} else {
+	default:
 		response, err = respond(&request)
 	}
 	if err != nil {
