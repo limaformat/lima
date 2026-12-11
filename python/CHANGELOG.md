@@ -5,6 +5,16 @@ All notable changes to `limaformat` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
+## [Unreleased]
+
+- `split_front_matter(text)` splits a Markdown file at its front matter fences, as the companion specification
+  says, and as `splitFrontMatter` of the TypeScript package does.
+  [Front matter fences](https://github.com/limaformat/lima/blob/main/docs/front-matter-fences.md) It returns
+  `FrontMatterNone` when the first line is no fence, `FrontMatterPresent` with the document, the body and their
+  offsets in code points, or `FrontMatterMalformed` with the finding `frontmatter/unclosed` when no fence closes.
+  The document keeps the line break before the closing fence, and a byte order mark before the opening fence is
+  passed over. The fences suite runs through the probe, and a differential run compares the split with TypeScript's.
+
 ## [2.1.0] — 2026-12-09
 
 The first Python release implements Lima 2.1, Core and References, as

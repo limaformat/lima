@@ -13,7 +13,8 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parents[1] / 'src'
 sys.path.insert(0, str(SOURCE))
 
-from limaformat import LimaError, parse, parse_core  # noqa: E402
+from limaformat import (FrontMatterFinding, FrontMatterMalformed, FrontMatterNone, FrontMatterPresent,  # noqa: E402
+                        LimaError, parse, parse_core, split_front_matter)
 
 API = SOURCE / 'limaformat' / 'api.py'
 UTC = timezone.utc
@@ -100,7 +101,7 @@ CAPABILITIES = {
     'invalid-mode': True,
     'core-partials': True,
     'parseReferences': 'limaformat has no deprecated parseReferences alias, which §2 keeps for earlier bindings',
-    'splitFrontMatter': 'limaformat does not split at the front matter fences yet',
+    'splitFrontMatter': True,
     'inherited-option': 'Python keyword arguments have no inherited members',
     'null:strict': True,
     'null:mode': True,
@@ -233,11 +234,106 @@ def call_error(error):
     return where == API or where == Path(__file__).resolve() and innermost.name == 'invoke'
 
 
+LINE_BREAK = re.compile('\r\n|\r|\n')
+
+
+def position_at(text, offset, name):
+    """The position of a boundary that the binding gives as an offset in code points, a str index (§4 of the
+    companion): its line is one more than the line breaks before it, and its column one more than the code points
+    before it on that line. An offset that is none of the input, or that lies between a CR and its LF, would convert to
+    the position of another offset, so it is refused first. No str index lies inside a character."""
+    if type(offset) is not int:
+        raise TypeError(f'{name} is not an int: {offset!r}')
+    if not 0 <= offset <= len(text):
+        raise ValueError(f'{name} {offset} is no offset of an input of {len(text)} code points')
+    if text[offset - 1:offset + 1] == '\r\n':
+        raise ValueError(f'{name} {offset} lies between a CR and its LF')
+    breaks = list(LINE_BREAK.finditer(text, 0, offset))
+    line_start = breaks[-1].end() if breaks else 0
+    return len(breaks) + 1, offset - line_start + 1
+
+
+def tagged_position(line, column):
+    return {'line': tagged_int(line), 'column': tagged_int(column)}
+
+
+# The members of a result by its kind (§3 of the companion), and of its finding. A none result has no document and no
+# boundary, and a malformed one no document and no body.
+RESULT_MEMBERS = {
+    'none': ['body', 'kind'],
+    'present': ['body', 'body_start', 'document', 'document_end', 'document_start', 'document_start_line', 'kind'],
+    'malformed': ['finding', 'kind'],
+}
+FINDING_MEMBERS = ['column', 'hint', 'id', 'line']
+
+
+# The class of a result by its kind: the API returns exactly these frozen dataclasses, not a subclass of one.
+RESULT_TYPES = {'none': FrontMatterNone, 'present': FrontMatterPresent, 'malformed': FrontMatterMalformed}
+
+
+def members(value, of_type, names, what):
+    """A value of exactly the given class whose public members are exactly the given names: its fields, and no
+    property, slot, method or other attribute besides."""
+    if type(value) is not of_type:
+        raise TypeError(f'{what} is a {type(value).__qualname__}, not a {of_type.__qualname__}')
+    found = sorted(name for name in dir(value) if not name.startswith('_'))
+    if found != names:
+        raise TypeError(f'{what} holds {found}, not exactly {names}')
+    return value
+
+
+# A native value as the wire carries it. A value of another native type is a fault of the binding, also where the
+# wire would write it as the same response: text that spells a number, a bool for an int, or a str subclass. The probe
+# fails rather than convert it.
+def native_text(value, name):
+    if type(value) is not str:
+        raise TypeError(f'{name} is not a str: {value!r}')
+    return tagged_string(value)
+
+
+def native_count(value, name):
+    if type(value) is not int or value < 1:
+        raise TypeError(f'{name} is not an int from 1: {value!r}')
+    return tagged_int(value)
+
+
+def respond_split(text):
+    """The split of a file. The result is checked as the binding returned it, before any of it goes onto the wire: it
+    holds the members of its kind and no others, each of its native type. Every position of a document or a body comes
+    from the binding's offset alone. The result also names its document start line (§4 step 1), which must be the line
+    of that offset. A finding has its hint, whose wording the binding's own tests check."""
+    result = split_front_matter(text)
+    kind = getattr(result, 'kind', None)
+    if type(kind) is not str or kind not in RESULT_MEMBERS:
+        raise TypeError(f'the result has the kind {kind!r}')
+    members(result, RESULT_TYPES[kind], RESULT_MEMBERS[kind], f'a {kind} result')
+    if kind == 'none':
+        return {'kind': tagged_string(kind), 'body': native_text(result.body, 'body')}
+    if kind == 'present':
+        document_start = position_at(text, result.document_start, 'document_start')
+        if type(result.document_start_line) is not int or result.document_start_line != document_start[0]:
+            raise ValueError(f'the result names {result.document_start_line!r} as its document start line, and its '
+                             f'document starts on line {document_start[0]}')
+        return {'kind': tagged_string(kind), 'document': native_text(result.document, 'document'),
+                'body': native_text(result.body, 'body'), 'documentStart': tagged_position(*document_start),
+                'documentEnd': tagged_position(*position_at(text, result.document_end, 'document_end')),
+                'bodyStart': tagged_position(*position_at(text, result.body_start, 'body_start'))}
+    finding = members(result.finding, FrontMatterFinding, FINDING_MEMBERS, 'a finding')
+    if type(finding.hint) is not str or finding.hint.strip() == '':
+        raise ValueError(f'the finding has the hint {finding.hint!r}')
+    return {'kind': tagged_string(kind), 'finding': {'id': native_text(finding.id, 'finding.id'),
+                                                     'line': native_count(finding.line, 'finding.line'),
+                                                     'column': native_count(finding.column, 'finding.column')}}
+
+
 # Only the public call's own exception is a Lima error or a call error. Encoding its outcome is the probe's work, so
-# warnings are collected as native diagnostics and encoded after the call, where a failure fails the probe.
+# warnings are collected as native diagnostics and encoded after the call, where a failure fails the probe. A split
+# answers with its result or an exception, and checking the result is the probe's work too.
 def respond(request):
     if request.get('capabilities') is True:
         return {'capabilities': CAPABILITIES}
+    if request['entry'] == 'splitFrontMatter':
+        return {'split': respond_split(host_string(request['text']))}
     if request['entry'] == 'parseReferences' or 'inheritedMode' in request:
         raise ValueError('the call needs a feature this probe declares it cannot express')
     function = parse_core if request['entry'] == 'parseCore' else parse

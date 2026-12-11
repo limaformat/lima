@@ -13,8 +13,9 @@ Lima 2.1 conformance corpus that Python can express. [Specification](https://git
 
 ## Install and parse
 
-Install with `pip install limaformat`. Pass the text **between** the front matter delimiters. Your Markdown
-reader handles the fences and body.
+Install with `pip install limaformat`. Pass the text **between** the front matter fences.
+[`split_front_matter`](https://github.com/limaformat/lima/blob/main/python/README.md#front-matter-fences) finds them
+in a Markdown file.
 
 ```python
 from limaformat import parse, parse_core
@@ -80,6 +81,40 @@ so `1e21` reads `1e21` and `1e20` reads `100000000000000000000`. A datetime conv
 to a whole second. Its UTC year must be 1 through 9999. All partials are validated and copied in code point
 order before the document is read, including unused entries.
 
+## Front matter fences
+
+```python
+from limaformat import parse_core, split_front_matter
+
+split = split_front_matter('---\ntitle: Field notes\n---\n# Field notes\n')
+if split.kind == 'present':
+    page = parse_core(split.document)
+    # page['title'] == 'Field notes'. split.body == '# Field notes\n'.
+```
+
+`split_front_matter(text)` splits a Markdown file as the [front matter fences](https://github.com/limaformat/lima/blob/main/docs/front-matter-fences.md)
+companion specifies. The first line opens when it is three hyphens and optional spaces or tabs, after one optional
+byte order mark. The next line of three hyphens and optional spaces or tabs closes: a byte order mark is passed over
+on the first line only. Lines end at CRLF, CR or LF, and at none of the other characters `str.splitlines()` takes.
+The result is a frozen dataclass of one of three classes, each with its `kind`. `FrontMatterSplit` is their union.
+
+| Class | `kind` | Fields |
+| --- | --- | --- |
+| `FrontMatterNone` | `'none'` | `body`, the whole input. The first line does not open. |
+| `FrontMatterPresent` | `'present'` | `document` and `body`, `document_start_line` (always 2), and the zero-based offsets `document_start`, `document_end` (exclusive) and `body_start`. |
+| `FrontMatterMalformed` | `'malformed'` | `finding`, a `FrontMatterFinding` with `id` `'frontmatter/unclosed'`, the one-based `line` and code-point `column` of the opener's first hyphen, and a `hint`. No line closes. |
+
+The offsets count code points, the indices of the `str` passed in, so for a plain `str`
+`text[split.document_start:split.document_end]` is `split.document`. The document keeps the line break before the
+closing fence, which a `|` or `>` body at its end reads. A diagnostic at `line` of the document is at line
+`document_start_line + line - 1` of the file, in the same column. The split neither checks nor changes the text.
+
+`text` must be a `str`, and anything else, `bytes` among them, raises `TypeError`. A `str` subclass is read as the
+plain `str` of its characters, without its own methods, and the results hold plain `str` values. Read a file with
+`open(path, encoding='utf-8', newline='')`: the `utf-8` codec keeps a leading byte order mark as U+FEFF, which the
+companion requires and `utf-8-sig` would drop, and `newline=''` keeps the line breaks that Python would otherwise turn
+into LF, so that the body and the offsets are those of the file.
+
 ## Where Python decides
 
 The specification leaves these to the binding (§2).
@@ -103,11 +138,15 @@ far beyond the depth limit approach Python's recursion limit, which the package 
 The corpus runner executes every Lima 2.1 case through a probe of this package, as text and as UTF-8 bytes, in both
 strict settings and as called, and compares values, selected errors and warnings. Calls that only JavaScript can
 express, such as option accessors or array holes, are listed with the reason Python cannot express them. A
-differential run compares the package with the TypeScript reference on generated documents. [Probe
+differential run compares the package with the TypeScript reference on generated documents. The same probe splits
+every case of the front matter fences suite, and a differential run of the split compares it with the TypeScript
+reference on generated Markdown files. [Probe
 protocol](https://github.com/limaformat/lima/blob/main/corpus/lima-2/protocol.md)
 
 From `python/`, run the package's own tests with `python -m pytest`. From `corpus/runner/`, run
-`bun src/lima-2.ts --probe python3 ../../python/tests/probe.py` for the corpus and
-`bun src/lima-2/differential.ts --probe python3 ../../python/tests/probe.py` for the differential.
+`bun src/lima-2.ts --probe python3 ../../python/tests/probe.py` for the corpus,
+`bun src/lima-2/differential.ts --probe python3 ../../python/tests/probe.py` for the differential,
+`bun src/front-matter.ts --probe python3 ../../python/tests/probe.py` for the fences suite and
+`bun src/front-matter-differential.ts --probe python3 ../../python/tests/probe.py` for the differential of the split.
 
 [ISC license](https://github.com/limaformat/lima/blob/main/python/LICENSE) · [Unicode license of the key tables](https://github.com/limaformat/lima/blob/main/python/LICENSE-UNICODE)
