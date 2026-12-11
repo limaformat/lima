@@ -1,0 +1,8 @@
+{
+  "id": "closer-is-the-first-fence-line",
+  "specVersion": "1.0",
+  "rules": ["2/step-3/visit-the-following-lines"],
+  "notes": "The first fence line after the opener closes. A later one is a line of the body.",
+  "input": "---\na: 1\n---\nbody\n---\nmore\n",
+  "expect": {"kind": "present", "document": "a: 1\n", "body": "body\n---\nmore\n", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "3", "column": "1"}, "bodyStart": {"line": "4", "column": "1"}}
+}

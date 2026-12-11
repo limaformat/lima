@@ -10,16 +10,8 @@ if (import.meta.main) {
 	const { cases, spec, examples } = loadSuite(join(import.meta.dirname, '..', '..'))
 	console.log(`Lima 2.1: ${cases.length} cases, ${spec.rules.size} rules, ${examples.size} examples`)
 	if (probe) {
-		const { runCorpus } = await import('./lima-2/protocol.ts')
-		const { calls, failures, inexpressible } = runCorpus(cases, probe)
-		for (const { feature, reason, ids } of inexpressible) {
-			const shown = ids.length > 6 ? [...ids.slice(0, 6), '…'] : ids
-			console.log(`not expressible, ${feature} (${reason}): ${ids.length} calls, ${shown.join('; ')}`)
-		}
-		const declined = inexpressible.reduce((sum, { ids }) => sum + ids.length, 0)
-		console.log(`${probe.join(' ')}: ${calls} calls, ${failures.length} failed, ${declined} not expressible`)
-		for (const failure of failures) console.error(failure)
-		if (failures.length) process.exitCode = 1
+		const { reportRun, runCorpus } = await import('./lima-2/protocol.ts')
+		reportRun(probe, runCorpus(cases, probe))
 	} else if (args.length) {
 		const { runModes } = await import('./lima-2/execute.ts')
 		const binding = await import('./lima-2/typescript.ts')

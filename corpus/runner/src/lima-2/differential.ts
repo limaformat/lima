@@ -17,7 +17,7 @@ import { sharedDocuments } from '../../../../compat/test/shared-generator.ts'
 import { seededRng, type Rng } from '../seeded-rng.ts'
 import { float, int, type FixtureValue } from './fixture.ts'
 import { requirements, responseProblem, runProbe, type Request, type Response, type WireDiagnostic } from './protocol.ts'
-import { canonical } from './wire.ts'
+import { canonical, isInteger } from './wire.ts'
 
 export const TYPESCRIPT_PROBE = [process.execPath, join(import.meta.dirname, 'typescript-probe.ts')] as const
 
@@ -139,21 +139,34 @@ export function compareProbes(probe: readonly string[], seeds: number[], documen
 	return tally
 }
 
-if (import.meta.main) {
-	const args = process.argv.slice(2)
+/** The seeds of a differential run of the gate. */
+export const GATE_SEEDS: readonly number[] = [13, 37, 61, 97]
+
+/**
+ * The command line of a differential run: its seeds, how many documents or files each seed generates, under the
+ * option that names them, and the probe. A seed is the decimal spelling of an integer that the generators tell apart,
+ * one of 32 bits, and names its documents in a request id, so no seed comes twice. A count is a positive safe integer.
+ */
+export function differentialArguments(args: string[], script: string, countOption: string, count: number) {
+	const usage = () => new Error(`usage: bun ${script} [--seeds 13,37] [${countOption} N] --probe <command> [arguments...]`)
 	const probeAt = args.indexOf('--probe')
 	const probe = probeAt < 0 ? [] : args.slice(probeAt + 1)
 	const options = probeAt < 0 ? args : args.slice(0, probeAt)
-	let seeds = [13, 37, 61, 97]
-	let documents = 2000
+	let seeds = [...GATE_SEEDS]
 	for (let i = 0; i < options.length; i += 2) {
-		const value = options[i + 1]
-		if (options[i] === '--seeds' && value && /^\d+(,\d+)*$/.test(value)) seeds = value.split(',').map(Number)
-		else if (options[i] === '--documents' && value && /^[1-9]\d*$/.test(value)) documents = Number(value)
-		else throw new Error('usage: bun src/lima-2/differential.ts [--seeds 13,37] [--documents N] --probe <command> [arguments...]')
+		const value = options[i + 1] ?? ''
+		if (options[i] === '--seeds' && value.split(',').every(seed => isInteger(seed, 0, 0xffffffff))) seeds = value.split(',').map(Number)
+		else if (options[i] === countOption && isInteger(value, 1, Number.MAX_SAFE_INTEGER)) count = Number(value)
+		else throw usage()
 	}
+	if (new Set(seeds).size < seeds.length) throw new Error(`--seeds names a seed twice: ${seeds.join(',')}`)
 	if (probe.length === 0) throw new Error('--probe needs a command')
-	const tally = compareProbes(probe, seeds, documents)
+	return { seeds, count, probe }
+}
+
+if (import.meta.main) {
+	const { seeds, count, probe } = differentialArguments(process.argv.slice(2), 'src/lima-2/differential.ts', '--documents', 2000)
+	const tally = compareProbes(probe, seeds, count)
 	const outcomes = [...tally.outcomes].sort(([a], [b]) => a < b ? -1 : 1).map(([k, n]) => `${k} ${n}`).join(', ')
 	console.log(`${tally.requests / 4} documents, ${tally.requests} calls: ${outcomes}`)
 	for (const difference of tally.differences.slice(0, 20)) console.error(difference)

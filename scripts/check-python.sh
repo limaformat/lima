@@ -1,6 +1,6 @@
 #!/bin/sh
-# The Python checks of the gate for one interpreter: the package's tests, the corpus through its probe and the
-# differential against TypeScript. Writes no bytecode or pytest cache into the tree.
+# The Python checks of the gate for one interpreter: the package's tests, the corpus and the fences suite through its
+# probe and the differential runs against TypeScript. Writes no bytecode or pytest cache into the tree.
 # Usage: sh scripts/check-python.sh <python>
 set -eu
 cd "$(dirname "$0")/.."
@@ -15,3 +15,5 @@ set -x
 cd corpus/runner
 bun src/lima-2.ts --probe "$python" ../../python/tests/probe.py
 bun src/lima-2/differential.ts --probe "$python" ../../python/tests/probe.py
+bun src/front-matter.ts --probe "$python" ../../python/tests/probe.py
+bun src/front-matter-differential.ts --probe "$python" ../../python/tests/probe.py

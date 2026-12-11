@@ -436,7 +436,10 @@ bun run run
 ```
 
 Python, Rust and Go run the same suite through their probes
-(`bun src/lima-2.ts --probe <command>`, `corpus/lima-2/protocol.md`). No
+(`bun src/lima-2.ts --probe <command>`, `corpus/lima-2/protocol.md`). The
+front matter fences suite (`corpus/front-matter/`) runs through a probe by
+`bun src/front-matter.ts --probe <command>`: TypeScript splits, and the
+probes of Python, Rust and Go declare that they do not split yet. No
 implementation in this repository reads the earlier suites any more. They stay
 as the record of the earlier specifications: <!-- facts:corpus.default.core_cases -->650<!-- /facts --> Core <!-- facts:language.core_version -->1.3<!-- /facts -->
 cases after applying the manifest supersessions and <!-- facts:corpus.default.references_cases -->156<!-- /facts --> References <!-- facts:language.references_version -->2.1<!-- /facts -->
@@ -463,6 +466,34 @@ bun src/lima-2/differential.ts --probe <command>    # in corpus/runner/
 
 The gate runs it for Python, Rust and Go. Resolved disagreements become corpus
 cases.
+
+The split at the front matter fences has a differential run of its own, over
+generated Markdown files and with the same seeds:
+
+```text
+bun src/front-matter-differential.ts --probe <command>    # in corpus/runner/
+```
+
+The gate runs it through the TypeScript probe and through the probes of
+Python, Rust and Go, which are asked nothing until they declare that they
+split.
+
+The fences suite and this run divide the work. The suite has a case for every
+distinction of the companion, listed in the conformance matrix of
+`corpus/front-matter/README.md`. The run builds each file from a shape and
+looks for interactions that no row names. It is finished when the rules and
+their interactions are in its files, not when no faulty splitter can be
+invented that passes it. A new finding therefore reopens the generator only
+if it names one of three things:
+
+- a rule or an interaction of rules that the generator does not build,
+- a context that its files have lost, or
+- a regression: a fault that the run rejected before.
+
+A requirement that holds for every binding and has no witness becomes a case
+of the suite and a row of the matrix, not a change to the generator. A fault
+that only one binding can have, such as a mistake in the native form of its
+result, is a test of that binding.
 
 An earlier script compared the Core readers of TypeScript, Rust and Go three
 ways, in CI last with seeds 1–4 and 25,000 documents each. It left the

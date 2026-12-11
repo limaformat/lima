@@ -4,6 +4,9 @@
 // UTF-8 inside a string, 'wrong-id' answers for another request, 'exception' raises for every call, 'undeclared'
 // declares no feature, 'malformed-instant' returns an impossible date inside a mapping, 'year-zero' an instant in
 // year 0, and 'declines-snake-case' also declares unknown options but declines the one named on_warning.
+// Three more declare lone surrogates and the split: 'cannot-split' declares the split as inexpressible,
+// 'split-exception' raises for every call, and 'ill-formed-split' answers every call with a split whose body is a
+// lone surrogate.
 import { readFileSync } from 'node:fs'
 
 const mode = process.argv[2] ?? ''
@@ -14,9 +17,12 @@ const instant = (value: string) => ({ type: 'mapping', value: [[{ type: 'string'
 const answer = (request: { id: string; capabilities?: true }) => request.capabilities
 	? { id: request.id, capabilities: mode === 'undeclared' ? {} : mode === 'declines-snake-case'
 		? { bytes: 'this probe reads no bytes', 'unknown-option': true, 'unknown-option:on_warning': 'the native spelling of onWarning' }
+		: mode === 'cannot-split' ? { bytes: 'this probe reads no bytes', 'lone-surrogate': true, splitFrontMatter: 'this probe splits no file' }
+		: mode === 'split-exception' || mode === 'ill-formed-split' ? { bytes: 'this probe reads no bytes', 'lone-surrogate': true, splitFrontMatter: true }
 		: { bytes: 'this probe reads no bytes' } }
 	: mode === 'wrong-id' ? { id: 'other', result: empty, warnings: [] }
-	: mode === 'exception' ? { id: request.id, exception: 'raised' }
+	: mode === 'exception' || mode === 'split-exception' ? { id: request.id, exception: 'raised' }
+	: mode === 'ill-formed-split' ? { id: request.id, split: { kind: { type: 'string', value: 'none' }, body: { type: 'code-units', value: 'd800' } } }
 	: mode === 'malformed-instant' ? { id: request.id, result: instant('2024-02-30T00:00:00Z'), warnings: [] }
 	: mode === 'year-zero' ? { id: request.id, result: instant('0000-01-01T00:00:00Z'), warnings: [] }
 	: { id: request.id, result: empty, warnings: [] }

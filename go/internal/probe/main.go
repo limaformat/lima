@@ -107,6 +107,7 @@ func capabilities() map[string]any {
 		"invalid-mode":     true,
 		"core-partials":    true,
 		"null-text":        "a Go string and a Go byte slice have no null: a nil []byte is the empty document",
+		"splitFrontMatter": "this module does not split at the front matter fences yet",
 		"inherited-option": "a Go struct has no inherited members",
 		"unknown-option":   "the options are a struct in Go, so an option that is not declared cannot be passed",
 		"null:strict":      typedOption,

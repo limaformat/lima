@@ -1,0 +1,8 @@
+{
+  "id": "control-characters-after-closer-stay-in-document",
+  "specVersion": "1.0",
+  "rules": ["2/step-3/visit-the-following-lines"],
+  "notes": "A vertical tab or a form feed after the hyphens is no padding, so the two lines stay in the document and the fence line after them closes.",
+  "input": "---\na: 1\n---\u000b\n---\f\n---\nbody\n",
+  "expect": {"kind": "present", "document": "a: 1\n---\u000b\n---\f\n", "body": "body\n", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "5", "column": "1"}, "bodyStart": {"line": "6", "column": "1"}}
+}

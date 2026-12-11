@@ -1,0 +1,8 @@
+{
+  "id": "padded-closer-at-end-of-input",
+  "specVersion": "1.0",
+  "rules": ["2/step-1/read-physical-lines-from", "2/step-4/on-a-closer-the", "4/step-2/the-document-ends-at"],
+  "notes": "The end of the input ends the last line, so a padded closing line there closes. The body is empty and starts at the end of the input, after the padding.",
+  "input": "---\ntitle: x\n--- \t",
+  "expect": {"kind": "present", "document": "title: x\n", "body": "", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "3", "column": "1"}, "bodyStart": {"line": "3", "column": "6"}}
+}

@@ -1,0 +1,8 @@
+{
+  "id": "opener-hyphens-apart",
+  "specVersion": "1.0",
+  "rules": ["2/step-2/on-the-first-line"],
+  "notes": "A fence line is three hyphens in a row: hyphens with spaces between them open nothing, whatever the next line is.",
+  "input": "- - -\n---",
+  "expect": {"kind": "none", "body": "- - -\n---"}
+}

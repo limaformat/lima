@@ -1,0 +1,8 @@
+{
+  "id": "opener-plus-signs",
+  "specVersion": "1.0",
+  "rules": ["2/step-2/on-the-first-line", "3/kind-1/none"],
+  "notes": "A fence line is three hyphens. Three plus signs, which fence TOML front matter elsewhere, are none.",
+  "input": "+++\ntitle = \"x\"\n+++\nbody\n",
+  "expect": {"kind": "none", "body": "+++\ntitle = \"x\"\n+++\nbody\n"}
+}

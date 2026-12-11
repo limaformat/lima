@@ -42,7 +42,7 @@ editors=true
 available "editor typechecks, tests, generated grammar and notices, builds and packages" "$(missing_tools bun go npm)" ||
     editors=false
 go=true
-available "Go formatting, go vet, go test, the module as Go packs it, and the corpus and differential run through its probe" \
+available "Go formatting, go vet, go test, the module as Go packs it, and the corpus and differential runs through its probe" \
     "$(missing_tools go gofmt bun git)" || go=false
 # A checkout of a release tag takes no more than these, so a gate without Go has it too.
 tagged=true
@@ -73,7 +73,7 @@ if [ -z "$python_command" ] || ! python_usable "$python_command"; then
     python_missing="$python_missing Python $python_minimum or later with pytest"
 fi
 python=true
-available "Python tests, the corpus and differential run through its probe, and the license notices in every archive" \
+available "Python tests, the corpus and differential runs through its probe, and the license notices in every archive" \
     "$python_missing" || python=false
 
 # A rustup proxy can be on PATH even when its component is missing.
@@ -81,7 +81,7 @@ rust_missing=$(missing_tools cargo bun)
 cargo-fmt fmt --version >/dev/null 2>&1 || rust_missing="$rust_missing rustfmt"
 cargo-clippy clippy --version >/dev/null 2>&1 || rust_missing="$rust_missing Clippy"
 rust=true
-available "Rust formatting, Clippy, tests, and the corpus and differential run through its probe" "$rust_missing" ||
+available "Rust formatting, Clippy, tests, and the corpus and differential runs through its probe" "$rust_missing" ||
     rust=false
 
 gitleaks_pin=$(sed -En 's/^gitleaks = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' mise.toml)
@@ -186,6 +186,9 @@ if "$js"; then
         node node_modules/typescript/bin/tsc --noEmit
         npm --ignore-scripts test
         npm --ignore-scripts run test:node
+        # The fences suite and the differential run of the split, through the probe of the reference itself.
+        bun src/front-matter.ts --probe bun src/lima-2/typescript-probe.ts
+        bun src/front-matter-differential.ts --probe bun src/lima-2/typescript-probe.ts
     )
     (
         cd compat
@@ -279,8 +282,11 @@ if "$go"; then
     notices go "$(bun "$tmp/tagged/scripts/go-module-zip.ts" "$tmp/go-module-tagged")"
     (
         cd corpus/runner
-        bun src/lima-2.ts --probe go run -C ../../go -mod=readonly ./internal/probe
-        bun src/lima-2/differential.ts --probe go run -C ../../go -mod=readonly ./internal/probe
+        set -- go run -C ../../go -mod=readonly ./internal/probe
+        bun src/lima-2.ts --probe "$@"
+        bun src/lima-2/differential.ts --probe "$@"
+        bun src/front-matter.ts --probe "$@"
+        bun src/front-matter-differential.ts --probe "$@"
     )
 fi
 if "$rust"; then
@@ -299,6 +305,8 @@ if "$rust"; then
         set -- cargo run --quiet --locked --manifest-path ../../rust/Cargo.toml --example probe
         bun src/lima-2.ts --probe "$@"
         bun src/lima-2/differential.ts --probe "$@"
+        bun src/front-matter.ts --probe "$@"
+        bun src/front-matter-differential.ts --probe "$@"
     )
 fi
 

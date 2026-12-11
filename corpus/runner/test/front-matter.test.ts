@@ -3,7 +3,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { frontMatterForms, loadFrontMatterCase, loadFrontMatterFile, loadFrontMatterSuite, utf16Offset } from '../src/front-matter.ts'
+import {
+	checkMatrix, frontMatterForms, loadFrontMatterCase, loadFrontMatterFile, loadFrontMatterSuite, readMatrix, utf16Offset,
+} from '../src/front-matter.ts'
 import { readSpec } from '../src/lima-2/spec.ts'
 import { checkCoverage } from '../src/lima-2/suite.ts'
 
@@ -35,6 +37,42 @@ test('the gate fails on a rule without a case and on a citation of a rule that d
 	// A form of the companion that the classification does not list.
 	assert.throws(() => readSpec(companion.replace('## 5. Differences', '1. A new step.\n\n## 5. Differences'), frontMatterForms),
 		/unclassified numbered list at §4 form 2/)
+})
+
+// The matrix is the suite's claim of coverage: each distinction of a rule with the cases that show it. It is checked
+// against the citations of the cases, so neither changes without the other.
+test('the conformance matrix has a row for every rule, witnesses that cite the rule of their row, and every case', () => {
+	const { cases, spec, matrix } = loadFrontMatterSuite(corpus)
+	assert.ok(matrix.length > spec.rules.size)
+	assert.deepEqual(matrix[0], { rule: '2/step-1/read-physical-lines-from', distinction: 'LF ends a line.', witnesses: ['line-feed-breaks'], members: ['kind'] })
+	const readme = readFileSync(join(corpus, 'front-matter', 'README.md'), 'utf8')
+	const check = (text: string, suite: { id: string; rules: string[] }[] = cases) => () => checkMatrix(readMatrix(text), suite, spec.rules)
+	assert.doesNotThrow(check(readme))
+	const row = '| `2/step-2/on-the-first-line` | An indented first line does not open. | `indented-opener` | `kind` |\n'
+	assert.ok(readme.includes(row))
+	const finding = /\n\| `4\/step-4\/the-finding-of-a` \|[^\n]*/g
+	assert.equal(readme.match(finding)?.length, 2)
+	const refused: [() => void, RegExp][] = [
+		[check(readme.replace(finding, '')), /^Error: conformance matrix: no row for the rule 4\/step-4\/the-finding-of-a$/],
+		[check(readme.replace(row, '')), /^Error: conformance matrix: the case indented-opener witnesses no row$/],
+		[check(readme.replace(row, row.replace('`indented-opener`', '`indented-opener`, `no-such-case`'))), /^Error: conformance matrix: unknown case no-such-case$/],
+		[check(readme.replace(row, row.replace('`indented-opener`', '`indented-opener`, `adjacent-fences`'))),
+			/^Error: conformance matrix: adjacent-fences does not cite 2\/step-2\/on-the-first-line, the rule of its row$/],
+		[check(readme.replace(row, row.replace('2/step-2/on-the-first-line', '2/step-9/no-such-step'))), /^Error: conformance matrix: unknown rule 2\/step-9\/no-such-step$/],
+		[check(readme.replace(row, row.replace('`kind`', '`hint`'))), /^Error: conformance matrix: hint is no member of a result$/],
+		[check(readme.replace(row, row.replace('`kind`', 'kind'))), /^Error: conformance matrix: expected names in backticks/],
+		// A row that Markdown still shows as one is refused, and not left out of the count.
+		[check(readme.replace(row, row.replace('`2/step-2/on-the-first-line`', '2/step-2/on-the-first-line'))), /^Error: conformance matrix: expected names in backticks/],
+		[check(readme.replace(row, ` ${row}`)), /^Error: conformance matrix: expected a rule, a distinction, witnesses and members in/],
+		[check(readme.replace(row, row.replace('`2/step-2/on-the-first-line`', '`2/step-2/on-the-first-line`, `2/step-9/no-such-step`'))),
+			/^Error: conformance matrix: expected one rule in/],
+		[check(readme.replace('| Rule | Distinction |', '| Rule | What it says |')), /^Error: conformance matrix: expected the table to start with \| Rule \| Distinction \|/],
+		[check(readme.replace(row, row.replace(' | `kind`', ''))), /^Error: conformance matrix: expected a rule, a distinction, witnesses and members in/],
+		[check(readme.replace('## Conformance matrix', '## Coverage')), /^Error: the README has no section "Conformance matrix"$/],
+		// A case that is added without a row.
+		[check(readme, [...cases, { id: 'new-case', rules: ['2/step-2/on-the-first-line'] }]), /^Error: conformance matrix: the case new-case witnesses no row$/],
+	]
+	for (const [refuse, message] of refused) assert.throws(refuse, message)
 })
 
 test('the gate fails on a case that its schema or its decoder refuses', () => {

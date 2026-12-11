@@ -1,0 +1,8 @@
+{
+  "id": "indented-fence-in-folded-block-scalar",
+  "specVersion": "1.0",
+  "rules": ["2/step-3/visit-the-following-lines"],
+  "notes": "An indented --- stays in the document, here as a line of a folded block scalar.",
+  "input": "---\ntext: >\n  ---\n---\n",
+  "expect": {"kind": "present", "document": "text: >\n  ---\n", "body": "", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "4", "column": "1"}, "bodyStart": {"line": "5", "column": "1"}}
+}

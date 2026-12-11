@@ -1,0 +1,8 @@
+{
+  "id": "shorter-hyphen-runs-stay-in-document",
+  "specVersion": "1.0",
+  "rules": ["2/step-3/visit-the-following-lines"],
+  "notes": "One hyphen and two hyphens are no fence lines, so they stay in the document and the three hyphens after them close.",
+  "input": "---\na: 1\n-\n--\n---\nbody\n",
+  "expect": {"kind": "present", "document": "a: 1\n-\n--\n", "body": "body\n", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "5", "column": "1"}, "bodyStart": {"line": "6", "column": "1"}}
+}

@@ -100,6 +100,7 @@ CAPABILITIES = {
     'invalid-mode': True,
     'core-partials': True,
     'parseReferences': 'limaformat has no deprecated parseReferences alias, which §2 keeps for earlier bindings',
+    'splitFrontMatter': 'limaformat does not split at the front matter fences yet',
     'inherited-option': 'Python keyword arguments have no inherited members',
     'null:strict': True,
     'null:mode': True,

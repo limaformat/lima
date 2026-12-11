@@ -1,0 +1,8 @@
+{
+  "id": "opener-asterisks",
+  "specVersion": "1.0",
+  "rules": ["2/step-2/on-the-first-line", "3/kind-1/none"],
+  "notes": "Three asterisks are a thematic break of the Markdown, and no fence line.",
+  "input": "***\ntitle: x\n---\n",
+  "expect": {"kind": "none", "body": "***\ntitle: x\n---\n"}
+}

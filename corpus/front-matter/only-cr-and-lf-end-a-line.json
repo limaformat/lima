@@ -1,0 +1,8 @@
+{
+  "id": "only-cr-and-lf-end-a-line",
+  "specVersion": "1.0",
+  "rules": ["2/step-1/read-physical-lines-from", "2/step-3/visit-the-following-lines"],
+  "notes": "A vertical tab, a form feed, U+001C, U+001D, U+001E, U+0085, U+2028 and U+2029 end a line elsewhere and none here, so the hyphens after each are the rest of its line and no fence line.",
+  "input": "---\na\u000b---\nb\f---\nc\u001c---\nd\u001d---\ne\u001e---\nf\u0085---\ng\u2028---\nh\u2029---\n---\nbody\n",
+  "expect": {"kind": "present", "document": "a\u000b---\nb\f---\nc\u001c---\nd\u001d---\ne\u001e---\nf\u0085---\ng\u2028---\nh\u2029---\n", "body": "body\n", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "10", "column": "1"}, "bodyStart": {"line": "11", "column": "1"}}
+}

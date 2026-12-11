@@ -1,0 +1,8 @@
+{
+  "id": "closer-long-mixed-padding",
+  "specVersion": "1.0",
+  "rules": ["2/step-3/visit-the-following-lines", "2/step-4/on-a-closer-the"],
+  "notes": "Padding is any number of spaces and tabs in any order: here five of them after the closer, which are no part of the body.",
+  "input": "---\ntitle: x\n---\t  \t \nbody\n",
+  "expect": {"kind": "present", "document": "title: x\n", "body": "body\n", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "3", "column": "1"}, "bodyStart": {"line": "4", "column": "1"}}
+}

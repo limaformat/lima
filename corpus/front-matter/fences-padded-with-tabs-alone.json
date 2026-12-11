@@ -1,0 +1,8 @@
+{
+  "id": "fences-padded-with-tabs-alone",
+  "specVersion": "1.0",
+  "rules": ["2/step-2/on-the-first-line", "2/step-3/visit-the-following-lines"],
+  "notes": "Padding is spaces or tabs: tabs alone pad the opener and the closer, with no space among them.",
+  "input": "---\t\ntitle: x\n---\t\t\nbody\n",
+  "expect": {"kind": "present", "document": "title: x\n", "body": "body\n", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "3", "column": "1"}, "bodyStart": {"line": "4", "column": "1"}}
+}

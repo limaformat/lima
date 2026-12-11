@@ -1,0 +1,8 @@
+{
+  "id": "decomposed-character-stays-decomposed",
+  "specVersion": "1.0",
+  "rules": ["2/step-4/on-a-closer-the", "3/kind-2/present"],
+  "notes": "The document and the body are the text of the input, unchanged: an e followed by a combining acute accent stays two characters.",
+  "input": "---\nname: e\u0301\n---\ncafe\u0301\n",
+  "expect": {"kind": "present", "document": "name: e\u0301\n", "body": "cafe\u0301\n", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "3", "column": "1"}, "bodyStart": {"line": "4", "column": "1"}}
+}

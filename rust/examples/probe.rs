@@ -129,6 +129,7 @@ fn capabilities() -> Json {
     declare("parseReferences".to_owned(), None);
     declare("lone-surrogate".to_owned(), Some("a Rust string holds Unicode scalar values only"));
     declare("null-text".to_owned(), Some("a Rust document is text or bytes, never null"));
+    declare("splitFrontMatter".to_owned(), Some("this crate does not split at the front matter fences yet"));
     declare("unknown-option".to_owned(), Some("a Rust options struct has only its declared fields"));
     declare("inherited-option".to_owned(), Some("a Rust struct has no inherited members"));
     declare("invalid-mode".to_owned(), Some("ParseMode has only the two modes"));

@@ -4,21 +4,23 @@
  */
 import { readFileSync } from 'node:fs'
 import { isCallError } from '../../../../js/src/api.ts'
-import { LimaError, parse, parseCore, parseReferences } from '../../../../js/src/index.ts'
+import { LimaError, parse, parseCore, parseReferences, splitFrontMatter } from '../../../../js/src/index.ts'
 import { HOST_DATE_SENTINELS, HOST_NUMBERS } from '../corpus-values.ts'
 import { hasOnlySafeOwnDataProperties } from '../normalize.ts'
 import { hostExpressions, exampleOptions } from './options.ts'
 import { tagDiagnostic, type Capabilities, type WireDiagnostic } from './protocol.ts'
 import { typedResult } from './typescript.ts'
-import { hostValue, readTagged, stringOf, wireString, type Tagged } from './wire.ts'
+import { hostValue, intTag, readTagged, stringOf, wireString, type Tagged } from './wire.ts'
 
 export type Entries = Record<'parse' | 'parseCore' | 'parseReferences', (text: string, options?: any) => unknown>
+	& { splitFrontMatter: typeof splitFrontMatter }
 
-export const entries: Entries = { parse, parseCore, parseReferences }
+export const entries: Entries = { parse, parseCore, parseReferences, splitFrontMatter }
 
 // JavaScript expresses every call of the corpus except a document given as bytes.
 const capabilities: Capabilities = Object.fromEntries([
-	'lone-surrogate', 'null-text', 'parseReferences', 'inherited-option', 'unknown-option', 'invalid-mode', 'core-partials',
+	'lone-surrogate', 'null-text', 'parseReferences', 'splitFrontMatter', 'inherited-option', 'unknown-option', 'invalid-mode',
+	'core-partials',
 	...['strict', 'onWarning', 'mode', 'partials'].flatMap(name => [`null:${name}`, `mistyped:${name}`]),
 	...hostExpressions.map(expression => `host:${expression}`),
 	...Object.keys(HOST_NUMBERS).map(value => `host-number:${value}`),
@@ -37,11 +39,89 @@ function member(request: Record<string, unknown>, name: string, ...types: Tagged
 // A response as written: tagged values and diagnostics, or the probe's own exception.
 export type Answer = { id: string } & Record<string, unknown>
 
+// A native value in a message of the probe: text shows as text, so "1" is not taken for 1.
+const shown = (value: unknown) => typeof value === 'string' ? JSON.stringify(value) : String(value)
+
+// The position of a boundary that the binding gives as an offset in UTF-16 code units (§4 of the companion): its
+// line is one more than the line breaks before it, and its column one more than the code points before it on that
+// line. An offset that is none of the input, or that lies between a CR and its LF or between the two code units of
+// a character, would convert to the position of another offset, so it is refused first.
+function positionAt(input: string, offset: unknown, name: string) {
+	if (typeof offset !== 'number' || !Number.isInteger(offset)) throw new Error(`${name} is not an integer: ${shown(offset)}`)
+	if (offset < 0 || offset > input.length) throw new Error(`${name} ${offset} is no offset of an input of ${input.length} code units`)
+	if (input[offset - 1] === '\r' && input[offset] === '\n') throw new Error(`${name} ${offset} lies between a CR and its LF`)
+	if (offset > 0 && input.codePointAt(offset - 1)! > 0xffff) throw new Error(`${name} ${offset} lies inside a character`)
+	const before = input.slice(0, offset)
+	const breaks = [...before.matchAll(/\r\n|\r|\n/g)]
+	const last = breaks.at(-1)
+	const lineStart = last ? last.index + last[0].length : 0
+	return { line: breaks.length + 1, column: [...before.slice(lineStart)].length + 1 }
+}
+
+// The members of a result by its kind (§3 of the companion), and of its finding. A none result has no document and
+// no boundary, and a malformed one no document and no body.
+const RESULT_MEMBERS: Record<string, string> = {
+	none: 'body kind', present: 'body bodyStart document documentEnd documentStart documentStartLine kind', malformed: 'finding kind',
+}
+const FINDING_MEMBERS = 'column hint id line'
+
+// A native value as the wire carries it. A value of another native type is a fault of the binding, also where the
+// wire would write it as the same response: text that spells a number, or a String object, which JSON writes as the
+// text it wraps. The probe fails rather than convert it.
+function nativeText(value: unknown, name: string): Tagged {
+	if (typeof value !== 'string') throw new Error(`${name} is not text: its type is ${value === null ? 'null' : typeof value}`)
+	return wireString(value)
+}
+function nativeCount(value: unknown, name: string): Tagged {
+	if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) throw new Error(`${name} is not an integer from 1: ${shown(value)}`)
+	return intTag(value)
+}
+function members(value: unknown, names: string, what: string): Record<string, unknown> {
+	const found = value !== null && typeof value === 'object' ? Object.keys(value).sort().join(' ') : String(value)
+	if (found !== names) throw new Error(`${what} holds ${found}, not exactly ${names}`)
+	return value as Record<string, unknown>
+}
+
+// The split of a file. The result is checked as the binding returned it, before any of it goes onto the wire: it
+// holds the members of its kind and no others, each of its native type. Every position of a document or a body comes
+// from the binding's offset alone. The result also names its document start line (§4 step 1), which must be the line
+// of that offset. A finding has its hint, whose wording the binding's own tests check.
+function respondSplit(id: string, input: string, split: Entries['splitFrontMatter']): Answer {
+	const returned: unknown = split(input)
+	const kind = (returned as { kind?: unknown } | null)?.kind
+	if (typeof kind !== 'string' || !Object.hasOwn(RESULT_MEMBERS, kind)) throw new Error(`the result has the kind ${shown(kind)}`)
+	const result = members(returned, RESULT_MEMBERS[kind], `a ${kind} result`)
+	const position = (name: string) => positionAt(input, result[name], name)
+	const tagged = ({ line, column }: { line: number; column: number }) => ({ line: intTag(line), column: intTag(column) })
+	switch (kind) {
+		case 'none':
+			return { id, split: { kind: wireString(kind), body: nativeText(result.body, 'body') } }
+		case 'present': {
+			const documentStart = position('documentStart')
+			if (result.documentStartLine !== documentStart.line)
+				throw new Error(`the result names ${shown(result.documentStartLine)} as its document start line, and its document starts on line ${documentStart.line}`)
+			return { id, split: {
+				kind: wireString(kind), document: nativeText(result.document, 'document'), body: nativeText(result.body, 'body'),
+				documentStart: tagged(documentStart), documentEnd: tagged(position('documentEnd')), bodyStart: tagged(position('bodyStart')),
+			} }
+		}
+		default: {
+			const finding = members(result.finding, FINDING_MEMBERS, 'a finding')
+			if (typeof finding.hint !== 'string' || finding.hint.trim() === '') throw new Error(`the finding has the hint ${shown(finding.hint)}`)
+			return { id, split: { kind: wireString(kind), finding: {
+				id: nativeText(finding.id, 'finding.id'), line: nativeCount(finding.line, 'finding.line'), column: nativeCount(finding.column, 'finding.column'),
+			} } }
+		}
+	}
+}
+
 // Only the public call's own exception is a Lima error or a call error. Reading the result again and checking it is
 // the probe's work, so a failure there is an exception, as is any other failure of the probe.
 function respond(request: Record<string, unknown>, entries: Entries): Answer {
 	const id = request.id as string
-	const entry = request.entry as keyof Entries
+	if (request.entry === 'splitFrontMatter')
+		return respondSplit(id, hostValue(member(request, 'text', 'string', 'code-units')!) as string, entries.splitFrontMatter)
+	const entry = request.entry as Exclude<keyof Entries, 'splitFrontMatter'>
 	const strict = request.strict as boolean | undefined
 	if (request.bytes !== undefined) return { id, exception: 'bytes are not declared' }
 	const text = hostValue(member(request, 'text', 'string', 'code-units', 'null')!)

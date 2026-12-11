@@ -1,0 +1,8 @@
+{
+  "id": "other-markers-stay-in-document",
+  "specVersion": "1.0",
+  "rules": ["2/step-3/visit-the-following-lines"],
+  "notes": "Three of another character are no fence line, whatever they mean in Markdown or to another front matter format.",
+  "input": "---\na: 1\n***\n+++\n___\n===\n~~~\n---\nbody\n",
+  "expect": {"kind": "present", "document": "a: 1\n***\n+++\n___\n===\n~~~\n", "body": "body\n", "documentStart": {"line": "2", "column": "1"}, "documentEnd": {"line": "8", "column": "1"}, "bodyStart": {"line": "9", "column": "1"}}
+}

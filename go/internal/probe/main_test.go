@@ -31,7 +31,7 @@ func TestEveryFeatureIsExpressibleOrHasAReason(t *testing.T) {
 			t.Errorf("%s is neither true nor a reason: %#v", feature, value)
 		}
 	}
-	for _, feature := range []string{"bytes", "lone-surrogate", "null-text", "parseReferences", "inherited-option",
+	for _, feature := range []string{"bytes", "lone-surrogate", "null-text", "parseReferences", "splitFrontMatter", "inherited-option",
 		"unknown-option", "invalid-mode", "core-partials", "null:strict", "null:mode", "null:partials", "null:onWarning",
 		"mistyped:strict", "mistyped:mode", "mistyped:partials", "mistyped:onWarning", "host:null", "host-number:nan",
 		"host-date:invalid"} {

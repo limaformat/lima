@@ -4,9 +4,10 @@
  */
 import { spawnSync } from 'node:child_process'
 import { isDeepStrictEqual } from 'node:util'
+import type { Expected, FrontMatterCase, Position } from '../front-matter.ts'
 import { declaredOptions, modeName, modes } from './execute.ts'
 import { decodeMapping } from './fixture.ts'
-import { decodeCase, type Case, type Diagnostic, type Options, type Outcome } from './suite.ts'
+import { decodeCase, type Case, type Decoded, type Diagnostic, type Options, type Outcome } from './suite.ts'
 import { canonical, intTag, readJson, readTagged, stringOf, WIRE_DEPTH, wireDepth, wellFormed, wireString, type Tagged } from './wire.ts'
 
 export type Entry = 'parse' | 'parseCore' | 'parseReferences'
@@ -47,6 +48,14 @@ export type Response = { id: string } & (
 	| { exception: string }
 )
 
+/** A call of the split of the front matter fences companion: the whole Markdown file as a host string. */
+export interface SplitRequest { id: string; entry: 'splitFrontMatter'; text: string }
+
+/** A split as a probe reports it, in the terms of a case of the fences suite: positions, and a finding's id as given. */
+export type Split = Exclude<Expected, { kind: 'malformed' }> | { kind: 'malformed'; finding: Position & { id: string } }
+
+export type SplitResponse = { id: string } & ({ split: Split } | { exception: string })
+
 /** Each feature a call can need maps to true, or to the reason the binding cannot express it. */
 export type Capabilities = Record<string, true | string>
 
@@ -57,8 +66,9 @@ const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex')
 
 // Every mode is a call. A byte-capable binding also reads each well-formed document as UTF-8 bytes, and each
 // malformed byte fixture as given. The case is decoded first, so each call carries a decoded outcome.
-export function caseCalls(written: Case): Call[] {
-	const c = decodeCase(written)
+export const caseCalls = (written: Case): Call[] => decodedCalls(decodeCase(written))
+
+function decodedCalls(c: Decoded): Call[] {
 	const documents: Pick<Request, 'text' | 'bytes'>[] = [{ text: c.input }]
 	if (c.rawBytes !== undefined) documents.push({ bytes: c.rawBytes })
 	else if (typeof c.input === 'string' && c.input.isWellFormed()) documents.push({ bytes: hex(utf8.encode(c.input)) })
@@ -129,6 +139,10 @@ export function requirements(request: Request): string[] {
 	return [...needs]
 }
 
+/** The features a split needs: its entry point, and text that is not well-formed where the file holds some. */
+export const splitRequirements = (request: SplitRequest): string[] =>
+	request.text.isWellFormed() ? ['splitFrontMatter'] : ['splitFrontMatter', 'lone-surrogate']
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	value !== null && typeof value === 'object' && !Array.isArray(value)
 
@@ -167,11 +181,57 @@ function readDiagnostic(value: unknown, where: string): WireDiagnostic {
 	return d as WireDiagnostic
 }
 
+// A split has the members of its kind and no others. Each is a tagged value: a kind, a text and a finding's id
+// strings, a line and a column integers from one.
+const SPLIT_MEMBERS: Record<string, string> = {
+	none: 'body kind', present: 'body bodyStart document documentEnd documentStart kind', malformed: 'finding kind',
+}
+
+function readSplit(value: unknown, where: string): Split {
+	const members = (object: unknown, names: string, what: string): Record<string, unknown> => {
+		if (!isRecord(object) || Object.keys(object).sort().join(' ') !== names)
+			throw new Error(`${where}: ${what} has exactly ${names.replaceAll(' ', ', ')}: ${JSON.stringify(object)}`)
+		return object
+	}
+	const text = (member: unknown, name: string): string => {
+		const tagged = readTagged(member, `${where}.${name}`)
+		if (tagged.type !== 'string' && tagged.type !== 'code-units') throw new Error(`${where}.${name} is not a string: ${JSON.stringify(member)}`)
+		return stringOf(tagged)
+	}
+	const position = (object: Record<string, unknown>, name: string): Position => {
+		const [line, column] = ['line', 'column'].map(axis => {
+			const tagged = readTagged(object[axis], `${where}.${name}.${axis}`)
+			if (tagged.type !== 'int' || Number(tagged.value) < 1) throw new Error(`${where}.${name}.${axis} is not an integer from 1: ${JSON.stringify(object[axis])}`)
+			return Number(tagged.value)
+		})
+		return { line, column }
+	}
+	const at = (object: Record<string, unknown>, name: string) => position(members(object[name], 'column line', `${name} of a split`), name)
+	if (!isRecord(value)) throw new Error(`${where}: expected a split: ${JSON.stringify(value)}`)
+	const kind = text(value.kind, 'kind')
+	if (!Object.hasOwn(SPLIT_MEMBERS, kind)) throw new Error(`${where}: unknown kind ${JSON.stringify(kind)}`)
+	const split = members(value, SPLIT_MEMBERS[kind], `a ${kind} split`)
+	switch (kind) {
+		case 'none':
+			return { kind, body: text(split.body, 'body') }
+		case 'present':
+			return { kind, document: text(split.document, 'document'), body: text(split.body, 'body'),
+				documentStart: at(split, 'documentStart'), documentEnd: at(split, 'documentEnd'), bodyStart: at(split, 'bodyStart') }
+		default: {
+			const finding = members(split.finding, 'column id line', 'the finding of a split')
+			return { kind: 'malformed', finding: { id: text(finding.id, 'finding.id'), ...position(finding, 'finding') } }
+		}
+	}
+}
+
 /**
  * Check that a response has the request's id and exactly one well-formed variant, within the wire's nesting bound:
- * a result is a tagged mapping, a call error a tagged string and each diagnostic tagged member by member.
+ * a result is a tagged mapping, a call error a tagged string and each diagnostic tagged member by member. A split
+ * answers a split request, which nothing else answers but an exception.
  */
-export function validResponse(value: unknown, request: Request): Response {
+export function validResponse(value: unknown, request: Request): Response
+export function validResponse(value: unknown, request: SplitRequest): SplitResponse
+export function validResponse(value: unknown, request: Request | SplitRequest): Response | SplitResponse {
 	if (!isRecord(value)) throw new Error(`response is not an object: ${JSON.stringify(value)}`)
 	if (value.id !== request.id) throw new Error(`response ${JSON.stringify(value.id)} for request ${JSON.stringify(request.id)}`)
 	const id = request.id
@@ -182,6 +242,10 @@ export function validResponse(value: unknown, request: Request): Response {
 	if (variant === 'exception') {
 		if (typeof value.exception !== 'string') throw malformed()
 		return { id, exception: value.exception }
+	}
+	if (request.entry === 'splitFrontMatter') {
+		if (variant !== 'split') throw malformed()
+		return { id, split: readSplit(value.split, `split for ${JSON.stringify(id)}`) }
 	}
 	if (!Array.isArray(value.warnings)) throw malformed()
 	const warnings = value.warnings.map((warning, i) => readDiagnostic(warning, `${where}, warning ${i}`))
@@ -216,6 +280,15 @@ export function responseProblem(response: Response, request: Request): string | 
 	if (illFormed && !requirements(request).includes('lone-surrogate')) return 'text that is not well-formed, from a call that supplied none'
 }
 
+/** The same checks for the response to a split request: its texts are the document, the body and the finding's id. */
+export function splitProblem(response: SplitResponse, request: SplitRequest): string | undefined {
+	if ('exception' in response) return `exception: ${response.exception}`
+	const { split } = response
+	const texts = split.kind === 'none' ? [split.body] : split.kind === 'present' ? [split.document, split.body] : [split.finding.id]
+	if (texts.some(text => !text.isWellFormed()) && !splitRequirements(request).includes('lone-surrogate'))
+		return 'text that is not well-formed, from a call that supplied none'
+}
+
 /** Compare one response with the decoded outcome of its call. Returns a failure, or undefined. */
 export function checkResponse(call: Call, response: Response): string | undefined {
 	const { request, expected } = call
@@ -241,6 +314,8 @@ export function checkResponse(call: Call, response: Response): string | undefine
 const strictUtf8 = new TextDecoder('utf-8', { fatal: true })
 
 function spawnProbe(command: readonly string[], lines: unknown[]): unknown[] {
+	// Nothing to ask starts no process.
+	if (lines.length === 0) return []
 	const [program, ...args] = command
 	const run = spawnSync(program, args, {
 		input: lines.map(line => JSON.stringify(line) + '\n').join(''), maxBuffer: 1 << 30, timeout: 1_200_000,
@@ -270,33 +345,101 @@ export function runProbe(command: readonly string[], requests: Request[]): Respo
 	return spawnProbe(command, requests.map(wireRequest)).map((value, i) => validResponse(value, requests[i]))
 }
 
+/** Ask a probe for the split of each file in one batch, as runProbe asks for each call. */
+export function runSplits(command: readonly string[], requests: SplitRequest[]): SplitResponse[] {
+	return spawnProbe(command, requests.map(request => ({ ...request, text: wireString(request.text) })))
+		.map((value, i) => validResponse(value, requests[i]))
+}
+
 /** Which calls a binding cannot express, by the missing feature and its reason. */
 export interface Inexpressible { feature: string; reason: string; ids: string[] }
+
+/**
+ * What a probe declares, asked once for a run, as the test of each call: whether the binding can express a call with
+ * these needs. A call it cannot is listed under the missing feature, and one that needs a feature the probe does not
+ * declare stops the run.
+ */
+export function probeExpresses(command: readonly string[]) {
+	const capabilities = probeCapabilities(command)
+	const inexpressible = new Map<string, Inexpressible>()
+	const expresses = (id: string, needs: string[]): boolean => {
+		// unknown-option:<name> only refines unknown-option: a probe declares it to decline that one name.
+		const declared = (feature: string) => Object.hasOwn(capabilities, feature)
+		const undeclared = needs.filter(feature => !declared(feature) && !feature.startsWith('unknown-option:'))
+		if (undeclared.length) throw new Error(`the probe declares nothing about ${undeclared.join(', ')} (${id})`)
+		const missing = needs.find(feature => declared(feature) && capabilities[feature] !== true)
+		if (missing === undefined) return true
+		const entry = inexpressible.get(missing) ?? { feature: missing, reason: capabilities[missing] as string, ids: [] }
+		entry.ids.push(id)
+		inexpressible.set(missing, entry)
+		return false
+	}
+	return { expresses, inexpressible: () => [...inexpressible.values()] }
+}
+
+// The failure of each call whose response differs from its decoded outcome, named by its request.
+function callFailures(calls: Call[], responses: Response[]): string[] {
+	return calls.flatMap((call, i) => {
+		const outcome = checkResponse(call, responses[i])
+		return outcome ? [`${call.request.id}: ${outcome}`] : []
+	})
+}
 
 export function runCorpus(cases: Case[], command: readonly string[]) {
 	// Every case is decoded and every request produced before the probe is started.
 	const needed = cases.flatMap(c => caseCalls(c).map(call => ({ call, needs: requirements(call.request) })))
-	const capabilities = probeCapabilities(command)
-	const calls: Call[] = []
-	const inexpressible = new Map<string, Inexpressible>()
-	for (const { call, needs } of needed) {
-		// unknown-option:<name> only refines unknown-option: a probe declares it to decline that one name.
-		const declared = (feature: string) => Object.hasOwn(capabilities, feature)
-		const undeclared = needs.filter(feature => !declared(feature) && !feature.startsWith('unknown-option:'))
-		if (undeclared.length) throw new Error(`the probe declares nothing about ${undeclared.join(', ')} (${call.request.id})`)
-		const missing = needs.find(feature => declared(feature) && capabilities[feature] !== true)
-		if (missing === undefined) calls.push(call)
-		else {
-			const entry = inexpressible.get(missing) ?? { feature: missing, reason: capabilities[missing] as string, ids: [] }
-			entry.ids.push(call.request.id)
-			inexpressible.set(missing, entry)
-		}
-	}
-	const responses = runProbe(command, calls.map(call => call.request))
+	const { expresses, inexpressible } = probeExpresses(command)
+	const calls = needed.filter(({ call, needs }) => expresses(call.request.id, needs)).map(({ call }) => call)
+	const failures = callFailures(calls, runProbe(command, calls.map(call => call.request)))
+	return { calls: calls.length, failures, inexpressible: inexpressible() }
+}
+
+/**
+ * Run the fences suite through a probe. Each case's file is split and the split compared with the case. A case with a
+ * parseCore reading then has the document that the probe returned read by the same probe's parseCore, in each mode
+ * of the reading, so the reader is shown the text its own split gives: the line break before the closing fence too.
+ */
+export function runFrontMatterCorpus(cases: FrontMatterCase[], command: readonly string[]) {
+	// Every reading is decoded as the case it is, with the document its case expects, before the probe is started.
+	const decoded = cases.map(c => ({ c, reading: c.parseCore && decodeCase(c.parseCore),
+		request: { id: `${c.id} (split)`, entry: 'splitFrontMatter' as const, text: c.input } }))
+	const { expresses, inexpressible } = probeExpresses(command)
+	const asked = decoded.filter(({ request }) => expresses(request.id, splitRequirements(request)))
+	const splits = runSplits(command, asked.map(({ request }) => request))
 	const failures: string[] = []
-	calls.forEach((call, i) => {
-		const outcome = checkResponse(call, responses[i])
-		if (outcome) failures.push(`${call.request.id}: ${outcome}`)
+	const readings: Call[] = []
+	asked.forEach(({ c, reading, request }, i) => {
+		const response = splits[i]
+		const problem = splitProblem(response, request)
+		if (problem || 'exception' in response) {
+			failures.push(`${request.id}: ${problem}`)
+			return
+		}
+		if (!isDeepStrictEqual(response.split, c.expect))
+			failures.push(`${request.id}: split ${JSON.stringify(response.split)}, expected ${JSON.stringify(c.expect)}`)
+		// The calls of the reading, asked of the document that came back, whatever it is. A split that is not present has
+		// none, and has failed above.
+		if (reading && response.split.kind === 'present') readings.push(...decodedCalls({ ...reading, input: response.split.document }))
 	})
-	return { calls: calls.length, failures, inexpressible: [...inexpressible.values()] }
+	const read = readings.filter(call => expresses(call.request.id, requirements(call.request)))
+	failures.push(...callFailures(read, runProbe(command, read.map(call => call.request))))
+	return { calls: asked.length + read.length, failures, inexpressible: inexpressible() }
+}
+
+/** Print the calls a binding cannot express, by the missing feature and its reason, and return how many they are. */
+export function reportInexpressible(inexpressible: Inexpressible[]): number {
+	for (const { feature, reason, ids } of inexpressible) {
+		const shown = ids.length > 6 ? [...ids.slice(0, 6), '…'] : ids
+		console.log(`not expressible, ${feature} (${reason}): ${ids.length} calls, ${shown.join('; ')}`)
+	}
+	return inexpressible.reduce((sum, { ids }) => sum + ids.length, 0)
+}
+
+/** Print a run of a suite through a probe: the calls the binding cannot express, the counts, and each failure. */
+export function reportRun(probe: readonly string[], run: ReturnType<typeof runCorpus>): void {
+	const { calls, failures } = run
+	const declined = reportInexpressible(run.inexpressible)
+	console.log(`${probe.join(' ')}: ${calls} calls, ${failures.length} failed, ${declined} not expressible`)
+	for (const failure of failures) console.error(failure)
+	if (failures.length) process.exitCode = 1
 }

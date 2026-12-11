@@ -1,0 +1,8 @@
+{
+  "id": "form-feed-after-opener",
+  "specVersion": "1.0",
+  "rules": ["2/step-2/on-the-first-line", "3/kind-1/none"],
+  "notes": "Padding is spaces and tabs. A form feed after the hyphens makes the line no fence line.",
+  "input": "---\f\ntitle: x\n---\n",
+  "expect": {"kind": "none", "body": "---\f\ntitle: x\n---\n"}
+}
