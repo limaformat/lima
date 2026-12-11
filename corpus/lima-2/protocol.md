@@ -173,7 +173,9 @@ none. A failed check is an exception.
 - The line and the column of the finding are integers of the binding, from 1. Each offset is an integer of the
   binding, from 0 to the length of the input. Text that spells one of these numbers is refused, not converted.
 - The document, the body and the identifier are text of the binding, of its own type for text. A value that the
-  response would only write as the same text is refused: in JavaScript, a String object.
+  response would only write as the same text is refused: in JavaScript, a String object. The probe of a binding whose
+  text is bytes compares the document and the body with the input at their offsets before it encodes them, so that no
+  change to their bytes hides behind the code units that the wire writes.
 - The hint is text that is not empty. The companion requires a finding to carry a hint that asks for a closing `---`
   (§2 step 5), and the response leaves the hint out, so this check is all a run through a probe shows of it. What the
   hint asks for is each binding's own obligation, and its own tests check that.

@@ -13,6 +13,7 @@ import (
 	"math"
 	"os"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -359,23 +360,33 @@ func call[Text string | []byte](entry string, input Text, options lima.ParseOpti
 }
 
 // A Go string as a tagged string: plain when it is well-formed, otherwise its UTF-16 code units, where each
-// surrogate that UTF-8's scheme encodes is one unit. Any other byte that is not UTF-8 is a fault.
+// surrogate that UTF-8's scheme encodes is one unit. Any other byte that is not UTF-8 is a fault, and so is a high
+// surrogate and a low one right after it, each encoded on its own: their units are those of the supplementary
+// character they form, which hostString reads as that character.
 func taggedString(text string) (tagged, error) {
 	if utf8.ValidString(text) {
 		value, err := json.Marshal(text)
 		return tagged{Type: "string", Value: value}, err
 	}
 	var units []byte
+	afterHighSurrogate := false
 	for i := 0; i < len(text); {
 		c, size := utf8.DecodeRuneInString(text[i:])
 		if c == utf8.RuneError && size == 1 {
 			if i+2 >= len(text) || text[i] != 0xed || text[i+1]&0xe0 != 0xa0 || text[i+2]&0xc0 != 0x80 {
 				return tagged{}, fmt.Errorf("text that is neither UTF-8 nor an encoded surrogate: %q", text)
 			}
-			units = append(units, 0xd0|text[i+1]>>2&0x0f, text[i+1]<<6|text[i+2]&0x3f)
+			// The first byte of a unit is D8 to DB for a high surrogate and DC to DF for a low one.
+			first := 0xd0 | text[i+1]>>2&0x0f
+			if afterHighSurrogate && first >= 0xdc {
+				return tagged{}, fmt.Errorf("text with a surrogate pair whose halves are encoded apart: %q", text)
+			}
+			afterHighSurrogate = first < 0xdc
+			units = append(units, first, text[i+1]<<6|text[i+2]&0x3f)
 			i += 3
 			continue
 		}
+		afterHighSurrogate = false
 		for _, unit := range utf16.Encode([]rune{c}) {
 			units = append(units, byte(unit>>8), byte(unit))
 		}
@@ -588,24 +599,100 @@ func splitResponse(input string, split lima.FrontMatterSplit) (map[string]any, e
 	return response, nil
 }
 
-// A split request has its id, its entry and the whole Markdown file as its text, and no other member. It is read
-// from its line, so a member of a call to a reader is refused also where it is null or false, which the request of
-// a call holds as absent.
+// The members of a JSON text that is one object of exactly the given members, each named once, as raw values.
+func objectMembers(data []byte, names ...string) (map[string]json.RawMessage, error) {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
+		return nil, fmt.Errorf("expected an object: %s", data)
+	}
+	members := map[string]json.RawMessage{}
+	for decoder.More() {
+		token, err := decoder.Token()
+		if err != nil {
+			return nil, err
+		}
+		name, isName := token.(string)
+		if !isName || !slices.Contains(names, name) {
+			return nil, fmt.Errorf("the member %v is none of %v", token, names)
+		}
+		if _, repeated := members[name]; repeated {
+			return nil, fmt.Errorf("the member %q is named twice", name)
+		}
+		var value json.RawMessage
+		if err := decoder.Decode(&value); err != nil {
+			return nil, err
+		}
+		members[name] = value
+	}
+	// The closing brace, and then nothing but whitespace.
+	if _, err := decoder.Token(); err != nil {
+		return nil, err
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return nil, fmt.Errorf("text after the object: %s", data)
+	}
+	for _, name := range names {
+		if members[name] == nil {
+			return nil, fmt.Errorf("no member %q", name)
+		}
+	}
+	return members, nil
+}
+
+// Whether a JSON string literal, which the decoder has accepted, escapes a surrogate that is not half of a pair: a
+// high one not right before an escaped low one, or a low one not right after an escaped high one. Go's decoder reads
+// it as U+FFFD.
+func escapesALoneSurrogate(literal []byte) bool {
+	afterHighSurrogate := false
+	for i := 0; i < len(literal); i++ {
+		unit := -1
+		if literal[i] == '\\' && literal[i+1] == 'u' {
+			value, _ := strconv.ParseUint(string(literal[i+2:i+6]), 16, 16)
+			unit = int(value)
+			i += 5
+		} else if literal[i] == '\\' {
+			// The escaped character, which may be a backslash.
+			i++
+		}
+		lowSurrogate := unit >= 0xdc00 && unit <= 0xdfff
+		if afterHighSurrogate != lowSurrogate {
+			return true
+		}
+		afterHighSurrogate = unit >= 0xd800 && unit < 0xdc00
+	}
+	return afterHighSurrogate
+}
+
+// A split request is read strictly from its line (corpus/lima-2/protocol.md): one JSON object in UTF-8 of its id, its
+// entry and the whole Markdown file as its text, each named once and nothing else, and a text of its type and value.
+// The type matches the text: a string is well-formed text, and code units are text with a lone surrogate.
 func respondSplit(line []byte) (map[string]any, error) {
-	var request struct {
-		ID    string  `json:"id"`
-		Entry string  `json:"entry"`
-		Text  *tagged `json:"text"`
+	if !utf8.Valid(line) {
+		return nil, errors.New("a split request is not UTF-8")
 	}
-	if err := decodeLine(line, &request); err != nil {
-		return nil, fmt.Errorf("a split request has an id, an entry and a text, and no other member: %w", err)
+	request, err := objectMembers(line, "id", "entry", "text")
+	if err != nil {
+		return nil, fmt.Errorf("a split request: %w", err)
 	}
-	if request.Text == nil {
-		return nil, errors.New("a split request has a text")
+	if _, err := decode[string](request["id"], "id"); err != nil {
+		return nil, err
 	}
-	input, err := hostString(*request.Text)
+	text, err := objectMembers(request["text"], "type", "value")
+	if err != nil {
+		return nil, fmt.Errorf("the text of a split request: %w", err)
+	}
+	textType, err := decode[string](text["type"], "type")
 	if err != nil {
 		return nil, err
+	}
+	input, err := hostString(tagged{Type: textType, Value: text["value"]})
+	switch {
+	case err != nil:
+		return nil, err
+	case textType == "string" && escapesALoneSurrogate(text["value"]):
+		return nil, fmt.Errorf("a string that escapes a lone surrogate, which code units carry: %s", text["value"])
+	case textType == "code-units" && utf8.ValidString(input):
+		return nil, fmt.Errorf("code units of well-formed text, which a string carries: %s", text["value"])
 	}
 	split, err := splitResponse(input, lima.SplitFrontMatter(input))
 	if err != nil {
@@ -682,19 +769,29 @@ func decodeLine(line []byte, value any) error {
 }
 
 // The response to one request line. A failure of the probe itself, a panic included, is an exception.
+//
+// The id and the entry point are read leniently first: the entry point chooses how the request is read, and the id
+// names the response. The reading it chooses refuses whatever is malformed, a split request with an exception.
 func answer(line []byte) (response map[string]any) {
+	var head struct {
+		ID    string `json:"id"`
+		Entry string `json:"entry"`
+	}
+	_ = json.NewDecoder(bytes.NewReader(line)).Decode(&head)
 	var request request
-	if err := decodeLine(line, &request); err != nil {
-		fmt.Fprintf(os.Stderr, "malformed request %s: %v\n", line, err)
-		os.Exit(1)
+	if head.Entry != "splitFrontMatter" {
+		if err := decodeLine(line, &request); err != nil {
+			fmt.Fprintf(os.Stderr, "malformed request %s: %v\n", line, err)
+			os.Exit(1)
+		}
 	}
 	defer func() {
 		if cause := recover(); cause != nil {
-			response = map[string]any{"id": request.ID, "exception": fmt.Sprintf("panic: %v\n%s", cause, debug.Stack())}
+			response = map[string]any{"id": head.ID, "exception": fmt.Sprintf("panic: %v\n%s", cause, debug.Stack())}
 		}
 	}()
 	var err error
-	if request.Entry == "splitFrontMatter" {
+	if head.Entry == "splitFrontMatter" {
 		response, err = respondSplit(line)
 	} else {
 		response, err = respond(&request)
@@ -702,7 +799,7 @@ func answer(line []byte) (response map[string]any) {
 	if err != nil {
 		response = map[string]any{"exception": err.Error()}
 	}
-	response["id"] = request.ID
+	response["id"] = head.ID
 	return response
 }
 

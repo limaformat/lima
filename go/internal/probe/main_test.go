@@ -53,6 +53,9 @@ func TestTextThatIsNotWellFormedCrossesTheWireAsCodeUnits(t *testing.T) {
 		{codeUnits("dc00d800"), "\xed\xb0\x80\xed\xa0\x80"},
 		// A surrogate pair beside a lone surrogate is one character.
 		{codeUnits("d83dde00d800"), "😀\xed\xa0\x80"},
+		{codeUnits("d800d83dde00"), "\xed\xa0\x80😀"},
+		// A high and a low surrogate with a character between them are two lone ones.
+		{codeUnits("d8000061dc00"), "\xed\xa0\x80a\xed\xb0\x80"},
 	}
 	for _, c := range cases {
 		host, err := hostString(c.wire)
@@ -64,7 +67,9 @@ func TestTextThatIsNotWellFormedCrossesTheWireAsCodeUnits(t *testing.T) {
 			t.Errorf("taggedString(%q) = %s %s, %v; want %s %s", c.host, wire.Type, wire.Value, err, c.wire.Type, c.wire.Value)
 		}
 	}
-	for _, fault := range []string{"\xff", "a\xed\xa0", "\xc0\xaf", "\xf4\x90\x80\x80"} {
+	// A high surrogate and a low one right after it, each encoded on its own, would write the code units of the
+	// character they form: 😀 here, and U+10000.
+	for _, fault := range []string{"\xff", "a\xed\xa0", "\xc0\xaf", "\xf4\x90\x80\x80", "\xed\xa0\xbd\xed\xb8\x80", "a\xed\xa0\x80\xed\xb0\x80b"} {
 		if wire, err := taggedString(fault); err == nil {
 			t.Errorf("taggedString(%q) = %s %s; want a fault", fault, wire.Type, wire.Value)
 		}
@@ -81,6 +86,8 @@ func TestAResultOutsideTheBindingsRepresentationFailsTheProbe(t *testing.T) {
 		1, int32(1), float32(1), []string{"a"}, map[string]string{"a": "b"}, int64(1 << 53), math.NaN(), math.Inf(-1),
 		math.Copysign(0, -1), time.Unix(0, 1).UTC(), time.Unix(0, 0).In(time.FixedZone("", 3600)), "\xff",
 		map[string]any{"\xff": 1}, []any{struct{}{}},
+		// 😀 as two surrogates encoded apart, in a string, a key and an item.
+		"\xed\xa0\xbd\xed\xb8\x80", map[string]any{"\xed\xa0\xbd\xed\xb8\x80": int64(1)}, []any{"a\xed\xa0\xbd\xed\xb8\x80"},
 	} {
 		if wire, err := typed(value); err == nil {
 			t.Errorf("typed(%#v) = %s %s; want a fault", value, wire.Type, wire.Value)
@@ -286,6 +293,75 @@ func TestASplitThatChangesItsTextFailsTheProbe(t *testing.T) {
 	} {
 		if response, err := splitResponse(input, split); err == nil {
 			t.Errorf("%s: answered %v; want a fault", name, response)
+		}
+	}
+	// The true split of a file that holds the two surrogates encoded apart is refused as well: the code units of its
+	// body would name the character.
+	for _, file := range []string{apart(input), "---\n" + encodedApart + "\n---\n"} {
+		if response, err := splitResponse(file, lima.SplitFrontMatter(file)); err == nil {
+			t.Errorf("splitResponse(%q) = %v; want a fault", file, response)
+		}
+	}
+}
+
+func TestASplitRequestIsReadStrictly(t *testing.T) {
+	const text = `"text":{"type":"string","value":"---\n"}`
+	request := func(members string) []byte {
+		return []byte(`{"id":"x","entry":"splitFrontMatter",` + members + `}`)
+	}
+	cases := []struct {
+		line []byte
+		want string
+	}{
+		{request(text), "split"},
+		{[]byte(`{"text":{"value":"---\n","type":"string"},"entry":"splitFrontMatter","id":"x"}` + " \t\n"), "split"},
+		// A string escapes a surrogate pair, and code units carry a lone surrogate.
+		{request(`"text":{"type":"string","value":"\ud83d\ude00"}`), "split"},
+		{request(`"text":{"type":"code-units","value":"d83dde00d800"}`), "split"},
+		// An escaped backslash before u is text.
+		{request(`"text":{"type":"string","value":"\\ud800"}`), "split"},
+		// The id is required, a string, and named once, as every member is.
+		{[]byte(`{"entry":"splitFrontMatter",` + text + `}`), "exception"},
+		{[]byte(`{"id":null,"entry":"splitFrontMatter",` + text + `}`), "exception"},
+		{[]byte(`{"id":1,"entry":"splitFrontMatter",` + text + `}`), "exception"},
+		{request(`"id":"x",` + text), "exception"},
+		{request(`"entry":"splitFrontMatter",` + text), "exception"},
+		{request(text + `,` + text), "exception"},
+		{request(`"text":{"type":"string","type":"string","value":"---"}`), "exception"},
+		{request(`"text":{"type":"string","value":"---","value":"---"}`), "exception"},
+		// No other member, in the request or in its text, and no text without its value.
+		{request(text + `,"extra":1`), "exception"},
+		{request(`"text":{"type":"string","value":"---","extra":1}`), "exception"},
+		{request(`"text":{"type":"string"}`), "exception"},
+		// One JSON value on a line.
+		{append(request(text), ` {}`...), "exception"},
+		{append(request(text), ` x`...), "exception"},
+		// A string is well-formed text, and code units are text with a lone surrogate.
+		{request(`"text":{"type":"string","value":"\ud800"}`), "exception"},
+		{request(`"text":{"type":"string","value":"a\ude00"}`), "exception"},
+		{request(`"text":{"type":"string","value":"\ud83dx"}`), "exception"},
+		{request(`"text":{"type":"code-units","value":"002d002d002d"}`), "exception"},
+		{request(`"text":{"type":"code-units","value":"d83dde00"}`), "exception"},
+		// A request is UTF-8, which a JSON decoder would read as U+FFFD.
+		{request(`"text":{"type":"string","value":"` + "\xff" + `"}`), "exception"},
+	}
+	for _, c := range cases {
+		response := answer(c.line)
+		exception, _ := response["exception"].(string)
+		if variant(response) != c.want || strings.HasPrefix(exception, "panic:") {
+			t.Errorf("%s: answered %.300v, want %s", c.line, response, c.want)
+		}
+	}
+}
+
+func TestAnObjectHasExactlyItsMembersEachOnce(t *testing.T) {
+	members, err := objectMembers([]byte(` {"b": [1, {"a": 2}], "a": null} `+"\n"), "a", "b")
+	if err != nil || string(members["a"]) != "null" || string(members["b"]) != `[1, {"a": 2}]` {
+		t.Errorf("objectMembers = %q, %v", members, err)
+	}
+	for _, data := range []string{`{"a": 1}`, `{"a": 1, "b": 2, "c": 3}`, `{"a": 1, "a": 1, "b": 2}`, `{"a": 1, "b": 2} 3`, `[]`, `"a"`} {
+		if members, err := objectMembers([]byte(data), "a", "b"); err == nil {
+			t.Errorf("objectMembers(%s) = %q; want a fault", data, members)
 		}
 	}
 }
