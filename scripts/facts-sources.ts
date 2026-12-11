@@ -48,6 +48,7 @@ export const readManifest = (root: string, path: string): unknown => {
 
 export const readPackageSources = (root: string): PackageSources => ({
 	'js/package.json': readManifest(root, 'js/package.json'),
+	'cli/package.json': readManifest(root, 'cli/package.json'),
 	'python/pyproject.toml': readManifest(root, 'python/pyproject.toml'),
 	'rust/Cargo.toml': readManifest(root, 'rust/Cargo.toml'),
 	'go/go.mod': readManifest(root, 'go/go.mod'),

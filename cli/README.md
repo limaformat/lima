@@ -9,7 +9,7 @@ learn what a stricter one says.
 npx @limaformat/cli check docs
 ```
 
-The package provides the command `lima`. It runs on Node.js <!-- facts:packages.node_minimum_version -->24.18.0<!-- /facts --> or later and on Bun, and it has no
+The package provides the command `lima`. It runs on Node.js <!-- facts:packages.cli_node_minimum_version -->24.18.0<!-- /facts --> or later and on Bun, and it has no
 dependency: it bundles the Lima reader. It has no programmatic API.
 
 ## Usage
@@ -266,7 +266,7 @@ at any other commit runs the command of that commit. Dependabot's version update
 The action is a JavaScript action. The runner runs it with its own Node.js 24, which runs the TypeScript of the command
 as it is, and the action installs nothing and builds nothing. The later steps of the job find the same `PATH` and the
 same `node` as before it, and the workspace gets no file. It needs no network beyond GitHub fetching the action. The
-command needs Node.js <!-- facts:packages.node_minimum_version -->24.18.0<!-- /facts --> or later, which GitHub's hosted runners have. An older runner, as a
+command needs Node.js <!-- facts:packages.cli_node_minimum_version -->24.18.0<!-- /facts --> or later, which GitHub's hosted runners have. An older runner, as a
 self-hosted runner or one of GitHub Enterprise Server can be, brings an older Node.js 24: there the step ends with
 status `2` and a line that names both versions and says that the runner is too old, and no file is checked. A Node.js
 that strips no types, as a job can ask for with `NODE_OPTIONS=--no-experimental-strip-types`, ends the step with status

@@ -76,6 +76,7 @@ describe('package facts', () => {
 	/** The sources of a repository at Lima 2 as their parsers read them. Every package states another version, so that a fact shows its source. */
 	const sources = (changed: Partial<PackageSources> = {}): PackageSources => ({
 		'js/package.json': { version: '2.3.0', engines: { node: '>=24.18.0' } },
+		'cli/package.json': { version: '2.3.4', engines: { node: '>=24.19.0' } },
 		'python/pyproject.toml': { 'build-system': { requires: ['flit_core==3.12.0'] }, project },
 		'rust/Cargo.toml': { package: { name: 'lima', version: '2.3.2' }, 'dev-dependencies': { serde_json: '1' } },
 		'go/go.mod': { Module: { Path: 'github.com/limaformat/lima/go/v2' }, Go: '1.22' },
@@ -88,8 +89,9 @@ describe('package facts', () => {
 
 	test('are what each source states', () => {
 		assert.deepStrictEqual(packageFacts(sources(), '2.1.0'), {
-			versions: { typescript: '2.3.0', python: '2.3.1rc1', rust: '2.3.2', go: '2.3.3' },
+			versions: { typescript: '2.3.0', python: '2.3.1rc1', rust: '2.3.2', go: '2.3.3', cli: '2.3.4' },
 			node_minimum_version: '24.18.0',
+			cli_node_minimum_version: '24.19.0',
 			python_minimum_version: '3.11',
 			go_minimum_version: '1.22',
 			go_module_path: 'github.com/limaformat/lima/go/v2',
@@ -147,6 +149,8 @@ describe('package facts', () => {
 		}
 		refuses(node({ node: 24 }), 'expected engines.node ">=<major>.<minor>.<patch>" in js/package.json, found 24')
 		refuses(node(undefined), 'expected engines.node ">=<major>.<minor>.<patch>" in js/package.json, found undefined')
+		refuses({ 'cli/package.json': { version: '2.3.4', engines: { node: '^24.18.0' } } },
+			'expected engines.node ">=<major>.<minor>.<patch>" in cli/package.json, found "^24.18.0"')
 
 		for (const bound of ['>=3.11,<4', '!=3.12,>=3.11', '>=3.11, !=3.12.0', '~=3.11', '>3.11', '==3.11.*', '>=3.11.*', '>= 3.11', '>=3.11rc1', '3.11', '']) {
 			refuses(python({ 'requires-python': bound }), `expected requires-python = ">=<version>" in python/pyproject.toml, found "${bound}"`)
@@ -190,10 +194,11 @@ describe('package facts', () => {
 			...python({ version: '2.3.1b2' }),
 			'rust/Cargo.toml': { package: { version: '2.3.2-beta.1' } },
 		}), '2.1.0')
-		assert.deepStrictEqual(prereleases.versions, { typescript: '2.3.0-rc.1', python: '2.3.1b2', rust: '2.3.2-beta.1', go: '2.3.3' })
+		assert.deepStrictEqual(prereleases.versions, { typescript: '2.3.0-rc.1', python: '2.3.1b2', rust: '2.3.2-beta.1', go: '2.3.3', cli: '2.3.4' })
 	})
 
-	test('stop at a TypeScript, Python or Rust version of another major version than Lima\'s', () => {
+	test('stop at a TypeScript, checker, Python or Rust version of another major version than Lima\'s', () => {
+		refuses({ 'cli/package.json': { version: '3.0.0', engines: { node: '>=24.18.0' } } }, 'the version 3.0.0 of cli/package.json must follow Lima 2.1.0\'s major version')
 		refuses(python({ version: '3.0.0' }), 'the version 3.0.0 of python/pyproject.toml must follow Lima 2.1.0\'s major version')
 		refuses(python({ version: '1.9.0' }), 'the version 1.9.0 of python/pyproject.toml must follow Lima 2.1.0\'s major version')
 		refuses({ 'rust/Cargo.toml': { package: { version: '1.1.0' } } }, 'the version 1.1.0 of rust/Cargo.toml must follow Lima 2.1.0\'s major version')
@@ -238,6 +243,7 @@ describe('package facts', () => {
 		// Go's rule: no suffix before major version 2, and that of the major version from then on.
 		const at = (major: number, path: string): Partial<PackageSources> => ({
 			'js/package.json': { version: `${major}.0.0`, engines: { node: '>=24.18.0' } },
+			'cli/package.json': { version: `${major}.0.0`, engines: { node: '>=24.18.0' } },
 			...python({ version: `${major}.0.0` }),
 			'rust/Cargo.toml': { package: { version: `${major}.0.0` } },
 			'go/CHANGELOG.md': changelog(`${major}.0.0`),
@@ -261,6 +267,7 @@ describe('package facts of files, read as the script reads them', { skip: withou
 	const goMod = (module: string, rest = ''): string => `module ${module}\n\ngo 1.22\n${rest}`
 	const texts: Record<keyof PackageSources, string> = {
 		'js/package.json': '{ "version": "2.3.0", "engines": { "node": ">=24.18.0" } }\n',
+		'cli/package.json': '{ "version": "2.3.4", "engines": { "node": ">=24.19.0" } }\n',
 		'python/pyproject.toml': pyproject(''),
 		'rust/Cargo.toml': '[package]\nname = "lima"\nversion = "2.3.2"\n\n[dev-dependencies]\nserde_json = "1"\n',
 		'go/go.mod': goMod('github.com/limaformat/lima/go/v2'),
@@ -295,8 +302,9 @@ describe('package facts of files, read as the script reads them', { skip: withou
 
 	test('are those of the files as they stand', () => {
 		assert.deepStrictEqual(factsOf({}), {
-			versions: { typescript: '2.3.0', python: '2.3.1rc1', rust: '2.3.2', go: '2.3.3' },
+			versions: { typescript: '2.3.0', python: '2.3.1rc1', rust: '2.3.2', go: '2.3.3', cli: '2.3.4' },
 			node_minimum_version: '24.18.0',
+			cli_node_minimum_version: '24.19.0',
 			python_minimum_version: '3.11',
 			go_minimum_version: '1.22',
 			go_module_path: 'github.com/limaformat/lima/go/v2',

@@ -9,6 +9,7 @@ export interface FactTree { [key: string]: FactValue }
  */
 export interface PackageSources {
 	'js/package.json': unknown
+	'cli/package.json': unknown
 	'python/pyproject.toml': unknown
 	'rust/Cargo.toml': unknown
 	'go/go.mod': unknown
@@ -27,9 +28,9 @@ const latestRelease = (changelog: string, path: Source): string => {
 }
 
 /**
- * What the packages' own files state: the version of each, the minimum versions of Node.js, Python and Go, the path
- * of the Go module and the runtime dependencies. Whatever a file does not state as expected is an error that names
- * the file.
+ * What the packages' own files state: the version of each, the command-line checker's included, the minimum versions
+ * of Node.js (for the reader and for the checker), Python and Go, the path of the Go module and the runtime
+ * dependencies of the readers. Whatever a file does not state as expected is an error that names the file.
  */
 export const packageFacts = (sources: PackageSources, languageVersion: string) => {
 	/** A version in the form that a release of its kind of package takes, by the rules of the release tags. */
@@ -42,6 +43,10 @@ export const packageFacts = (sources: PackageSources, languageVersion: string) =
 	/** A minimum version: the first group of a pattern in the string that a file states under these keys. */
 	const minimum = (expected: string, pattern: RegExp, path: Source, ...keys: string[]): string =>
 		matched(expected, pattern, sources[path], path, ...keys)
+
+	/** The minimum version of Node.js that a package.json states. */
+	const nodeMinimum = (path: 'js/package.json' | 'cli/package.json'): string =>
+		minimum('engines.node ">=<major>.<minor>.<patch>"', /^>=(\d+\.\d+\.\d+)$/, path, 'engines', 'node')
 
 	/** The table that a file states under these keys. A file without the key states an empty one. */
 	const table = (path: Source, ...keys: string[]): Record<string, unknown> => {
@@ -63,10 +68,11 @@ export const packageFacts = (sources: PackageSources, languageVersion: string) =
 	}
 
 	const typescript = statedVersion('npm', 'js/package.json')
+	const cli = statedVersion('npm', 'cli/package.json')
 	const python = statedVersion('python', 'python/pyproject.toml')
 	const rust = statedVersion('rust', 'rust/Cargo.toml')
 	const go = version('go', latestRelease(sources['go/CHANGELOG.md'], 'go/CHANGELOG.md'), 'go/CHANGELOG.md')
-	for (const [path, { text, major }] of [['js/package.json', typescript], ['python/pyproject.toml', python], ['rust/Cargo.toml', rust]] as const) {
+	for (const [path, { text, major }] of [['js/package.json', typescript], ['cli/package.json', cli], ['python/pyproject.toml', python], ['rust/Cargo.toml', rust]] as const) {
 		if (major !== Number(languageVersion.split('.')[0]))
 			throw new Error(`the version ${text} of ${path} must follow Lima ${languageVersion}'s major version`)
 	}
@@ -98,8 +104,9 @@ export const packageFacts = (sources: PackageSources, languageVersion: string) =
 	}
 
 	return {
-		versions: { typescript: typescript.text, python: python.text, rust: rust.text, go: go.text },
-		node_minimum_version: minimum('engines.node ">=<major>.<minor>.<patch>"', /^>=(\d+\.\d+\.\d+)$/, 'js/package.json', 'engines', 'node'),
+		versions: { typescript: typescript.text, python: python.text, rust: rust.text, go: go.text, cli: cli.text },
+		node_minimum_version: nodeMinimum('js/package.json'),
+		cli_node_minimum_version: nodeMinimum('cli/package.json'),
 		python_minimum_version: minimum('requires-python = ">=<version>"', /^>=(\d+(?:\.\d+)*)$/, 'python/pyproject.toml', 'project', 'requires-python'),
 		go_minimum_version: minimum('a go directive of a Go release', /^(\d+\.\d+(?:\.\d+)?)$/, 'go/go.mod', 'Go'),
 		go_module_path: goModule,
