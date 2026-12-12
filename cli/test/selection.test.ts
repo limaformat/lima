@@ -594,9 +594,10 @@ describe('an excluded path', () => {
 	})
 
 	// An excluded path names nothing where the system finds no entry for it. A FIFO is an entry: a path that names it
-	// cannot be checked, and excluded it is left out as any other entry, without a line. Only POSIX has a FIFO: what
-	// the command of that name makes on Windows is none for the system.
-	const makeFifo = (path: string) => spawnSync('mkfifo', [path], { timeout: 30_000 }).status === 0 && lstatSync(path).isFIFO()
+	// cannot be checked, and excluded it is left out as any other entry, without a line. Only POSIX has a FIFO: the
+	// command of that name in Git Bash on Windows succeeds and leaves no entry that the system sees.
+	const makeFifo = (path: string) => spawnSync('mkfifo', [path], { timeout: 30_000 }).status === 0 &&
+		lstatSync(path, { throwIfNoEntry: false })?.isFIFO() === true
 	const noFifo = inTree({}, root => makeFifo(join(root, 'pipe')) ? false : 'this system does not make a FIFO for the test')
 	test('that is neither a file nor a directory is an entry, and is left out without a line', { skip: noFifo }, () => {
 		inTree({ 'a.md': flagged }, root => {
