@@ -5,6 +5,24 @@ All notable changes to `@limaformat/cli` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
+## [Unreleased]
+
+- `--exclude <path>` leaves a file out of a run, or a directory with all that is under it. The path is literal, as a
+  path to check is, and the option can be given more than once. A walk does not enter an excluded directory. A path
+  of the command line is left out without a line where its spelling or its real path is an excluded path or is under
+  one. An excluded path that names nothing has one line on standard error and changes no exit status.
+  [Which files are checked](https://github.com/limaformat/lima/blob/main/cli/README.md#which-files-are-checked)
+- A run that checks no file says so in one line on standard error: every file was excluded, or its paths lead to no
+  Markdown file. Its exit status is what it was before. A usage error is all that its run says: such a run has
+  neither this line nor the line of an excluded path.
+- The GitHub Action has the input `exclude`, one path on each line, each of which the command gets as one
+  `--exclude=<line>`.
+  [GitHub Actions](https://github.com/limaformat/lima/blob/main/cli/README.md#github-actions)
+- The pre-commit hook `lima-check` checks the staged Markdown files of a commit. Its repository is
+  `limaformat/lima-pre-commit`, whose tags are the versions of the command, `v<version>`, so that
+  `pre-commit autoupdate` follows its releases. It needs pre-commit 4.7.0 or later.
+  [pre-commit](https://github.com/limaformat/lima/blob/main/cli/README.md#pre-commit)
+
 ## [2.1.0] — 2026-12-11
 
 - `lima check [path…]` checks the front matter of Markdown files and reports what Lima rejects and what it reads

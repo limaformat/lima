@@ -8,9 +8,9 @@
  * action at the tag cli/v<version> runs the checker of that release, and the action at a commit the checker of that
  * commit. It installs nothing and builds nothing, and it leaves the job's PATH and Node.js as they are.
  *
- * The inputs arrive in the environment, as the runner hands them to a JavaScript action: INPUT_PATHS, INPUT_PROFILE
- * and INPUT_FAIL-ON-WARNINGS. No shell reads one: each line of the paths is one argument of the command as it is
- * written, whatever it holds. A line ends with LF or with CRLF.
+ * The inputs arrive in the environment, as the runner hands them to a JavaScript action: INPUT_PATHS, INPUT_EXCLUDE,
+ * INPUT_PROFILE and INPUT_FAIL-ON-WARNINGS. No shell reads one: each line of the paths and of the excluded paths is
+ * one argument of the command as it is written, whatever it holds. A line ends with LF or with CRLF.
  *
  * The exit status is that of `lima check`, and the action writes it as the output `exit-status` of the step too, into
  * the file that the runner names as GITHUB_OUTPUT. What keeps the action from running the checker ends with status 2,
@@ -27,8 +27,14 @@ export interface Runner {
 	readonly stderr: NodeJS.WritableStream
 }
 
-/** The arguments of `lima` for the inputs. The paths follow `--`, so that one with a hyphen at its start is a path. */
-function argumentsOf(paths: string, profile: string, failOnWarnings: string): string[] {
+/** The paths of an input that has one on each line. A line without a character is no path. */
+const linesOf = (input: string): string[] => input.split(/\r?\n/).filter(path => path !== '')
+
+/**
+ * The arguments of `lima` for the inputs. The paths follow `--`, and an excluded path is one argument with its option,
+ * so that a path with a hyphen at its start is a path in either place.
+ */
+function argumentsOf(paths: string, exclude: string, profile: string, failOnWarnings: string): string[] {
 	if (failOnWarnings !== 'true' && failOnWarnings !== 'false')
 		throw new Error(`fail-on-warnings takes true|false, not ${JSON.stringify(failOnWarnings)}`)
 	return [
@@ -37,8 +43,9 @@ function argumentsOf(paths: string, profile: string, failOnWarnings: string): st
 		// The command says which profiles it takes.
 		...(profile === '' ? [] : [`--profile=${profile}`]),
 		...(failOnWarnings === 'true' ? ['--fail-on-warnings'] : []),
+		...linesOf(exclude).map(path => `--exclude=${path}`),
 		'--',
-		...paths.split(/\r?\n/).filter(path => path !== ''),
+		...linesOf(paths),
 	]
 }
 
@@ -54,7 +61,7 @@ export async function runAction({ environment, stdout, stderr }: Runner): Promis
 	try {
 		const file = environment.GITHUB_OUTPUT
 		if (file === undefined || file === '') throw new Error('GITHUB_OUTPUT names no file for the outputs of the step')
-		const args = argumentsOf(input('paths'), input('profile'), input('fail-on-warnings'))
+		const args = argumentsOf(input('paths'), input('exclude'), input('profile'), input('fail-on-warnings'))
 		// Loaded here, so that a checker that Node.js cannot load ends the action with status 2. As a program of its own,
 		// it would end with status 1, the status of findings.
 		const [{ run }, { reporters }, { default: manifest }] = await Promise.all([

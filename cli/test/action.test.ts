@@ -20,7 +20,7 @@ const STEP = Object.fromEntries(Object.entries(process.env)
 	.filter(([name]) => !name.startsWith('INPUT_') && name !== 'GITHUB_OUTPUT')) as Record<string, string>
 
 /** The inputs as the runner hands them where a workflow sets none: each by its name, with the default of action.yml. */
-const DEFAULTS = { INPUT_PATHS: '', INPUT_PROFILE: '', 'INPUT_FAIL-ON-WARNINGS': 'false' }
+const DEFAULTS = { INPUT_PATHS: '', INPUT_EXCLUDE: '', INPUT_PROFILE: '', 'INPUT_FAIL-ON-WARNINGS': 'false' }
 
 /** Runs the program of the action in a checkout, from a working directory, in an environment. */
 function program(checkout: string, env: Record<string, string>, cwd: string): Run {
@@ -90,6 +90,21 @@ describe('the command that the action runs', () => {
 		assert.deepStrictEqual(argumentsFor({ INPUT_PATHS: 'docs\r\n\r\nmy notes/a b.md\r\nREADME.md\r\n' }),
 			['check', '--format=github', '--', 'docs', 'my notes/a b.md', 'README.md'])
 		assert.deepStrictEqual(argumentsFor({ INPUT_PATHS: 'a\rb\nc\r\r\n' }), ['check', '--format=github', '--', 'a\rb', 'c\r'])
+	})
+
+	// The decision: a line of exclude is one path as it is written, as a line of paths is. With its option in one
+	// argument, a line with a hyphen at its start is a path too, and nothing after the `=` is read as an option.
+	test('has each line of exclude as one --exclude argument before the paths, whatever the line holds', () => {
+		const excluded = ['content/drafts', 'my notes/a b', ' a space at each end ', '  ', '--help', '-x', '--', '--exclude=docs', '=', '$(touch injected)',
+			'`id`', '$HOME', '%PATH%', '"double" \'single\'', 'a;b & c | d > e', '*.md', '~', 'é𝄞.md', 'back\\slash', 'C:\\docs\\drafts', 'tab\there', '#', '!']
+		assert.deepStrictEqual(argumentsFor({ INPUT_EXCLUDE: excluded.join('\n'), INPUT_PATHS: 'docs\nREADME.md' }),
+			['check', '--format=github', ...excluded.map(path => `--exclude=${path}`), '--', 'docs', 'README.md'])
+		// The lines end as those of the paths do, and a line without a character is no path.
+		assert.deepStrictEqual(argumentsFor({ INPUT_EXCLUDE: '\ncontent/drafts\r\n\r\nmy notes/a b\n\n' }),
+			['check', '--format=github', '--exclude=content/drafts', '--exclude=my notes/a b', '--'])
+		assert.deepStrictEqual(argumentsFor({ INPUT_EXCLUDE: 'a\rb\nc\r\r\n' }), ['check', '--format=github', '--exclude=a\rb', '--exclude=c\r', '--'])
+		assert.deepStrictEqual(argumentsFor({ INPUT_PROFILE: 'none', 'INPUT_FAIL-ON-WARNINGS': 'true', INPUT_EXCLUDE: 'content/drafts' }),
+			['check', '--format=github', '--profile=none', '--fail-on-warnings', '--exclude=content/drafts', '--'])
 	})
 
 	test('has the profile and --fail-on-warnings before the paths, where the inputs ask for them', () => {
@@ -262,6 +277,24 @@ describe('the files that CI runs the action on', () => {
 			{ status: 1, stdout: warnings, stderr: '', outputs: 'exit-status=1\n' })
 		// The directory holds no other file, so the job could name it as well.
 		assert.deepStrictEqual(checked({ INPUT_PATHS: `${fixtures}/warnings` }), { status: 0, stdout: warnings, stderr: '', outputs: 'exit-status=0\n' })
+	})
+
+	// The use of the job that excludes: the two directories with an error are left out, and one has a space in its name.
+	// Read as two paths at the space, the line would exclude nothing, and the error of its file would fail the step.
+	test('pass the step for all of them without the two excluded directories, each of which holds an error', () => {
+		const exclude = `${fixtures}/error\n${fixtures}/left out\n`
+		assert.deepStrictEqual(checked({ INPUT_PATHS: fixtures, INPUT_EXCLUDE: exclude }), { status: 0, stdout: warnings, stderr: '', outputs: 'exit-status=0\n' })
+		// Without the line of either, its error fails the step.
+		for (const one of [`${fixtures}/error`, `${fixtures}/left out`]) {
+			const { status, stdout, stderr } = checked({ INPUT_PATHS: fixtures, INPUT_EXCLUDE: one })
+			assert.deepStrictEqual([status, stderr], [1, ''], one)
+			assert.match(stdout, /^::error file=[^,]+\/page\.md,line=3,col=[0-9]+,title=INVALID_FLOW_SYNTAX::/m, one)
+		}
+		// A line with a hyphen at its start is a path that names nothing here, and no option of the command.
+		assert.deepStrictEqual(checked({ INPUT_PATHS: `${fixtures}/warnings`, INPUT_EXCLUDE: '--fail-on-warnings' }), {
+			status: 0, stdout: warnings, outputs: 'exit-status=0\n',
+			stderr: 'lima: --exclude "--fail-on-warnings" names no file or directory, and nothing is left out for it. An excluded path is literal: no pattern is expanded\n',
+		})
 	})
 
 	// As a workflow of another repository runs it: from that workspace, where the paths start. The PATH of the step is an

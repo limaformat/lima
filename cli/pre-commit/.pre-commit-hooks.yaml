@@ -1,0 +1,22 @@
+# The pre-commit hook of `lima check`, the command of the npm package @limaformat/cli:
+# https://github.com/limaformat/lima/blob/main/cli/README.md#pre-commit
+#
+# pre-commit installs the command from npm, at the version of this tag, into an environment of its own with the
+# Node.js that is named here, the minimum of the command. It runs the command at the root of a repository with the
+# staged files that `files` takes: `lima check -- <file>...`. After `--`, a name that starts with a hyphen is a path.
+# The `args` of a configuration replace those here, so they end with `--` as well.
+- id: lima-check
+  name: lima check
+  description: Check the front matter of Markdown files as Lima reads it
+  entry: lima check
+  language: node
+  language_version: '24.18.0'
+  additional_dependencies: ['@limaformat/cli@2.1.0']
+  args: ['--']
+  # The files that the command takes where it walks a directory: a name that ends in one of these extensions, in any
+  # case of their ASCII letters. Python reads the pattern. Without `a`, its `i` takes the Kelvin sign for a k, and its
+  # `$` stands before a line feed at the end of a name too, where `\Z` is the end alone.
+  files: '(?ai)\.(?:md|markdown|mdx)\Z'
+  # This repository holds no package of its own, and pre-commit has not always installed a hook of Node.js from
+  # its additional_dependencies alone.
+  minimum_pre_commit_version: '4.7.0'

@@ -13,6 +13,9 @@ following a link. No pattern is expanded and no ignore file is read. Without a
 path, the working directory is checked.
 
 Options:
+  --exclude <path>           Leave out a file, or a directory and all that is
+                             under it. The path is literal, and the option
+                             can be repeated
   --format text|github|json  How the findings are written (default: text)
   --profile skills|none      Check every file as an Agent Skills SKILL.md, or
                              none (default: each file named SKILL.md)
@@ -39,6 +42,8 @@ export interface CheckCommand {
 	readonly profile: typeof PROFILES[number] | undefined
 	readonly failOnWarnings: boolean
 	readonly paths: readonly string[]
+	/** The paths that the run leaves out, as they were typed: each is literal, as a path to check is. */
+	readonly exclude: readonly string[]
 }
 
 export type Command = { readonly kind: 'help' | 'version' } | CheckCommand
@@ -58,6 +63,7 @@ function parse(args: string[]) {
 			args,
 			allowPositionals: true,
 			options: {
+				exclude: { type: 'string', multiple: true, default: [] },
 				format: { type: 'string', default: 'text' },
 				profile: { type: 'string' },
 				'fail-on-warnings': { type: 'boolean', default: false },
@@ -79,11 +85,14 @@ export function parseCommand(args: string[]): Command {
 	if (values.version) return { kind: 'version' }
 	if (command !== 'check') throw new UsageError(command === undefined ? 'expected the command check' : `unknown command ${JSON.stringify(command)}`)
 	if (paths.includes('')) throw new UsageError('a path must not be empty')
+	// An empty path would be the working directory, and the run would leave out everything.
+	if (values.exclude.includes('')) throw new UsageError('an excluded path must not be empty')
 	return {
 		kind: 'check',
 		format: choice('format', FORMATS, values.format),
 		profile: values.profile === undefined ? undefined : choice('profile', PROFILES, values.profile),
 		failOnWarnings: values['fail-on-warnings'],
 		paths: paths.length ? paths : ['.'],
+		exclude: values.exclude,
 	}
 }

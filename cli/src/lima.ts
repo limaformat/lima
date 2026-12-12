@@ -2,7 +2,7 @@
 import systemPath, { type PlatformPath } from 'node:path'
 import { HELP, parseCommand, UsageError, type CheckCommand, type Format } from './arguments.ts'
 import { checkText } from './check.ts'
-import { byCodeUnits, inOutputOrder, reasonOf, selectFiles, type ReportProblem, type SelectedFile, type SystemName } from './files.ts'
+import { byCodeUnits, excludedPaths, inOutputOrder, reasonOf, selectFiles, type ReportProblem, type SelectedFile, type SystemName } from './files.ts'
 import type { Finding } from './finding.ts'
 import { readText } from './read.ts'
 import { onOneLine } from './report.ts'
@@ -86,7 +86,9 @@ async function check(command: CheckCommand, program: Program, complain: (message
 	const problems: Problem[] = []
 	const problem: ReportProblem = (path, reason, name) => { problems.push({ path, reason, name }) }
 	const findings: Finding[] = []
-	for (const file of await selectFiles(command.paths, problem)) {
+	const excluded = await excludedPaths(command.exclude)
+	let checked = 0
+	for (const file of await selectFiles(command.paths, excluded.paths, problem)) {
 		let source
 		try {
 			source = await readText(file.path)
@@ -94,10 +96,18 @@ async function check(command: CheckCommand, program: Program, complain: (message
 			problem(file.name, reasonOf(error))
 			continue
 		}
+		checked++
 		for (const finding of checkText(source, skillDirectory(file, command.profile))) findings.push({ file: file.name, ...finding })
 	}
-	// What could not be checked is said once the files are known.
+	// What a run says beside its findings is said once the files are known, so that a usage error is all that its run
+	// says. Two of it leave the exit status as it is, an excluded path that names nothing and a run without a file: a
+	// typing error and paths that leave out everything show, and a directory that is gone breaks no run.
+	for (const path of excluded.missing) {
+		await complain(onOneLine(`--exclude ${JSON.stringify(path)} names no file or directory, and nothing is left out for it. ` +
+			'An excluded path is literal: no pattern is expanded'))
+	}
 	for (const line of problemLines(problems)) await complain(line)
+	if (checked === 0) await complain('no file was checked')
 	const report = program.reporters[command.format](findings)
 	// A report without findings can be empty. Then nothing is written, and nothing can fail.
 	if (report !== '') await output(program, report)

@@ -19,6 +19,11 @@ inputs:
       The files and directories to check, one on each line. A line is one path as it is written, whatever it holds.
       Without a path, the working directory is checked.
     default: ''
+  exclude:
+    description: >-
+      The files and directories to leave out, one on each line, as `paths` takes them. A directory is left out with
+      all that is under it. A line is one literal path: no pattern is expanded.
+    default: ''
   profile:
     description: >-
       `skills` checks every file as an Agent Skills SKILL.md, and `none` no file. Without a profile, each file named

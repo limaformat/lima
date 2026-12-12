@@ -1,6 +1,7 @@
 // Which files a run checks. An explicit file is checked whatever its extension, and a directory is walked for Markdown
-// files, as yamllint selects its files. No pattern is expanded and no ignore file is read.
-import type { Dirent } from 'node:fs'
+// files, as yamllint selects its files. No pattern is expanded and no ignore file is read. An excluded path leaves out
+// what its spelling names and what the system finds for it, with all that is under them.
+import type { Dirent, Stats } from 'node:fs'
 import { lstat, readdir, realpath, stat } from 'node:fs/promises'
 import systemPath, { join, resolve, sep, type PlatformPath } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
@@ -31,8 +32,11 @@ export type SystemName = Buffer | string
  */
 export type ReportProblem = (path: string, reason: string, name?: SystemName) => void
 
-// Without the u flag, i folds the ASCII letters only.
-const MARKDOWN = /\.(?:md|markdown|mdx)$/i
+/**
+ * The name of a file that a walk takes. Without the u flag, i folds the ASCII letters only. The pre-commit hook takes
+ * the staged files of these names, by a pattern that Python reads (cli/pre-commit/.pre-commit-hooks.yaml).
+ */
+export const MARKDOWN = /\.(?:md|markdown|mdx)$/i
 const PRUNED = new Set(['.git', 'node_modules'])
 
 /** A path with `/` between its parts on every platform, as an annotation names a file and as the output is ordered. */
@@ -81,7 +85,14 @@ const notText = (what: string, name: SystemName): string => typeof name === 'str
 // On Windows a name is read as a string, never as bytes: a name has no bytes there, and the ones that a runtime makes
 // of it need not be UTF-8.
 const WINDOWS = process.platform === 'win32'
-const realPathOf = (path: string): Promise<SystemName> => WINDOWS ? realpath(path) : realpath(path, { encoding: 'buffer' })
+
+/**
+ * How the system resolves a path to the real one: fs.realpath.native, whose answer is where the entry is. A test gives
+ * a system that refuses a path, one that keeps the case of a path as it was typed, and one that takes a separator at
+ * the end of a file's path, as Windows does.
+ */
+export type RealPath = (path: string) => Promise<SystemName>
+const realPathOf: RealPath = path => WINDOWS ? realpath(path) : realpath(path, { encoding: 'buffer' })
 
 /** What a listing says an entry is. */
 type EntryType = Pick<Dirent, 'isBlockDevice' | 'isCharacterDevice' | 'isDirectory' | 'isFIFO' | 'isFile' | 'isSocket' | 'isSymbolicLink'>
@@ -119,12 +130,30 @@ async function kindOf(directory: string, { name, type }: ListedEntry): Promise<'
 	return entry.isDirectory() ? 'directory' : entry.isFile() ? 'file' : 'other'
 }
 
+/** Whether a path begins with a text, in what the system has for the path: bytes, or UTF-16. */
+const startsWith = (path: SystemName, start: string): boolean =>
+	typeof path === 'string' ? path.startsWith(start) : path.subarray(0, Buffer.byteLength(start)).equals(Buffer.from(start))
+
 /**
- * Select the Markdown files below a directory. It is read by its real path, and its entries are reached by the path
- * that reached it. A link is passed by: the walk ends, and it stays in the tree that a path names.
+ * Whether a path is left out: it is an excluded path or lies under one, by whole parts of the path, so that
+ * `content/drafts` does not leave out `content/drafts-old`. The path is a spelling or a real path, as an excluded path
+ * is. A path that is not text is no excluded path, whatever its text, and lies under one all the same. Paths are
+ * compared and nothing else of an entry is. A test gives the paths of another system.
+ */
+export function isExcluded(path: SystemName, excluded: ReadonlySet<string>,
+	{ sep }: Pick<PlatformPath, 'sep'> = systemPath): boolean {
+	if (isText(path) && excluded.has(textOf(path))) return true
+	// A root ends with its separator, and no other path does.
+	for (const above of excluded) if (startsWith(path, above.endsWith(sep) ? above : `${above}${sep}`)) return true
+	return false
+}
+
+/**
+ * Select the Markdown files below a directory that is not excluded. It is read by its real path, and its entries are
+ * reached by the path that reached it. A link is passed by: the walk ends, and it stays in the tree that a path names.
  */
 async function walk(directory: string, reached: string, select: (path: string, reached: string) => void,
-	problem: ReportProblem, list: ListEntries): Promise<void> {
+	problem: ReportProblem, list: ListEntries, excluded: ReadonlySet<string>): Promise<void> {
 	let entries
 	try {
 		entries = await list(directory)
@@ -137,6 +166,11 @@ async function walk(directory: string, reached: string, select: (path: string, r
 		const text = textOf(entry.name)
 		// Neither a directory of such a name is checked nor a file of it.
 		if (PRUNED.has(text)) continue
+		// The directory is not excluded, so an entry of it is left out only where it is an excluded path itself, by
+		// either of the paths that the walk has for it: where it is, and how it was reached. It is passed by before it
+		// is asked what it is, and an excluded directory is never read. A name that is not text is no excluded path,
+		// whatever its text.
+		if (isText(entry.name) && (excluded.has(join(directory, text)) || excluded.has(join(reached, text)))) continue
 		let kind
 		try {
 			kind = await kindOf(directory, entry)
@@ -147,7 +181,7 @@ async function walk(directory: string, reached: string, select: (path: string, r
 		}
 		if (kind === 'other' || kind === 'file' && !MARKDOWN.test(text)) continue
 		if (!isText(entry.name)) problem(fromWorkingDirectory(join(reached, text)), notText('has a name', entry.name), entry.name)
-		else if (kind === 'directory') await walk(join(directory, text), join(reached, text), select, problem, list)
+		else if (kind === 'directory') await walk(join(directory, text), join(reached, text), select, problem, list, excluded)
 		else select(join(directory, text), join(reached, text))
 	}
 }
@@ -157,52 +191,107 @@ async function walk(directory: string, reached: string, select: (path: string, r
  * `..`. Where a `..` follows a link, the spelling leads elsewhere than the system does, and the entry is reached by
  * where it is.
  */
-async function reachedBy(argument: string, real: SystemName): Promise<string> {
+async function reachedBy(argument: string, real: SystemName, realPath: RealPath): Promise<string> {
 	const spelled = resolve(argument)
-	const sameEntry = await realPathOf(spelled).then(found => isDeepStrictEqual(found, real), () => false)
+	const sameEntry = await realPath(spelled).then(found => isDeepStrictEqual(found, real), () => false)
 	return sameEntry ? spelled : textOf(real)
 }
 
 /**
- * The files that the paths of a command line select, each once, in the order of the output. A path that names nothing
- * is a usage error. Any other path that cannot be checked is reported as a problem.
+ * The entry that a path of the command line names, a path to check or an excluded one: its real path, which is Unicode
+ * text, and what it is. A path to check is `excluded` where its real path is an excluded path or lies under one.
+ * Without an entry, the path names `nothing`, or it could not be resolved and is `reported` as a problem.
  */
-export async function selectFiles(paths: readonly string[], problem: ReportProblem,
-	list: ListEntries = listEntries): Promise<SelectedFile[]> {
+async function entryOf(argument: string, excluded: ReadonlySet<string>, problem: ReportProblem,
+	realPath: RealPath): Promise<{ real: SystemName, entry: Stats } | 'excluded' | 'nothing' | 'reported'> {
+	// A path that cannot be checked is named from the working directory, as a walk names what it finds. Where a `..`
+	// follows a link, the spelling leads elsewhere than the system does, so a path with a `..` is named as it was typed.
+	const name = withSlashes(argument).split('/').includes('..') ? argument : fromWorkingDirectory(resolve(argument))
+	let real, entry
+	try {
+		// The path goes to the system as it was typed, which resolves its `..`, a separator at its end and its links.
+		real = await realPath(argument)
+		// Only a path that is text is asked what it is.
+		if (isText(real)) entry = await stat(textOf(real))
+	} catch (error) {
+		const { code } = error as NodeJS.ErrnoException
+		if (code === 'ENOENT' || code === 'ENOTDIR') return 'nothing'
+		problem(name, reasonOf(error))
+		return 'reported'
+	}
+	// A separator at the end asks for a directory. POSIX refuses another entry itself. On Windows, Node resolves a
+	// path by its spelling before the system sees it (path.toNamespacedPath), and the separator with it. This comes
+	// before the excluded paths: a path names nothing with an excluded path as without one.
+	if ((argument.endsWith(sep) || argument.endsWith('/')) && entry !== undefined && !entry.isDirectory()) return 'nothing'
+	// Where the path ends decides, whatever the name that it ends at: a link into an excluded directory brings
+	// nothing back.
+	if (isExcluded(real, excluded)) return 'excluded'
+	if (entry === undefined) {
+		problem(name, notText('leads to a path', real))
+		return 'reported'
+	}
+	return { real, entry }
+}
+
+/** What a run leaves out. */
+export interface Excluded {
+	/**
+	 * The excluded paths, each in two ways: its spelling, absolute from the working directory and without `.` and `..`,
+	 * and its real path where the system resolves it. A path of the command line and an entry of a walk are compared
+	 * with both.
+	 */
+	readonly paths: ReadonlySet<string>
+	/** The excluded paths that name nothing, each once and as it was typed. Nothing is left out for them. */
+	readonly missing: readonly string[]
+}
+
+/**
+ * What the excluded paths of a command line leave out. A path is literal, and the system resolves it as it resolves a
+ * path to check. One that names nothing leaves the run as it is, so that a directory that is gone breaks no run. One
+ * that the system refuses for another reason, as macOS refuses a directory that may not be read, or that leads to a
+ * path that is not text, is no problem of the run: it is known by its spelling alone.
+ */
+export async function excludedPaths(exclude: readonly string[], realPath: RealPath = realPathOf): Promise<Excluded> {
+	const paths = new Set<string>()
+	const missing = new Set<string>()
+	for (const path of exclude) {
+		const named = await entryOf(path, new Set(), () => {}, realPath)
+		if (named === 'nothing') {
+			missing.add(path)
+			continue
+		}
+		paths.add(resolve(path))
+		if (typeof named !== 'string') paths.add(textOf(named.real))
+	}
+	return { paths, missing: [...missing] }
+}
+
+/**
+ * The files that the paths of a command line select, each once, in the order of the output, without what these
+ * excluded paths leave out. A path that names nothing is a usage error. Any other path that cannot be checked is
+ * reported as a problem.
+ */
+export async function selectFiles(paths: readonly string[], excluded: ReadonlySet<string>, problem: ReportProblem,
+	list: ListEntries = listEntries, realPath: RealPath = realPathOf): Promise<SelectedFile[]> {
 	const nothing = (argument: string) => new UsageError(`${JSON.stringify(argument)} names no file or directory. ` +
 		'A path is a file or a directory, and a directory is walked recursively: no pattern is expanded')
 	// Every path is found before a directory is read, so that a usage error is all that such a run says.
 	const found = []
 	for (const argument of paths) {
-		// A path that cannot be checked is named from the working directory, as a walk names what it finds. Where a `..`
-		// follows a link, the spelling leads elsewhere than the system does, so a path with a `..` is named as it was typed.
-		const name = withSlashes(argument).split('/').includes('..') ? argument : fromWorkingDirectory(resolve(argument))
-		let real, entry
-		try {
-			// The path goes to the system as it was typed, which resolves its `..`, a separator at its end and its links.
-			// This realpath is fs.realpath.native, and its answer is the identity of the entry.
-			real = await realPathOf(argument)
-			if (!isText(real)) {
-				problem(name, notText('leads to a path', real))
-				continue
-			}
-			entry = await stat(textOf(real))
-		} catch (error) {
-			const { code } = error as NodeJS.ErrnoException
-			if (code === 'ENOENT' || code === 'ENOTDIR') throw nothing(argument)
-			problem(name, reasonOf(error))
-			continue
-		}
-		// A separator at the end asks for a directory. POSIX refuses another entry itself. On Windows, Node resolves a
-		// path by its spelling before the system sees it (path.toNamespacedPath), and the separator with it.
-		if ((argument.endsWith(sep) || argument.endsWith('/')) && !entry.isDirectory()) throw nothing(argument)
-		found.push({ real: textOf(real), entry, reached: await reachedBy(argument, real) })
+		// A path that is excluded is left out and not said, a file as a directory: a hook names every file of a commit,
+		// and a line for each would be noise. Its spelling is looked at first, and the system is asked nothing for a
+		// path that it leaves out, as a walk asks for nothing in an excluded directory.
+		if (isExcluded(resolve(argument), excluded)) continue
+		const named = await entryOf(argument, excluded, problem, realPath)
+		if (named === 'nothing') throw nothing(argument)
+		if (named === 'excluded' || named === 'reported') continue
+		found.push({ real: textOf(named.real), entry: named.entry, reached: await reachedBy(argument, named.real, realPath) })
 	}
 
 	const selection = eachFileOnce()
 	const select = (path: string, reached: string) => selection.add({ path, reached, name: fromWorkingDirectory(reached) })
 	for (const { real, entry, reached } of found) {
-		if (entry.isDirectory()) await walk(real, reached, select, problem, list)
+		if (entry.isDirectory()) await walk(real, reached, select, problem, list, excluded)
 		else if (entry.isFile()) select(real, reached)
 		else problem(fromWorkingDirectory(reached), 'is neither a file nor a directory')
 	}

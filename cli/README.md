@@ -28,6 +28,9 @@ following a link. No pattern is expanded and no ignore file is read. Without a
 path, the working directory is checked.
 
 Options:
+  --exclude <path>           Leave out a file, or a directory and all that is
+                             under it. The path is literal, and the option
+                             can be repeated
   --format text|github|json  How the findings are written (default: text)
   --profile skills|none      Check every file as an Agent Skills SKILL.md, or
                              none (default: each file named SKILL.md)
@@ -53,18 +56,52 @@ names no file or directory is a usage error.
 A path of the command line goes to the operating system as it was typed, and the system resolves its `..`, a
 separator at its end and its links. A path that is a link, or that leads through one, is the file or the directory
 that the link leads to, and `page.md/` names nothing where `page.md` is a file. A walk does not follow a link that
-it finds, a symbolic link or a junction: it ends, and it stays in the tree that a path names. This is the one
-difference from yamllint in which files are selected: yamllint checks a linked file that a walk finds.
+it finds, a symbolic link or a junction: it ends, and it stays in the tree that a path names. This is one of two
+differences from yamllint in which files are selected: yamllint checks a linked file that a walk finds. The other is
+how a path is excluded, below.
 
 A file is checked once, whatever paths reach it. It is known by its real path: where it is, without a link on the
 way and in the spelling of the file system. A link and the file that it leads to are one file, and so are
-`demo/SKILL.md` and `DEMO/SKILL.MD` where the file system knows no case. The output names each file by the path that
+`demo/SKILL.md` and `DEMO/SKILL.MD` where both resolve to one real path. The output names each file by the path that
 led to it, from the working directory, and orders the files by these paths with `/`, by code units. Of several paths
 to one file, the first in that order names it. Where a `..` follows a link, the spelling of a path leads elsewhere
 than the system does, and the file is named by where it is. A path of the command line that the system cannot
 resolve, or that leads to a path that is not Unicode text, is named from the working directory where none of its
 parts is `..`, and otherwise as it was typed. On Windows, no path leads from the working directory to a file on
 another volume, and the file is named by its absolute path.
+
+`--exclude <path>`, or `--exclude=<path>`, leaves a path out of the run: a file, or a directory with all that is
+under it. The option stands before `--` and can be given more than once. An excluded path is literal, as a path to
+check is. No pattern is expanded, and no ignore file is read, `.gitignore` included.
+
+A walk does not enter an excluded directory and never reads it. A path of the command line that is an excluded path,
+or is under one, is left out without a line anywhere: a pre-commit hook names every file of a commit. A path is under
+another by whole parts: `content/drafts` leaves out neither `content/drafts-old` nor `content/drafts.md`.
+
+An excluded path is known in two ways. One is its spelling: the absolute path from the working directory, with `.`
+and `..` taken out as text. The other is its real path, which the system resolves as it resolves a path to check,
+links included. A path of the command line is compared by its spelling first. Where its spelling lies at or under an
+excluded path, the path is not looked at, so it is not said to name nothing: `page.md/child.md` is left out with an
+excluded file `page.md`. Any other path is resolved as always, and is left out where its real path lies at or under
+an excluded path. So a link into an excluded directory is left out. Nothing folds case: a path is compared as the
+system resolves it.
+
+An excluded path that names no entry leaves out nothing. It has one line on standard error and changes no
+exit status: a typing error shows, and a directory that is gone breaks no run. A usage error is all that its run
+says, so such a run has no line for the path. An excluded path that the system refuses for another reason, or that
+leads to a path that is not Unicode text, is known by its spelling alone, and nothing is said of it. An excluded entry
+that is neither a file nor a directory, as a FIFO is, is left out without a line, as any excluded entry is.
+
+Exclusion has limits. A path is judged by its spelling and by where it ends, not by the links that it passes through
+on the way. A link from outside into an excluded directory that cannot be resolved is reported as a path that cannot
+be checked. `--exclude link/..` can leave out two directories: the one that its spelling names and the one that the
+system finds. A second name of a file, a hard link, is another path, and it is checked. On Linux, a bind mount shows
+a directory at a second path, and an excluded path leaves it out at its own path only. A Linux volume that knows no
+case resolves a path in the case that was typed. There, an excluded path holds for a walk only in the case in which
+the walk reaches it: the walked path as it was typed, then the names as they are stored.
+
+A run that checks no file says so in one line on standard error: every file was excluded, or its paths lead to no
+Markdown file. Its exit status is what it would be without the line.
 
 A file is checked only when its path is Unicode text. On Linux and macOS a name is bytes, which must be valid UTF-8.
 On Windows a name is UTF-16, which must be well-formed: no surrogate stands alone in it. Any other path is reported
@@ -80,7 +117,8 @@ opened once and read to its end, or to one byte beyond 128 MiB. The run is incom
 that is larger than 128 MiB or that cannot be read, and for a directory that cannot be read. What could not be
 checked is written to standard error once the files are selected, in the order of the paths. A path has one line
 there. More than one step can fail for it, and which do depends on the system: of its reasons, the line has the
-first by code units.
+first by code units. Before these lines stand those of the excluded paths that name nothing, in the order of the
+options, and after them the line of a run that checked no file.
 
 One more limitation is Node.js's own. Where a file system lists its entries without their types, Node.js asks each
 entry what it is while it reads the directory, and an entry that vanishes in that moment fails the reading of the
@@ -225,6 +263,9 @@ Lines end with LF on every system.
 | `1` | Every file was checked, and one has an error, or a warning with `--fail-on-warnings`. |
 | `2` | The check is incomplete: a wrong command line, a path that names nothing, a file that could not be read or decoded, or output that could not be written, to a full disk or to a pipe that its reader has closed. It takes precedence over `1`. |
 
+An excluded path that names nothing and a run that checks no file each have a line on standard error and no status
+of their own ([Which files are checked](#which-files-are-checked)).
+
 ## GitHub Actions
 
 The action checks the repository of a workflow, and GitHub shows each finding as an annotation at its line.
@@ -244,12 +285,15 @@ status `2`.
     paths: |
       docs
       README.md
+    exclude: |
+      docs/drafts
     fail-on-warnings: true
 ```
 
 | Input | Default | Meaning |
 | --- | --- | --- |
 | `paths` | The workspace | The files and directories to check, one on each line. A line is one path as it is written, whatever it holds: nothing splits it, expands it or reads it as an option. |
+| `exclude` | Nothing | The files and directories to leave out, one on each line, as [`--exclude`](#which-files-are-checked) takes them. A line is one path as it is written, as a line of `paths` is: the command gets it as one argument `--exclude=<line>`. |
 | `profile` | Each file named `SKILL.md` | `skills` or `none`, as [`--profile`](#agent-skills-profile) takes them. |
 | `fail-on-warnings` | `false` | `true` fails the step for a warning too. |
 
@@ -273,20 +317,63 @@ that strips no types, as a job can ask for with `NODE_OPTIONS=--no-experimental-
 `2` and a line that says so. The action runs on Linux, macOS and Windows runners. What it runs is in
 [`action.yml`](https://github.com/limaformat/lima/blob/main/actions/check/action.yml).
 
+## pre-commit
+
+The [pre-commit](https://pre-commit.com) hook checks the Markdown files of a commit.
+
+```yaml
+repos:
+  - repo: https://github.com/limaformat/lima-pre-commit
+    rev: v2.1.0
+    hooks:
+      - id: lima-check
+```
+
+pre-commit hands the hook the staged files whose names end in `.md`, `.markdown` or `.mdx`, in any case of these
+letters, as a walk takes them, and the hook runs `lima check -- <file>...` at the root of the repository. Each file
+is a path of the command line, and no directory is walked: a file that is not staged is not checked, whatever it
+holds. After `--`, a name that starts with a hyphen is a path. The commit fails for an error and for a check that is
+incomplete, by the [exit status](#exit-status) of the command, and a warning does not fail it. pre-commit shows what
+a hook writes where the hook fails, so the warnings of a commit that passes show only with `verbose: true`.
+
+```yaml
+      - id: lima-check
+        args: ['--fail-on-warnings', '--exclude=content/drafts', '--']
+```
+
+The `args` of a configuration replace those of the hook, so they end with `--` as the hook's do. An excluded path
+that is relative starts at the root of the repository, where pre-commit runs the hook. An excluded directory holds
+for a staged file in it, which pre-commit names as it names every other: the file is left out, and the hook, the
+action and a run by hand leave out the same paths.
+
+The hook has a repository of its own, [limaformat/lima-pre-commit](https://github.com/limaformat/lima-pre-commit),
+whose tags are the versions of the command: at `v<version>` it installs `@limaformat/cli@<version>`, and
+`pre-commit autoupdate` moves `rev` to the newest release. In this repository, whose tags name several packages, it
+would move `rev` to the tag of another package. pre-commit installs the command from npm into an environment of
+its own, with Node.js <!-- facts:packages.cli_node_minimum_version -->24.18.0<!-- /facts -->, the minimum of the command, and leaves the Node.js of the machine alone. The hook needs
+pre-commit 4.7.0 or later: its repository holds no package of its own, and pre-commit has not always installed a
+hook of Node.js from its `additional_dependencies` alone.
+
 ## What it follows, and where it differs
 
 `lima check` selects files as yamllint does, uses the exit statuses of markdownlint-cli2, writes annotations as
-yamllint's `github` format does, and names its rules by stable ids as ESLint does. Its action is a JavaScript action
-that leaves the job's Node.js alone, as the actions of markdownlint-cli2, Vale and Biome are.
+yamllint's `github` format does, and names its rules by stable ids as ESLint does. It excludes under the option name
+of Ruff, leaves out an excluded file that a path names without a word, as yamllint does with a file that it ignores,
+and says of a run that it checked no file, as Ruff does. Its action is a JavaScript action that leaves the job's
+Node.js alone, as the actions of markdownlint-cli2, Vale and Biome are. Its pre-commit hook has a repository of its
+own, whose tags are the versions of the command, as the hook of Ruff has.
 
 | Difference | What users gain | What it costs |
 | --- | --- | --- |
 | The format is `text` unless `--format` says otherwise. yamllint chooses its `github` format by itself when it runs in GitHub Actions. | The same command writes the same output on a desk and in CI. | A workflow passes `--format github`, as the action does. |
 | Status `2` means an incomplete run and nothing else. yamllint also exits with 2 for a warning in its strict mode. | A pipeline tells a file that was not checked from a file with findings. | None. |
-| Paths are literal, and no configuration or ignore file is read. markdownlint-cli2 takes glob patterns and both tools read configuration files. | One behaviour in every shell and on every system, with nothing to quote. | A run cannot exclude a file below a directory it names, or turn a rule off. |
+| Paths are literal, and no configuration or ignore file is read. markdownlint-cli2 takes glob patterns and both tools read configuration files. | One behaviour in every shell and on every system, with nothing to quote. | A run cannot turn a rule off. |
+| An excluded path is literal too, and it is an option of the command line. yamllint ignores by patterns in its configuration, written as those of a `.gitignore`, and Ruff's `--exclude` takes glob patterns. | A path that names nothing can be told and is said, and a link leads to the same excluded entry, as another case of a name does where the system resolves it. | Each excluded directory is named: no pattern leaves out every `drafts`. |
+| An excluded directory always holds for a file in it that a path names. Ruff checks such a file unless `--force-exclude` is given, and ESLint warns of each. | A hook that names every file of a commit and a walk in CI leave out the same files where no path, excluded or checked, is a link or leads through one, and a commit has no line for a file that is left out. | An excluded file is checked only by a run without its `--exclude`. |
 | A walk passes a link by. yamllint checks a linked file that a walk finds. A path of the command line that is a link is followed by both. | A walk ends, and it checks nothing outside the tree that a path names. | A linked file or directory is checked by naming it, or under its own path. |
 | The action has no input for the version: its ref names it. The actions of Vale and Biome take a `version`. | The `uses:` line is the one place that names a version, and the action runs the command that it was tested with. | A workflow moves to a new release by changing the ref. |
 | The action runs the command from the source at its ref. markdownlint-cli2's action runs a bundle committed with it, and the actions of Vale and Biome download a release. | Nothing is built, fetched or installed for a run: the ref is all of it. | A runner whose Node.js is older than the minimum of the command cannot run it. |
+| The repository of the pre-commit hook holds the hook alone, and pre-commit installs the published command by the hook's `additional_dependencies`. The mirror of Prettier's hook held a placeholder package beside them. | The mirror has no package and no version of its own to keep in step with the command, and the hook runs the package that npm has. | The hook needs pre-commit 4.7.0 or later. |
 
 ## License
 

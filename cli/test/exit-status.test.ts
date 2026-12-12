@@ -7,7 +7,7 @@ import { Writable } from 'node:stream'
 import { HELP } from '../src/arguments.ts'
 import { problemLines, run } from '../src/lima.ts'
 import { reporters } from '../src/report.ts'
-import { COMMAND, findingsOf, inTree, lima, namesNothing, native, page } from './run.ts'
+import { COMMAND, findingsOf, inTree, lima, namesNothing, native, NO_FILE, page } from './run.ts'
 
 const fine = page('title: Fine')
 const warned = page('version: 1.10')
@@ -18,7 +18,25 @@ describe('the exit status', () => {
 	test('0 for a run without findings, and for a directory without files to check', () => {
 		inTree({ 'a.md': fine, 'empty/notes.txt': refused }, root => {
 			assert.deepStrictEqual(lima(root, 'check'), { status: 0, stdout: '', stderr: '' })
-			assert.deepStrictEqual(lima(root, 'check', 'empty'), { status: 0, stdout: '', stderr: '' })
+			assert.deepStrictEqual(lima(root, 'check', 'empty'), { status: 0, stdout: '', stderr: NO_FILE })
+		})
+	})
+
+	// The decision: a run that checks no file says so, and its status is as it would be without the line. A set of
+	// paths that leaves out everything shows, and it fails no run.
+	test('a run that checks no file says so in one line on standard error, and the line changes no status', () => {
+		inTree({ 'a.md': warned, 'empty/notes.txt': refused, 'broken.md': new Uint8Array([0x80]) }, root => {
+			// No Markdown where the paths lead, and every file excluded.
+			for (const paths of [['empty'], ['empty', '--fail-on-warnings'], ['--exclude', '.'], ['a.md', '--exclude=a.md', '--fail-on-warnings']]) {
+				assert.deepStrictEqual(lima(root, 'check', ...paths), { status: 0, stdout: '', stderr: NO_FILE }, paths.join(' '))
+			}
+			// A report of no finding is still written where a format has one.
+			assert.deepStrictEqual(lima(root, 'check', '--format', 'json', 'empty'),
+				{ status: 0, stdout: '{\n  "version": 1,\n  "findings": []\n}\n', stderr: NO_FILE })
+			// A file that could not be read is not checked: the run is incomplete, and says both.
+			assert.deepStrictEqual(lima(root, 'check', 'broken.md'), { status: 2, stdout: '', stderr: `lima: broken.md: is not valid UTF-8\n${NO_FILE}` })
+			// A run that checks a file does not say it, whatever else it leaves out.
+			assert.deepStrictEqual(lima(root, 'check', 'a.md', 'empty', '--exclude', 'broken.md', '--fail-on-warnings').stderr, '')
 		})
 	})
 
@@ -161,11 +179,15 @@ describe('the exit status', () => {
 				[['check', '--format', 'sarif'], '--format takes text|github|json, not "sarif"'],
 				[['check', '--profile', 'auto'], '--profile takes skills|none, not "auto"'],
 				[['check', ''], 'a path must not be empty'],
+				[['check', '--exclude', ''], 'an excluded path must not be empty'],
+				[['check', '--exclude=', 'a.md'], 'an excluded path must not be empty'],
 			] as const) {
 				assert.deepStrictEqual(lima(root, ...args), { status: 2, stdout: '', stderr: `lima: ${message}\nSee lima --help\n` }, args.join(' '))
 			}
 			// Node and Bun word what parseArgs refuses for themselves.
-			for (const args of [['check', '--strict'], ['check', '-x'], ['check', '--format'], ['check', '--fail-on-warnings=yes'], ['check', '--help=all']]) {
+			// An excluded path that starts with a hyphen is written with `=`, as the action writes each of its own.
+			for (const args of [['check', '--strict'], ['check', '-x'], ['check', '--format'], ['check', '--fail-on-warnings=yes'], ['check', '--help=all'],
+				['check', '--exclude'], ['check', '--exclude', '-a.md'], ['check', '--exclude', '--', 'a.md']]) {
 				const run = lima(root, ...args)
 				assert.deepStrictEqual([run.status, run.stdout], [2, ''], args.join(' '))
 				assert.match(run.stderr, /^lima: [^\n]+\nSee lima --help\n$/, args.join(' '))
@@ -263,7 +285,8 @@ describe('the command line', () => {
 	})
 
 	test('the usage names every option and every exit status, in lines of at most 80 characters', () => {
-		for (const part of ['lima check', '--format text|github|json', '--profile skills|none', '--fail-on-warnings', '--help', '--version', '  0  ', '  1  ', '  2  '])
+		for (const part of ['lima check', '--exclude <path>', '--format text|github|json', '--profile skills|none', '--fail-on-warnings', '--help', '--version',
+			'  0  ', '  1  ', '  2  '])
 			assert.ok(HELP.includes(part), part)
 		for (const line of HELP.split('\n')) assert.ok(line.length <= 80, line)
 	})
@@ -274,6 +297,10 @@ describe('the command line', () => {
 			assert.deepStrictEqual(rulesOf(lima(root, '--format=json', 'check', 'docs').stdout), [[native('docs/b.md'), 'INVALID_FLOW_SYNTAX']])
 			assert.deepStrictEqual(rulesOf(lima(root, 'check', '--format', 'json', '--', '-a.md', '--format').stdout),
 				[['--format', 'lint/float-spelling'], ['-a.md', 'lint/float-spelling']])
+			// An option excludes a path before --. After it, --exclude is a path like another, here one that names nothing.
+			assert.deepStrictEqual(rulesOf(lima(root, 'check', '--format', 'json', '--exclude=-a.md', '--', '-a.md', '--format').stdout),
+				[['--format', 'lint/float-spelling']])
+			assert.deepStrictEqual(lima(root, 'check', '--', '--exclude', 'docs'), { status: 2, stdout: '', stderr: namesNothing('--exclude') })
 		})
 	})
 })

@@ -35,10 +35,12 @@ const action = load(repository('actions/check/action.yml')) as Action
 const manifest = JSON.parse(repository('cli/package.json')) as { version: string; engines: { node: string } }
 
 describe('the action of the command-line checker', () => {
-	test('takes the paths, the profile and fail-on-warnings, with the defaults of the command', () => {
-		// An empty input is one that the command line does without: the working directory, and the profile by the name of a file.
+	test('takes the paths, the excluded paths, the profile and fail-on-warnings, with the defaults of the command', () => {
+		// An empty input is one that the command line does without: the working directory, no excluded path, and the
+		// profile by the name of a file.
 		assert.deepStrictEqual(Object.entries(action.inputs).map(([name, input]) => [name, input.default, input.required]), [
 			['paths', '', undefined],
+			['exclude', '', undefined],
 			['profile', '', undefined],
 			['fail-on-warnings', 'false', undefined],
 		])
@@ -69,7 +71,8 @@ describe('the job of CI that uses the action', () => {
 	const jobs = (load(repository('.github/workflows/ci.yml')) as { jobs: Record<string, Job> }).jobs
 	const steps = jobs.action!.steps
 	const uses = steps.filter((step) => step.uses === './actions/check')
-	const paths = (step: Step): string[] => (step.with!.paths as string).split('\n').filter((path) => path !== '')
+	const lines = (input: unknown): string[] => (input as string).split('\n').filter((path) => path !== '')
+	const paths = (step: Step): string[] => lines(step.with!.paths)
 
 	test('runs on every system that the gate runs on', () => {
 		assert.deepStrictEqual(jobs.action!.strategy.matrix.os, jobs.check!.strategy.matrix.os)
@@ -83,11 +86,12 @@ describe('the job of CI that uses the action', () => {
 		assert.strictEqual(steps[0]!.uses!.split('@')[0], 'actions/checkout')
 	})
 
-	test('uses it on an error, on warnings alone, and on those with fail-on-warnings, each on files of the repository', () => {
+	test('uses it on an error, on warnings alone, on those with fail-on-warnings, and without the errors, each on files of the repository', () => {
 		assert.deepStrictEqual(uses.map((step) => [step.id, Object.keys(step.with!).sort()]), [
 			['error', ['paths']],
 			['warnings', ['paths']],
 			['strict', ['fail-on-warnings', 'paths']],
+			['excluded', ['exclude', 'paths']],
 		])
 		assert.strictEqual(uses[2]!.with!['fail-on-warnings'], true)
 		assert.deepStrictEqual(uses.map(paths), [
@@ -95,13 +99,17 @@ describe('the job of CI that uses the action', () => {
 			// Several paths, one on each line, and one of them with a space.
 			['actions/check/fixtures/warnings/page.md', 'actions/check/fixtures/warnings/second page.md'],
 			['actions/check/fixtures/warnings'],
+			['actions/check/fixtures'],
 		])
-		for (const path of uses.flatMap(paths)) assert.ok(existsSync(join(root, path)), path)
+		// Several excluded paths, one on each line, and one of them with a space.
+		const excluded = lines(uses[3]!.with!.exclude)
+		assert.deepStrictEqual(excluded, ['actions/check/fixtures/error', 'actions/check/fixtures/left out'])
+		for (const path of [...uses.flatMap(paths), ...excluded]) assert.ok(existsSync(join(root, path)), path)
 	})
 
 	// The statuses are those that the program ends with on these files (cli/test/action.test.ts). An incomplete check
 	// ends with 2 and fails its step as an error does, so the outcomes alone do not tell the two apart.
-	test('goes on after each use and then compares the outcomes and the exit statuses: 1, 0 and 1', () => {
+	test('goes on after each use and then compares the outcomes and the exit statuses: 1, 0, 1 and 0', () => {
 		for (const step of uses) assert.strictEqual(step['continue-on-error'], true, `the step ${step.id}`)
 		const compared = steps.at(-1)!
 		assert.ok(steps.indexOf(compared) > steps.indexOf(uses.at(-1)!))
@@ -109,7 +117,7 @@ describe('the job of CI that uses the action', () => {
 			OUTCOMES: uses.map((step) => `\${{ steps.${step.id}.outcome }}`).join(' '),
 			STATUSES: uses.map((step) => `\${{ steps.${step.id}.outputs.exit-status }}`).join(' '),
 		})
-		assert.ok(compared.run!.includes('if [ "$OUTCOMES" != \'failure success failure\' ] || [ "$STATUSES" != \'1 0 1\' ]; then\n'))
+		assert.ok(compared.run!.includes('if [ "$OUTCOMES" != \'failure success failure success\' ] || [ "$STATUSES" != \'1 0 1 0\' ]; then\n'))
 		assert.strictEqual(compared['continue-on-error'], undefined)
 	})
 

@@ -59,6 +59,13 @@ export function findingsOf(run: Run): Record<string, unknown>[] {
 export const namesNothing = (path: string): string => `lima: ${JSON.stringify(path)} names no file or directory. A path is a file or ` +
 	'a directory, and a directory is walked recursively: no pattern is expanded\nSee lima --help\n'
 
+/** What standard error says of an excluded path that names nothing. */
+export const excludesNothing = (path: string): string => `lima: --exclude ${JSON.stringify(path)} names no file or directory, and nothing ` +
+	'is left out for it. An excluded path is literal: no pattern is expanded\n'
+
+/** What standard error says of a run that checked no file. */
+export const NO_FILE = 'lima: no file was checked\n'
+
 /** A file whose front matter is these lines, and a body. */
 export const page = (...lines: string[]): string => ['---', ...lines, '---', 'Body', ''].join('\n')
 

@@ -156,14 +156,25 @@ jobs:
         with:
           paths: actions/check/fixtures/warnings
           fail-on-warnings: true
+      # Each of the two excluded directories holds a file with an error, and one has a space in its name: the step
+      # passes only where each line of the input is one excluded path.
+      - id: excluded
+        name: Check all the files without the two directories that hold an error, which passes the step
+        uses: ./actions/check
+        continue-on-error: true
+        with:
+          paths: actions/check/fixtures
+          exclude: |
+            actions/check/fixtures/error
+            actions/check/fixtures/left out
       - name: Check the outcome and the exit status of each use, and that the action left the workspace and the PATH as they were
         env:
-          OUTCOMES: ${{ steps.error.outcome }} ${{ steps.warnings.outcome }} ${{ steps.strict.outcome }}
-          STATUSES: ${{ steps.error.outputs.exit-status }} ${{ steps.warnings.outputs.exit-status }} ${{ steps.strict.outputs.exit-status }}
+          OUTCOMES: ${{ steps.error.outcome }} ${{ steps.warnings.outcome }} ${{ steps.strict.outcome }} ${{ steps.excluded.outcome }}
+          STATUSES: ${{ steps.error.outputs.exit-status }} ${{ steps.warnings.outputs.exit-status }} ${{ steps.strict.outputs.exit-status }} ${{ steps.excluded.outputs.exit-status }}
         run: |
           # Status 1 is that of a finding. An incomplete check ends with 2, and a use that ran no command has none.
-          if [ "$OUTCOMES" != 'failure success failure' ] || [ "$STATUSES" != '1 0 1' ]; then
-            printf 'Expected the outcomes failure, success and failure with the exit statuses 1, 0 and 1, found: %s with %s\n' "$OUTCOMES" "$STATUSES" >&2
+          if [ "$OUTCOMES" != 'failure success failure success' ] || [ "$STATUSES" != '1 0 1 0' ]; then
+            printf 'Expected the outcomes failure, success, failure and success with the exit statuses 1, 0, 1 and 0, found: %s with %s\n' "$OUTCOMES" "$STATUSES" >&2
             exit 1
           fi
           if ! git status --porcelain --ignored --untracked-files=all | diff "$RUNNER_TEMP/workspace-before" -; then

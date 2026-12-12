@@ -31,7 +31,8 @@ checks that need it and says so; CI requires every toolchain. The same gate chec
 tests, the conformance corpus (for Python, Rust and Go through their probes, each with a differential run against
 TypeScript; Python's part is `scripts/check-python.sh`), the front matter fences suite and the differential run of the
 split through the same probes, the command-line checker by the command it builds, under Bun
-and Node.js, and its action by the program it runs, the formatting of Rust and Go, that `docs/facts.lima` and the
+and Node.js, its action by the program it runs, and the template of its pre-commit hook against its manifest, the
+formatting of Rust and Go, that `docs/facts.lima` and the
 documents state what is measured, the rules of the release tags, the shape of the release workflows and the scripts
 they run, the license notices in every archive it packs (the Go module as Go packs the last commit), and strict Core
 readings against the reference YAML.
@@ -93,6 +94,8 @@ The maintainer makes each of these settings once.
   They are two because a bypass covers every rule of its ruleset: in one ruleset, whoever may create a release tag
   could also move or delete it while the environment waits for approval. A release that needs another commit takes
   the next version.
+- The repository `limaformat/lima-pre-commit`, public, for the [pre-commit hook](#pre-commit-hook) of the command-line
+  checker. It holds what a release copies into it and nothing else.
 - An npm CLI with the `trust` and `stage` commands, npm 11.15 or later, logged in with write access to the package and
   with 2FA. The workflow stages with the npm of the pinned Node.js: `mise exec -- npm stage publish --help` succeeds
   before the first tag.
@@ -150,7 +153,7 @@ Set the version in the package's manifest and date the release in the package's 
 
 | Package | The version is |
 | --- | --- |
-| The npm packages | `version` in the package's `package.json`. For `@limaformat/cli`, `cli/README.md` names the tag of that version where it shows the action, which the gate compares. |
+| The npm packages | `version` in the package's `package.json`. For `@limaformat/cli`, `cli/README.md` names the tag of that version where it shows the action, and the template of the pre-commit hook, `cli/pre-commit/`, names the version in its hook and, as `cli/README.md` does, in the `rev` that its README shows. The gate compares each. |
 | `limaformat` | `version` under `[project]` in `python/pyproject.toml`. A pre-release is `a<n>`, `b<n>` or `rc<n>` right after the patch number, as in `2.2.0rc1`. |
 | `lima` | `version` under `[package]` in `rust/Cargo.toml`. Then run `cargo update --workspace` in `rust/`, so that `rust/Cargo.lock` names it too. |
 | The Go module | The tag alone: `go/go.mod` states the module path, which ends in `/v<major>` from major version 2 on. The dated heading of `go/CHANGELOG.md` names the version. |
@@ -243,6 +246,61 @@ checker, [`actions/check`](actions/check/action.yml): `uses: limaformat/lima/act
 has no tag of its own. It runs the command from the source at its ref with the runner's Node.js, so at the tag it runs
 the command that the tag released, and it needs nothing from npm. CI runs the action on Linux, macOS and Windows from
 the checkout ([`ci.yml`](.github/workflows/ci.yml)), so the gate of a release has run the action of the tag.
+
+### pre-commit hook
+
+The pre-commit hook of the command-line checker has a repository of its own, `limaformat/lima-pre-commit`, whose tags
+are `v<version>` and nothing else. `pre-commit autoupdate` moves a configuration to a tag of the hook's repository
+whatever package the tag names: in this repository it would move to `python/v<version>`, or to `v<version>` of the
+Lima package. [`cli/pre-commit/`](cli/pre-commit/) is the template of the mirror: the hook, its README and the
+license. The gate holds its version and its minimum Node.js to `cli/package.json`, so the template at a release tag
+is the hook of that release.
+
+The hook installs `@limaformat/cli@<version>` from npm, so the mirror follows the npm release. Once
+`npm view @limaformat/cli dist-tags` shows the version, copy the directory as it is at the tag into a clone of the
+mirror, here beside the clone of this repository, and commit it:
+
+```sh
+cd lima-pre-commit
+git rm -r --quiet --ignore-unmatch .
+git -C ../lima archive cli/v<version>:cli/pre-commit | tar -xf -
+git add --all
+git commit -m "lima check <version>"
+```
+
+Before the tag, use the commit as a repository would: from a new repository and an empty cache of pre-commit, so
+that pre-commit installs Node.js and the package anew. It needs pre-commit 4.7.0 or later and the network. The first
+run passes: `clean.md` is staged, and `unrelated.md`, which has an error, is not. The second fails for `bad.mdx`
+alone. The configuration names the clone by its path, which Node.js writes as a JSON string. A JSON string is a quoted
+scalar of YAML, so a space, a `#` or a quote in the path comes through. A character beyond printable ASCII is written
+as an escape of YAML, so that no reader of the configuration has to take it as it stands.
+
+```sh
+mirror=$PWD
+export PRE_COMMIT_HOME=$(mktemp -d)
+cd "$(mktemp -d)"
+git init --quiet
+node -e 'const [repo, rev] = process.argv.slice(1).map(text => JSON.stringify(text)
+    .replace(/[^\x20-\x7E]/gu, character => "\\U" + character.codePointAt(0).toString(16).padStart(8, "0")))
+console.log(`repos:\n  - repo: ${repo}\n    rev: ${rev}\n    hooks:\n      - id: lima-check`)' \
+    "$mirror" "$(git -C "$mirror" rev-parse HEAD)" > .pre-commit-config.yaml
+printf -- '---\ntitle: Clean\n---\n' > clean.md
+printf -- '---\ntags: [[1]]\n---\n' > bad.mdx
+cp bad.mdx unrelated.md
+
+git add clean.md
+pre-commit run    # lima check ... Passed
+git add bad.mdx
+pre-commit run    # lima check ... Failed, with the error of bad.mdx and no line of unrelated.md
+```
+
+Then tag the commit and push both.
+
+```sh
+cd "$mirror"
+git tag -a v<version> -m "lima check <version>"
+git push origin HEAD v<version>
+```
 
 ### Python package and Rust crate
 
