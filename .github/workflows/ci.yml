@@ -29,6 +29,8 @@ jobs:
       RUSTUP_TOOLCHAIN: stable
       # The newest Python release. mise.toml pins the minimum, on which the gate runs.
       PYTHON_NEWEST: "3.15.2"
+      # The newest Go release. mise.toml pins the newest patch of the minimum, on which the gate runs.
+      GO_NEWEST: "1.27.5"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,6 +97,11 @@ jobs:
       - name: Check the Python package with the newest Python
         if: matrix.node == 'minimum'
         run: mise exec "python@$PYTHON_NEWEST" -- sh scripts/check-python.sh "$PYTHON"
+      - name: Check the Go package with the newest Go
+        if: matrix.node == 'minimum'
+        run: |
+          mise install "go@$GO_NEWEST"
+          mise exec "go@$GO_NEWEST" -- sh scripts/check-go.sh
       # As release-python.yml builds and checks them, with the same script and so the same tools. The wheel comes
       # from the sdist, so the sdist holds all that a build needs.
       - name: Build the Python sdist and wheel, check both and their notices, and install the wheel and use it from a clean directory

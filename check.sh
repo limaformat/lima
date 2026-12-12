@@ -254,20 +254,7 @@ if "$tagged"; then
     (cd "$tmp/tagged" && bun scripts/release-tag.ts "$cli_tag" release.yml)
 fi
 if "$go"; then
-    (
-        cd go
-        # gofmt lists the files it would rewrite and exits 0 all the same.
-        unformatted=$(gofmt -l .)
-        if [ -n "$unformatted" ]; then
-            printf 'gofmt would rewrite:\n%s\n' "$unformatted" >&2
-            exit 1
-        fi
-        go vet -mod=readonly ./...
-        # The module and its tests compile where an int has 32 bits.
-        GOOS=linux GOARCH=386 go vet -mod=readonly ./...
-        # The gate runs the tests, whatever Go's test cache holds.
-        go test -mod=readonly -count=1 ./...
-    )
+    sh scripts/check-go.sh
     # No release uploads an archive of the Go module: a module proxy has Go pack the commit of a version. So Go packs
     # the commit HEAD here, and the check reads the files that Go's packer kept. A checkout can lie in a Go workspace
     # of several modules, and the packer packs this one all the same: it runs here in a workspace of two.
@@ -280,14 +267,6 @@ if "$go"; then
     # on the commit. Go then reads that history too, and the packer packs the commit all the same.
     git -C "$tmp/tagged" tag go/v2.0.0 HEAD~1
     notices go "$(bun "$tmp/tagged/scripts/go-module-zip.ts" "$tmp/go-module-tagged")"
-    (
-        cd corpus/runner
-        set -- go run -C ../../go -mod=readonly ./internal/probe
-        bun src/lima-2.ts --probe "$@"
-        bun src/lima-2/differential.ts --probe "$@"
-        bun src/front-matter.ts --probe "$@"
-        bun src/front-matter-differential.ts --probe "$@"
-    )
 fi
 if "$rust"; then
     (

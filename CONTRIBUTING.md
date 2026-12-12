@@ -29,7 +29,7 @@ checks that need it and says so; CI requires every toolchain. The same gate chec
 
 `./check.sh` passes before every commit. It checks the test-file convention, the four implementations with their
 tests, the conformance corpus (for Python, Rust and Go through their probes, each with a differential run against
-TypeScript; Python's part is `scripts/check-python.sh`), the front matter fences suite and the differential run of the
+TypeScript; Python's part is `scripts/check-python.sh`, Go's `scripts/check-go.sh`), the front matter fences suite and the differential run of the
 split through the same probes, the command-line checker by the command it builds, under Bun
 and Node.js, its action by the program it runs, and the template of its pre-commit hook against its manifest, the
 formatting of Rust and Go, that `docs/facts.lima` and the

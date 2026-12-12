@@ -69,7 +69,7 @@
   minimum in `go/go.mod`, Python at an exact patch of the minimum in `python/pyproject.toml`. The minimum Node.js
   version in `js/package.json` matches the pin in `mise.toml`. CI runs `./check.sh` at that version on Linux, macOS and
   Windows (in Git Bash) with the minimum Python, then the Python checks (`scripts/check-python.sh`) with the newest
-  Python pinned in the workflow, and builds and checks the Python sdist and wheel as a release does. The extra Linux
+  Python and the Go checks (`scripts/check-go.sh`) with the newest Go, both pinned in the workflow, and builds and checks the Python sdist and wheel as a release does. The extra Linux
   job overrides only Node.js to test the newest version. A further job uses the action of the command-line checker on
   the three systems, from the checkout, with no tool set up.
 - Use Bun as the package manager, the runtime for repository scripts, and one of the two test runners.
