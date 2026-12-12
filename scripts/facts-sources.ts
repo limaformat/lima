@@ -1,7 +1,7 @@
 /**
  * Reads the manifests of the packages, each with a parser of its format: JSON, Bun's TOML parser, and Go itself for
- * go.mod, which `go mod edit -json` prints as JSON. The facts and the release tag both take a manifest from here, so
- * that a file has one reader. Runs under Bun alone, and needs Go for go.mod.
+ * go.mod, which `go mod edit -json` prints as JSON. A changelog is read as its text. The facts and the release tag both
+ * take a manifest from here, so that a file has one reader. Runs under Bun alone, and needs Go for go.mod.
  */
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -24,17 +24,18 @@ const goModJson = (file: string): string => execFileSync('go', ['mod', 'edit', '
 const json = (file: string): unknown => JSON.parse(text(file))
 const toml = (file: string): unknown => Bun.TOML.parse(text(file))
 
-/** What reads a manifest, by the name of its file. */
+/** What reads a manifest or a changelog, by the name of its file. */
 const parsers = new Map<string, (file: string) => unknown>([
 	['package.json', json],
 	['pyproject.toml', toml],
 	['Cargo.toml', toml],
 	['go.mod', (file) => JSON.parse(goModJson(file))],
+	['CHANGELOG.md', text],
 ])
 
 /**
- * A manifest of the repository at a root as the parser of its format reads it, by its path from the root. A file
- * that its parser does not read is an error that names the file and carries the parser's message.
+ * A manifest of the repository at a root as the parser of its format reads it, or a changelog as its text, by its path
+ * from the root. A file that its parser does not read is an error that names the file and carries the parser's message.
  */
 export const readManifest = (root: string, path: string): unknown => {
 	const parse = parsers.get(basename(path))

@@ -242,8 +242,9 @@ fi
 
 # A release runs this gate on a checkout of its tag, which has no branch. The checkout here is one of the commit HEAD
 # and holds the committed scripts. Its tag is that of the command-line checker, which names the commit itself, and the
-# version job of release.yml releases that tag there.
-# The checkout has no older tag: release-tag.ts reads the tag it is given and a manifest, no tag of the repository.
+# version job of release.yml releases that tag there, which cli/CHANGELOG.md must date as its latest release.
+# The checkout has no older tag: release-tag.ts reads the tag it is given, a manifest and a changelog, no tag of the
+# repository.
 repository=$PWD
 if "$tagged"; then
     git init --quiet "$tmp/tagged"

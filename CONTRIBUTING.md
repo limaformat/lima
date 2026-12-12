@@ -160,8 +160,11 @@ Set the version in the package's manifest and date the release in the package's 
 
 Build `js/` and regenerate the measurements with `bun scripts/facts.ts` at the repository root. Run the release gate and
 wait for CI on every supported platform. The tag script prints what a tag would release from the checked-out
-manifests, or why it would release nothing. Each workflow runs it first, with its own file name, and stops at a tag
-of another workflow:
+manifests, or why it would release nothing. It also refuses a tag unless the latest release of its package's
+`CHANGELOG.md`, the first level-2 heading other than Unreleased, is that version with its date,
+`## [<version>] — <YYYY-MM-DD>` (`## <version> — <YYYY-MM-DD>` for the language server), so a tag of a release older
+than the newest one, a backport, releases nothing. Each workflow runs it first, with its own file name, and stops at a
+tag of another workflow:
 
 ```sh
 bun scripts/release-tag.ts <tag>

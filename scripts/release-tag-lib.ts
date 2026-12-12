@@ -1,7 +1,8 @@
 /**
- * The rules of the release tags: what a tag releases, from the manifests as the parsers of their formats read them.
- * The header of release-tag.ts, the program that a release workflow runs, states them. Nothing here reads a file, so
- * the rules run under Bun and Node.js. The facts take what a manifest states by the same rules (facts-lib.ts).
+ * The rules of the release tags: what a tag releases, from the manifests as the parsers of their formats read them,
+ * and that the package's changelog dates it as its latest release. The header of release-tag.ts, the program that a
+ * release workflow runs, states them. Nothing here reads a file, so the rules run under Bun and Node.js. The facts take
+ * what a manifest states, and the Go module's latest release, by the same rules (facts-lib.ts).
  */
 
 /** Where a package is published, which decides how its version is stated and written. */
@@ -20,15 +21,20 @@ export interface Package {
 	title: string
 	/** Whether a release is the repository's latest one. Only a release of the Lima package is. */
 	latest: boolean
+	/**
+	 * The heading of a release in the CHANGELOG.md of its directory, before the date that follows it. With Unreleased for
+	 * the version, it is the heading of what is not released yet.
+	 */
+	heading: string
 }
 
 export const PACKAGES: readonly Package[] = [
-	{ prefix: 'v', kind: 'npm', workflow: 'release.yml', directory: 'js', name: '@limaformat/lima', title: 'Lima', latest: true },
-	{ prefix: 'lsp/v', kind: 'npm', workflow: 'release.yml', directory: 'editors/lsp', name: '@limaformat/lima-language-server', title: 'Lima language server', latest: false },
-	{ prefix: 'cli/v', kind: 'npm', workflow: 'release.yml', directory: 'cli', name: '@limaformat/cli', title: 'Lima command-line checker', latest: false },
-	{ prefix: 'python/v', kind: 'python', workflow: 'release-python.yml', directory: 'python', name: 'limaformat', title: 'Lima for Python', latest: false },
-	{ prefix: 'rust/v', kind: 'rust', workflow: 'release-rust.yml', directory: 'rust', name: 'lima', title: 'Lima for Rust', latest: false },
-	{ prefix: 'go/v', kind: 'go', workflow: 'release-go.yml', directory: 'go', name: 'github.com/limaformat/lima/go', title: 'Lima for Go', latest: false },
+	{ prefix: 'v', kind: 'npm', workflow: 'release.yml', directory: 'js', name: '@limaformat/lima', title: 'Lima', latest: true, heading: '## [<version>]' },
+	{ prefix: 'lsp/v', kind: 'npm', workflow: 'release.yml', directory: 'editors/lsp', name: '@limaformat/lima-language-server', title: 'Lima language server', latest: false, heading: '## <version>' },
+	{ prefix: 'cli/v', kind: 'npm', workflow: 'release.yml', directory: 'cli', name: '@limaformat/cli', title: 'Lima command-line checker', latest: false, heading: '## [<version>]' },
+	{ prefix: 'python/v', kind: 'python', workflow: 'release-python.yml', directory: 'python', name: 'limaformat', title: 'Lima for Python', latest: false, heading: '## [<version>]' },
+	{ prefix: 'rust/v', kind: 'rust', workflow: 'release-rust.yml', directory: 'rust', name: 'lima', title: 'Lima for Rust', latest: false, heading: '## [<version>]' },
+	{ prefix: 'go/v', kind: 'go', workflow: 'release-go.yml', directory: 'go', name: 'github.com/limaformat/lima/go', title: 'Lima for Go', latest: false, heading: '## [<version>]' },
 ]
 
 /** The outputs of the version job. */
@@ -41,7 +47,10 @@ export interface Release {
 	prerelease: boolean
 }
 
-/** A manifest of the repository as the parser of its format reads it, by its path from the root. */
+/**
+ * A file of a package by its path from the root of the repository: a manifest as the parser of its format reads it,
+ * and a changelog as its text.
+ */
 export type ReadManifest = (path: string) => unknown
 
 // A number has no leading zero and at most 15 digits, which npm reads exactly. The other packages keep that bound.
@@ -185,6 +194,54 @@ export const manifestVersion = (kind: ManifestKind, manifest: unknown, path: str
 export const goModulePath = (manifest: unknown, path: string): string =>
 	matched('a module path', /^(.+)$/, manifest, path, 'Module', 'Path')
 
+/** A dated heading of a release: the heading, then an em dash and the date, as Keep a Changelog writes them. */
+const DATED = /^(.*) — [0-9]{4}-[0-9]{2}-[0-9]{2}$/
+
+/** The changelog of a package, by its path from the root of the repository. */
+const changelogOf = (released: Package): string => `${released.directory}/CHANGELOG.md`
+
+/** How a refusal of a changelog begins: the heading that it expects of the latest release, and the file. */
+const expectedLatest = (released: Package, version: string): string =>
+	`expected ${released.heading.replace('<version>', version)} — <YYYY-MM-DD> as the latest release in ${changelogOf(released)}`
+
+/**
+ * The version of a package's latest release, from the text of its changelog: the first level-2 heading other than
+ * Unreleased, which must be the package's heading of a version with a date. Nothing below that heading counts, neither
+ * an older release nor a heading in a fence or a comment, so a tag of a release older than the newest one, a backport,
+ * releases nothing. With a version, the latest release must be that one. A refusal names the file, the heading that it
+ * expected and the one that it found. The facts take the version of the Go module from here.
+ *
+ * The rule reads lines, not Markdown: a level-2 heading is a line that starts with `## `. An indented or underlined
+ * heading is none, and a line in a fence or a comment above the latest release is one. The changelogs here write
+ * neither.
+ */
+export function latestRelease(released: Package, changelog: string, version?: string): string {
+	const [before, after] = released.heading.split('<version>') as [string, string]
+	const heading = changelog.split(/\r?\n/).find((line) => line.startsWith('## ') && line !== `${before}Unreleased${after}`)
+	const name = DATED.exec(heading ?? '')?.[1]
+	const latest = name?.startsWith(before) && name.endsWith(after) ? name.slice(before.length, name.length - after.length) : undefined
+	if (latest === undefined || (version !== undefined && latest !== version)) {
+		const found = heading === undefined ? 'no heading of a release' : shown(heading)
+		throw new Error(`${expectedLatest(released, version ?? '<version>')}, found ${found}`)
+	}
+	return latest
+}
+
+/**
+ * Stops unless the package's changelog dates the version as its latest release. A changelog that cannot be read stops
+ * the release too, with the heading that the refusal expected.
+ */
+function rejectUndated(released: Package, version: string, read: ReadManifest): void {
+	let changelog: unknown
+	try {
+		changelog = read(changelogOf(released))
+	} catch (error) {
+		throw new Error(`${expectedLatest(released, version)}, but ${error instanceof Error ? error.message : error}`)
+	}
+	if (typeof changelog !== 'string') throw new Error(`${expectedLatest(released, version)}, found ${shown(changelog)}`)
+	latestRelease(released, changelog, version)
+}
+
 /** The package a tag names, by the part before its last slash, so that vscode/v1 is no tag of the package v. */
 function packageOf(tag: string): Package {
 	const prefix = tag.slice(0, tag.lastIndexOf('/') + 1) + 'v'
@@ -198,7 +255,7 @@ function packageOf(tag: string): Package {
 
 /**
  * What the tag releases, or an error whose message says why it releases nothing. With a workflow file, nothing either
- * unless that file is the one that releases the tag's package.
+ * unless that file is the one that releases the tag's package. The changelog is read last, once the tag has its version.
  */
 export function releaseOf(tag: string, read: ReadManifest, workflow?: string): Release {
 	const released = packageOf(tag)
@@ -214,6 +271,7 @@ export function releaseOf(tag: string, read: ReadManifest, workflow?: string): R
 		const manifest = `${directory}/go.mod`
 		const module = goModulePath(read(manifest), manifest)
 		if (module !== expected) throw new Error(`${manifest} names the module ${module}, but the tag ${tag} releases ${expected}`)
+		rejectUndated(released, version, read)
 		return { directory, name: module, title, latest, version, prerelease: parts[2] !== undefined }
 	}
 
@@ -221,6 +279,7 @@ export function releaseOf(tag: string, read: ReadManifest, workflow?: string): R
 	const version = manifestVersion(kind, read(manifest), manifest)
 	const parts = versionParts(kind, version, manifest)
 	if (tag !== prefix + version) throw new Error(`the tag ${tag} is not ${prefix}${version}, the version of ${manifest}`)
+	rejectUndated(released, version, read)
 	return { directory, name: released.name, title, latest, version, prerelease: parts[2] !== undefined }
 }
 

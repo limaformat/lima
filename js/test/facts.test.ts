@@ -206,7 +206,7 @@ describe('package facts', () => {
 		refuses({}, 'the version 2.3.0 of js/package.json must follow Lima 3.0.0\'s major version', '3.0.0')
 	})
 
-	test('take the Go version from the changelog\'s first heading of a release', () => {
+	test('take the Go version from the changelog\'s latest release, which its heading must date', () => {
 		const go = (text: string): string => packageFacts(sources({ 'go/CHANGELOG.md': text }), '2.1.0').versions.go
 		assert.strictEqual(go(changelog('2.4.0-rc.1', '2.3.3')), '2.4.0-rc.1')
 		assert.strictEqual(go(`# Changelog\n\n## [Unreleased]\n\n### [9.9.9]\n\nSee [8.8.8].\n\n${changelog('2.3.3', '2.4.0')}`), '2.3.3')
@@ -217,9 +217,14 @@ describe('package facts', () => {
 		}
 		refuses({ 'go/CHANGELOG.md': changelog('2.0.0-20261208000000-deadbeef0000', '2.3.3') },
 			'the version 2.0.0-20261208000000-deadbeef0000 of go/CHANGELOG.md is a pseudo-version to Go, which reads a commit from it and not the tag')
-		for (const text of ['# Changelog\n\n## [Unreleased]\n', '# Changelog\n\n## 2.3.3\n\n### [2.3.3]\n', '']) {
-			refuses({ 'go/CHANGELOG.md': text }, 'expected a heading ## [<version>] of a release in go/CHANGELOG.md')
-		}
+		const latest = (text: string, found: string) => refuses({ 'go/CHANGELOG.md': text },
+			`expected ## [<version>] — <YYYY-MM-DD> as the latest release in go/CHANGELOG.md, found ${found}`)
+		latest('# Changelog\n\n## [Unreleased]\n', 'no heading of a release')
+		latest('', 'no heading of a release')
+		latest('# Changelog\n\n## 2.3.3 — 2026-12-09\n\n### [2.3.3]\n', '"## 2.3.3 — 2026-12-09"')
+		// A release that its heading does not date yet is the latest one all the same, as a release tag of the module has it.
+		latest(`# Changelog\n\n## [Unreleased]\n\n## [2.4.0]\n\n${changelog('2.3.3')}`, '"## [2.4.0]"')
+		latest(`# Changelog\n\n## [2.4.0] — 2026-12-14 [YANKED]\n\n${changelog('2.3.3')}`, '"## [2.4.0] — 2026-12-14 [YANKED]"')
 	})
 
 	test('stop at a Go module path that is not Lima\'s with the suffix of the TypeScript and the Go major version', () => {

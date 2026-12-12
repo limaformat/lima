@@ -17,7 +17,28 @@ const cargo = (version: unknown) =>
 	({ package: { name: 'lima', version, edition: '2021' }, 'dev-dependencies': { serde_json: { version: '1' } } })
 const goMod = (module: string) => ({ Module: { Path: module }, Go: '1.22' })
 
-/** The manifests of a repository whose packages are at 2.1.0, the language server and Python at a release candidate. */
+/** A changelog as Keep a Changelog writes it: what is still unreleased, then a dated heading of each release. */
+const changelog = (...releases: string[]): string =>
+	`# Changelog\n\n## [Unreleased]\n\n${releases.map((release) => `## [${release}] — 2026-12-09\n\nA release.\n\n`).join('')}`
+
+/**
+ * The changelogs of the packages, read as their text. Each dates the version of its manifest below as its latest
+ * release, and Go's the version of the tag that most tests give the module. The language server writes its headings
+ * without brackets.
+ */
+const changelogs: Record<string, string> = {
+	'js/CHANGELOG.md': changelog('2.1.0', '2.0.0'),
+	'editors/lsp/CHANGELOG.md': '# Changelog\n\n## Unreleased\n\n## 2.1.0-rc.1 — 2026-12-09\n\n## 2.0.0 — 2026-12-08\n',
+	'cli/CHANGELOG.md': changelog('2.1.0'),
+	'python/CHANGELOG.md': changelog('2.1.0rc1', '2.0.0'),
+	'rust/CHANGELOG.md': changelog('2.1.0', '2.0.0'),
+	'go/CHANGELOG.md': changelog('2.3.4', '2.0.0'),
+}
+
+/**
+ * The files of a repository whose packages are at 2.1.0, the language server and Python at a release candidate: the
+ * manifests as their parsers read them, and the changelogs.
+ */
 const manifests = (changed: Record<string, unknown> = {}): ReadManifest => {
 	const parsed: Record<string, unknown> = {
 		'js/package.json': { name: '@limaformat/lima', version: '2.1.0' },
@@ -26,6 +47,7 @@ const manifests = (changed: Record<string, unknown> = {}): ReadManifest => {
 		'python/pyproject.toml': pyproject({ version: '2.1.0rc1' }),
 		'rust/Cargo.toml': cargo('2.1.0'),
 		'go/go.mod': goMod('github.com/limaformat/lima/go/v2'),
+		...changelogs,
 		...changed,
 	}
 	return (path) => {
@@ -69,12 +91,13 @@ describe('a release tag', () => {
 		refuses('go/v3.0.0', manifests(), `${withSuffix}go/v3.0.0 releases github.com/limaformat/lima/go/v3`)
 		refuses('go/v1.9.0', manifests(), `${withSuffix}go/v1.9.0 releases github.com/limaformat/lima/go`)
 		refuses('go/v0.9.0', manifests(), `${withSuffix}go/v0.9.0 releases github.com/limaformat/lima/go`)
-		assert.strictEqual(releaseOf('go/v2.0.0-rc.1', manifests()).prerelease, true)
+		assert.strictEqual(releaseOf('go/v2.0.0-rc.1', manifests({ 'go/CHANGELOG.md': changelog('2.0.0-rc.1') })).prerelease, true)
 
 		// Before major version 2 a module path has no suffix.
-		const unsuffixed = manifests({ 'go/go.mod': goMod('github.com/limaformat/lima/go') })
-		for (const tag of ['go/v0.9.0', 'go/v1.0.0']) assert.strictEqual(releaseOf(tag, unsuffixed).name, 'github.com/limaformat/lima/go')
-		refuses('go/v2.0.0', unsuffixed,
+		const unsuffixed = (version: string) =>
+			manifests({ 'go/go.mod': goMod('github.com/limaformat/lima/go'), 'go/CHANGELOG.md': changelog(version) })
+		for (const version of ['0.9.0', '1.0.0']) assert.strictEqual(releaseOf(`go/v${version}`, unsuffixed(version)).name, 'github.com/limaformat/lima/go')
+		refuses('go/v2.0.0', unsuffixed('2.0.0'),
 			'go/go.mod names the module github.com/limaformat/lima/go, but the tag go/v2.0.0 releases github.com/limaformat/lima/go/v2')
 
 		// The suffix of the tag's major version does not make another module Lima's, which the facts refuse too.
@@ -94,11 +117,15 @@ describe('a release tag', () => {
 		}
 		for (const version of ['2.1.0-rc.1', '2.0.0-rc.1', `2.1.0-${revision}`, `2.0.1-${revision}`, '2.0.0-2026120800000-deadbeef0000',
 			'2.0.0-20261208000000-dead.beef', '2.1.0-rc.1.0', '2.1.1-0.20261208000000']) {
-			assert.deepStrictEqual(releaseOf(`go/v${version}`, manifests()), { directory: 'go', name: 'github.com/limaformat/lima/go/v2',
-				title: 'Lima for Go', latest: false, version, prerelease: true })
+			assert.deepStrictEqual(releaseOf(`go/v${version}`, manifests({ 'go/CHANGELOG.md': changelog(version) })), {
+				directory: 'go', name: 'github.com/limaformat/lima/go/v2', title: 'Lima for Go', latest: false, version, prerelease: true,
+			})
 		}
 		// Only Go reads a version this way.
-		const elsewhere = manifests({ 'js/package.json': { version: `2.0.0-${revision}` }, 'rust/Cargo.toml': cargo(`2.0.0-${revision}`) })
+		const elsewhere = manifests({
+			'js/package.json': { version: `2.0.0-${revision}` }, 'js/CHANGELOG.md': changelog(`2.0.0-${revision}`),
+			'rust/Cargo.toml': cargo(`2.0.0-${revision}`), 'rust/CHANGELOG.md': changelog(`2.0.0-${revision}`),
+		})
 		for (const prefix of ['v', 'rust/v']) assert.strictEqual(releaseOf(`${prefix}2.0.0-${revision}`, elsewhere).prerelease, true)
 	})
 
@@ -143,11 +170,12 @@ describe('a release tag', () => {
 				`the version ${version} of python/pyproject.toml is not <major>.<minor>.<patch> with an optional a<n>, b<n> or rc<n>`)
 		}
 		for (const [version, prerelease] of [['2.1.0', false], ['2.1.0a1', true], ['2.1.0b12', true], ['0.0.0rc0', true]] as const) {
-			const python = manifests({ 'python/pyproject.toml': pyproject({ version }) })
+			const python = manifests({ 'python/pyproject.toml': pyproject({ version }), 'python/CHANGELOG.md': changelog(version) })
 			assert.strictEqual(releaseOf(`python/v${version}`, python).prerelease, prerelease, version)
 		}
 		const longest = '123456789012345.0.0-0.a-b.1x'
-		assert.strictEqual(releaseOf(`v${longest}`, manifests({ 'js/package.json': { version: longest } })).prerelease, true)
+		const npm = manifests({ 'js/package.json': { version: longest }, 'js/CHANGELOG.md': changelog(longest) })
+		assert.strictEqual(releaseOf(`v${longest}`, npm).prerelease, true)
 
 		// A version that holds a line break is a string all the same, and the whole of it is none in the form.
 		for (const version of ['2.1.0\n', '\n2.1.0', '2.1.0\n2.1.0', '2.1.0\r\n']) {
@@ -198,11 +226,98 @@ describe('a release tag', () => {
 		// A build backend refuses a version that is stated and dynamic at once.
 		dynamic({ version: '2.1.0', dynamic: ['description', 'version'] }, '["description","version"]')
 		dynamic({ version: '2.1.0', dynamic: 'version' }, '"version"')
-		const others = manifests({ 'python/pyproject.toml': pyproject({ version: '2.1.0', dynamic: ['description'] }) })
+		const others = manifests({ 'python/pyproject.toml': pyproject({ version: '2.1.0', dynamic: ['description'] }), 'python/CHANGELOG.md': changelog('2.1.0') })
 		assert.strictEqual(releaseOf('python/v2.1.0', others).version, '2.1.0')
 	})
 
-	test('reads the manifest of its own package alone, so that only a tag of the Go module needs Go', () => {
+	test('releases nothing that its changelog does not date as the latest release', () => {
+		// The tag of each package at the version of its manifest, and the package's heading of that version before its date.
+		const releases = [
+			['v2.1.0', 'js/CHANGELOG.md', '2.1.0', '## [2.1.0]'],
+			['lsp/v2.1.0-rc.1', 'editors/lsp/CHANGELOG.md', '2.1.0-rc.1', '## 2.1.0-rc.1'],
+			['cli/v2.1.0', 'cli/CHANGELOG.md', '2.1.0', '## [2.1.0]'],
+			['python/v2.1.0rc1', 'python/CHANGELOG.md', '2.1.0rc1', '## [2.1.0rc1]'],
+			['rust/v2.1.0', 'rust/CHANGELOG.md', '2.1.0', '## [2.1.0]'],
+			['go/v2.3.4', 'go/CHANGELOG.md', '2.3.4', '## [2.3.4]'],
+		] as const
+		assert.deepStrictEqual(releases.map(([tag]) => tag.slice(0, tag.lastIndexOf('v') + 1)), PACKAGES.map((released) => released.prefix))
+		for (const [tag, path, version, heading] of releases) {
+			/** Refuses the tag where its changelog is this text, and says what the changelog has as its latest release. */
+			const latest = (text: string, found: string) => refuses(tag, manifests({ [path]: text }),
+				`expected ${heading} — <YYYY-MM-DD> as the latest release in ${path}, found ${found}`)
+			const unreleased = heading.replace(version, 'Unreleased')
+			const earlier = `${heading.replace(version, '2.0.0')} — 2026-12-08`
+			// The release is still to come: its entries are under Unreleased, and the earlier releases are dated.
+			latest(`# Changelog\n\n${unreleased}\n\n### Added\n\n- A feature.\n\n${earlier}\n`, JSON.stringify(earlier))
+			latest(`# Changelog\n\n${unreleased}\n\n- A feature.\n`, 'no heading of a release')
+			latest('', 'no heading of a release')
+			// The heading of the version has no date, something else in its place, or more after it.
+			for (const line of [heading, `${heading} — `, `${heading} — <YYYY-MM-DD>`, `${heading} — 2026-12`, `${heading} — 2026-12-090`,
+				`${heading} - 2026-12-09`, `${heading} 2026-12-09`, `${heading} — 2026-12-09 [YANKED]`, `${heading} — 2026-12-09 `]) {
+				latest(`# Changelog\n\n${unreleased}\n\n${line}\n\n${earlier}\n`, JSON.stringify(line))
+			}
+			// A dated heading of another version that begins with this one is none of this one.
+			for (const other of [`${version}1`, `${version}.1`, `${version}-rc.1`]) {
+				const line = `${heading.replace(version, other)} — 2026-12-09`
+				latest(`${line}\n`, JSON.stringify(line))
+			}
+			// A heading with only one of the package's brackets names no version.
+			if (heading.includes('[')) {
+				for (const line of [heading.replace('[', 'x'), heading.replace(']', 'x')]) {
+					latest(`${line} — 2026-12-09\n`, JSON.stringify(`${line} — 2026-12-09`))
+				}
+			}
+			// A line that is no level-2 heading names no release, though it dates this version: a heading of another
+			// level, an indented one, a quoted one, and text.
+			for (const line of [`#${heading}`, heading.slice(1), ` ${heading}`, `> ${heading}`, `See ${heading}`]) {
+				latest(`# Changelog\n\n${unreleased}\n\n${line} — 2026-12-09\n\n${earlier}\n`, JSON.stringify(earlier))
+			}
+			// The first release is the latest one: a newer one above this version, undated or dated. So a tag of an older
+			// release than the newest one, a backport, releases nothing.
+			const newer = heading.replace(version, '9.0.0')
+			latest(`# Changelog\n\n${unreleased}\n\n${newer}\n\n${heading} — 2026-12-09\n`, JSON.stringify(newer))
+			latest(`# Changelog\n\n${newer} — 2026-12-14\n\n${heading} — 2026-12-09\n`, JSON.stringify(`${newer} — 2026-12-14`))
+			// Nothing below the latest release counts, neither a heading in a fence nor one in a comment.
+			latest(`# Changelog\n\n${earlier}\n\n\`\`\`markdown\n${heading} — 2026-12-09\n\`\`\`\n`, JSON.stringify(earlier))
+			latest(`# Changelog\n\n${earlier}\n\n<!--\n${heading} — 2026-12-09\n-->\n`, JSON.stringify(earlier))
+		}
+		// A release candidate is not the release that it comes before.
+		refuses('lsp/v2.1.0-rc.1', manifests({ 'editors/lsp/CHANGELOG.md': '## 2.1.0 — 2026-12-09\n' }),
+			'expected ## 2.1.0-rc.1 — <YYYY-MM-DD> as the latest release in editors/lsp/CHANGELOG.md, found "## 2.1.0 — 2026-12-09"')
+		refuses('python/v2.1.0rc1', manifests({ 'python/CHANGELOG.md': changelog('2.1.0') }),
+			'expected ## [2.1.0rc1] — <YYYY-MM-DD> as the latest release in python/CHANGELOG.md, found "## [2.1.0] — 2026-12-09"')
+		// Each changelog has a form of its own: the language server's has no brackets, and the others have them.
+		refuses('lsp/v2.1.0-rc.1', manifests({ 'editors/lsp/CHANGELOG.md': '## [2.1.0-rc.1] — 2026-12-09\n' }),
+			'expected ## 2.1.0-rc.1 — <YYYY-MM-DD> as the latest release in editors/lsp/CHANGELOG.md, found "## [2.1.0-rc.1] — 2026-12-09"')
+		refuses('v2.1.0', manifests({ 'js/CHANGELOG.md': '## 2.1.0 — 2026-12-09\n' }),
+			'expected ## [2.1.0] — <YYYY-MM-DD> as the latest release in js/CHANGELOG.md, found "## 2.1.0 — 2026-12-09"')
+		// A changelog that cannot be read stops the release with the same expectation, and so does what a reader gives in
+		// place of its text.
+		const unread: ReadManifest = (path) => {
+			if (path === 'js/CHANGELOG.md') throw new Error('could not read js/CHANGELOG.md: it is not there')
+			return manifests()(path)
+		}
+		refuses('v2.1.0', unread,
+			'expected ## [2.1.0] — <YYYY-MM-DD> as the latest release in js/CHANGELOG.md, but could not read js/CHANGELOG.md: it is not there')
+		refuses('v2.1.0', manifests({ 'js/CHANGELOG.md': undefined }),
+			'expected ## [2.1.0] — <YYYY-MM-DD> as the latest release in js/CHANGELOG.md, found undefined')
+	})
+
+	test('releases the version that its changelog dates as the latest release', () => {
+		const dated = '## [2.1.0] — 2026-12-09'
+		const texts = [
+			dated,
+			// Below Unreleased, its entries and headings of other levels, and above the earlier releases.
+			`# Changelog\n\n## [Unreleased]\n\n### Added\n\n- A feature.\n\n${dated}\n\n### Fixed\n\n- A fault.\n\n## [2.0.0] — 2026-12-08\n`,
+			// Above a heading in a fence and one in a comment, which do not count.
+			`${dated}\n\n\`\`\`markdown\n## [9.0.0]\n\`\`\`\n\n<!--\n## [9.0.0] — 2026-12-14\n-->\n`,
+			// Lines that end in CR LF.
+			`# Changelog\r\n\r\n## [Unreleased]\r\n\r\n${dated}\r\n\r\nA release.\r\n`,
+		]
+		for (const text of texts) assert.strictEqual(releaseOf('v2.1.0', manifests({ 'js/CHANGELOG.md': text })).version, '2.1.0', text)
+	})
+
+	test('reads the manifest and the changelog of its own package alone, so that only a tag of the Go module needs Go', () => {
 		const read: string[] = []
 		for (const tag of ['v2.1.0', 'lsp/v2.1.0-rc.1', 'cli/v2.1.0', 'python/v2.1.0rc1', 'rust/v2.1.0', 'go/v2.3.4']) {
 			releaseOf(tag, (path) => {
@@ -210,7 +325,9 @@ describe('a release tag', () => {
 				return manifests()(path)
 			})
 		}
-		assert.deepStrictEqual(read, ['js/package.json', 'editors/lsp/package.json', 'cli/package.json', 'python/pyproject.toml', 'rust/Cargo.toml', 'go/go.mod'])
+		assert.deepStrictEqual(read, ['js/package.json', 'js/CHANGELOG.md', 'editors/lsp/package.json', 'editors/lsp/CHANGELOG.md',
+			'cli/package.json', 'cli/CHANGELOG.md', 'python/pyproject.toml', 'python/CHANGELOG.md', 'rust/Cargo.toml', 'rust/CHANGELOG.md',
+			'go/go.mod', 'go/CHANGELOG.md'])
 	})
 })
 
@@ -242,12 +359,14 @@ const manifestsIn = (root: string): ReadManifest => (path) => {
 	return read.manifest
 }
 
-/** What a use makes of a repository of its own, which has one file and is gone afterwards. */
-const inRepository = <Result>(path: string, text: string, use: (root: string) => Result): Result => {
+/** What a use makes of a repository of its own, which has these files by their paths and is gone afterwards. */
+const inRepository = <Result>(files: Record<string, string>, use: (root: string) => Result): Result => {
 	const root = mkdtempSync(join(tmpdir(), 'lima-release-tag-'))
 	try {
-		mkdirSync(dirname(join(root, path)), { recursive: true })
-		writeFileSync(join(root, path), text)
+		for (const [path, text] of Object.entries(files)) {
+			mkdirSync(dirname(join(root, path)), { recursive: true })
+			writeFileSync(join(root, path), text)
+		}
 		return use(root)
 	} finally {
 		rmSync(root, { recursive: true, force: true })
@@ -262,14 +381,21 @@ const runScript = (script: string, ...values: string[]) => {
 }
 
 /**
- * What the script says of a tag in a repository of its own, which has one file and a copy of the scripts: the script
- * reads the repository that it lies in. This is the program a release runs, not the rules and the reader as a test
- * puts them together, and it reads a manifest that this repository does not have.
+ * What the script says of a tag in a repository of its own, which has these files and a copy of the scripts: the
+ * script reads the repository that it lies in. This is the program a release runs, not the rules and the reader as a
+ * test puts them together, and it reads files that this repository does not have.
  */
-const scriptWith = (tag: string, path: string, text: string) => inRepository(path, text, (copy) => {
+const scriptIn = (tag: string, files: Record<string, string>) => inRepository(files, (copy) => {
 	cpSync(join(root, 'scripts'), join(copy, 'scripts'), { recursive: true })
 	return runScript(join(copy, 'scripts/release-tag.ts'), tag)
 })
+/** The changelog of a tag's package that dates the tag's version as its latest release, as Keep a Changelog writes it. */
+const datedFor = (tag: string): Record<string, string> => {
+	const released = PACKAGES.find((candidate) => tag.startsWith(candidate.prefix))!
+	return { [`${released.directory}/CHANGELOG.md`]: changelog(tag.slice(released.prefix.length)) }
+}
+/** What the script says of a tag where one manifest lies beside a changelog that dates the tag's version. */
+const scriptWith = (tag: string, path: string, text: string) => scriptIn(tag, { ...datedFor(tag), [path]: text })
 const refusal = (reason: string) => ({ status: 1, stdout: [''], stderr: reason })
 
 // The script has Go read go.mod. A checkout without Go skips the tests that read one, as the gate says. CI and a
@@ -278,9 +404,9 @@ const goVersion = spawnSync('go', ['version'], { timeout: 60_000 })
 const withoutGo = (goVersion.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT' ? 'Go is not installed' : false
 
 describe('a release tag of files, read as the script reads them', () => {
-	/** What the tag releases in a repository of its own, which has this one file. */
+	/** What the tag releases in a repository of its own, which has this one manifest beside a changelog that dates it. */
 	const releaseWith = (tag: string, path: string, text: string): Release =>
-		inRepository(path, text, (root) => releaseOf(tag, manifestsIn(root)))
+		inRepository({ ...datedFor(tag), [path]: text }, (root) => releaseOf(tag, manifestsIn(root)))
 	const python = (tag: string, text: string): Release => releaseWith(tag, 'python/pyproject.toml', text)
 	const rust = (tag: string, text: string): Release => releaseWith(tag, 'rust/Cargo.toml', text)
 	const go = (tag: string, text: string): Release => releaseWith(tag, 'go/go.mod', text)
@@ -381,7 +507,7 @@ describe('a release tag of files, read as the script reads them', () => {
 
 	test('reads no file as a manifest that has no parser by its name', () => {
 		// Cargo.lock is TOML too, and no manifest: a file is read by the parser of its name, not by one that could.
-		assert.throws(() => inRepository('rust/Cargo.lock', 'version = 4\n', (root) => manifestsIn(root)('rust/Cargo.lock')),
+		assert.throws(() => inRepository({ 'rust/Cargo.lock': 'version = 4\n' }, (root) => manifestsIn(root)('rust/Cargo.lock')),
 			{ message: 'no parser reads rust/Cargo.lock' })
 	})
 
@@ -411,6 +537,38 @@ describe('a release tag of files, read as the script reads them', () => {
 		assert.deepStrictEqual(scriptWith('go/v2.3.4', 'go/go.mod', 'module "example.org/other/v2"\n\ngo 1.22\n'),
 			refusal('go/go.mod names the module example.org/other/v2, but the tag go/v2.3.4 releases github.com/limaformat/lima/go/v2'))
 	})
+
+	/**
+	 * What the script itself says of a release whose manifest lies beside a changelog that dates it as the latest
+	 * release, one that has the heading of the version without a date, and none: the release, and refusals that name
+	 * the expected heading, the first with what the changelog has and the second with why the file was not read.
+	 */
+	const datedByScript = (tag: string, manifest: string, text: string, version: string, heading: string) => {
+		const path = `${dirname(manifest)}/CHANGELOG.md`
+		const expected = `expected ${heading} — <YYYY-MM-DD> as the latest release in ${path}`
+		const dated = scriptIn(tag, { [manifest]: text, [path]: crlf(`# Changelog\n\n${heading} — 2026-12-09\n\nA release.\n`) })
+		assert.deepStrictEqual({ status: dated.status, stderr: dated.stderr }, { status: 0, stderr: '' }, tag)
+		assert.ok(dated.stdout.includes(`version=${version}`), tag)
+		assert.deepStrictEqual(scriptIn(tag, { [manifest]: text, [path]: `# Changelog\n\n${heading}\n\nA release to come.\n` }),
+			refusal(`${expected}, found ${JSON.stringify(heading)}`), tag)
+		const missing = scriptIn(tag, { [manifest]: text })
+		const unread = `${expected}, but could not read ${path}: `
+		assert.deepStrictEqual({ ...missing, stderr: missing.stderr.slice(0, unread.length) }, refusal(unread), tag)
+		assert.ok(missing.stderr.length > unread.length, missing.stderr)
+	}
+
+	test('is refused by the script itself where the changelog of the package does not date the release', () => {
+		const json = '{ "version": "2.1.0" }\n'
+		datedByScript('v2.1.0', 'js/package.json', json, '2.1.0', '## [2.1.0]')
+		datedByScript('lsp/v2.1.0', 'editors/lsp/package.json', json, '2.1.0', '## 2.1.0')
+		datedByScript('cli/v2.1.0', 'cli/package.json', json, '2.1.0', '## [2.1.0]')
+		datedByScript('python/v2.1.0', 'python/pyproject.toml', pyprojectToml('version = "2.1.0"'), '2.1.0', '## [2.1.0]')
+		datedByScript('rust/v2.1.0', 'rust/Cargo.toml', cargoToml('version = "2.1.0"'), '2.1.0', '## [2.1.0]')
+	})
+
+	test('is refused by the script itself where the changelog of the Go module does not date the release', { skip: withoutGo }, () => {
+		datedByScript('go/v2.3.4', 'go/go.mod', 'module github.com/limaformat/lima/go/v2\n\ngo 1.22\n', '2.3.4', '## [2.3.4]')
+	})
 })
 
 describe('this repository', { skip: withoutGo }, () => {
@@ -433,17 +591,21 @@ describe('this repository', { skip: withoutGo }, () => {
 	const goModule = string(goMod('go/go.mod').Module?.Path, 'the module path of go/go.mod')
 	const goMajor = /^github\.com\/limaformat\/lima\/go\/v([0-9]+)$/.exec(goModule)?.[1]
 	assert.ok(goMajor, `go/go.mod names the module ${goModule}`)
+	// Go states no version, and a checkout need not have the tags of the repository: the Go module's latest release is
+	// the first one that its changelog dates, the version that the facts state for Go.
+	const goReleased = /^## \[([^\]\n]+)\] — [0-9]{4}-[0-9]{2}-[0-9]{2}$/m.exec(repository('go/CHANGELOG.md'))?.[1]
+	assert.ok(goReleased, 'go/CHANGELOG.md dates a release')
 	const tags = [
 		`v${string(json('js/package.json').version, 'version of js/package.json')}`,
 		`lsp/v${string(json('editors/lsp/package.json').version, 'version of editors/lsp/package.json')}`,
 		`cli/v${string(json('cli/package.json').version, 'version of cli/package.json')}`,
 		`python/v${string(toml('python/pyproject.toml').project?.version, 'project.version of python/pyproject.toml')}`,
 		`rust/v${string(toml('rust/Cargo.toml').package?.version, 'package.version of rust/Cargo.toml')}`,
-		`go/v${goMajor}.0.0`,
+		`go/v${goReleased}`,
 	]
 	const read = manifestsIn(root)
 
-	test('states every version where the script reads it, so the tag of each manifest as it stands is a release', () => {
+	test('states every version where the script reads it and dates it in its changelog, so the tag of each manifest as it stands is a release', () => {
 		assert.deepStrictEqual(tags.map((tag) => releaseOf(tag, read).directory), PACKAGES.map((released) => released.directory))
 		refuses(`go/v${Number(goMajor) + 1}.0.0`, read,
 			`go/go.mod names the module github.com/limaformat/lima/go/v${goMajor}, but the tag go/v${Number(goMajor) + 1}.0.0 ` +

@@ -1,4 +1,4 @@
-import { goModuleAt, goModulePath, isTable, manifestVersion, matched, rejectDynamic, stated, versionParts, type Kind, type ManifestKind } from './release-tag-lib.ts'
+import { goModuleAt, goModulePath, isTable, latestRelease, manifestVersion, matched, PACKAGES, rejectDynamic, stated, versionParts, type Kind, type ManifestKind } from './release-tag-lib.ts'
 
 export type FactValue = string | number | FactTree
 export interface FactTree { [key: string]: FactValue }
@@ -13,19 +13,11 @@ export interface PackageSources {
 	'python/pyproject.toml': unknown
 	'rust/Cargo.toml': unknown
 	'go/go.mod': unknown
-	/** The text. A Go module states no version, so the changelog's heading of the latest release names it. */
+	/** The text. A Go module states no version, so the changelog's dated heading of the latest release names it. */
 	'go/CHANGELOG.md': string
 }
 
 type Source = keyof PackageSources
-
-/** The version of the latest release in a changelog: its first heading `## [...]` other than `## [Unreleased]`. */
-const latestRelease = (changelog: string, path: Source): string => {
-	const headings = [...changelog.matchAll(/^## \[([^\]\n]*)\]/gm)].map((heading) => heading[1])
-	const release = headings.find((name) => name !== 'Unreleased')
-	if (release === undefined) throw new Error(`expected a heading ## [<version>] of a release in ${path}`)
-	return release
-}
 
 /**
  * What the packages' own files state: the version of each, the command-line checker's included, the minimum versions
@@ -71,7 +63,9 @@ export const packageFacts = (sources: PackageSources, languageVersion: string) =
 	const cli = statedVersion('npm', 'cli/package.json')
 	const python = statedVersion('python', 'python/pyproject.toml')
 	const rust = statedVersion('rust', 'rust/Cargo.toml')
-	const go = version('go', latestRelease(sources['go/CHANGELOG.md'], 'go/CHANGELOG.md'), 'go/CHANGELOG.md')
+	// The Go module's latest release, by the rule that a release tag of the module applies to its changelog.
+	const goPackage = PACKAGES.find((candidate) => candidate.kind === 'go')!
+	const go = version('go', latestRelease(goPackage, sources['go/CHANGELOG.md']), 'go/CHANGELOG.md')
 	for (const [path, { text, major }] of [['js/package.json', typescript], ['cli/package.json', cli], ['python/pyproject.toml', python], ['rust/Cargo.toml', rust]] as const) {
 		if (major !== Number(languageVersion.split('.')[0]))
 			throw new Error(`the version ${text} of ${path} must follow Lima ${languageVersion}'s major version`)
