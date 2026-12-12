@@ -156,6 +156,8 @@ if "$js"; then
         rm -rf dist
         node node_modules/typescript/bin/tsc -p tsconfig.build.json
         node node_modules/typescript/bin/tsc --noEmit
+        node node_modules/typescript/bin/tsc --ignoreConfig --noEmit --strict --target ESNext --module NodeNext \
+            --allowImportingTsExtensions --types node test/fixtures/bun/verify.ts
         npm --ignore-scripts test
         npm --ignore-scripts run test:node
         bun pm pack --ignore-scripts --destination "$tmp" --quiet
@@ -167,13 +169,14 @@ if "$js"; then
     mv "$tmp/package" "$tmp/node_modules/@limaformat/lima"
     printf '%s\n' '{"type":"module"}' > "$tmp/package.json"
     cp js/test/package-export.test.ts js/test/package-consumer.ts "$tmp/"
+    cp js/test/fixtures/bun/app.ts js/test/fixtures/bun/consumer.ts "$tmp/"
     (
         cd "$tmp"
         bun test --timeout "$bun_test_timeout" ./package-export.test.ts
         node --test ./package-export.test.ts
     )
     (
-        set -- --noEmit --strict --target ES2022 --skipLibCheck false "$tmp/package-consumer.ts"
+        set -- --noEmit --strict --target ES2022 --skipLibCheck false "$tmp/package-consumer.ts" "$tmp/consumer.ts"
         for compiler in typescript typescript-classic; do
             node "js/node_modules/$compiler/bin/tsc" "$@" --module NodeNext --moduleResolution NodeNext
             node "js/node_modules/$compiler/bin/tsc" "$@" --module ESNext --moduleResolution Bundler

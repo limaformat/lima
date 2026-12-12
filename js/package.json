@@ -17,6 +17,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./bun": {
+      "types": "./dist/bun/index.d.ts",
+      "import": "./dist/bun/index.js"
+    },
+    "./bun/preload": {
+      "types": "./dist/bun/preload.d.ts",
+      "import": "./dist/bun/preload.js"
     }
   },
   "files": ["dist", "README.md", "LICENSE", "LICENSE-UNICODE", "CHANGELOG.md"],

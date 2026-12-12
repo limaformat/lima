@@ -1,0 +1,16 @@
+title: 'Field notes'
+repeated: Read ${title}
+absent: null
+flags: [true, false]
+numbers: [9007199254740991, -9007199254740991, 9007199254740994.0, -0, -0.0, 5e-324, 1.7976931348623157e308]
+day: 0001-01-01
+instant: 2026-12-07T08:30:15+01:00
+details:
+  __proto__: nested
+  toJSON: plain text
+  constructor: {"1": first}
+  empty: {}
+  list: []
+copies: ${details}
+__proto__:
+  literal: "quote: \" backslash: \\ newline: \n separator: \u2028 star: \U0001F31F"

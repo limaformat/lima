@@ -103,8 +103,8 @@ typescript_2:
     document_bytes: 65536
     reference_edges: 8
   implementation_words:
-    code: 11842
-    comments: 3348
+    code: 12171
+    comments: 3374
   reader_words:
     lima_core:
       code: 7264
@@ -113,11 +113,11 @@ typescript_2:
       code: 11787
       comments: 2144
   package_sizes:
-    lima_npm_tarball_bytes: 58801
-    lima_npm_tarball_kilobytes_decimal: 58.8
+    lima_npm_tarball_bytes: 61049
+    lima_npm_tarball_kilobytes_decimal: 61
     js_yaml_npm_tarball_bytes: 338050
     js_yaml_npm_tarball_kilobytes_decimal: 338
-    js_yaml_ratio_to_lima: 5.7
+    js_yaml_ratio_to_lima: 5.5
   compatibility_samples:
     samples: 16
     matching: 15

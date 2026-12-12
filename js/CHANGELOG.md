@@ -7,6 +7,9 @@ The package's major version follows the Lima language's major version.
 
 ## [Unreleased]
 
+- Bun can import `.lima` files as parsed values using `@limaformat/lima/bun/preload` for `bun run` and `bun test`,
+  or the `@limaformat/lima/bun` plugin for `Bun.build()`. The package includes an opt-in TypeScript declaration for
+  `.lima` imports. [Bun imports](https://github.com/limaformat/lima/blob/main/js/README.md#import-lima-files-in-bun)
 - `splitFrontMatter(input)` splits a Markdown file at its front matter fences, as the new companion specification
   says. [Front matter fences](https://github.com/limaformat/lima/blob/main/docs/front-matter-fences.md) It returns
   `none` when the first line is no fence, `present` with the document, the body and their positions, or

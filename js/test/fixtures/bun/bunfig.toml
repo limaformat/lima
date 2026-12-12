@@ -1,0 +1,4 @@
+preload = ["@limaformat/lima/bun/preload"]
+
+[test]
+preload = ["@limaformat/lima/bun/preload"]

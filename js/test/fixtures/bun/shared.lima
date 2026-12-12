@@ -1,0 +1,15 @@
+leaf:
+  note: |
+    The trail follows the river past the old stone bridge and through a meadow, then climbs into the woods.
+    In spring the banks are lined with willow, and the herons stand in the shallows below the stepping stones.
+  published: 2026-12-07
+branch:
+  first: ${leaf}
+  second: ${leaf}
+  third: ${leaf}
+  fourth: ${leaf}
+tree:
+  east: ${branch}
+  north: ${branch}
+  south: ${branch}
+  west: ${branch}

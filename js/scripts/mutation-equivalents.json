@@ -1,4 +1,5 @@
 {
+  "bun/emit.ts:21:34 || -> && 4ca8a2ff8d": "The loader receives values from parse. Every object that reaches this guard is a null-prototype mapping, since primitives, arrays and dates have already been emitted.",
   "chars.ts:5:16 < -> <= 8d4f56eaaf": "At line end every caller compares the sentinel with a nonempty delimiter, and undefined matches none of them.",
   "chars.ts:56:42 >= -> > e2fb8628f0": "A hash in column one belongs to a whole comment line consumed by the block reader before inline scanning.",
   "document.ts:27:21 >= -> > dca68cb144": "The offending surrogate and a line-break match cannot begin at the same offset.",
