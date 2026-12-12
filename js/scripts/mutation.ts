@@ -1,7 +1,7 @@
 // Run from any directory of the Git checkout with Bun. The normal gate runs --baseline: it checks the inventory and
 // that the unmutated suite passes in the campaign's copy.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { copyWorkingTree, guardLoops, inventory } from './mutants.ts'
@@ -58,7 +58,8 @@ function test(cwd: string, baseline: Map<string, number>) {
 }
 
 function campaign(baselineOnly: boolean) {
-	const directory = mkdtempSync(join(tmpdir(), 'lima-mutations-'))
+	// The long name: Bun loads a module twice when one of its paths is a Windows short name, such as RUNNER~1.
+	const directory = realpathSync.native(mkdtempSync(join(tmpdir(), 'lima-mutations-')))
 	try {
 		copyWorkingTree(root, directory)
 		const cwd = join(directory, 'js')

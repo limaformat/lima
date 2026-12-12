@@ -16,7 +16,7 @@ The front matter survey records agreement with the reference reader and counts e
 
 The Core reader contains <!-- facts:typescript_2.reader_words.lima_core.code -->7,264<!-- /facts --> code words, compared with <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> for js-yaml's `load` path.
 The full TypeScript implementation, including References, the editor outline, the front matter splitter, the Core inspection and the Bun loader, contains <!-- facts:typescript_2.implementation_words.code -->12,171<!-- /facts --> code words.
-The whole npm tarballs are <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->61<!-- /facts --> kB for Lima and <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> kB for js-yaml.
+The whole npm tarballs are <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->61.1<!-- /facts --> kB for Lima and <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> kB for js-yaml.
 The Lima specification is <!-- facts:word_counts.specifications.lima_2 -->21,115<!-- /facts --> words against <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> for YAML 1.2.2. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
 
 ## Install and parse
@@ -118,6 +118,8 @@ default options. With the plugin active, every `.lima` import is parsed, includi
 `with { type: 'text' }`, so use `await Bun.file('./site.lima').text()` to read the text.
 An error message starts with the file path followed by
 the line and column when the diagnostic supplies them. Bun does not watch `.lima` files for reloads.
+On Windows, open the project by its long path: when one path to it holds a short name such as `RUNNER~1`, Bun can
+load the package twice, and the `cause` of an error is then no `instanceof LimaError` of your import.
 
 For `Bun.build()`, pass the plugin in `plugins`.
 
