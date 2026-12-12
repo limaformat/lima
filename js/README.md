@@ -21,7 +21,7 @@ The Lima specification is <!-- facts:word_counts.specifications.lima_2 -->21,115
 
 ## Install and parse
 
-Version <!-- facts:packages.versions.typescript -->2.1.0<!-- /facts --> runs on Bun or Node.js <!-- facts:packages.node_minimum_version -->24.18.0<!-- /facts --> or later, with <!-- facts:packages.runtime_dependencies_by_package.typescript -->0<!-- /facts --> runtime dependencies. Install with
+Version <!-- facts:packages.versions.typescript -->2.2.0<!-- /facts --> runs on Bun or Node.js <!-- facts:packages.node_minimum_version -->24.18.0<!-- /facts --> or later, with <!-- facts:packages.runtime_dependencies_by_package.typescript -->0<!-- /facts --> runtime dependencies. Install with
 `npm install @limaformat/lima` or `bun add @limaformat/lima`. Pass the raw string **between** the
 front matter fences. [`splitFrontMatter`](#front-matter-fences) finds them in a Markdown file.
 

@@ -1,6 +1,6 @@
 # Front matter fences 1.0
 
-**Status:** Draft · **Version:** 1.0.0
+**Status:** Final · **Version:** 1.0.0
 
 This companion to [Lima 2.1](lima-spec.md) specifies how a caller splits a Markdown file into its front matter and its body. Lima reads the **document**, the text between the front matter delimiters, and leaves removing the delimiters to the caller (Lima §1). This companion is normative for splitting only. The Lima specification does not depend on it, and a Lima reader conforms without it. Its conformance cases are in [`corpus/front-matter/`](../corpus/front-matter/).
 

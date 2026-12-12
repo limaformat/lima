@@ -29,7 +29,7 @@ export interface Package {
 }
 
 export const PACKAGES: readonly Package[] = [
-	{ prefix: 'v', kind: 'npm', workflow: 'release.yml', directory: 'js', name: '@limaformat/lima', title: 'Lima', latest: true, heading: '## [<version>]' },
+	{ prefix: 'v', kind: 'npm', workflow: 'release.yml', directory: 'js', name: '@limaformat/lima', title: 'Lima for TypeScript', latest: true, heading: '## [<version>]' },
 	{ prefix: 'lsp/v', kind: 'npm', workflow: 'release.yml', directory: 'editors/lsp', name: '@limaformat/lima-language-server', title: 'Lima language server', latest: false, heading: '## <version>' },
 	{ prefix: 'cli/v', kind: 'npm', workflow: 'release.yml', directory: 'cli', name: '@limaformat/cli', title: 'Lima command-line checker', latest: false, heading: '## [<version>]' },
 	{ prefix: 'python/v', kind: 'python', workflow: 'release-python.yml', directory: 'python', name: 'limaformat', title: 'Lima for Python', latest: false, heading: '## [<version>]' },

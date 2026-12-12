@@ -5,7 +5,7 @@ All notable changes to `@limaformat/lima` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
-## [Unreleased]
+## [2.2.0] — 2026-12-14
 
 - Bun can import `.lima` files as parsed values using `@limaformat/lima/bun/preload` for `bun run` and `bun test`,
   or the `@limaformat/lima/bun` plugin for `Bun.build()`. The package includes an opt-in TypeScript declaration for

@@ -174,7 +174,7 @@ Then put an annotated tag on the reviewed commit on `main` and push the tag on i
 one push brings more than three tags.
 
 ```sh
-git tag -a v<version> -m "Lima <version>"
+git tag -a v<version> -m "Lima for TypeScript <version>"
 git push origin v<version>
 
 git tag -a lsp/v<version> -m "Lima language server <version>"

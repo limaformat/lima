@@ -62,7 +62,7 @@ const refuses = (tag: string, read: ReadManifest, reason: string, workflow?: str
 describe('a release tag', () => {
 	test('releases the package of its prefix at the version of that package\'s manifest', () => {
 		const released: [string, Release][] = [
-			['v2.1.0', { directory: 'js', name: '@limaformat/lima', title: 'Lima', latest: true, version: '2.1.0', prerelease: false }],
+			['v2.1.0', { directory: 'js', name: '@limaformat/lima', title: 'Lima for TypeScript', latest: true, version: '2.1.0', prerelease: false }],
 			['lsp/v2.1.0-rc.1', { directory: 'editors/lsp', name: '@limaformat/lima-language-server', title: 'Lima language server', latest: false, version: '2.1.0-rc.1', prerelease: true }],
 			['cli/v2.1.0', { directory: 'cli', name: '@limaformat/cli', title: 'Lima command-line checker', latest: false, version: '2.1.0', prerelease: false }],
 			['python/v2.1.0rc1', { directory: 'python', name: 'limaformat', title: 'Lima for Python', latest: false, version: '2.1.0rc1', prerelease: true }],

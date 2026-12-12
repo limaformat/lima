@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.0 — 2026-12-14
 
 - Front matter is split by the parser's `splitFrontMatter`, as the front matter fences companion specifies. A
   Markdown or MDX file whose opening fence follows a byte order mark now has its front matter checked. Front matter

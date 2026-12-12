@@ -271,7 +271,7 @@ of their own ([Which files are checked](#which-files-are-checked)).
 The action checks the repository of a workflow, and GitHub shows each finding as an annotation at its line.
 
 ```yaml
-- uses: limaformat/lima/actions/check@cli/v2.1.0
+- uses: limaformat/lima/actions/check@cli/v2.2.0
 ```
 
 It runs after the step that checks the repository out, and runs `lima check --format github` in the workspace of the
@@ -280,7 +280,7 @@ it, and a warning does not unless `fail-on-warnings` says so. What keeps the com
 status `2`.
 
 ```yaml
-- uses: limaformat/lima/actions/check@cli/v2.1.0
+- uses: limaformat/lima/actions/check@cli/v2.2.0
   with:
     paths: |
       docs
@@ -302,7 +302,7 @@ status `2`.
 | `exit-status` | The [exit status](#exit-status) of the command, by which a later step tells findings that fail the step, `1`, from an incomplete check, `2`. It is empty where the command did not run, as on a runner that is too old. |
 
 The ref names the version. GitHub fetches the action with the whole repository at that ref, and the action runs the
-command from the source there: at the tag `cli/v2.1.0`, the command of that release, so the action and the command
+command from the source there: at the tag `cli/v2.2.0`, the command of that release, so the action and the command
 are of one release. A release tag is never moved. Whoever pins a commit names the commit of a release tag: the action
 at any other commit runs the command of that commit. Dependabot's version updates for `github-actions` move a ref
 `cli/v<version>` to the tag of a newer release.
@@ -324,7 +324,7 @@ The [pre-commit](https://pre-commit.com) hook checks the Markdown files of a com
 ```yaml
 repos:
   - repo: https://github.com/limaformat/lima-pre-commit
-    rev: v2.1.0
+    rev: v2.2.0
     hooks:
       - id: lima-check
 ```
