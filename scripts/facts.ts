@@ -287,7 +287,7 @@ const toFacts = (m: Measurements): FactTree => ({
 	editors: {
 		node_minimum_version: m.editors.nodeMinimumVersion,
 	},
-	language: { version: m.languageVersion, core_version: m.coreVersion, references_version: m.referencesVersion, unicode_version: m.unicodeVersion },
+	language: { version: m.languageVersion, major: Number(m.languageVersion.split('.')[0]), core_version: m.coreVersion, references_version: m.referencesVersion, unicode_version: m.unicodeVersion },
 	language_design: {
 		appendix_excluded_constructs: m.languageDesign.appendixExcludedConstructs,
 		yaml_complexity_or_security_exclusions: EDITORIAL_LANGUAGE_DESIGN_SPLIT.yamlComplexityOrSecurityExclusions,
