@@ -61,7 +61,14 @@ for (const dependencies of ['a directory', 'a link'] as const) {
 			else mkdirSync(join(root, 'js/node_modules'))
 			writeFileSync(join(root, 'js/node_modules/package.txt'), 'a dependency\n')
 
+			// a repository of its own inside the working tree, which Git lists as its directory and does not enter
+			const nested = join(root, 'editors/tools/grammar')
+			mkdirSync(nested, { recursive: true })
+			execFileSync('git', ['init', '--quiet', nested], { timeout: 60_000 })
+			writeFileSync(join(nested, 'grammar.js'), 'module.exports = {}\n')
+
 			copyWorkingTree(root, copy)
+			assert.equal(existsSync(join(copy, 'editors/tools/grammar')), false)
 			for (const path of ['.gitignore', 'js/src/reader.ts', 'go/go.mod'])
 				assert.equal(readFileSync(join(copy, path), 'utf8'), readFileSync(join(root, path), 'utf8'), path)
 			assert.equal(existsSync(join(copy, 'js/bunfig.toml')), false)

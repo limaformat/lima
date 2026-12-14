@@ -243,15 +243,18 @@ describe('a reading takes nothing from Object.prototype', () => {
 	}
 	// A listener that a context lacked, which throws when it is read. A hint and a key that the record of a warning
 	// lacked are values, as an assignment to Object.prototype leaves them, which would show in the message and as a
-	// field: the outline looks for the key of a diagnostic that has none.
+	// field: the outline looks for the key of a diagnostic that has none. A key that cannot be written is one too: an
+	// error with a key of its own still gets it.
 	const refusing = (name: string): PropertyDescriptor => ({ get() { throw new Error(`${name} was read from Object.prototype`) } })
-	const inherited: Record<string, PropertyDescriptor> = {
-		onWarning: refusing('onWarning'), editor: refusing('editor'), inspection: refusing('inspection'),
-		hint: { value: 'An inherited hint', writable: true }, key: { value: 'inherited', writable: true },
-	}
-	for (const [property, descriptor] of Object.entries(inherited)) {
+	const inherited: [string, string, PropertyDescriptor][] = [
+		['onWarning', 'onWarning', refusing('onWarning')], ['editor', 'editor', refusing('editor')],
+		['inspection', 'inspection', refusing('inspection')], ['hint', 'hint', { value: 'An inherited hint', writable: true }],
+		['key', 'key', { value: 'inherited', writable: true }],
+		['read-only key', 'key', { value: 'inherited', writable: false }],
+	]
+	for (const [label, property, descriptor] of inherited) {
 		for (const [name, reading] of Object.entries(readings)) {
-			test(`${name} with an inherited ${property}`, () => {
+			test(`${name} with an inherited ${label}`, () => {
 				const expected = inputs.map(input => outcome(reading, input))
 				let outcomes
 				Object.defineProperty(Object.prototype, property, { ...descriptor, configurable: true })

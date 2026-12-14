@@ -42,7 +42,10 @@ export class LimaError extends Error {
 	constructor(diagnostic: LimaDiagnostic) {
 		super(diagnostic.message)
 		this.name = 'LimaError'
-		Object.assign(this, diagnostic)
+		// Defined, not assigned: an assignment fails where Object.prototype has a field of that name that cannot be
+		// written, and the error would not be made.
+		for (const [field, value] of Object.entries(diagnostic))
+			Object.defineProperty(this, field, { value, writable: true, enumerable: true, configurable: true })
 	}
 }
 
