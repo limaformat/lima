@@ -5,7 +5,7 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "limaformat"
-version = "2.2.0"
+version = "2.2.1"
 description = "Lima front matter reader: LIMA Is Metadata Annotation"
 readme = "README.md"
 requires-python = ">=3.11"

@@ -1,6 +1,6 @@
 {
   "name": "@limaformat/cli",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "lima check reports what Lima rejects and what it reads differently in the front matter of Markdown files",
   "keywords": ["lima", "frontmatter", "markdown", "yaml", "lint", "check", "agent-skills"],
   "homepage": "https://limaformat.dev",
