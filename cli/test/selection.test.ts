@@ -628,6 +628,59 @@ describe('an excluded path', () => {
 		})
 	})
 
+	test('keeps the hard link that the argument names whichever path the system returns for the file', { skip: noSecondName }, async () => {
+		await inTree({ 'drafts/bad.md': flagged }, async root => {
+			const inside = join(root, 'drafts', 'bad.md')
+			const beside = join(root, 'drafts', 'keep.md')
+			const outside = join(root, 'outside.md')
+			linkSync(inside, beside)
+			linkSync(inside, outside)
+			const names = [inside, beside, outside]
+			for (const answer of names) {
+				const realPath: RealPath = async path => names.includes(path) ? answer : realpathSync.native(path)
+				const excluded = await excludedPaths([inside], realPath)
+				assert.deepStrictEqual(excluded, { paths: new Set([inside]), missing: [] })
+				for (const paths of [names, [root]]) {
+					const selected = await selectFiles(paths, excluded.paths, noProblem, undefined, realPath)
+					assert.deepStrictEqual(selected.map(({ path, reached }) => [path, reached]), [[beside, beside], [outside, outside]])
+				}
+			}
+		})
+	})
+
+	test('a hard link keeps the case of its final name as typed', { skip: noSecondName }, async () => {
+		await inTree({ 'Outside.md': flagged }, async root => {
+			const outside = join(root, 'Outside.md')
+			const upper = join(root, 'OUTSIDE.MD')
+			linkSync(outside, join(root, 'second.md'))
+			// On a case-sensitive volume an extra link makes the lookup in the other case succeed.
+			if (!existsSync(upper)) linkSync(outside, upper)
+			const realPath: RealPath = async path => path === upper || path === outside ? outside : realpathSync.native(path)
+			const selected = await selectFiles([outside, upper], nothingExcluded, noProblem, undefined, realPath)
+			assert.deepStrictEqual(selected.map(file => file.path), [upper, outside])
+			assert.deepStrictEqual(await excludedPaths([upper], realPath), { paths: new Set([upper]), missing: [] })
+		})
+	})
+
+	test('a final symbolic link takes the native path and .. reaches the hard link the system finds', { skip: noSecondName || noFileLink || noDirectoryLink }, async () => {
+		await inTree({ 'page.md': flagged, 'docs/deep/other.md': flagged }, async root => {
+			const first = join(root, 'page.md')
+			const second = join(root, 'docs', 'page.md')
+			linkSync(first, second)
+			symlinkSync(join(root, 'docs', 'deep'), join(root, 'jump'), 'junction')
+			const alias = join(root, 'alias.md')
+			symlinkSync(first, alias, 'file')
+			const realPath: RealPath = async path => path === alias || path === first ? second : realpathSync.native(path)
+			assert.deepStrictEqual(await excludedPaths([alias], realPath), { paths: new Set([alias, second]), missing: [] })
+
+			// On POSIX the two spellings reach different hard links to the same file. On Windows they both reach first.
+			const parent = [root, 'jump', '..'].join(sep)
+			const expected = join(realpathSync.native(parent), 'page.md')
+			const selected = await selectFiles([parent + sep + 'page.md'], nothingExcluded, noProblem, undefined, realPath)
+			assert.deepStrictEqual(selected.map(({ path, reached }) => [path, reached]), [[expected, expected]])
+		})
+	})
+
 	// The decision: a typing error shows, and a directory that is gone breaks no run. The system finds no entry for a
 	// path under a file either, with a separator at its end or with a name.
 	test('that names nothing has one line on standard error, and the run and its status are as without it', () => {

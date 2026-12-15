@@ -9,6 +9,7 @@ The package's major version follows the Lima language's major version.
 
 - A malformed unquoted key such as `Autor/in` or `Autor+in` has a hint to quote the key, naming the first
   character outside the key grammar.
+- Excluding one hard link on macOS leaves the file's other names available to check.
 
 ## [2.2.0] — 2026-12-14
 

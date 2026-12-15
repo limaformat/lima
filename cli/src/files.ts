@@ -3,14 +3,14 @@
 // what its spelling names and what the system finds for it, with all that is under them.
 import type { Dirent, Stats } from 'node:fs'
 import { lstat, readdir, realpath, stat } from 'node:fs/promises'
-import systemPath, { join, resolve, sep, type PlatformPath } from 'node:path'
+import systemPath, { basename, dirname, join, resolve, sep, type PlatformPath } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { UsageError } from './arguments.ts'
 
 export interface SelectedFile {
 	/**
-	 * The real path: where the file is, without a link on the way and in the spelling of the file system. It names a
-	 * file once however the arguments reach it.
+	 * The real path: where the file is, without a link on the way and in the spelling of the file system. For a
+	 * hard link named directly, the final name is as typed.
 	 */
 	readonly path: string
 	/**
@@ -93,6 +93,31 @@ const WINDOWS = process.platform === 'win32'
  */
 export type RealPath = (path: string) => Promise<SystemName>
 const realPathOf: RealPath = path => WINDOWS ? realpath(path) : realpath(path, { encoding: 'buffer' })
+
+/**
+ * Native realpath can return another hard link to a file. Resolve its directory and keep the name that was typed.
+ * lstat follows the links in the directory part only, so a final symbolic link still takes native realpath.
+ */
+async function argumentRealPath(path: string, realPath: RealPath): Promise<SystemName> {
+	let entry
+	try {
+		entry = await lstat(path)
+	} catch (error) {
+		// Keep the native diagnostic for a refused path. If native lookup succeeds, report any lstat error other
+		// than a missing entry.
+		const native = await realPath(path)
+		const { code } = error as NodeJS.ErrnoException
+		if (code === 'ENOENT' || code === 'ENOTDIR') return native
+		throw error
+	}
+	if (!entry.isFile() || entry.nlink <= 1) return realPath(path)
+	// Windows looks up the spelling with '..' reduced. On POSIX a link before '..' must still reach the system.
+	const lookup = WINDOWS ? resolve(path) : path
+	const parent = await realPath(dirname(lookup))
+	const endsWithSeparator = typeof parent === 'string' ? parent.endsWith(sep) : parent.at(-1) === sep.charCodeAt(0)
+	const tail = (endsWithSeparator ? '' : sep) + basename(lookup)
+	return typeof parent === 'string' ? parent + tail : Buffer.concat([parent, Buffer.from(tail)])
+}
 
 /** What a listing says an entry is. */
 type EntryType = Pick<Dirent, 'isBlockDevice' | 'isCharacterDevice' | 'isDirectory' | 'isFIFO' | 'isFile' | 'isSocket' | 'isSymbolicLink'>
@@ -193,7 +218,7 @@ async function walk(directory: string, reached: string, select: (path: string, r
  */
 async function reachedBy(argument: string, real: SystemName, realPath: RealPath): Promise<string> {
 	const spelled = resolve(argument)
-	const sameEntry = await realPath(spelled).then(found => isDeepStrictEqual(found, real), () => false)
+	const sameEntry = await argumentRealPath(spelled, realPath).then(found => isDeepStrictEqual(found, real), () => false)
 	return sameEntry ? spelled : textOf(real)
 }
 
@@ -210,7 +235,7 @@ async function entryOf(argument: string, excluded: ReadonlySet<string>, problem:
 	let real, entry
 	try {
 		// The path goes to the system as it was typed, which resolves its `..`, a separator at its end and its links.
-		real = await realPath(argument)
+		real = await argumentRealPath(argument, realPath)
 		// Only a path that is text is asked what it is.
 		if (isText(real)) entry = await stat(textOf(real))
 	} catch (error) {

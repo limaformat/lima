@@ -95,10 +95,12 @@ that is neither a file nor a directory, as a FIFO is, is left out without a line
 Exclusion has limits. A path is judged by its spelling and by where it ends, not by the links that it passes through
 on the way. A link from outside into an excluded directory that cannot be resolved is reported as a path that cannot
 be checked. `--exclude link/..` can leave out two directories: the one that its spelling names and the one that the
-system finds. A second name of a file, a hard link, is another path, and it is checked. On Linux, a bind mount shows
-a directory at a second path, and an excluded path leaves it out at its own path only. A Linux volume that knows no
-case resolves a path in the case that was typed. There, an excluded path holds for a walk only in the case in which
-the walk reaches it: the walked path as it was typed, then the names as they are stored.
+system finds. A second name of a file, a hard link, is another path, and it is checked. When a path names such a file
+directly, the checker uses its directory's real path and its final name as typed, so two spellings of that name are
+two paths on a file system that ignores case. On Linux, a bind mount shows a directory at a second path, and an
+excluded path leaves it out at its own path only. A Linux volume that knows no case resolves a path in the case that
+was typed. There, an excluded path holds for a walk only in the case in which the walk reaches it: the walked path as
+it was typed, then the names as they are stored.
 
 A run that checks no file says so in one line on standard error: every file was excluded, or its paths lead to no
 Markdown file. Its exit status is what it would be without the line.
