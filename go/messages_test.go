@@ -179,6 +179,41 @@ func TestADiagnosticWithoutAHintEndsAtItsLine(t *testing.T) {
 	}
 }
 
+func TestAMalformedKeyGetsTheApplicableHint(t *testing.T) {
+	cases := []struct{ document, hint string }{
+		{"Autor/in: x", `Quote a key containing "/"`},
+		{"Autor+in: x", `Quote a key containing "+"`},
+		{"Autor🌱/in: x", `Quote a key containing "🌱"`},
+		{"a?: /", `Quote a key containing "?"`},
+		{":bad /key: value", "Quote a key containing whitespace"},
+		{"a.b: x", `Write "a:" with "b:" indented below it`},
+		{"<<: x", "YAML merge keys are unsupported"},
+		{"%a/b: x", "Remove the YAML directive and strip surrounding front matter delimiters"},
+		{"...: x", "YAML document marker. Strip surrounding front matter delimiters"},
+		{"a：b: x", "Use U+003A followed by a space, tab or line end"},
+		{"Autor/in", ""},
+		{"·key: x", ""},
+		{`"a/b"junk: x`, ""},
+		{"{a: 1}", ""},
+		{"{a/b: 1}", ""},
+		{"[a: 1]", ""},
+		{"{a b: 1}", "Quote a key containing whitespace"},
+	}
+	for _, c := range cases {
+		t.Run(c.document, func(t *testing.T) {
+			message := fmt.Sprintf("Lima: unrecognised line: %q at line 1", c.document)
+			if c.hint != "" {
+				message += ". " + c.hint
+			}
+			expected := lima.Diagnostic{Code: lima.UnrecognizedLine, Line: 1, Message: message}
+			equal(t, strictError(t, c.document, nil), expected)
+			var warnings []lima.Diagnostic
+			parsed(t, c.document, lenient(&warnings))
+			equal(t, warnings, []lima.Diagnostic{expected})
+		})
+	}
+}
+
 func TestAWarningCarriesTheMessageItsErrorWould(t *testing.T) {
 	for _, document := range []string{"d: 2024-00-01", "n: 18446744073709551616", `a: "\a"`, "a: 1\na: 2", "junk line", "x: True",
 		"x: ${gone}", "x: ${", "x: >\n  folded"} {

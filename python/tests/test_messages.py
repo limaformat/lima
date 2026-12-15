@@ -67,6 +67,37 @@ def test_a_warning_carries_the_message_its_error_would():
         assert warnings[0].message == str(raised.value) and warnings[0].message.strip()
 
 
+@pytest.mark.parametrize('source, hint', [
+    ('Autor/in: x', 'Quote a key containing "/"'),
+    ('Autor+in: x', 'Quote a key containing "+"'),
+    ('Autor🌱/in: x', 'Quote a key containing "🌱"'),
+    ('a?: /', 'Quote a key containing "?"'),
+    (':bad /key: value', 'Quote a key containing whitespace'),
+    ('a.b: x', 'Write "a:" with "b:" indented below it'),
+    ('<<: x', 'YAML merge keys are unsupported'),
+    ('%a/b: x', 'Remove the YAML directive and strip surrounding front matter delimiters'),
+    ('...: x', 'YAML document marker. Strip surrounding front matter delimiters'),
+    ('a：b: x', 'Use U+003A followed by a space, tab or line end'),
+    ('Autor/in', ''),
+    ('·key: x', ''),
+    ('"a/b"junk: x', ''),
+    ('{a: 1}', ''),
+    ('{a/b: 1}', ''),
+    ('[a: 1]', ''),
+    ('{a b: 1}', 'Quote a key containing whitespace'),
+])
+def test_a_malformed_key_gets_the_applicable_hint(source, hint):
+    with pytest.raises(LimaError) as raised:
+        parse(source)
+    diagnostic = raised.value.diagnostic
+    assert (diagnostic.code, diagnostic.line, diagnostic.column, diagnostic.token) == ('UNRECOGNIZED_LINE', 1, None, None)
+    message = f'unrecognised line: {quoted(source)} at line 1'
+    assert diagnostic.message == (f'{message}. {hint}' if hint else message)
+    warnings = []
+    parse(source, strict=False, on_warning=warnings.append)
+    assert warnings == [diagnostic]
+
+
 def test_a_call_error_names_the_option():
     with pytest.raises(TypeError, match="'Strict'"):
         parse('a: 1', Strict=False)

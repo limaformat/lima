@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A malformed unquoted key such as `Autor/in` or `Autor+in` has a hint to quote the key, naming the first
+  character outside the key grammar.
+- The package's SPDX license expression includes MIT for the bundled language-server libraries.
+
 ## 2.2.0 — 2026-12-14
 
 - Front matter is split by the parser's `splitFrontMatter`, as the front matter fences companion specifies. A

@@ -133,11 +133,40 @@ describe('diagnostic messages', () => {
 		assert.throws(() => parse('v: "\\q"'), { message: /^Lima: invalid escape: .* at line 1$/ })
 	})
 
-	it('limits malformed-key hints to the candidate before its first separator', () => {
-		throwsWithMessage(':bad key: value', 'UNRECOGNIZED_LINE', 'Quote a key containing whitespace')
-		for (const line of ['a?: value', 'a..b: value'])
-			assert.throws(() => parse(line), { code: 'UNRECOGNIZED_LINE', message: /^Lima: unrecognised line: .* at line 1$/ })
-	})
+	const keyHints = [
+		['Autor/in: x', 'Quote a key containing "/"'],
+		['Autor+in: x', 'Quote a key containing "+"'],
+		['Autor🌱/in: x', 'Quote a key containing "🌱"'],
+		['a?: /', 'Quote a key containing "?"'],
+		[':bad /key: value', 'Quote a key containing whitespace'],
+		['a.b: x', 'Write "a:" with "b:" indented below it'],
+		['<<: x', 'YAML merge keys are unsupported'],
+		['%a/b: x', 'Remove the YAML directive and strip surrounding front matter delimiters'],
+		['...: x', 'YAML document marker. Strip surrounding front matter delimiters'],
+		['a：b: x', 'Use U+003A followed by a space, tab or line end'],
+		['Autor/in', ''],
+		['·key: x', ''],
+		['"a/b"junk: x', ''],
+		['{a: 1}', ''],
+		['{a/b: 1}', ''],
+		['[a: 1]', ''],
+		['{a b: 1}', 'Quote a key containing whitespace'],
+	]
+	for (const [input, hint] of keyHints) {
+		it(`gives the applicable key hint for ${JSON.stringify(input)} in both modes`, () => {
+			const message = `Lima: unrecognised line: ${JSON.stringify(input)} at line 1${hint ? `. ${hint}` : ''}`
+			const diagnostic = { code: 'UNRECOGNIZED_LINE', message, line: 1, column: undefined, token: undefined }
+			const fields = ({ code, message, line, column, token }: LimaDiagnostic) => ({ code, message, line, column, token })
+			const warnings: LimaDiagnostic[] = []
+			parse(input, { strict: false, onWarning: warning => warnings.push(warning) })
+			assert.throws(() => parse(input), error => {
+				assert.ok(error instanceof LimaError)
+				assert.deepEqual(fields(error), diagnostic)
+				return true
+			})
+			assert.deepEqual(warnings.map(fields), [diagnostic])
+		})
+	}
 
 	it('shortens a long line at a code-point boundary and escapes controls and quotes', () => {
 		const start = 'a'.repeat(111)

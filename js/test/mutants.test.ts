@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -51,7 +51,8 @@ for (const dependencies of ['a directory', 'a link'] as const) {
 		const directory = mkdtempSync(join(tmpdir(), 'lima-copy-'))
 		try {
 			const [root, copy, fetched] = ['checkout', 'copy', 'fetched'].map(name => join(directory, name))
-			for (const path of [join(root, 'js/src'), join(root, 'go'), copy, fetched]) mkdirSync(path, { recursive: true })
+			for (const path of [join(root, 'js/src'), join(root, 'go'), join(root, 'compat'), copy, fetched])
+				mkdirSync(path, { recursive: true })
 			execFileSync('git', ['init', '--quiet', root], { timeout: 60_000 })
 			writeFileSync(join(root, '.gitignore'), 'node_modules/\n')
 			writeFileSync(join(root, 'js/src/reader.ts'), 'export {}\n')
@@ -60,6 +61,13 @@ for (const dependencies of ['a directory', 'a link'] as const) {
 			if (dependencies === 'a link') symlinkSync(fetched, join(root, 'js/node_modules'), 'junction')
 			else mkdirSync(join(root, 'js/node_modules'))
 			writeFileSync(join(root, 'js/node_modules/package.txt'), 'a dependency\n')
+			// Keep the path in Git's listing even where Git treats a junction as an ignored directory.
+			const compatLink = join(root, 'compat/node_modules')
+			writeFileSync(compatLink, '')
+			execFileSync('git', ['add', '--force', '--', 'compat/node_modules'], { cwd: root, timeout: 60_000 })
+			rmSync(compatLink)
+			symlinkSync(fetched, compatLink, 'junction')
+			writeFileSync(join(fetched, 'compat.txt'), 'a compat dependency\n')
 
 			// a repository of its own inside the working tree, which Git lists as its directory and does not enter
 			const nested = join(root, 'editors/tools/grammar')
@@ -73,6 +81,8 @@ for (const dependencies of ['a directory', 'a link'] as const) {
 				assert.equal(readFileSync(join(copy, path), 'utf8'), readFileSync(join(root, path), 'utf8'), path)
 			assert.equal(existsSync(join(copy, 'js/bunfig.toml')), false)
 			assert.equal(readFileSync(join(copy, 'js/node_modules/package.txt'), 'utf8'), 'a dependency\n')
+			assert.ok(lstatSync(join(copy, 'compat/node_modules')).isSymbolicLink())
+			assert.equal(readFileSync(join(copy, 'compat/node_modules/compat.txt'), 'utf8'), 'a compat dependency\n')
 		} finally {
 			rmSync(directory, { recursive: true, force: true })
 		}

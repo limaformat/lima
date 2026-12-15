@@ -5,6 +5,11 @@ All notable changes to `limaformat` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
+## [Unreleased]
+
+- A malformed unquoted key such as `Autor/in` or `Autor+in` has a hint to quote the key, naming the first
+  character outside the key grammar.
+
 ## [2.2.0] — 2026-12-14
 
 - `split_front_matter(text)` splits a Markdown file at its front matter fences, as the companion specification

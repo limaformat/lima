@@ -5,6 +5,11 @@ All notable changes to `@limaformat/cli` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
+## [Unreleased]
+
+- A malformed unquoted key such as `Autor/in` or `Autor+in` has a hint to quote the key, naming the first
+  character outside the key grammar.
+
 ## [2.2.0] — 2026-12-14
 
 - `--exclude <path>` leaves a file out of a run, or a directory with all that is under it. The path is literal, as a

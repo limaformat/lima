@@ -10,6 +10,13 @@ releases through 0.9.0 counted on their own. The last of them implemented
 and [Lima References
 2.1](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md).
 
+## [Unreleased]
+
+- A malformed unquoted key such as `Autor/in` or `Autor+in` has a hint to
+  quote the key, naming the first character outside the key grammar.
+- A reference that copies a supplied partial's string shares the caller's
+  `Arc<str>` allocation.
+
 ## [2.2.0] — 2026-12-14
 
 ### Added

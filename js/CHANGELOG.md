@@ -7,6 +7,8 @@ The package's major version follows the Lima language's major version.
 
 ## [Unreleased]
 
+- A malformed unquoted key such as `Autor/in` or `Autor+in` has a hint to quote the key, naming the first
+  character outside the key grammar.
 - An error whose diagnostic has a field, such as the key of a duplicate key, is made where `Object.prototype` has a
   field of that name that cannot be written; making it threw a `TypeError`.
 

@@ -238,18 +238,48 @@ fn a_message_carries_the_hint_of_its_form() {
 }
 
 #[test]
-fn a_hint_is_given_only_for_its_form() {
+fn an_eight_digit_escape_hint_is_only_for_surrogate_values() {
     // The eight-digit escape hint is for surrogate values alone.
     for document in ["v: \"\\U000D800\"", "v: \"\\q\"", "v: \"\\uD7FF\\x\""] {
         let error = strict_error(document);
         assert_message(&error, "INVALID_ESCAPE", &["invalid escape: "]);
         assert!(error.message.ends_with(" at line 1"), "{}", error.message);
     }
-    // A malformed-key hint reads the candidate before its first separator only.
-    for document in ["a?: value", "a..b: value"] {
+}
+
+#[test]
+fn a_malformed_key_gets_the_applicable_hint() {
+    let cases = [
+        ("Autor/in: x", "Quote a key containing \"/\""),
+        ("Autor+in: x", "Quote a key containing \"+\""),
+        ("Autor🌱/in: x", "Quote a key containing \"🌱\""),
+        ("a?: /", "Quote a key containing \"?\""),
+        (":bad /key: value", "Quote a key containing whitespace"),
+        ("a.b: x", "Write \"a:\" with \"b:\" indented below it"),
+        ("<<: x", "YAML merge keys are unsupported"),
+        ("%a/b: x", "Remove the YAML directive and strip surrounding front matter delimiters"),
+        ("...: x", "YAML document marker. Strip surrounding front matter delimiters"),
+        ("a：b: x", "Use U+003A followed by a space, tab or line end"),
+        ("Autor/in", ""),
+        ("·key: x", ""),
+        ("\"a/b\"junk: x", ""),
+        ("{a: 1}", ""),
+        ("{a/b: 1}", ""),
+        ("[a: 1]", ""),
+        ("{a b: 1}", "Quote a key containing whitespace"),
+    ];
+    for (document, hint) in cases {
         let error = strict_error(document);
-        assert_message(&error, "UNRECOGNIZED_LINE", &["unrecognised line: "]);
-        assert!(error.message.ends_with(" at line 1"), "{}", error.message);
+        assert_eq!(error.code, LimaDiagnosticCode::UnrecognizedLine, "{document}");
+        assert_eq!((error.line, error.column, &error.token), (Some(1), None, &None), "{document}");
+        let mut message = format!("unrecognised line: {document:?} at line 1");
+        if !hint.is_empty() {
+            message.push_str(". ");
+            message.push_str(hint);
+        }
+        assert_eq!(error.message, message);
+        let (_, warnings) = warnings(document);
+        assert_eq!(warnings.as_slice(), std::slice::from_ref(&*error));
     }
 }
 

@@ -2,8 +2,8 @@
 import ts from 'typescript-classic'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, readFileSync, readdirSync, symlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, statSync, symlinkSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 
 const operators = new Map(Object.entries({
 	'<': '<=', '<=': '<', '>': '>=', '>=': '>',
@@ -83,9 +83,18 @@ export function copyWorkingTree(root: string, directory: string) {
 	const listed = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
 		{ cwd: root, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 })
 	for (const path of new Set(listed.split('\0'))) {
+		if (!path || path.endsWith('/') || NOT_COPIED.has(path)) continue
+		const source = join(root, path)
+		const destination = join(directory, path)
 		// The index still lists a file that the working tree has deleted.
-		if (path && !path.endsWith('/') && !NOT_COPIED.has(path) && existsSync(join(root, path)))
-			cpSync(join(root, path), join(directory, path))
+		if (!existsSync(source)) continue
+		if (lstatSync(source).isSymbolicLink() && statSync(source).isDirectory()) {
+			// A directory junction can be created on Windows without the privileges of a directory symlink.
+			mkdirSync(dirname(destination), { recursive: true })
+			symlinkSync(resolve(dirname(source), readlinkSync(source)), destination, 'junction')
+		} else {
+			cpSync(source, destination)
+		}
 	}
 	symlinkSync(join(root, 'js/node_modules'), join(directory, 'js/node_modules'), 'junction')
 }

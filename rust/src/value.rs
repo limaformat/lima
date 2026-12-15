@@ -108,8 +108,8 @@ fn civil_date(days: i64) -> (i64, i64, i64) {
     (year_of_era + era * 400 + i64::from(month <= 2), month, day)
 }
 
-/// Text of the value model: a slice of the document or of a partial, or text the reader built. Either clones
-/// without copying its characters, and built text is the allocation that the returned value holds.
+/// Text of the value model: a borrowed slice or an owned allocation. Either clones without copying its characters,
+/// and owned text is the allocation that the returned value holds.
 #[derive(Clone, Debug)]
 pub(crate) enum Text<'a> {
     Source(&'a str),

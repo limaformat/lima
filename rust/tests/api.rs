@@ -137,6 +137,14 @@ fn the_copies_of_a_string_share_its_text() {
 }
 
 #[test]
+fn a_partial_string_shares_the_callers_text() {
+    let supplied = Value::String(Arc::from("from a partial"));
+    let partials = Mapping::from([("p".to_owned(), supplied.clone())]);
+    let result = parse("a: $(p)", with(Some(&partials))).unwrap();
+    assert!(same_text(result.get("a").unwrap(), &supplied));
+}
+
+#[test]
 fn core_keeps_a_reference_as_text() {
     let document = "a: 1\nb: ${a}\nc: $$";
     let core = mapping([("a", Value::Integer(1)), ("b", text("${a}")), ("c", text("$$"))]);

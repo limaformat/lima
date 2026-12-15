@@ -16,6 +16,7 @@ import {
   ShutdownRequest,
   createProtocolConnection,
 } from "vscode-languageserver/node.js";
+import { bundledPackages } from "../../shared/third-party-notices.js";
 
 const PACKAGE = join(import.meta.dir, "..");
 const TIMEOUT_MS = 300_000;
@@ -37,9 +38,9 @@ function succeed(cmd: string[], cwd: string): string {
 
 beforeAll(() => {
   unpacked = mkdtempSync(join(tmpdir(), "lima-language-server-"));
-  succeed([process.execPath, "run", "build"], PACKAGE);
+  succeed([process.execPath, "run", "build", `--metafile=${join(unpacked, "metafile.json")}`], PACKAGE);
   succeed([process.execPath, "pm", "pack", "--ignore-scripts", "--destination", unpacked, "--quiet"], PACKAGE);
-  const archives = readdirSync(unpacked);
+  const archives = readdirSync(unpacked).filter((file) => file.endsWith(".tgz"));
   expect(archives).toHaveLength(1);
   // An npm archive holds its package in the directory package. The archive is named relative to the directory, since
   // a tar reads a colon in the name of an archive as a remote host.
@@ -50,6 +51,20 @@ beforeAll(() => {
 
 afterAll(() => {
   if (unpacked) rmSync(unpacked, { recursive: true, force: true });
+});
+
+test("the packed manifest names the licenses of the parser and the bundled npm packages", () => {
+  const licenseOf = (directory: string): string => {
+    const { license } = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
+    expect(license, directory).toMatch(/\S/);
+    return license;
+  };
+  const { inputs } = JSON.parse(readFileSync(join(unpacked, "metafile.json"), "utf8"));
+  const licenses = new Set(licenseOf(join(PACKAGE, "../../js")).split(" AND "));
+  for (const directory of bundledPackages(Object.keys(inputs))) {
+    licenses.add(licenseOf(join(PACKAGE, directory)));
+  }
+  expect(licenseOf(join(unpacked, "package")).split(" AND ").sort()).toEqual([...licenses].sort());
 });
 
 test("the command answers initialize and exits with status 0 after shutdown and exit", async () => {

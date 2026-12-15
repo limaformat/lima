@@ -245,5 +245,14 @@ func keyHint(candidate string, hasSeparator bool) string {
 			return "Quote a key containing whitespace"
 		}
 	}
+	first := lookAhead(candidate, 0)
+	if quote(first) || first == '[' || first == '{' {
+		return ""
+	}
+	for _, c := range candidate {
+		if !isKeyCharacterCodePoint(c) {
+			return "Quote a key containing " + quoteText(string(c))
+		}
+	}
 	return ""
 }

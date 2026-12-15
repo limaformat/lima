@@ -70,7 +70,7 @@ fn member<'p>(
                 let message = format!("string longer than {STRING_LENGTH} characters: {}", quote_preview(text));
                 return Err(state.invalid(&message));
             }
-            Kind::String { value: Text::Source(text), tokens: Vec::new() }
+            Kind::String { value: Text::Built(text.clone()), tokens: Vec::new() }
         }
         Value::Boolean(value) => Kind::Bool(*value),
         Value::Integer(value) => {

@@ -1,6 +1,6 @@
 import { commentStart, lookAhead, nextCodePoint, padding, trimEnd, trimPadding, white, type CommentScan } from './chars.ts'
 import { checkPadding, quotePreview, quoteText, recover, type Context } from './errors.ts'
-import { isValidUnquotedKey } from './key-grammar.ts'
+import { isKeyCharacterCodePoint, isValidUnquotedKey } from './key-grammar.ts'
 import { keyRequiresQuotes, typedPrefix } from './scalars.ts'
 import { KEY_LENGTH, tooLong, limit } from './limits.ts'
 import type { Mapping } from './value.ts'
@@ -161,4 +161,8 @@ export function keyHint(candidate: string, hasSeparator = true): string | undefi
 	if (parts.length > 1 && parts.every(part => isValidUnquotedKey(part)))
 		return `Write ${quotePreview(parts[0] + ':')} with ${quotePreview(parts[1] + ':')} indented below it`
 	for (const c of candidate) if (white(c, 0)) return 'Quote a key containing whitespace'
+	const first = lookAhead(candidate, 0)
+	if (quote(first) || first === '[' || first === '{') return
+	for (const c of candidate)
+		if (!isKeyCharacterCodePoint(c.codePointAt(0)!)) return `Quote a key containing ${quoteText(c)}`
 }
