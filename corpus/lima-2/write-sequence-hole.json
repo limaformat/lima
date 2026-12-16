@@ -1,7 +1,7 @@
 {
   "id": "write-sequence-hole",
   "specVersion": "2.1",
-  "rules": ["13/step-2.10/require-own-data-elements"],
+  "rules": ["13/step-2.11/require-own-data-elements"],
   "writer": {
     "host": "{partials: {p: Array(1)}}",
     "expect": {"error":{"code":"INVALID_VALUE","path":["p",{"$type":"int","value":"0"}]}}

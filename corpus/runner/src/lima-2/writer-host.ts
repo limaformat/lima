@@ -22,6 +22,9 @@ function badKeyAtDepth(depth: number): HostCall {
 	return call({ v: value })
 }
 const writerFixtures: Record<string, (() => HostCall) | string> = {
+	'writer-native-map-order': 'JavaScript mappings specify host order',
+	'writer-repeated-pair': 'JavaScript maps replace a repeated key',
+	'writer-float32': 'JavaScript has no float32 value kind',
 	'writer-depth-cycle': () => {
 		const v: Record<string, unknown> = {}
 		let leaf = v

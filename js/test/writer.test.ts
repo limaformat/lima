@@ -7,7 +7,6 @@ import { isCallError } from '../src/api.ts'
 import { DEPTH } from '../src/limits.ts'
 import { loadWriterCase } from '../../corpus/runner/src/lima-2/writer-fixture.ts'
 import { loadSuite } from '../../corpus/runner/src/lima-2/suite.ts'
-import { generatedWriterCases } from '../../corpus/runner/src/lima-2/writer-generated.ts'
 import { runWriterCorpus } from '../../corpus/runner/src/lima-2/writer-run.ts'
 import { checkWriterReading } from '../../corpus/runner/src/lima-2/writer-oracle.ts'
 
@@ -25,11 +24,14 @@ const fail = (value: unknown, path: (string | number)[], code = 'INVALID_VALUE',
 	})
 
 test('canonical Core writer cases and generated values agree with strict Core', () => {
-	const { writerCases } = loadSuite(corpus)
-	const cases = [...writerCases, ...generatedWriterCases()]
+	const { writerCases, generatedWriters } = loadSuite(corpus)
+	const cases = [...writerCases, ...generatedWriters]
 	const result = runWriterCorpus(cases, { checkYaml: false })
 	const skipped = result.inexpressible.flatMap(entry => entry.ids).sort()
-	assert.deepEqual(skipped, ['write-datetime-subclass', 'write-dict-subclass', 'write-float-inexact-integer', 'write-list-subclass'])
+	assert.deepEqual(skipped, [
+		'write-datetime-subclass', 'write-dict-subclass', 'write-float-inexact-integer', 'write-float32',
+		'write-list-subclass', 'write-native-map-order', 'write-repeated-pair',
+	])
 	assert.equal(result.calls + skipped.length, cases.length)
 	assert.deepEqual(result.failures, [])
 })

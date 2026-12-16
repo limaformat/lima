@@ -13,6 +13,9 @@ use lima::{
 };
 use serde_json::{json, Map, Number, Value as Json};
 
+#[path = "probe/writer.rs"]
+mod writer;
+
 const NO_ACCESSORS: &str = "a field of a Rust struct is a value, without accessors or property attributes";
 const DENSE_SEQUENCES: &str = "a Vec has no holes, accessors or extra properties";
 const STRING_KEYS: &str = "the keys of a Rust mapping are strings";
@@ -133,7 +136,10 @@ fn capabilities() -> Json {
     declare("lone-surrogate".to_owned(), Some("a Rust string holds Unicode scalar values only"));
     declare("null-text".to_owned(), Some("a Rust document is text or bytes, never null"));
     declare("splitFrontMatter".to_owned(), None);
-    declare("stringifyCore".to_owned(), Some("the Rust binding has no Core writer"));
+    declare("stringifyCore".to_owned(), None);
+    for (feature, reason) in writer::capabilities() {
+        declare(feature, reason);
+    }
     declare("unknown-option".to_owned(), Some("a Rust options struct has only its declared fields"));
     declare("inherited-option".to_owned(), Some("a Rust struct has no inherited members"));
     declare("invalid-mode".to_owned(), Some("ParseMode has only the two modes"));
@@ -516,7 +522,7 @@ fn split_response(input: &str, split: FrontMatterSplit<'_>) -> Result<Json, Stri
 fn respond(request: &Map<String, Json>) -> Result<Map<String, Json>, String> {
     let entry = text_of(request.get("entry").ok_or("a request names its entry")?, "entry")?;
     if entry == "stringifyCore" {
-        return Err("the Rust binding has no Core writer".to_owned());
+        return writer::respond(request);
     }
     if entry == "splitFrontMatter" {
         let input = host_string(request.get("text").ok_or("a split request has text")?, "text")?;

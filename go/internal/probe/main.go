@@ -110,7 +110,7 @@ func capabilities() map[string]any {
 		"core-partials":    true,
 		"null-text":        "a Go string and a Go byte slice have no null: a nil []byte is the empty document",
 		"splitFrontMatter": true,
-		"stringifyCore":    "the Go binding has no Core writer",
+		"stringifyCore":    true,
 		"inherited-option": "a Go struct has no inherited members",
 		"unknown-option":   "the options are a struct in Go, so an option that is not declared cannot be passed",
 		"null:strict":      typedOption,
@@ -123,6 +123,9 @@ func capabilities() map[string]any {
 	}
 	for expression, options := range hostOptions {
 		features["host:"+expression] = expressible(options)
+	}
+	for name, fixture := range writerHosts {
+		features["writer-host:"+name] = expressible(fixture)
 	}
 	for value := range hostNumbers {
 		features["host-number:"+value] = true
@@ -215,14 +218,22 @@ const instantLayout = "2006-01-02T15:04:05Z"
 
 // A tagged value of a request as a Go value.
 func hostValue(value tagged) (any, error) {
+	return decodeHostValue(value, false)
+}
+
+func decodeHostValue(value tagged, ordered bool) (any, error) {
 	switch value.Type {
 	case "mapping":
-		pairs, err := decode[[][2]tagged](value.Value, "mapping")
+		pairs, err := decode[[][]tagged](value.Value, "mapping")
 		if err != nil {
 			return nil, err
 		}
 		members := make(map[string]any, len(pairs))
+		var entries lima.OrderedMapping
 		for _, pair := range pairs {
+			if len(pair) != 2 {
+				return nil, errors.New("a mapping member must be a pair")
+			}
 			key, err := hostString(pair[0])
 			if err != nil {
 				return nil, err
@@ -230,9 +241,17 @@ func hostValue(value tagged) (any, error) {
 			if _, duplicate := members[key]; duplicate {
 				return nil, fmt.Errorf("a mapping repeats the key %q", key)
 			}
-			if members[key], err = hostValue(pair[1]); err != nil {
+			child, err := decodeHostValue(pair[1], ordered)
+			if err != nil {
 				return nil, err
 			}
+			members[key] = child
+			if ordered {
+				entries = append(entries, lima.Pair{Key: key, Value: child})
+			}
+		}
+		if ordered {
+			return entries, nil
 		}
 		return members, nil
 	case "sequence":
@@ -242,7 +261,7 @@ func hostValue(value tagged) (any, error) {
 		}
 		items := make([]any, len(elements))
 		for i, element := range elements {
-			if items[i], err = hostValue(element); err != nil {
+			if items[i], err = decodeHostValue(element, ordered); err != nil {
 				return nil, err
 			}
 		}
@@ -841,7 +860,7 @@ func answer(line []byte) (response map[string]any) {
 	case head.Entry == "splitFrontMatter":
 		response, err = respondSplit(line)
 	case head.Entry == "stringifyCore":
-		err = fmt.Errorf("the Go binding has no Core writer")
+		response, err = respondWriter(line)
 	default:
 		response, err = respond(&request)
 	}

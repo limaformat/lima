@@ -16,6 +16,12 @@ the v3 API. The comparison calls `yaml.Unmarshal` into `any`, while Lima calls
 `ParseCore(document, CoreOptions{})`, its strict default. References are never
 compared with YAML because YAML has no equivalent feature.
 
+## Writing Core
+
+Run `go test -run '^$' -bench '^BenchmarkWriters$' -benchmem` from `go/bench` to compare
+`StringifyCore` and `yaml.Marshal`. Both writers receive the same value from strict Core reading. The six input
+documents also drive `js/bench/vs-yaml.ts` and `cargo bench --bench cross_language -- --write`.
+
 ## Go benchmark output
 
 ```sh

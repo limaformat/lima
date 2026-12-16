@@ -1,7 +1,7 @@
 {
   "id": "write-number-kind",
   "specVersion": "2.1",
-  "rules": ["13/step-2.20/refuse-host-values-outside","13/step-2.27/report-scalar-failures-at"],
+  "rules": ["13/step-2.21/refuse-host-values-outside","13/step-2.28/report-scalar-failures-at"],
   "writer": {
     "host": "writer-number-kind",
     "expect": {"error":{"code":"INVALID_VALUE","path":["v"]}}

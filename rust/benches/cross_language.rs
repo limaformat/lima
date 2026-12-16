@@ -2,10 +2,13 @@
 //! of the gate. `cargo bench --bench cross_language -- --json` prints machine-readable results.
 
 use std::env;
+use std::fs;
 use std::hint::black_box;
+use std::path::Path;
 use std::time::Instant;
 
-use lima::{parse, parse_core, CoreOptions, Mapping, ParseMode, ParseOptions, Value};
+use lima::{parse, parse_core, stringify_core, CoreMapping, CoreOptions, Mapping, ParseMode, ParseOptions, Value};
+use serde_json::Value as Json;
 
 const SAMPLES: usize = 7;
 
@@ -117,7 +120,35 @@ fn scenarios() -> Vec<Scenario> {
     scenarios
 }
 
+// The six documents used for the Go and TypeScript YAML comparisons. Run from a repository checkout.
+fn bench_writer() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../go/bench/yaml-documents.json");
+    let source = fs::read_to_string(path).expect("read the shared YAML benchmark documents");
+    let documents: Vec<Json> = serde_json::from_str(&source).expect("decode the YAML benchmark documents");
+    for document in documents {
+        let name = document["name"].as_str().expect("benchmark document name");
+        let mut text = String::new();
+        for line in document["lines"].as_array().expect("benchmark document lines") {
+            text.push_str(line.as_str().expect("benchmark document line"));
+            text.push('\n');
+        }
+        let iterations = document["iterations"].as_u64().expect("benchmark iterations") as usize;
+        let input = parse_core(&text, CoreOptions::default()).expect("read benchmark input");
+        let mapping = CoreMapping::Native(input.as_mapping().expect("benchmark input is a mapping"));
+        let output = stringify_core(mapping).expect("write benchmark input");
+        assert_eq!(parse_core(output, CoreOptions::default()).expect("read written text"), input);
+        let Measurement { median, p95, .. } = bench(name, iterations, || {
+            black_box(stringify_core(black_box(mapping)).unwrap());
+        });
+        println!("{name:<60} median {median:>9.2} us/op p95 {p95:>9.2}");
+    }
+}
+
 fn main() {
+    if env::args().any(|argument| argument == "--write") {
+        bench_writer();
+        return;
+    }
     let json = env::args().any(|argument| argument == "--json");
     let mut results = Vec::new();
     for Scenario { name, document, partials, iterations } in scenarios() {

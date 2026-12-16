@@ -1,7 +1,7 @@
 {
   "id": "write-fixed-floats",
   "specVersion": "2.1",
-  "rules": ["13/step-2.27/report-scalar-failures-at","13/step-2.22/honor-an-explicit-numeric","13/step-4.3/spell-a-float-using","13/step-4.4/append-0-to-a"],
+  "rules": ["13/step-2.28/report-scalar-failures-at","13/step-2.23/honor-an-explicit-numeric","13/step-4.3/spell-a-float-using","13/step-4.4/append-0-to-a"],
   "writer": {
     "args": [{"v":[{"$type":"float","value":"1.0"},{"$type":"float","value":"1000.0"},{"$type":"float","value":"-0.5"},{"$type":"float","value":"1e-6"},{"$type":"float","value":"1e20"},{"$type":"float","value":"9007199254740992.0"}]}],
     "expect": {"text":"v:\n  - 1.0\n  - 1000.0\n  - -0.5\n  - 0.000001\n  - 100000000000000000000.0\n  - 9007199254740992.0\n"}

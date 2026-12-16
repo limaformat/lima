@@ -1,6 +1,7 @@
 package bench
 
 import (
+	"reflect"
 	"testing"
 
 	lima "github.com/limaformat/lima/go/v2"
@@ -32,6 +33,41 @@ func BenchmarkLimaVsYAML(b *testing.B) {
 					b.Fatal(e)
 				}
 				sink = v
+			}
+		})
+	}
+}
+
+func BenchmarkWriters(b *testing.B) {
+	for _, scenario := range YAMLScenarios() {
+		input, err := scenario.Read()
+		if err != nil {
+			b.Fatal(err)
+		}
+		text, err := lima.StringifyCore(input)
+		if err != nil {
+			b.Fatal(err)
+		}
+		read, err := lima.ParseCore(text, lima.CoreOptions{})
+		if err != nil || !reflect.DeepEqual(read, input) {
+			b.Fatalf("%s: strict Core round trip differs: %v", scenario.Name, err)
+		}
+		b.Run(scenario.Name+"/Lima_StringifyCore", func(b *testing.B) {
+			for i := 0; i < b.N; i++ {
+				text, err := lima.StringifyCore(input)
+				if err != nil {
+					b.Fatal(err)
+				}
+				sink = text
+			}
+		})
+		b.Run(scenario.Name+"/YAML_Marshal", func(b *testing.B) {
+			for i := 0; i < b.N; i++ {
+				text, err := yaml.Marshal(input)
+				if err != nil {
+					b.Fatal(err)
+				}
+				sink = text
 			}
 		})
 	}

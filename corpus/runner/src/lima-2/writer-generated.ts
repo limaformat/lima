@@ -109,8 +109,8 @@ export function generatedWriterCases(): WriterCase[] {
 	}
 	for (const [bound, rule] of [
 		['root entries', '1.2/count-the-root-entries'], ['depth', '2.3/refuse-excess-container-depth'],
-		['key length', '2.15/limit-keys-and-string'], ['string length', '2.15/limit-keys-and-string'],
-		['UTF-8 bytes', '2.28/charge-each-physical-line'],
+		['key length', '2.16/limit-keys-and-string'], ['string length', '2.16/limit-keys-and-string'],
+		['UTF-8 bytes', '2.29/charge-each-physical-line'],
 	] as const) {
 		add(`${bound.toLowerCase().replaceAll(' ', '-')}-below`, [`13/step-${rule}`], {
 			generator: { name: 'writer-boundary', parameters: { bound, offset: '-1' } }, expect: { generatedText: true },
@@ -118,19 +118,54 @@ export function generatedWriterCases(): WriterCase[] {
 	}
 	const multibyte = '𐐀'.repeat((writerMaxima['UTF-8 bytes'] - 4) / 4)
 	for (const [name, value] of [['below', multibyte.slice(2) + '漢'], ['at', multibyte]])
-		success(`multibyte-${name}`, '13/step-2.28/charge-each-physical-line', { v: value }, `v: ${value}\n`)
-	add('multibyte-above', ['13/step-2.28/charge-each-physical-line'], {
+		success(`multibyte-${name}`, '13/step-2.29/charge-each-physical-line', { v: value }, `v: ${value}\n`)
+	add('multibyte-above', ['13/step-2.29/charge-each-physical-line'], {
 		args: [ordered([['v', multibyte + 'a'], ['later', [[null]]]])], expect: { error: { code: 'RESOURCE_LIMIT', path: [] } },
 	})
-	add('overflow-on-parent-header', ['13/step-2.30/emit-a-child-block'], {
-		args: [ordered([['v', multibyte], ['later', { bad: [[null]] }]])], expect: { error: { code: 'RESOURCE_LIMIT', path: [] } },
+	add('multibyte-above-on-final-line', ['13/step-2.29/charge-each-physical-line'], {
+		args: [{ v: multibyte + 'a' }], expect: { error: { code: 'RESOURCE_LIMIT', path: [] } },
 	})
-	add('invalid-value-before-emission', ['13/step-2.29/validate-the-current-key'], {
+	add('overflow-on-parent-header', ['13/step-2.31/emit-a-child-block'], {
+		args: [ordered([['v', multibyte], ['later', { bad: { $type: 'host-number', value: 'nan' } }]])],
+		expect: { error: { code: 'RESOURCE_LIMIT', path: [] } },
+	})
+	add('overflow-on-sequence-header', ['13/step-2.31/emit-a-child-block'], {
+		args: [ordered([['v', multibyte], ['s', [{ $type: 'host-number', value: 'nan' }]]])],
+		expect: { error: { code: 'RESOURCE_LIMIT', path: [] } },
+	})
+	// Leave eight bytes for the literal header so the first body line exceeds the limit.
+	add('overflow-on-literal-body', ['13/step-2.29/charge-each-physical-line', '13/step-2.32/report-resource-limit-at'], {
+		args: [ordered([['v', multibyte.slice(0, -4)], ['tail', 'a\n']])],
+		expect: { error: { code: 'RESOURCE_LIMIT', path: [] } },
+	})
+	add('invalid-value-before-emission', ['13/step-2.30/validate-the-current-key'], {
 		args: [ordered([['v', multibyte], ['later', '\udfff']])], expect: { error: { code: 'INVALID_VALUE', path: ['later'] } },
 	})
-	add('first-depth-first-failure', ['13/step-1.7/report-the-first-failure'], {
-		args: [ordered([['z', { inner: [[null]] }], ['a', '\ud800']])],
+	add('nonfinite-value-before-emission', ['13/step-2.30/validate-the-current-key'], {
+		args: [ordered([['v', multibyte], ['later', { $type: 'host-number', value: 'nan' }]])],
+		expect: { error: { code: 'INVALID_VALUE', path: ['later'] } },
+	})
+	add('first-depth-first-failure', ['13/step-1.9/report-the-first-failure'], {
+		args: [ordered([['z', { inner: [[null]] }], ['a', [[null]]]])],
 		expect: { error: { code: 'INVALID_VALUE', path: ['z', 'inner', int('0')] } },
 	})
+	add('second-item-path', ['13/step-1.10/give-a-writer-error', '13/step-2.28/report-scalar-failures-at'], {
+		args: [{ s: [int('1'), { $type: 'host-number', value: 'nan' }] }],
+		expect: { error: { code: 'INVALID_VALUE', path: ['s', int('1')] } },
+	})
+	const nest = (levels: number, leaf: FixtureValue) =>
+		Array.from({ length: levels }).reduce<FixtureValue>(child => ({ k: child }), leaf)
+	const depth = writerMaxima.depth
+	const mappingLines = Array.from({ length: depth }, (_, i) => `${'  '.repeat(i)}${i === 0 ? 'v' : 'k'}:`).join('\n')
+	success('mapping-at-depth-after-sequence', '13/step-2.3/refuse-excess-container-depth',
+		ordered([['s', [int('1')]], ['v', nest(depth - 1, {})]]), `s:\n  - 1\n${mappingLines} {}\n`)
+	success('sequence-at-depth', '13/step-2.3/refuse-excess-container-depth',
+		{ v: nest(depth - 1, [int('1')]) }, `${mappingLines}\n${'  '.repeat(depth)}- 1\n`)
+	for (const [name, items] of [['empty', []], ['nonempty', [int('1')]]] as const)
+		add(`depth-above-${name}-sequence`, ['13/step-2.3/refuse-excess-container-depth'], {
+			args: [{ v: nest(depth, [...items]) }],
+			expect: { error: { code: 'RESOURCE_LIMIT', path: ['v', ...Array<string>(depth).fill('k')] } },
+		})
+
 	return cases
 }

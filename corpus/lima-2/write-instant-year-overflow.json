@@ -1,7 +1,7 @@
 {
   "id": "write-instant-year-overflow",
   "specVersion": "2.1",
-  "rules": ["13/step-2.27/report-scalar-failures-at","13/step-2.18/require-valid-instants-in"],
+  "rules": ["13/step-2.28/report-scalar-failures-at","13/step-2.19/require-valid-instants-in"],
   "writer": {
     "args": [{"v":{"$type":"host-date","value":"year-overflow"}}],
     "expect": {"error":{"code":"INVALID_VALUE","path":["v"]}}

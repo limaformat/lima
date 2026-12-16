@@ -1,7 +1,7 @@
 {
   "id": "write-mapping-properties",
   "specVersion": "2.1",
-  "rules": ["13/step-2.8/omit-inherited-and-non"],
+  "rules": ["13/step-2.9/omit-inherited-and-non"],
   "writer": {
     "host": "partial-structural-mapping",
     "expect": {"text":"p:\n  own: true\n"},

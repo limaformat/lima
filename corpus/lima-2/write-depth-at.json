@@ -1,7 +1,7 @@
 {
   "id": "write-depth-at",
   "specVersion": "2.1",
-  "rules": ["13/step-1.7/report-the-first-failure","13/step-2.3/refuse-excess-container-depth"],
+  "rules": ["13/step-1.9/report-the-first-failure","13/step-2.3/refuse-excess-container-depth"],
   "writer": {
     "generator": {"name":"writer-boundary","parameters":{"bound":"depth","offset":"0"}},
     "expect": {"generatedText":true}

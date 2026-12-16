@@ -53,6 +53,21 @@ func Example_errorsAndWarnings() {
 	// map[a:2] <nil> 1
 }
 
+func ExampleStringifyCore() {
+	document, err := lima.StringifyCore(lima.OrderedMapping{
+		{Key: "title", Value: "Notes"},
+		{Key: "draft", Value: false},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Print(document)
+
+	// Output:
+	// title: Notes
+	// draft: false
+}
+
 func ExampleSplitFrontMatter() {
 	split := lima.SplitFrontMatter("---\ntitle: Field notes\n---\n# Field notes\n")
 	if split.Kind == lima.FrontMatterPresent {
@@ -92,8 +107,8 @@ func TestTheReadmeExamplesRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	blocks := regexp.MustCompile("(?s)```go\r?\n(.*?)```").FindAllSubmatch(readme, -1)
-	if len(blocks) != 4 {
-		t.Fatalf("the README has %d Go blocks, and this file holds 4", len(blocks))
+	if len(blocks) != 5 {
+		t.Fatalf("the README has %d Go blocks, and this file holds 5", len(blocks))
 	}
 	for _, block := range blocks {
 		if !strings.Contains(flush(string(examples)), flush(string(block[1]))) {

@@ -1,6 +1,8 @@
 package bench
 
 import (
+	_ "embed"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -35,36 +37,23 @@ readingTime: 4.5
 category: Engineering
 `
 
+//go:embed yaml-documents.json
+var yamlDocuments []byte
+
+// YAMLScenarios supplies the same documents to the Go, TypeScript and Rust benchmarks.
 func YAMLScenarios() []Scenario {
-	wide := "tags:\n"
-	for i := 0; i < 50; i++ {
-		wide += fmt.Sprintf("  - tag%d\n", i)
+	var documents []struct {
+		Name  string
+		Lines []string
 	}
-	authors := "authors:\n"
-	for i := 0; i < 10; i++ {
-		authors += fmt.Sprintf("  - name: Author %d\n    email: author%d@example.com\n", i, i)
+	if err := json.Unmarshal(yamlDocuments, &documents); err != nil {
+		panic(fmt.Errorf("decode benchmark documents: %w", err))
 	}
-	mixed := ""
-	for i := 0; i < 50; i++ {
-		switch i % 4 {
-		case 0:
-			mixed += fmt.Sprintf("key%d: %d\n", i, i)
-		case 1:
-			mixed += fmt.Sprintf("key%d: value %d\n", i, i)
-		case 2:
-			mixed += fmt.Sprintf("key%d: %t\n", i, i%2 == 0)
-		default:
-			mixed += fmt.Sprintf("key%d: 2024-0%d-01\n", i, (i%9)+1)
-		}
+	scenarios := make([]Scenario, 0, len(documents))
+	for _, doc := range documents {
+		scenarios = append(scenarios, Scenario{Name: doc.Name, Document: strings.Join(doc.Lines, "\n") + "\n"})
 	}
-	return []Scenario{
-		{Name: "typical blog post (9 keys, flat)", Document: typical},
-		{Name: "nested author + block array of tags", Document: "title: My Blog Post\ndate: 2024-03-01\ndraft: false\nauthor:\n  name: Alice\n  email: alice@example.com\ntags:\n  - javascript\n  - webdev\n  - tutorial\n"},
-		{Name: "SEO-heavy frontmatter (nested mapping, many string fields)", Document: "title: My Blog Post\ndescription: A longer description used for SEO meta tags and social previews.\nseo:\n  title: My Blog Post | My Site\n  description: A longer description used for SEO meta tags and social previews.\n  image: /images/my-blog-post/cover.png\n  canonical: https://example.com/blog/my-blog-post\nsocial:\n  twitter: \"@example\"\n  ogType: article\n"},
-		{Name: "wide block array (50 tags)", Document: wide},
-		{Name: "list of author objects (block sequence of mappings)", Document: authors},
-		{Name: "many scalar keys, mixed types (50 keys)", Document: mixed},
-	}
+	return scenarios
 }
 
 // StrictScenarios are read in strict mode, the default, where every line is checked (the same scenarios in

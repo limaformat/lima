@@ -81,6 +81,33 @@ A partial is read by the kind of its values, through reflection that calls none 
 
 Integers stay integers through copies and interpolate in base ten. One outside ±(2⁵³ − 1) is refused. Floats interpolate in ECMAScript's notation (§9.3), so `1e21` reads `1e21` and `1e20` reads `100000000000000000000`. A `time.Time` is the instant it names whatever its location, rounded down to a whole second. Its UTC year must be 1 through 9999. All partials are validated and copied in code point order before the document is read, including unused entries. The node budget of §7 bounds what validation stores, not how long it scans. A supplied map is scanned in full, each key once. The budget can still reach one key for each node it has left, and one more. At most twice that many keys are held during the scan, and the first of them in sorted order are kept. Their values are validated in that order until the first failure.
 
+## Writing Core front matter
+
+Use `StringifyCore` to write the YAML-compatible Core document that goes between the front matter fences.
+To keep the order of the keys, pass ordered pairs as an `OrderedMapping`. A plain map is written in ascending
+Unicode code-point order. Choose either form at each mapping level. Slices of `Pair`, including named
+slice types, use ordered-pair traversal.
+
+An `OrderedMapping` is a mapping for `StringifyCore` and a sequence for the partials reader, which
+accepts an empty slice as `[]` and refuses a nonempty one.
+
+```go
+document, err := lima.StringifyCore(lima.OrderedMapping{
+	{Key: "title", Value: "Notes"},
+	{Key: "draft", Value: false},
+})
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Print(document)
+```
+
+A `float32` is written with its exact value widened to binary64. For example, `float32(0.1)` writes
+`0.10000000149011612`. Use `float64(0.1)` to write `0.1`.
+
+Use `errors.As` to retrieve a `*lima.CoreWriteError` with its code, message and path. The path contains
+string keys and zero-based integer indices.
+
 ## Front matter fences
 
 ```go

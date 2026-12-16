@@ -1,7 +1,7 @@
 {
   "id": "write-subsecond-instant",
   "specVersion": "2.1",
-  "rules": ["13/step-2.19/require-whole-second-instants"],
+  "rules": ["13/step-2.20/require-whole-second-instants"],
   "writer": {
     "host": "{partials: {p: new Date(-100)}}",
     "expect": {"error":{"code":"INVALID_VALUE","path":["p"]}}

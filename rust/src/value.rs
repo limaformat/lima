@@ -73,6 +73,10 @@ impl From<String> for Value {
     }
 }
 
+/// The UTC years 0001 through 9999 as seconds since the Unix epoch.
+pub(crate) const FIRST_INSTANT: i64 = -62_135_596_800;
+pub(crate) const END_OF_INSTANTS: i64 = 253_402_300_800;
+
 /// An instant: whole seconds since the Unix epoch, in UTC (§2). A document's instants lie in the years 0001
 /// through 9999. It displays as `YYYY-MM-DDTHH:MM:SSZ`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

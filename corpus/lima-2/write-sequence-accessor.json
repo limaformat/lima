@@ -1,7 +1,7 @@
 {
   "id": "write-sequence-accessor",
   "specVersion": "2.1",
-  "rules": ["13/step-2.9/refuse-represented-accessors-without","13/step-2.10/require-own-data-elements"],
+  "rules": ["13/step-2.10/refuse-represented-accessors-without","13/step-2.11/require-own-data-elements"],
   "writer": {
     "host": "partial-array-accessor",
     "expect": {"error":{"code":"INVALID_VALUE","path":["p",{"$type":"int","value":"0"}]}}

@@ -7,6 +7,7 @@
 
 import assert from 'node:assert/strict'
 import { dump, load } from 'js-yaml'
+import scenarios from '../../go/bench/yaml-documents.json' with { type: 'json' }
 import { log, JSON_OUTPUT, type BenchResult } from './helpers.ts'
 
 type Lima = Pick<typeof import('../src/index.ts'), 'parseCore' | 'stringifyCore'>
@@ -36,64 +37,7 @@ function print(r: BenchResult): void {
 
 // ── Representative frontmatter-shaped documents (Core-only) ─────────────
 
-const documents = [[
-	'typical blog post (9 keys, flat)',
-	`title: My Blog Post
-slug: my-blog-post
-date: 2024-03-01T09:00:00Z
-draft: false
-author: Alice
-tags: [javascript, webdev, tutorial]
-excerpt: A short excerpt about the post, nothing fancy.
-readingTime: 4.5
-category: Engineering
-`,
-	20000
-], [
-	'nested author + block array of tags',
-	`title: My Blog Post
-date: 2024-03-01
-draft: false
-author:
-  name: Alice
-  email: alice@example.com
-tags:
-  - javascript
-  - webdev
-  - tutorial
-`,
-	20000
-], [
-	'SEO-heavy frontmatter (nested mapping, many string fields)',
-	`title: My Blog Post
-description: A longer description used for SEO meta tags and social previews.
-seo:
-  title: My Blog Post | My Site
-  description: A longer description used for SEO meta tags and social previews.
-  image: /images/my-blog-post/cover.png
-  canonical: https://example.com/blog/my-blog-post
-social:
-  twitter: "@example"
-  ogType: article
-`,
-	20000
-], [
-	'wide block array (50 tags)',
-	'tags:\n' + Array.from({ length: 50 }, (_, i) => `  - tag${i}`).join('\n') + '\n',
-	10000
-], [
-	'list of author objects (block sequence of mappings)',
-	'authors:\n' +
-		Array.from({ length: 10 }, (_, i) => `  - name: Author ${i}\n    email: author${i}@example.com`).join('\n') +
-		'\n',
-	10000
-], [
-	'many scalar keys, mixed types (50 keys)',
-	Array.from({ length: 50 }, (_, i) =>
-		i % 4 === 0 ? `key${i}: ${i}` : i % 4 === 1 ? `key${i}: value ${i}` : i % 4 === 2 ? `key${i}: ${i % 2 === 0}` : `key${i}: 2024-0${(i % 9) + 1}-01`
-	).join('\n') + '\n',
-	10000
-]] as const
+const documents = scenarios.map(({ name, lines, iterations }) => [name, lines.join('\n') + '\n', iterations] as const)
 
 export function compareWithYaml({ parseCore, stringifyCore }: Lima, runtime: 'bun' | 'node'): void {
 	const results: BenchResult[] = []

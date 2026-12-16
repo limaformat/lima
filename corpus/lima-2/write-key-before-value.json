@@ -1,7 +1,7 @@
 {
   "id": "write-key-before-value",
   "specVersion": "2.1",
-  "rules": ["13/step-1.7/report-the-first-failure","13/step-2.6/validate-each-key-before","13/step-2.27/report-scalar-failures-at"],
+  "rules": ["13/step-1.9/report-the-first-failure","13/step-2.6/validate-each-key-before","13/step-2.28/report-scalar-failures-at"],
   "writer": {
     "args": [{"$type":"mapping","value":[["\udfff",{"$type":"host-number","value":"nan"}]]}],
     "expect": {"error":{"code":"INVALID_VALUE","path":[]}}

@@ -20,7 +20,7 @@ The front matter survey records agreement with the reference reader and counts e
 | Writer code words | Core <!-- facts:typescript_2.writer_words.lima_core.code -->1,617<!-- /facts --> | js-yaml `dump` path <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
 | Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->13,582<!-- /facts --> | |
 | Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->66.2<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
-| Specification words | <!-- facts:word_counts.specifications.lima_2 -->22,620<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
+| Specification words | <!-- facts:word_counts.specifications.lima_2 -->22,799<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 The full TypeScript implementation includes References, the canonical Core writer, the editor outline, the front matter splitter, the Core inspection and the Bun loader. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
 

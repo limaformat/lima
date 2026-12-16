@@ -1,7 +1,7 @@
 {
   "id": "write-non-string-key-at-depth",
   "specVersion": "2.1",
-  "rules": ["13/step-2.3/refuse-excess-container-depth","13/step-2.5/check-for-non-string","13/step-2.7/report-key-failures-at"],
+  "rules": ["13/step-2.3/refuse-excess-container-depth","13/step-2.5/check-for-non-string","13/step-2.8/report-key-failures-at"],
   "writer": {
     "host": "writer-non-string-key-at-depth",
     "expect": {"error":{"code":"INVALID_VALUE","path":["v","k","k","k","k","k","k","k","k","k","k","k","k","k","k","k"]}}

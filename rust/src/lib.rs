@@ -37,6 +37,7 @@ mod scalars;
 mod tokens;
 mod unicode_key_table;
 mod value;
+mod writer;
 
 #[allow(deprecated)]
 pub use api::parse_references;
@@ -44,6 +45,7 @@ pub use api::{parse, parse_core, CoreOptions, ParseMode, ParseOptions, WarningCa
 pub use errors::{Diagnostic, LimaDiagnosticCode, LimaError};
 pub use front_matter::{split_front_matter, FrontMatterFinding, FrontMatterSplit};
 pub use value::{Instant, Mapping, Value};
+pub use writer::{stringify_core, CoreMapping, CorePathPart, CoreValue, CoreWriteCode, CoreWriteError, OrderedMapping};
 
 /// The examples of the README, compiled and run with the documentation tests.
 #[cfg(doctest)]

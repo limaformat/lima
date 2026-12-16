@@ -110,6 +110,9 @@ def writer_host_exception():
 
 
 WRITER_HOSTS = {
+    'writer-native-map-order': 'Python dictionaries specify insertion order',
+    'writer-repeated-pair': 'Python dictionaries replace a repeated key',
+    'writer-float32': 'Python has no float32 value kind',
     'writer-depth-cycle': writer_depth_cycle,
     'writer-root-cycle': lambda: writer_call(partial_cycle()['partials']['p']),
     'writer-root-count-before-keys': lambda: writer_call(dict.fromkeys([*(f'k{i}' for i in range(128)), 42])),

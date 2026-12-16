@@ -12,6 +12,13 @@ releases through 0.9.0 counted on their own. The last of them implemented
 and [Lima References
 2.1](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md).
 
+## [Unreleased]
+
+### Added
+
+- `StringifyCore` writes canonical Core. `OrderedMapping` keeps the supplied order, and native maps write
+  in ascending Unicode code-point order. Floats keep their kind, and `float32` widens exactly to binary64.
+
 ## [2.2.1] — 2026-12-15
 
 - A malformed unquoted key such as `Autor/in` or `Autor+in` has a hint to

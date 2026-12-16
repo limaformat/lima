@@ -95,6 +95,28 @@ assert_eq!(warnings.len(), 1);
 its subject and, where the specification has one, a hint at what to write instead. Its wording is the crate's own and
 may change between releases; the code and the other fields are the contract.
 
+## Writing Core front matter
+
+Use `stringify_core` to write the YAML-compatible Core document that goes between the front matter fences.
+To keep the order of the keys, pass ordered pairs as an `OrderedMapping`. A plain `BTreeMap` is written in
+ascending Unicode code-point order. Choose either form at each mapping level.
+
+```rust
+use lima::{stringify_core, CoreMapping, OrderedMapping, Value};
+
+let pairs: OrderedMapping<'_> = vec![
+    ("title".into(), Value::from("Notes").into()),
+    ("draft".into(), Value::Boolean(false).into()),
+];
+let document = stringify_core(CoreMapping::Ordered(&pairs))?;
+assert_eq!(document, "title: Notes\ndraft: false\n");
+# Ok::<(), lima::CoreWriteError>(())
+```
+
+Pass the reader's mapping to `CoreMapping::Native` to borrow the existing tree. Use `CoreMapping::Sorted`
+for a `BTreeMap<String, CoreValue>` that can include ordered pairs below the root. Every `CoreWriteError`
+has a code, message and path.
+
 ## Front matter fences
 
 ```rust
@@ -178,7 +200,7 @@ The specification leaves these to the binding (§2).
 | --- | --- |
 | Names | `parse_core` and `on_warning` in snake case. |
 | Options | One struct per entry point, passed by value. Its `Default` gives every default; `strict` is a `bool` that defaults to `true`. A struct has no unknown, inherited or mistyped members, so those call errors of §2 cannot be written. |
-| Call error | None can be written. The partials are a field of `ParseMode::References`, so Core mode together with partials, the remaining call error of §2, does not compile. The corpus runner lists that call among those Rust cannot express. |
+| Call error | The compiler enforces both call contracts. Partials belong to `ParseMode::References`, and `stringify_core` takes a `CoreMapping` root. |
 | Error mechanism | `Result<Value, LimaError>`. An error and a warning are the same `Diagnostic`. |
 | Text | `&str` is UTF-8 by construction, so only bytes can be ill-formed: `INVALID_DOCUMENT` at their physical line. Lengths and columns count code points, as §1 does. |
 | Mappings | A `BTreeMap`, so members are in the order of their keys by code point and not in the order of the document. A mapping's order has no meaning in Lima (§1). |
@@ -210,6 +232,9 @@ bun src/lima-2/differential.ts --probe cargo run --quiet --locked --manifest-pat
 bun src/front-matter.ts --probe cargo run --quiet --locked --manifest-path ../../rust/Cargo.toml --example probe
 bun src/front-matter-differential.ts --probe cargo run --quiet --locked --manifest-path ../../rust/Cargo.toml --example probe
 ```
+
+`cargo bench --bench cross_language -- --write` measures the Core writer on the six Go and TypeScript YAML
+comparison documents. Run it from a repository checkout.
 
 `cargo bench --bench cross_language` measures the scenarios that the TypeScript and Go benchmarks share. It is not
 part of the gate.

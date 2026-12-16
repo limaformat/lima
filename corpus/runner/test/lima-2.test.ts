@@ -407,6 +407,23 @@ test('sub-steps require a citation or a gap, and covered or removed rules invali
 	assert.throws(() => readSpec(source.replace('   2. Compare', '   3. Compare'), classification), /expected sub-step 1\.2/)
 })
 
+test('the suite resolves generated writer rule IDs against its specification', () => {
+	const directory = mkdtempSync(join(tmpdir(), 'lima-writer-rules-'))
+	try {
+		const docs = join(directory, 'docs')
+		const cases = join(directory, 'corpus', 'lima-2')
+		mkdirSync(docs)
+		mkdirSync(cases, { recursive: true })
+		const spec = readFileSync(join(corpus, '..', 'docs', 'lima-spec.md'), 'utf8')
+		writeFileSync(join(docs, 'lima-spec.md'), spec.replace('Write a string value as a literal', 'Write the string value as a literal'))
+		writeFileSync(join(cases, 'coverage-gaps.txt'), '')
+		assert.throws(() => loadSuite(join(directory, 'corpus')),
+			{ message: 'generated-write-plain-0: unknown rule 13/step-5.9/write-a-string-value' })
+	} finally {
+		rmSync(directory, { recursive: true, force: true })
+	}
+})
+
 for (const [invalid, lines, message] of [
 	['a first step outside column one', [' 1. Read.'], 'line 3: step §9 1 must start in column 1'],
 	['a skipped top-level ordinal', ['1. Read.', '3. Return.'], 'line 4: expected step §9 2'],

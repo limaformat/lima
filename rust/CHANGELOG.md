@@ -10,6 +10,13 @@ releases through 0.9.0 counted on their own. The last of them implemented
 and [Lima References
 2.1](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md).
 
+## [Unreleased]
+
+### Added
+
+- `stringify_core` takes a `CoreMapping` and writes canonical Core. `CoreValue` accepts native values
+  and ordered pairs at any mapping level. Native maps write in ascending Unicode code-point order.
+
 ## [2.2.1] — 2026-12-15
 
 - A malformed unquoted key such as `Autor/in` or `Autor+in` has a hint to

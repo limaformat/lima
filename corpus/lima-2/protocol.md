@@ -199,10 +199,12 @@ A writer request has `id`, `entry` as `stringifyCore`, and either `args` or a na
 positional arguments as tagged values. A successful host call also supplies its expected tagged `reading`.
 The probe builds host-only values locally and advertises the fixtures it can express with `host:<expression>`
 for reused partials fixtures or `writer-host:<name>` for writer-only fixtures. A mapping supplies its listed pair
-order at every level. The probe materializes tagged numbers
+order at every level. Rust and Go build an ordered mapping from those pairs. The probe materializes tagged numbers
 with the supplied kind. For example, a `float` whose payload is `1` stays a float, and a binary64 payload written
 as a JSON integer is converted to binary64 by the probe. Writer requests have no reader options or strictness.
-Rust and Go declare the writer unavailable and explicitly refuse a direct writer request.
+Rust and Go report an arity mismatch as a call error at the protocol boundary. The Rust probe also reports
+a non-mapping root there, because the writer's argument type requires a mapping. Named host fixtures exercise native map ordering and repeated ordered pairs in both bindings
+and exact `float32` widening in Go. The tagged mapping form continues to require distinct keys.
 
 | Response | When |
 | --- | --- |
@@ -216,8 +218,9 @@ In `writeError`, the code and message are tagged strings. The path is an array o
 nonnegative tagged integer indices from the root. The root path is an empty array. A path key can hold ill-formed
 text where an argument supplied it. The runner compares canonical text by its bytes and errors by code and path.
 The probe's messages are shown with failures. Every success is read by strict Core and the YAML oracle, and the
-ordered, typed reading must rewrite to the same bytes. The Python probe also checks its own strict reading and
-rewrites it through its writer before reporting a success.
+ordered, typed reading must rewrite to the same bytes. The Rust, Go and Python probes also compare their own
+strict reading to the typed input before reporting a success. The Python probe also checks order and canonical
+rewriting with its own reader and writer.
 
 ## Differential run
 

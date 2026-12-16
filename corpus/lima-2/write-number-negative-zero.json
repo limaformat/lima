@@ -1,7 +1,7 @@
 {
   "id": "write-number-negative-zero",
   "specVersion": "2.1",
-  "rules": ["13/step-2.21/normalize-numeric-zero-to"],
+  "rules": ["13/step-2.22/normalize-numeric-zero-to"],
   "writer": {
     "host": "writer-number-negative-zero",
     "expect": {"text":"v: 0.0\n"},

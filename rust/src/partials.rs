@@ -8,11 +8,7 @@
 use crate::errors::{quote_preview, Diagnostic, LimaDiagnosticCode, LimaError};
 use crate::key_grammar::is_valid_unquoted_key;
 use crate::limits::{too_long, DEPTH, KEY_LENGTH, PARTIAL_COUNT, PARTIAL_NODES, SAFE_INTEGER, STRING_LENGTH};
-use crate::value::{Entries, Kind, Mapping, Node, NodeRef, Nodes, Text, Value};
-
-/// The UTC years 0001 through 9999 as seconds since the Unix epoch.
-const FIRST_INSTANT: i64 = -62_135_596_800;
-const END_OF_INSTANTS: i64 = 253_402_300_800;
+use crate::value::{Entries, Kind, Mapping, Node, NodeRef, Nodes, Text, Value, END_OF_INSTANTS, FIRST_INSTANT};
 
 /// Where a partial fails: nowhere for the set as a whole, at a name, or at a value path.
 #[derive(Clone, Copy)]

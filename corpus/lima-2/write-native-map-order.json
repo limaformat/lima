@@ -1,0 +1,10 @@
+{
+  "id": "write-native-map-order",
+  "specVersion": "2.1",
+  "rules": ["13/step-1.7/visit-rust-btreemap-and"],
+  "writer": {
+    "host": "writer-native-map-order",
+    "reading": {"a": {"a": true, "a10": true, "a2": true, "z": true}, "a10": true, "a2": true, "z": true},
+    "expect": {"text": "a:\n  a: true\n  a10: true\n  a2: true\n  z: true\na10: true\na2: true\nz: true\n"}
+  }
+}

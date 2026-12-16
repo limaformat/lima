@@ -1,7 +1,7 @@
 {
   "id": "write-safe-integer-and-zero",
   "specVersion": "2.1",
-  "rules": ["13/step-2.27/report-scalar-failures-at","13/step-2.22/honor-an-explicit-numeric","13/step-4.2/spell-an-integer-in","13/step-4.3/spell-a-float-using","13/step-2.16/require-integers-in-the"],
+  "rules": ["13/step-2.28/report-scalar-failures-at","13/step-2.23/honor-an-explicit-numeric","13/step-4.2/spell-an-integer-in","13/step-4.3/spell-a-float-using","13/step-2.17/require-integers-in-the"],
   "writer": {
     "args": [{"v":[{"$type":"int","value":"-9007199254740991"},{"$type":"int","value":"9007199254740991"},{"$type":"int","value":"0"},{"$type":"float","value":"0.0"}]}],
     "expect": {"text":"v:\n  - -9007199254740991\n  - 9007199254740991\n  - 0\n  - 0.0\n"}

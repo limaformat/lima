@@ -1137,13 +1137,16 @@ value with the same numeric tags and with string keys. Changing the canonical by
 ordered, typed value requires a new major version.
 
 Writing checks the represented keys and measures each emitted line in UTF-8. Shared values cost one traversal
-per occurrence. Block indentation and quoting can make the output larger than another Core spelling of the same
-value, so the byte limit can refuse a value read successfully from a compact document.
+per occurrence. A native Go map requires sorting the keys that can be visited. Ordered pairs require recording
+visited keys to detect repeats. Block indentation and quoting can make the output larger than another Core spelling
+of the same value, so the byte limit can refuse a value read successfully from a compact document.
 
 | Binding | Input and conversion to an ordered, typed value |
 | --- | --- |
 | TypeScript | `stringifyCore(value: Record<string, unknown> \| ReadonlyMap<string, unknown>): string` accepts §8.1 plain objects, dense arrays from any realm by `Array.isArray`, maps and dates from the writer's realm by `instanceof Map` and `instanceof Date`, primitive strings and booleans, `null`, finite numbers and `CoreNumber`. `Number.isSafeInteger` selects integer, including for `-0`. Any other finite `number` supplies float. |
 | Python | `stringify_core(value: dict[str, Any], /) -> str` accepts exact built-in `dict`, `list`, `str`, `bool`, `int` and `float`, `None`, timezone-aware `datetime.datetime` and `CoreNumber`. Native integers and floats keep their kind. |
+| Rust | `stringify_core(mapping: CoreMapping<'_>) -> Result<String, CoreWriteError>` takes a borrowed native, sorted or ordered mapping as its root. `CoreValue::Mapping` holds a `BTreeMap<String, CoreValue>`, `CoreValue::OrderedMapping` holds ordered pairs, and `CoreValue::Sequence` holds a list of `CoreValue` items. Native `Value` supplies mappings, sequences, null, booleans, Unicode scalar strings, whole-second `Instant` values, `Integer(i64)` and `Float(f64)`. Integers and floats keep their kind. |
+| Go | `StringifyCore(mapping any) (string, error)` accepts string-keyed maps, slices of `Pair` (including `OrderedMapping` and other named types with that underlying type), arrays and slices, string, boolean, integer and floating-point kinds, `nil` and `time.Time`. A nil map or slice is an empty collection. Integer and floating-point kinds keep their kind. A `float32` supplies its exact value widened to binary64. |
 
 TypeScript and Python provide one immutable leaf, `CoreNumber(kind, value)`, to carry an explicit number kind,
 `"int"` or `"float"`. An ordinary mapping with members `kind` and `value` remains a mapping. The inspected value,
@@ -1154,13 +1157,15 @@ scalar kinds and key order of the TypeScript reader can be used to construct an 
    2. Count the root entries, including enumerable JavaScript symbol properties. Exceeding the §7 maximum gives `RESOURCE_LIMIT` at the root before visiting any value.
    3. Return the empty string for a root with zero entries. This is the sole exception to the YAML reading guarantee. Strict Core reads an empty mapping and js-yaml reads zero documents. `loadAll` returns an empty list and `load` raises an empty-stream error.
    4. Visit the values depth first.
-   5. Preserve the host order of the mapping. JavaScript plain objects supply own enumerable properties in host enumeration order. JavaScript maps and Python dictionaries supply insertion order.
-   6. Visit sequence indices from zero upwards.
-   7. Report the first failure found in visit order. At each container or member, follow the order specified by the checks in step 2.
-   8. Give a writer error a `code`, a descriptive `message` and a `path` of string keys and integer indices from the root. The root path is empty.
-   9. Use `INVALID_VALUE` for unrepresentable data and `RESOURCE_LIMIT` for a §7 bound.
-   10. Name the quantity and maximum in each limit message.
-   11. Propagate exceptions raised by caller-controlled host operations unchanged.
+   5. Use host order for JavaScript and Python mappings. JavaScript plain objects supply own enumerable properties in host enumeration order. JavaScript maps and Python dictionaries supply insertion order.
+   6. Visit ordered pairs in their listed order at every mapping level.
+   7. Visit Rust `BTreeMap` and native Go map keys in ascending Unicode code-point order.
+   8. Visit sequence indices from zero upwards.
+   9. Report the first failure found in visit order. At each container or member, follow the order specified by the checks in step 2.
+   10. Give a writer error a `code`, a descriptive `message` and a `path` of string keys and integer indices from the root. The root path is empty.
+   11. Use `INVALID_VALUE` for unrepresentable data and `RESOURCE_LIMIT` for a §7 bound.
+   12. Name the quantity and maximum in each limit message.
+   13. Propagate exceptions raised by caller-controlled host operations unchanged.
 2. Validate values and charge the output:
    1. Refuse a sequence directly inside a sequence before checking for excess depth.
    2. Refuse a cycle on the active ancestor path before checking for excess depth.
@@ -1168,32 +1173,33 @@ scalar kinds and key order of the TypeScript reader can be used to construct an 
    4. Visit shared acyclic values anew at every occurrence.
    5. Check for non-string mapping keys and enumerable JavaScript symbol properties on plain objects and arrays before visiting children.
    6. Validate each key before reading its value.
-   7. Report key failures at the containing collection.
-   8. Omit inherited and non-enumerable JavaScript object properties.
-   9. Refuse represented accessors without invoking them.
-   10. Require own data elements at every array index, enumerable or otherwise.
-   11. Ignore string properties of arrays outside the indices.
-   12. Use the intrinsic entries of a genuine JavaScript map.
-   13. Recognize JavaScript arrays, maps and dates using `Array.isArray`, `instanceof Map` and `instanceof Date`, respectively. Arrays can come from any realm. A date or map from another realm without a mapping prototype is an unrepresentable member and gives `INVALID_VALUE`. Write a date or map whose prototype was replaced with `null` or a null-prototype object (including `Object.prototype`) as a mapping of its own enumerable properties when neither `instanceof` test matches.
-   14. Require well-formed Unicode scalar text in keys and string values before checking their lengths.
-   15. Limit keys and string values to their respective §7 code-point maxima.
-   16. Require integers in the range ±9,007,199,254,740,991.
-   17. Require finite binary64 floats.
-   18. Require valid instants in UTC years 0001–9999.
-   19. Require whole-second instants.
-   20. Refuse host values outside the binding's representations, including subclasses of `CoreNumber`.
-   21. Normalize numeric zero to positive zero of the selected kind.
-   22. Honor an explicit numeric kind before native number inference.
-   23. Require an explicit `"int"` payload to be exactly integral and in the safe range.
-   24. Require an explicit `"float"` payload to supply a finite binary64 value.
-   25. Require a Python integer supplied as a `"float"` to convert exactly to finite binary64.
-   26. Refuse nonnumeric payloads, including strings and booleans, for either explicit kind.
-   27. Report scalar failures at the scalar's path, including an invalid explicit leaf.
-   28. Charge each physical line, including its LF, to the output's UTF-8 byte length.
-   29. Validate the current key, descriptor and value before emitting their line.
-   30. Emit a child block's parent header before visiting its children.
-   31. Report `RESOURCE_LIMIT` at the root on the first line taking the total above the §7 byte maximum.
-   32. Return text only on success.
+   7. Refuse a repeated key in ordered pairs at its later occurrence with `INVALID_VALUE`.
+   8. Report key failures at the containing collection.
+   9. Omit inherited and non-enumerable JavaScript object properties.
+   10. Refuse represented accessors without invoking them.
+   11. Require own data elements at every array index, enumerable or otherwise.
+   12. Ignore string properties of arrays outside the indices.
+   13. Use the intrinsic entries of a genuine JavaScript map.
+   14. Recognize JavaScript arrays, maps and dates using `Array.isArray`, `instanceof Map` and `instanceof Date`, respectively. Arrays can come from any realm. A date or map from another realm without a mapping prototype is an unrepresentable member and gives `INVALID_VALUE`. Write a date or map whose prototype was replaced with `null` or a null-prototype object (including `Object.prototype`) as a mapping of its own enumerable properties when neither `instanceof` test matches.
+   15. Require well-formed Unicode scalar text in keys and string values before checking their lengths.
+   16. Limit keys and string values to their respective §7 code-point maxima.
+   17. Require integers in the range ±9,007,199,254,740,991.
+   18. Require finite binary64 floats.
+   19. Require valid instants in UTC years 0001–9999.
+   20. Require whole-second instants.
+   21. Refuse host values outside the binding's representations, including subclasses of `CoreNumber`.
+   22. Normalize numeric zero to positive zero of the selected kind.
+   23. Honor an explicit numeric kind before native number inference.
+   24. Require an explicit `"int"` payload to be exactly integral and in the safe range.
+   25. Require an explicit `"float"` payload to supply a finite binary64 value.
+   26. Require a Python integer supplied as a `"float"` to convert exactly to finite binary64.
+   27. Refuse nonnumeric payloads, including strings and booleans, for either explicit kind.
+   28. Report scalar failures at the scalar's path, including an invalid explicit leaf.
+   29. Charge each physical line, including its LF, to the output's UTF-8 byte length.
+   30. Validate the current key, descriptor and value before emitting their line.
+   31. Emit a child block's parent header before visiting its children.
+   32. Report `RESOURCE_LIMIT` at the root on the first line taking the total above the §7 byte maximum.
+   33. Return text only on success.
 3. Lay out collections:
    1. Write each mapping entry at its key offset, starting at zero in the root.
    2. Separate an inline value from its key with `: `.

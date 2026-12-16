@@ -8,6 +8,7 @@ import { validate } from './schema.ts'
 import { readSpec } from './spec.ts'
 import { readJson, type Tagged } from './wire.ts'
 import { loadWriterCase, type WriterCase } from './writer-fixture.ts'
+import { generatedWriterCases } from './writer-generated.ts'
 
 /** A diagnostic: exactly its structured §10 fields. */
 export interface Diagnostic {
@@ -286,5 +287,7 @@ export function loadSuite(corpusRoot: string) {
 		if (gaps.has(id)) throw new Error(`${gapsFile}:${index + 1}: duplicate coverage gap ${id}`)
 		gaps.add(id)
 	}
-	return { cases, writerCases, spec, examples: checkCoverage(cases, spec, gaps, writerCases) }
+	const generatedWriters = generatedWriterCases()
+	const examples = checkCoverage(cases, spec, gaps, [...writerCases, ...generatedWriters])
+	return { cases, writerCases, generatedWriters, spec, examples }
 }

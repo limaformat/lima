@@ -1,7 +1,7 @@
 {
   "id": "write-cycles",
   "specVersion": "2.1",
-  "rules": ["13/step-1.7/report-the-first-failure","13/step-2.2/refuse-a-cycle-on"],
+  "rules": ["13/step-1.9/report-the-first-failure","13/step-2.2/refuse-a-cycle-on"],
   "writer": {
     "host": "partial-cycle",
     "expect": {"error":{"code":"INVALID_VALUE","path":["p","self"]}}

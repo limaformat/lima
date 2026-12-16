@@ -2,10 +2,8 @@ package lima
 
 import (
 	"fmt"
-	"math"
 	"reflect"
 	"sort"
-	"time"
 	"unicode/utf8"
 )
 
@@ -34,21 +32,11 @@ func validText(text string, maximum int) bool {
 	return utf8.ValidString(text) && !tooLong(text, maximum)
 }
 
-// A collection on the path from a partial's root to the value being read. A map is one object. A slice is a view
-// of an array, and the same view again, with the same first element and length, is the same sequence.
-type collection struct {
-	kind    reflect.Kind
-	pointer uintptr
-	length  int
-}
-
 type partialReader struct {
 	ids       *nodes
 	count     int
 	ancestors map[collection]bool
 }
-
-var timeType = reflect.TypeOf(time.Time{})
 
 func member(state *partialReader, parentIsSequence bool, host reflect.Value, partial, path string, level int) *value {
 	if state.count++; state.count > maxPartialNodes {
@@ -57,56 +45,51 @@ func member(state *partialReader, parentIsSequence bool, host reflect.Value, par
 	for host.IsValid() && host.Kind() == reflect.Interface {
 		host = host.Elem()
 	}
-	// A nil interface holds no value.
-	if !host.IsValid() {
-		return state.ids.null()
+	kind, known := hostKind(host)
+	if !known {
+		invalidValue("unrepresentable value of type "+host.Type().String(), partial, path)
 	}
-	switch host.Kind() {
-	case reflect.String:
+	switch kind {
+	case kindString:
 		text := host.String()
 		if !validText(text, maxStringLength) {
 			invalidValue(fmt.Sprintf("invalid string (maximum %d characters): %s", maxStringLength, quotePreview(text)), partial, path)
 		}
 		return state.ids.string(text)
-	case reflect.Bool:
+	case kindBool:
 		v := state.ids.node(kindBool)
 		v.boolean = host.Bool()
 		return v
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		integer := host.Int()
-		if integer < -maxSafeInteger || integer > maxSafeInteger {
+	case kindInt:
+		integer, safe := hostInteger(host)
+		if !safe {
 			invalidValue("integer outside the safe range", partial, path)
 		}
 		return integerValue(state.ids, integer)
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
-		integer := host.Uint()
-		if integer > maxSafeInteger {
-			invalidValue("integer outside the safe range", partial, path)
-		}
-		return integerValue(state.ids, int64(integer))
-	case reflect.Float32, reflect.Float64:
-		float := host.Float()
-		if math.IsNaN(float) || math.IsInf(float, 0) {
+	case kindFloat:
+		float, finite := hostFloat(host)
+		if !finite {
 			invalidValue("unrepresentable value "+fmt.Sprint(float), partial, path)
 		}
 		v := state.ids.node(kindFloat)
 		v.float = positiveZero(float)
 		return v
-	case reflect.Struct:
-		if host.Type() != timeType {
-			break
-		}
-		// An instant is a point in time whatever its location, in whole seconds rounded down.
-		seconds := host.Interface().(time.Time).Unix()
-		if seconds < firstInstant || seconds >= endOfInstants {
+	case kindInstant:
+		// Partials use the instant rounded down to whole seconds.
+		_, seconds, inRange := hostInstant(host)
+		if !inRange {
 			invalidValue("invalid instant: outside the years 0001 to 9999", partial, path)
 		}
 		return state.ids.instant(seconds, "")
-	case reflect.Slice, reflect.Array, reflect.Map:
+	case kindArray, kindMapping:
 		return members(state, parentIsSequence, host, partial, path, level)
+	case kindNull:
+		// A nil interface holds no value.
+		return state.ids.null()
+	default:
+		invalidValue(fmt.Sprintf("unsupported host value kind %d", kind), partial, path)
+		return nil
 	}
-	invalidValue("unrepresentable value of type "+host.Type().String(), partial, path)
-	return nil
 }
 
 func integerValue(ids *nodes, integer int64) *value {
@@ -124,7 +107,7 @@ func members(state *partialReader, parentIsSequence bool, host reflect.Value, pa
 	// An array is a value of its own and cannot contain itself.
 	var identity collection
 	if host.Kind() != reflect.Array {
-		identity = collection{kind: host.Kind(), pointer: host.Pointer(), length: host.Len()}
+		identity = collectionIdentity(host)
 		if state.ancestors[identity] {
 			invalidValue("cyclic partial", partial, path)
 		}

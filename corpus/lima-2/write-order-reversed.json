@@ -1,9 +1,9 @@
 {
   "id": "write-order-reversed",
   "specVersion": "2.1",
-  "rules": ["13/step-1.4/visit-the-values-depth","13/step-3.1/write-each-mapping-entry"],
+  "rules": ["13/step-1.6/visit-ordered-pairs-in","13/step-3.1/write-each-mapping-entry"],
   "writer": {
-    "args": [{"$type":"mapping","value":[["z",true],["a",{"$type":"mapping","value":[["a",true],["z",true]]}]]}],
-    "expect": {"text":"z: true\na:\n  a: true\n  z: true\n"}
+    "args": [{"$type":"mapping","value":[["z",true],["a",{"$type":"mapping","value":[["z",true],["a",true]]}]]}],
+    "expect": {"text":"z: true\na:\n  z: true\n  a: true\n"}
   }
 }

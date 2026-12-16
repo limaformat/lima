@@ -1,0 +1,10 @@
+{
+  "id": "write-float32",
+  "specVersion": "2.1",
+  "rules": ["13/step-4.3/spell-a-float-using"],
+  "writer": {
+    "host": "writer-float32",
+    "reading": {"v": {"$type": "float", "value": "0.10000000149011612"}},
+    "expect": {"text": "v: 0.10000000149011612\n"}
+  }
+}

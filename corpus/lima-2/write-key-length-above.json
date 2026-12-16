@@ -1,7 +1,7 @@
 {
   "id": "write-key-length-above",
   "specVersion": "2.1",
-  "rules": ["13/step-1.7/report-the-first-failure","13/step-2.6/validate-each-key-before","13/step-2.15/limit-keys-and-string"],
+  "rules": ["13/step-1.9/report-the-first-failure","13/step-2.6/validate-each-key-before","13/step-2.16/limit-keys-and-string"],
   "writer": {
     "generator": {"name":"writer-boundary","parameters":{"bound":"key length","offset":"1"}},
     "expect": {"error":{"code":"RESOURCE_LIMIT","path":[]}}
