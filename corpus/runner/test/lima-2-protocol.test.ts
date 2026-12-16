@@ -436,6 +436,8 @@ test('the case schema types no number, and the decoder reads each integer field 
 		'/$defs/diagnostic/properties/line',
 		'/$defs/warning/properties/column',
 		'/$defs/warning/properties/line',
+		'/$defs/writer/properties/generator/properties/parameters/properties/offset',
+		'/$defs/writerOutcome/properties/error/properties/path/items/properties/value',
 		'/properties/repeatPartials/additionalProperties',
 	])
 })

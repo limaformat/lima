@@ -1,0 +1,9 @@
+{
+  "id": "write-order-and-kinds",
+  "specVersion": "2.1",
+  "rules": ["13/step-1.4/visit-the-values-depth","13/step-2.22/honor-an-explicit-numeric","13/step-3.1/write-each-mapping-entry","13/step-4.2/spell-an-integer-in","13/step-4.3/spell-a-float-using","13/step-1.5/preserve-the-host-order","13/step-3.2/separate-an-inline-value","13/step-4.4/append-0-to-a","13/step-7.1/return-the-physical-lines"],
+  "writer": {
+    "args": [{"$type":"mapping","value":[["b",{"$type":"float","value":"1.0"}],["10",{"$type":"int","value":"3"}],["2",{"$type":"float","value":"1.0"}],["nested",{"$type":"mapping","value":[["z",true],["a",true]]}]]}],
+    "expect": {"text":"b: 1.0\n\"10\": 3\n\"2\": 1.0\nnested:\n  z: true\n  a: true\n"}
+  }
+}

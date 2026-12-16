@@ -1,0 +1,9 @@
+{
+  "id": "write-empty-nested",
+  "specVersion": "2.1",
+  "rules": ["13/step-3.1/write-each-mapping-entry","13/step-3.8/write-empty-child-collections","13/step-7.1/return-the-physical-lines"],
+  "writer": {
+    "args": [{"$type":"mapping","value":[["map",{}],["list",[]]]}],
+    "expect": {"text":"map: {}\nlist: []\n"}
+  }
+}

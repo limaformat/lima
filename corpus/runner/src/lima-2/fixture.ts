@@ -17,6 +17,9 @@ export type FixtureValue = null | boolean | string | FixtureValue[] | { [key: st
  */
 export const int = (spelling: string): FixtureValue => ({ $type: 'int', value: spelling })
 export const float = (spelling: string): FixtureValue => ({ $type: 'float', value: spelling })
+export const ordered = (entries: [string, FixtureValue][]): FixtureValue => ({ $type: 'mapping', value: entries })
+
+type FixtureContext = boolean | 'writer'
 
 // A float as an example of the specification prints one (§2): a JSON number with a fraction or an exponent.
 const FLOAT = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+(?:[eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)$/
@@ -54,7 +57,7 @@ function finiteFloat(value: unknown, where: string): number {
  * Members as a tagged mapping, as a root result or the options give them: a $type member is an ordinary member.
  * A host marker occurs only in a call.
  */
-export function decodeMapping(members: unknown, where: string, call = false): Tagged {
+export function decodeMapping(members: unknown, where: string, call: FixtureContext = false): Tagged {
 	if (members === null || typeof members !== 'object' || Array.isArray(members)) throw new Error(`${where}: expected a mapping, not ${shown(members)}`)
 	return { type: 'mapping', value: Object.entries(members).map(([key, member]) => [wireString(key), decode(member, `${where}.${key}`, call)]) }
 }
@@ -63,7 +66,7 @@ export function decodeMapping(members: unknown, where: string, call = false): Ta
  * A value of a fixture as a tagged value: the one reading of such a value, whether a case file or a direct request
  * gives it. The wire, the direct runner and every comparison take the value from here.
  */
-export function decode(value: unknown, where: string, call = false): Tagged {
+export function decode(value: unknown, where: string, call: FixtureContext = false): Tagged {
 	if (value === null) return { type: 'null' }
 	if (typeof value === 'boolean') return { type: 'bool', value }
 	if (typeof value === 'string') return wireString(value)
@@ -76,6 +79,17 @@ export function decode(value: unknown, where: string, call = false): Tagged {
 		throw new Error(`${where}: a marker has exactly a $type and a value: ${JSON.stringify(value)}`)
 	switch ($type) {
 		case 'mapping':
+			if (call === 'writer' && Array.isArray(content)) {
+				const names = new Set<string>()
+				return { type: 'mapping', value: content.map((pair: unknown, i) => {
+					if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string')
+						throw new Error(`${where}: entry ${i} must be a string key and a value`)
+					const [key, member] = pair
+					if (names.has(key)) throw new Error(`${where}: duplicate ordered key ${JSON.stringify(key)}`)
+					names.add(key)
+					return [wireString(key), decode(member, `${where}.${key}`, call)]
+				}) }
+			}
 			return decodeMapping(content, where, call)
 		case 'int':
 			return { type: 'int', value: String(integer(content, where, Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)) }

@@ -9,6 +9,7 @@ import { declaredOptions, modeName, modes } from './execute.ts'
 import { decodeMapping } from './fixture.ts'
 import { decodeCase, type Case, type Decoded, type Diagnostic, type Options, type Outcome } from './suite.ts'
 import { canonical, intTag, readJson, readTagged, stringOf, WIRE_DEPTH, wireDepth, wellFormed, wireString, type Tagged } from './wire.ts'
+import type { WriterIssue, WriterRequest } from './writer-fixture.ts'
 
 export type Entry = 'parse' | 'parseCore' | 'parseReferences'
 
@@ -55,6 +56,11 @@ export interface SplitRequest { id: string; entry: 'splitFrontMatter'; text: str
 export type Split = Exclude<Expected, { kind: 'malformed' }> | { kind: 'malformed'; finding: Position & { id: string } }
 
 export type SplitResponse = { id: string } & ({ split: Split } | { exception: string })
+
+export type WriterResponse = { id: string } & (
+	{ text: string } | { callError: string } | { hostException: true } |
+	{ writeError: WriterIssue & { message: string } } | { exception: string }
+)
 
 /** Each feature a call can need maps to true, or to the reason the binding cannot express it. */
 export type Capabilities = Record<string, true | string>
@@ -126,6 +132,12 @@ export function requirements(request: Request): string[] {
 	}
 	const mode = typed.get('mode')
 	if (mode?.type === 'string' && mode.value === 'core' && typed.has('partials')) needs.add('core-partials')
+	valueRequirements([wire.text, wire.options, wire.inheritedMode]).forEach(need => needs.add(need))
+	return [...needs]
+}
+
+export function valueRequirements(values: (Tagged | undefined)[]): string[] {
+	const needs = new Set<string>()
 	function visit(value: Tagged) {
 		if (value.type === 'code-units') needs.add('lone-surrogate')
 		else if (value.type === 'host-number' || value.type === 'host-date') needs.add(`${value.type}:${value.value}`)
@@ -135,7 +147,7 @@ export function requirements(request: Request): string[] {
 			visit(member)
 		}
 	}
-	for (const value of [wire.text, wire.options, wire.inheritedMode]) if (value) visit(value)
+	for (const value of values) if (value) visit(value)
 	return [...needs]
 }
 
@@ -231,7 +243,8 @@ function readSplit(value: unknown, where: string): Split {
  */
 export function validResponse(value: unknown, request: Request): Response
 export function validResponse(value: unknown, request: SplitRequest): SplitResponse
-export function validResponse(value: unknown, request: Request | SplitRequest): Response | SplitResponse {
+export function validResponse(value: unknown, request: WriterRequest): WriterResponse
+export function validResponse(value: unknown, request: Request | SplitRequest | WriterRequest): Response | SplitResponse | WriterResponse {
 	if (!isRecord(value)) throw new Error(`response is not an object: ${JSON.stringify(value)}`)
 	if (value.id !== request.id) throw new Error(`response ${JSON.stringify(value.id)} for request ${JSON.stringify(request.id)}`)
 	const id = request.id
@@ -246,6 +259,29 @@ export function validResponse(value: unknown, request: Request | SplitRequest): 
 	if (request.entry === 'splitFrontMatter') {
 		if (variant !== 'split') throw malformed()
 		return { id, split: readSplit(value.split, `split for ${JSON.stringify(id)}`) }
+	}
+	if (request.entry === 'stringifyCore') {
+		const text = (value: unknown, field: string) => {
+			const tagged = readTagged(value, `${where}.${field}`)
+			if (tagged.type !== 'string') throw malformed()
+			return tagged.value
+		}
+		if (variant === 'text') return { id, text: text(value.text, 'text') }
+		if (variant === 'callError') return { id, callError: text(value.callError, 'callError') }
+		if (variant === 'hostException' && value.hostException === true && 'host' in request) return { id, hostException: true }
+		const error = value.writeError
+		if (variant !== 'writeError' || !isRecord(error) || Object.keys(error).sort().join(' ') !== 'code message path') throw malformed()
+		const code = text(error.code, 'writeError.code')
+		const message = text(error.message, 'writeError.message')
+		if ((code !== 'RESOURCE_LIMIT' && code !== 'INVALID_VALUE') || !Array.isArray(error.path)) throw malformed()
+		const path = error.path.map((part: unknown, i) => {
+			const tagged = readTagged(part, `${where}.writeError.path[${i}]`)
+			if (tagged.type === 'int' && Number(tagged.value) >= 0) return Number(tagged.value)
+			if (tagged.type === 'string' || tagged.type === 'code-units' && 'args' in request && request.args.some(value => !wellFormed(value)))
+				return stringOf(tagged)
+			throw malformed()
+		})
+		return { id, writeError: { code, message, path } }
 	}
 	if (!Array.isArray(value.warnings)) throw malformed()
 	const warnings = value.warnings.map((warning, i) => readDiagnostic(warning, `${where}, warning ${i}`))
@@ -351,6 +387,10 @@ export function runSplits(command: readonly string[], requests: SplitRequest[]):
 		.map((value, i) => validResponse(value, requests[i]))
 }
 
+export function runWriters(command: readonly string[], requests: WriterRequest[]): WriterResponse[] {
+	return spawnProbe(command, requests).map((value, i) => validResponse(value, requests[i]))
+}
+
 /** Which calls a binding cannot express, by the missing feature and its reason. */
 export interface Inexpressible { feature: string; reason: string; ids: string[] }
 
@@ -360,7 +400,10 @@ export interface Inexpressible { feature: string; reason: string; ids: string[] 
  * declare stops the run.
  */
 export function probeExpresses(command: readonly string[]) {
-	const capabilities = probeCapabilities(command)
+	return expressesCapabilities(probeCapabilities(command))
+}
+
+export function expressesCapabilities(capabilities: Capabilities) {
 	const inexpressible = new Map<string, Inexpressible>()
 	const expresses = (id: string, needs: string[]): boolean => {
 		// unknown-option:<name> only refines unknown-option: a probe declares it to decline that one name.

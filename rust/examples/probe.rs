@@ -133,6 +133,7 @@ fn capabilities() -> Json {
     declare("lone-surrogate".to_owned(), Some("a Rust string holds Unicode scalar values only"));
     declare("null-text".to_owned(), Some("a Rust document is text or bytes, never null"));
     declare("splitFrontMatter".to_owned(), None);
+    declare("stringifyCore".to_owned(), Some("the Rust binding has no Core writer"));
     declare("unknown-option".to_owned(), Some("a Rust options struct has only its declared fields"));
     declare("inherited-option".to_owned(), Some("a Rust struct has no inherited members"));
     declare("invalid-mode".to_owned(), Some("ParseMode has only the two modes"));
@@ -514,6 +515,9 @@ fn split_response(input: &str, split: FrontMatterSplit<'_>) -> Result<Json, Stri
 /// `Err`, which becomes an exception.
 fn respond(request: &Map<String, Json>) -> Result<Map<String, Json>, String> {
     let entry = text_of(request.get("entry").ok_or("a request names its entry")?, "entry")?;
+    if entry == "stringifyCore" {
+        return Err("the Rust binding has no Core writer".to_owned());
+    }
     if entry == "splitFrontMatter" {
         let input = host_string(request.get("text").ok_or("a split request has text")?, "text")?;
         let split = guarded(|| split_front_matter(&input))?;

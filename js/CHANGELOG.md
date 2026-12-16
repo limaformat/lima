@@ -5,6 +5,11 @@ All notable changes to `@limaformat/lima` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
+## [Unreleased]
+
+- `stringifyCore` writes an ordered mapping as canonical strict Core. `CoreNumber` preserves an explicit
+  integer or float kind, and `CoreWriteError` reports invalid values and resource limits by value path.
+
 ## [2.2.1] — 2026-12-15
 
 - A malformed unquoted key such as `Autor/in` or `Autor+in` has a hint to quote the key, naming the first

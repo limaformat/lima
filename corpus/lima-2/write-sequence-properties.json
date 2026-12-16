@@ -1,0 +1,10 @@
+{
+  "id": "write-sequence-properties",
+  "specVersion": "2.1",
+  "rules": ["13/step-2.10/require-own-data-elements","13/step-2.11/ignore-string-properties-of"],
+  "writer": {
+    "host": "partial-array-properties",
+    "expect": {"text":"p:\n  - 1\n"},
+    "reading": {"p":[{"$type":"int","value":"1"}]}
+  }
+}

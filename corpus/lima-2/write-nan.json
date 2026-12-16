@@ -1,0 +1,9 @@
+{
+  "id": "write-nan",
+  "specVersion": "2.1",
+  "rules": ["13/step-2.27/report-scalar-failures-at","13/step-2.17/require-finite-binary64-floats"],
+  "writer": {
+    "args": [{"v":{"$type":"host-number","value":"nan"}}],
+    "expect": {"error":{"code":"INVALID_VALUE","path":["v"]}}
+  }
+}

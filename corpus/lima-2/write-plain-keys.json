@@ -1,0 +1,9 @@
+{
+  "id": "write-plain-keys",
+  "specVersion": "2.1",
+  "rules": ["13/step-5.2/start-a-plain-spelling","13/step-5.8/write-a-key-plain","13/step-5.14/preserve-code-points-without"],
+  "writer": {
+    "args": [{"$type":"mapping","value":[["a:b",null],["é",null],["é",null],["Ⅷ",null],["__proto__",null],["a·b",null],["a*b",null]]}],
+    "expect": {"text":"a:b: null\né: null\né: null\nⅧ: null\n__proto__: null\na·b: null\na*b: null\n"}
+  }
+}

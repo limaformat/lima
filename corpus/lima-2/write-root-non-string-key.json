@@ -1,0 +1,9 @@
+{
+  "id": "write-root-non-string-key",
+  "specVersion": "2.1",
+  "rules": ["13/step-2.5/check-for-non-string","13/step-2.7/report-key-failures-at"],
+  "writer": {
+    "host": "{partials: {[Symbol()]: 0}}",
+    "expect": {"error":{"code":"INVALID_VALUE","path":[]}}
+  }
+}

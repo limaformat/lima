@@ -34,5 +34,7 @@
   "result.ts:28:28 <= -> < c55236402e": "Tokens tied on physical line and offset denote the same source occurrence.",
   "result.ts:70:3 omit call f70d80211d": "Recomputing an insertion summary reuses its immutable backing summary and combines the same two provenance sites.",
   "tokens.ts:27:33 < -> <= d6baf8d761": "An extra segment attempt at end of input cannot find a closer. Both scans retain the same two-character invalid opener.",
-  "tokens.ts:30:13 < -> <= d6baf8d761": "Moving past the end of an unterminated segment cannot supply its closing delimiter or change the two-character diagnostic."
+  "tokens.ts:30:13 < -> <= d6baf8d761": "Moving past the end of an unterminated segment cannot supply its closing delimiter or change the two-character diagnostic.",
+  "writer.ts:63:36 >= -> > e2fb8628f0": "A plain spelling starts with a name initial or dollar, so a hash cannot occur at offset zero.",
+  "writer.ts:109:22 < -> <= 7ddde91570": "The only changed code point is U+0080, which the writer always escapes before counting line bytes."
 }

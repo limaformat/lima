@@ -1,0 +1,9 @@
+{
+  "id": "write-nested-non-string-key",
+  "specVersion": "2.1",
+  "rules": ["13/step-2.5/check-for-non-string","13/step-2.7/report-key-failures-at"],
+  "writer": {
+    "host": "writer-non-string-map-key",
+    "expect": {"error":{"code":"INVALID_VALUE","path":["v"]}}
+  }
+}

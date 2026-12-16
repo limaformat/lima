@@ -47,6 +47,31 @@ requires. `strict=False` applies the specified recoveries and reports each to `o
 | Integer, float | `int`, `float`, kept apart |
 | UTC instant | `datetime.datetime` with `tzinfo=timezone.utc` and whole seconds |
 
+## Write canonical Core
+
+```python
+from datetime import datetime, timezone
+from limaformat import CoreNumber, stringify_core
+
+text = stringify_core({
+    'title': 'Field notes',
+    'scale': CoreNumber('float', 1),
+    'published': datetime(2026, 12, 7, tzinfo=timezone.utc),
+})
+assert text == 'title: Field notes\nscale: 1.0\npublished: 2026-12-07\n'
+```
+
+`stringify_core` accepts one `dict` with `str` keys as a positional argument, with the exact native value types
+listed above. It preserves insertion order at every level. Integers and floats keep their kinds, so `1.0` writes
+`1.0`. Use `CoreNumber('int', value)` or `CoreNumber('float', value)` to supply a numeric kind explicitly. Both
+kinds normalize signed zero. Instants must be timezone-aware and land on a whole second in UTC. The writer refuses
+cycles, direct sequences inside sequences and values outside the Core limits.
+
+An empty root writes `''`. Other documents end with LF and are ready to place between front matter fences. The same
+ordered, typed value produces the same canonical bytes across patch and minor versions. A wrong call raises `TypeError`.
+`CoreWriteError` carries `code` (`INVALID_VALUE` or `RESOURCE_LIMIT`), `message` and a `path` of string keys and integer
+indices. The root path is `[]`. [Canonical Core writing](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#13-canonical-core-writing)
+
 ## Errors and warnings
 
 A refused document or partial raises `LimaError`, a `ValueError` like `tomllib.TOMLDecodeError`. Its

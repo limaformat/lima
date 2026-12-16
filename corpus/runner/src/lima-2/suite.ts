@@ -7,6 +7,7 @@ import { exampleOptions } from './options.ts'
 import { validate } from './schema.ts'
 import { readSpec } from './spec.ts'
 import { readJson, type Tagged } from './wire.ts'
+import { loadWriterCase, type WriterCase } from './writer-fixture.ts'
 
 /** A diagnostic: exactly its structured §10 fields. */
 export interface Diagnostic {
@@ -214,18 +215,21 @@ function checkPositions(input: string, expect: Record<string, Outcome>) {
  * and the examples of each section are numbered from one without a gap. Returns the case of each example.
  */
 export function checkCoverage<C extends Pick<Case, 'id' | 'rules' | 'examples'>>(cases: C[],
-	spec: Pick<ReturnType<typeof readSpec>, 'rules'>, gaps: ReadonlySet<string> = new Set()): Map<string, C> {
+	spec: Pick<ReturnType<typeof readSpec>, 'rules'>, gaps: ReadonlySet<string> = new Set(),
+	writerCases: WriterCase[] = []): Map<string, C> {
 	const ids = new Set<string>()
 	const covered = new Set<string>()
 	const examples = new Map<string, C>()
 	const shown = new Map<string, number>()
-	for (const c of cases) {
+	for (const c of [...cases, ...writerCases]) {
 		if (ids.has(c.id)) throw new Error(`duplicate case ${c.id}`)
 		ids.add(c.id)
 		for (const id of c.rules) {
 			if (!spec.rules.has(id)) throw new Error(`${c.id}: unknown rule ${id}`)
 			covered.add(id)
 		}
+	}
+	for (const c of cases) {
 		for (const { at } of c.examples ?? []) {
 			if (examples.has(at)) throw new Error(`${at} is an example of ${examples.get(at)!.id} and of ${c.id}`)
 			examples.set(at, c)
@@ -247,8 +251,12 @@ export function checkCoverage<C extends Pick<Case, 'id' | 'rules' | 'examples'>>
 
 /** The case of one file of the suite. A member name repeated in its JSON is refused, as in a probe's response. */
 export function loadFile(directory: string, file: string): Case {
+	return readCaseFile(directory, file, value => loadFixture(directory, value))
+}
+
+function readCaseFile<C extends { id: string }>(directory: string, file: string, read: (value: unknown) => C): C {
 	try {
-		const c = loadFixture(directory, readJson(readFileSync(join(directory, file), 'utf8'), 'the case file'))
+		const c = read(readJson(readFileSync(join(directory, file), 'utf8'), 'the case file'))
 		if (file !== c.id + '.json') throw new Error('filename must match id')
 		return c
 	} catch (cause) {
@@ -259,7 +267,15 @@ export function loadFile(directory: string, file: string): Case {
 export function loadSuite(corpusRoot: string) {
 	const spec = readSpec(readFileSync(join(corpusRoot, '..', 'docs', 'lima-spec.md'), 'utf8'))
 	const directory = join(corpusRoot, 'lima-2')
-	const cases = readdirSync(directory).filter(name => name.endsWith('.json')).sort().map(file => loadFile(directory, file))
+	const cases: Case[] = []
+	const writerCases: WriterCase[] = []
+	for (const file of readdirSync(directory).filter(name => name.endsWith('.json')).sort()) {
+		const c = readCaseFile<Case | WriterCase>(directory, file, value =>
+			value !== null && typeof value === 'object' && Object.hasOwn(value, 'writer')
+				? loadWriterCase(value) : loadFixture(directory, value))
+		if ('request' in c) writerCases.push(c)
+		else cases.push(c)
+	}
 	const gapsFile = 'coverage-gaps.txt'
 	const gaps = new Set<string>()
 	for (const [index, line] of readFileSync(join(directory, gapsFile), 'utf8').split(/\r?\n/).entries()) {
@@ -270,5 +286,5 @@ export function loadSuite(corpusRoot: string) {
 		if (gaps.has(id)) throw new Error(`${gapsFile}:${index + 1}: duplicate coverage gap ${id}`)
 		gaps.add(id)
 	}
-	return { cases, spec, examples: checkCoverage(cases, spec, gaps) }
+	return { cases, writerCases, spec, examples: checkCoverage(cases, spec, gaps, writerCases) }
 }

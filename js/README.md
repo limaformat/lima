@@ -14,10 +14,10 @@ error and its source position. [Corpus](https://github.com/limaformat/lima/tree/
 
 The front matter survey records agreement with the reference reader and counts each kind of refusal. [Measurement and migration table](https://github.com/limaformat/lima/blob/main/docs/migrating-from-yaml.md#measured-front-matter)
 
-The Core reader contains <!-- facts:typescript_2.reader_words.lima_core.code -->7,309<!-- /facts --> code words, compared with <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> for js-yaml's `load` path.
-The full TypeScript implementation, including References, the editor outline, the front matter splitter, the Core inspection and the Bun loader, contains <!-- facts:typescript_2.implementation_words.code -->12,216<!-- /facts --> code words.
-The whole npm tarballs are <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->61.4<!-- /facts --> kB for Lima and <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> kB for js-yaml.
-The Lima specification is <!-- facts:word_counts.specifications.lima_2 -->21,152<!-- /facts --> words against <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> for YAML 1.2.2. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
+The Core reader contains <!-- facts:typescript_2.reader_words.lima_core.code -->7,321<!-- /facts --> code words, compared with <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> for js-yaml's `load` path.
+The full TypeScript implementation, including References, the canonical Core writer, the editor outline, the front matter splitter, the Core inspection and the Bun loader, contains <!-- facts:typescript_2.implementation_words.code -->13,438<!-- /facts --> code words.
+The whole npm tarballs are <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->65.5<!-- /facts --> kB for Lima and <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> kB for js-yaml.
+The Lima specification is <!-- facts:word_counts.specifications.lima_2 -->22,620<!-- /facts --> words against <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> for YAML 1.2.2. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
 
 ## Install and parse
 
@@ -49,6 +49,35 @@ Every mapping, including the root, has a null prototype. Sequences are arrays, n
 Supply names mapped to Lima-compatible values, including plain objects, dense arrays and valid dates.
 All partials are validated and copied before the document is read, including unused entries. Invalid
 names or values raise `INVALID_PARTIAL`. Core mode rejects a supplied partial set, even an empty one.
+
+### Write canonical Core
+
+```ts
+import { CoreNumber, stringifyCore } from '@limaformat/lima'
+
+const text = stringifyCore(new Map<string, unknown>([
+  ['title', 'Field notes'],
+  ['scale', new CoreNumber('float', 1)],
+  ['published', new Date('2026-12-07T00:00:00Z')],
+]))
+// title: Field notes\nscale: 1.0\npublished: 2026-12-07\n
+```
+
+`stringifyCore` takes one plain object or `Map` with string keys. It preserves object enumeration order or map
+insertion order at every level. Dense arrays, primitive strings and booleans, `null`, finite numbers and whole-second
+`Date` instants are valid values. Arrays can come from any realm. The writer recognizes maps and dates with
+`instanceof Map` and `instanceof Date` in its own realm. A sequence cannot directly contain another sequence.
+Cycles, accessors, array holes, `undefined`, subsecond instants and values outside the Core limits are refused.
+
+`Number.isSafeInteger` selects integer for native numbers, including `-0`. Other finite numbers are floats. Use
+`new CoreNumber('int', value)` or `new CoreNumber('float', value)` to supply the kind explicitly. A typed float
+such as `new CoreNumber('float', 1)` writes `1.0`. Both kinds normalize signed zero. Use `inspectCore` to recover
+the numeric kinds and order of all keys when writing a document back from its reading.
+
+An empty root writes `''`. Other documents end with LF and are ready to place between front matter fences. The same
+ordered, typed value produces the same canonical bytes across patch and minor versions. A wrong call throws `TypeError`.
+`CoreWriteError` carries `code` (`INVALID_VALUE` or `RESOURCE_LIMIT`), `message` and a `path` of string keys and numeric
+indices. The root path is `[]`. [Canonical Core writing](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#13-canonical-core-writing)
 
 ### Call errors and document errors
 

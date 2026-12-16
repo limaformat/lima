@@ -1,0 +1,9 @@
+{
+  "id": "write-midnight-nonzero-minute",
+  "specVersion": "2.1",
+  "rules": ["13/step-4.5/spell-an-instant-at"],
+  "writer": {
+    "args": [{"v":{"$type":"instant","value":"2024-01-01T00:30:00Z"}}],
+    "expect": {"text":"v: 2024-01-01T00:30:00Z\n"}
+  }
+}

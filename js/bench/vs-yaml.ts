@@ -1,28 +1,15 @@
 /**
- * Performance comparison against js-yaml, Core only (no References/
- * partials — js-yaml has no equivalent concept, so comparing those would
- * not be an apples-to-apples comparison). Not part of `bun test` and not a
- * CI gate — see bench/helpers.ts. Run: `bun run bench:vs-yaml` (from
- * `js/`) or `bun bench/vs-yaml.ts`. Add `--json` for machine-readable
- * output.
- *
- * Purpose: js-yaml is a natural comparison point since Lima positions
- * itself as a simpler frontmatter alternative to YAML (see the project
- * README's "Why not YAML?" section) — this quantifies the parsing-speed
- * side of that tradeoff on realistic frontmatter-shaped documents. This is
- * NOT a compatibility or conformance check: Lima is deliberately not
- * YAML-compatible (no anchors/aliases, no `>` folded block scalar, its own
- * scalar-coercion and date rules), so differing *output* between the two
- * parsers on the same input is expected and irrelevant here — only
- * relative parse time is being compared.
+ * Manual comparison of read and write speed on Core front matter. The
+ * readers take the same document. The writers take the same value from
+ * parseCore, with one Core round trip checked before timing.
+ * Run `bun run bench:vs-yaml` from `js/`, or add `--json` for JSON output.
  */
 
-import { parseCore } from '../src/index'
-import { load } from 'js-yaml'
-import { log, JSON_OUTPUT, type BenchResult } from './helpers'
+import assert from 'node:assert/strict'
+import { dump, load } from 'js-yaml'
+import { log, JSON_OUTPUT, type BenchResult } from './helpers.ts'
 
-const results: BenchResult[] = []
-const SAMPLES = 25
+type Lima = Pick<typeof import('../src/index.ts'), 'parseCore' | 'stringifyCore'>
 
 function time(fn: () => void, iterations: number): number {
 	const start = performance.now()
@@ -47,40 +34,9 @@ function print(r: BenchResult): void {
 	)
 }
 
-function compare(name: string, doc: string, iterations: number): void {
-	const parseLima = (): void => { parseCore(doc) }
-	const parseYaml = (): void => { load(doc) }
-	for (let i = 0; i < Math.min(iterations, 1000); i++) { parseLima(); parseYaml() }
-	const limaSamples: number[] = []
-	const yamlSamples: number[] = []
-	const speedups: number[] = []
-	for (let sample = 0; sample < SAMPLES; sample++) {
-		// Alternating which parser runs first prevents systematic order bias
-		// from JIT state, CPU frequency changes, and background load.
-		let limaUs: number, yamlUs: number
-		if (sample % 2 === 0) {
-			limaUs = time(parseLima, iterations)
-			yamlUs = time(parseYaml, iterations)
-		} else {
-			yamlUs = time(parseYaml, iterations)
-			limaUs = time(parseLima, iterations)
-		}
-		limaSamples.push(limaUs)
-		yamlSamples.push(yamlUs)
-		speedups.push(yamlUs / limaUs)
-	}
-	const lima = result(`${name} — Lima (parseCore)`, limaSamples, iterations)
-	const yaml = result(`${name} — js-yaml (load)`, yamlSamples, iterations)
-	results.push(lima, yaml)
-	print(lima)
-	print(yaml)
-	speedups.sort((a, b) => a - b)
-	log(`  → paired speedup min ${speedups[0].toFixed(2)}x, median ${speedups[Math.floor(speedups.length / 2)].toFixed(2)}x, max ${speedups[speedups.length - 1].toFixed(2)}x\n`)
-}
-
 // ── Representative frontmatter-shaped documents (Core-only) ─────────────
 
-compare(
+const documents = [[
 	'typical blog post (9 keys, flat)',
 	`title: My Blog Post
 slug: my-blog-post
@@ -93,9 +49,7 @@ readingTime: 4.5
 category: Engineering
 `,
 	20000
-)
-
-compare(
+], [
 	'nested author + block array of tags',
 	`title: My Blog Post
 date: 2024-03-01
@@ -109,9 +63,7 @@ tags:
   - tutorial
 `,
 	20000
-)
-
-compare(
+], [
 	'SEO-heavy frontmatter (nested mapping, many string fields)',
 	`title: My Blog Post
 description: A longer description used for SEO meta tags and social previews.
@@ -125,28 +77,80 @@ social:
   ogType: article
 `,
 	20000
-)
-
-compare(
+], [
 	'wide block array (50 tags)',
 	'tags:\n' + Array.from({ length: 50 }, (_, i) => `  - tag${i}`).join('\n') + '\n',
 	10000
-)
-
-compare(
+], [
 	'list of author objects (block sequence of mappings)',
 	'authors:\n' +
 		Array.from({ length: 10 }, (_, i) => `  - name: Author ${i}\n    email: author${i}@example.com`).join('\n') +
 		'\n',
 	10000
-)
-
-compare(
+], [
 	'many scalar keys, mixed types (50 keys)',
 	Array.from({ length: 50 }, (_, i) =>
 		i % 4 === 0 ? `key${i}: ${i}` : i % 4 === 1 ? `key${i}: value ${i}` : i % 4 === 2 ? `key${i}: ${i % 2 === 0}` : `key${i}: 2024-0${(i % 9) + 1}-01`
 	).join('\n') + '\n',
 	10000
-)
+]] as const
 
-if (JSON_OUTPUT) console.log(JSON.stringify(results, null, 2))
+export function compareWithYaml({ parseCore, stringifyCore }: Lima, runtime: 'bun' | 'node'): void {
+	const results: BenchResult[] = []
+	const samples = runtime === 'bun' ? 25 : 9
+
+	function compare(
+		limaName: string, yamlName: string, iterations: number, runLima: () => void, runYaml: () => void,
+	): void {
+		for (let i = 0; i < Math.min(iterations, 1000); i++) {
+			runLima()
+			runYaml()
+		}
+		const limaSamples: number[] = []
+		const yamlSamples: number[] = []
+		const speedups: number[] = []
+		for (let sample = 0; sample < samples; sample++) {
+			// Alternate the first operation to reduce bias from JIT state,
+			// CPU frequency changes, and background load.
+			let limaUs: number, yamlUs: number
+			if (sample % 2 === 0) {
+				limaUs = time(runLima, iterations)
+				yamlUs = time(runYaml, iterations)
+			} else {
+				yamlUs = time(runYaml, iterations)
+				limaUs = time(runLima, iterations)
+			}
+			limaSamples.push(limaUs)
+			yamlSamples.push(yamlUs)
+			speedups.push(yamlUs / limaUs)
+		}
+		const lima = result(limaName, limaSamples, iterations)
+		const yaml = result(yamlName, yamlSamples, iterations)
+		results.push(lima, yaml)
+		print(lima)
+		print(yaml)
+		if (runtime === 'bun') {
+			speedups.sort((a, b) => a - b)
+			log(`  → paired speedup min ${speedups[0].toFixed(2)}x, median ${speedups[Math.floor(speedups.length / 2)].toFixed(2)}x, max ${speedups[speedups.length - 1].toFixed(2)}x\n`)
+		} else {
+			log(`  → Lima is ${(yaml.medianUs / lima.medianUs).toFixed(2)}x the speed of js-yaml (median)\n`)
+		}
+	}
+
+	const inputs = documents.map(([name, doc, iterations]) => {
+		const value = parseCore(doc)
+		assert.deepStrictEqual(parseCore(stringifyCore(value)), value, `Core round trip for ${name}`)
+		return { name, doc, iterations, value }
+	})
+	for (const { name, doc, iterations } of inputs) {
+		compare(`${name} — Lima (parseCore)`, `${name} — js-yaml (load)`, iterations,
+			() => { parseCore(doc) }, () => { load(doc) })
+	}
+	for (const { name, iterations, value } of inputs) {
+		compare(`${name} — Lima (stringifyCore)`, `${name} — js-yaml (dump)`, iterations,
+			() => { stringifyCore(value) }, () => { dump(value) })
+	}
+	if (JSON_OUTPUT) console.log(JSON.stringify(results, null, 2))
+}
+
+if (import.meta.main) compareWithYaml(await import('../src/index.ts'), 'bun')

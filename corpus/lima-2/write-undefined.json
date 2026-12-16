@@ -1,0 +1,9 @@
+{
+  "id": "write-undefined",
+  "specVersion": "2.1",
+  "rules": ["13/step-2.20/refuse-host-values-outside"],
+  "writer": {
+    "host": "partial-undefined",
+    "expect": {"error":{"code":"INVALID_VALUE","path":["p"]}}
+  }
+}

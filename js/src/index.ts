@@ -3,3 +3,4 @@ export { LimaError, type Diagnostic, type LimaDiagnostic, type LimaDiagnosticCod
 export { outline, type LimaPoint, type LimaSpan, type LimaOutlineKey, type LimaOutlineReference, type LimaOutline } from './outline.ts'
 export { splitFrontMatter, type FrontMatterFinding, type FrontMatterSplit } from './front-matter.ts'
 export { inspectCore, type CoreInspection, type InspectedDiagnostic, type InspectedKey, type InspectedScalar, type SourcePosition, type SourceSpan } from './inspect.ts'
+export { CoreNumber, CoreWriteError, stringifyCore } from './writer.ts'

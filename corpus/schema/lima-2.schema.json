@@ -72,6 +72,9 @@
     "expect": {
       "$ref": "#/$defs/expect"
     },
+    "writer": {
+      "$ref": "#/$defs/writer"
+    },
     "specVersion": {
       "const": "2.1"
     },
@@ -93,24 +96,32 @@
   "required": [
     "id",
     "specVersion",
-    "rules",
-    "expect"
+    "rules"
   ],
   "oneOf": [
     {
       "required": [
-        "input"
-      ]
+        "input", "expect"
+      ],
+      "not": {"required": ["writer"]}
     },
     {
       "required": [
-        "inputFile"
-      ]
+        "inputFile", "expect"
+      ],
+      "not": {"required": ["writer"]}
     },
     {
       "required": [
-        "generator"
-      ]
+        "generator", "expect"
+      ],
+      "not": {"required": ["writer"]}
+    },
+    {
+      "required": ["writer"],
+      "propertyNames": {
+        "enum": ["id", "specVersion", "rules", "notes", "writer"]
+      }
     }
   ],
   "not": {
@@ -120,6 +131,77 @@
     ]
   },
   "$defs": {
+    "writer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "args": {"type": "array"},
+        "host": {"type": "string"},
+        "reading": {},
+        "generator": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {"const": "writer-boundary"},
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bound": {"enum": ["root entries", "depth", "key length", "string length", "UTF-8 bytes"]},
+                "offset": {"$ref": "#/$defs/integer"},
+                "malformed": {"const": "true"},
+                "following": {"enum": ["block", "invalid"]}
+              },
+              "required": ["bound", "offset"]
+            }
+          },
+          "required": ["name", "parameters"]
+        },
+        "expect": {"$ref": "#/$defs/writerOutcome"}
+      },
+      "required": ["expect"],
+      "oneOf": [
+        {"required": ["args"]},
+        {"required": ["host"]},
+        {"required": ["generator"]}
+      ]
+    },
+    "writerOutcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": {"type": "string"},
+        "callError": {"const": true},
+        "hostException": {"const": true},
+        "generatedText": {"const": true},
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "code": {"enum": ["INVALID_VALUE", "RESOURCE_LIMIT"]},
+            "path": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {"type": "string"},
+                  {"type": "object", "additionalProperties": false,
+                   "properties": {"$type": {"const": "int"}, "value": {"$ref": "#/$defs/integer"}},
+                   "required": ["$type", "value"]}
+                ]
+              }
+            }
+          },
+          "required": ["code", "path"]
+        }
+      },
+      "oneOf": [
+        {"required": ["text"]},
+        {"required": ["callError"]},
+        {"required": ["error"]},
+        {"required": ["hostException"]},
+        {"required": ["generatedText"]}
+      ]
+    },
     "expect": {
       "oneOf": [
         {

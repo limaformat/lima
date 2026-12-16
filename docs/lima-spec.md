@@ -1127,3 +1127,120 @@ The table gives the new readings in both modes. Four of its documents read diffe
 | | | Non-strict | `{"x":["two words: 1"]}` | `{"x":["two words: 1"]}` | `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
 
 <!-- /examples -->
+
+## 13. Canonical Core writing
+
+`stringifyCore(mapping) → text` writes a Core document. The input supplies an order for every mapping and a kind for
+every scalar. The same ordered, typed value produces the same UTF-8 bytes in every binding. Strict Core reads the
+result to the supplied value without warnings. For a populated root, the YAML baseline of §11 returns the same
+value with the same numeric tags and with string keys. Changing the canonical bytes of a previously accepted
+ordered, typed value requires a new major version.
+
+Writing checks the represented keys and measures each emitted line in UTF-8. Shared values cost one traversal
+per occurrence. Block indentation and quoting can make the output larger than another Core spelling of the same
+value, so the byte limit can refuse a value read successfully from a compact document.
+
+| Binding | Input and conversion to an ordered, typed value |
+| --- | --- |
+| TypeScript | `stringifyCore(value: Record<string, unknown> \| ReadonlyMap<string, unknown>): string` accepts §8.1 plain objects, dense arrays from any realm by `Array.isArray`, maps and dates from the writer's realm by `instanceof Map` and `instanceof Date`, primitive strings and booleans, `null`, finite numbers and `CoreNumber`. `Number.isSafeInteger` selects integer, including for `-0`. Any other finite `number` supplies float. |
+| Python | `stringify_core(value: dict[str, Any], /) -> str` accepts exact built-in `dict`, `list`, `str`, `bool`, `int` and `float`, `None`, timezone-aware `datetime.datetime` and `CoreNumber`. Native integers and floats keep their kind. |
+
+TypeScript and Python provide one immutable leaf, `CoreNumber(kind, value)`, to carry an explicit number kind,
+`"int"` or `"float"`. An ordinary mapping with members `kind` and `value` remains a mapping. The inspected value,
+scalar kinds and key order of the TypeScript reader can be used to construct an ordered tree for writing again.
+
+1. Check the call and visit entries in order:
+   1. Require one mapping argument. Wrong arity or a non-mapping root raises the binding's ordinary call error (§2).
+   2. Count the root entries, including enumerable JavaScript symbol properties. Exceeding the §7 maximum gives `RESOURCE_LIMIT` at the root before visiting any value.
+   3. Return the empty string for a root with zero entries. This is the sole exception to the YAML reading guarantee. Strict Core reads an empty mapping and js-yaml reads zero documents. `loadAll` returns an empty list and `load` raises an empty-stream error.
+   4. Visit the values depth first.
+   5. Preserve the host order of the mapping. JavaScript plain objects supply own enumerable properties in host enumeration order. JavaScript maps and Python dictionaries supply insertion order.
+   6. Visit sequence indices from zero upwards.
+   7. Report the first failure found in visit order. At each container or member, follow the order specified by the checks in step 2.
+   8. Give a writer error a `code`, a descriptive `message` and a `path` of string keys and integer indices from the root. The root path is empty.
+   9. Use `INVALID_VALUE` for unrepresentable data and `RESOURCE_LIMIT` for a §7 bound.
+   10. Name the quantity and maximum in each limit message.
+   11. Propagate exceptions raised by caller-controlled host operations unchanged.
+2. Validate values and charge the output:
+   1. Refuse a sequence directly inside a sequence before checking for excess depth.
+   2. Refuse a cycle on the active ancestor path before checking for excess depth.
+   3. Refuse excess container depth at the container before validating its keys or visiting its children. A top-level container has depth one and §7 sets the maximum.
+   4. Visit shared acyclic values anew at every occurrence.
+   5. Check for non-string mapping keys and enumerable JavaScript symbol properties on plain objects and arrays before visiting children.
+   6. Validate each key before reading its value.
+   7. Report key failures at the containing collection.
+   8. Omit inherited and non-enumerable JavaScript object properties.
+   9. Refuse represented accessors without invoking them.
+   10. Require own data elements at every array index, enumerable or otherwise.
+   11. Ignore string properties of arrays outside the indices.
+   12. Use the intrinsic entries of a genuine JavaScript map.
+   13. Recognize JavaScript arrays, maps and dates using `Array.isArray`, `instanceof Map` and `instanceof Date`, respectively. Arrays can come from any realm. A date or map from another realm without a mapping prototype is an unrepresentable member and gives `INVALID_VALUE`. Write a date or map whose prototype was replaced with `null` or a null-prototype object (including `Object.prototype`) as a mapping of its own enumerable properties when neither `instanceof` test matches.
+   14. Require well-formed Unicode scalar text in keys and string values before checking their lengths.
+   15. Limit keys and string values to their respective §7 code-point maxima.
+   16. Require integers in the range ±9,007,199,254,740,991.
+   17. Require finite binary64 floats.
+   18. Require valid instants in UTC years 0001–9999.
+   19. Require whole-second instants.
+   20. Refuse host values outside the binding's representations, including subclasses of `CoreNumber`.
+   21. Normalize numeric zero to positive zero of the selected kind.
+   22. Honor an explicit numeric kind before native number inference.
+   23. Require an explicit `"int"` payload to be exactly integral and in the safe range.
+   24. Require an explicit `"float"` payload to supply a finite binary64 value.
+   25. Require a Python integer supplied as a `"float"` to convert exactly to finite binary64.
+   26. Refuse nonnumeric payloads, including strings and booleans, for either explicit kind.
+   27. Report scalar failures at the scalar's path, including an invalid explicit leaf.
+   28. Charge each physical line, including its LF, to the output's UTF-8 byte length.
+   29. Validate the current key, descriptor and value before emitting their line.
+   30. Emit a child block's parent header before visiting its children.
+   31. Report `RESOURCE_LIMIT` at the root on the first line taking the total above the §7 byte maximum.
+   32. Return text only on success.
+3. Lay out collections:
+   1. Write each mapping entry at its key offset, starting at zero in the root.
+   2. Separate an inline value from its key with `: `.
+   3. End a mapping key's line with `:` when its value is a nonempty collection.
+   4. Begin a child block two spaces deeper than its key.
+   5. Write each sequence element with `- ` at the sequence base.
+   6. Put the first key of a nonempty mapping item immediately after the prefix.
+   7. Align subsequent keys of that item with the first key.
+   8. Write empty child collections inline as `[]` or `{}`. The direct-sequence-element check in 2.1 applies also to `[]`.
+4. Spell typed scalars:
+   1. Spell null and booleans `null`, `true` and `false`.
+   2. Spell an integer in decimal with a minus only for a negative value, with no leading zeros, point or exponent.
+   3. Spell a float using the supplied-float conversion of §9.3 on its normalized binary64 value.
+   4. Append `.0` to a float spelling containing neither `.` nor `e`.
+   5. Spell an instant at UTC midnight as `YYYY-MM-DD`.
+   6. Spell any other instant as `YYYY-MM-DDTHH:MM:SSZ` in UTC.
+   7. Pad the year to four digits and all other fields to two.
+5. Choose a spelling for strings and keys:
+   1. Treat these inline characters as requiring escapes: U+0000–001F, U+007F–00A0, U+2028, U+2029, U+FEFF, U+FFFE and U+FFFF. LF may separate literal body lines under step 6.
+   2. Start a plain spelling with a §3 `initial` character other than an ASCII digit, or with `$`.
+   3. Exclude characters from 5.1 from a plain spelling.
+   4. Exclude §1 whitespace at either edge of a plain spelling.
+   5. Exclude a colon before a space or at the end of a plain spelling.
+   6. Exclude a hash immediately after §1 whitespace from a plain spelling.
+   7. Exclude the whole words `y`, `n`, `yes`, `no`, `on`, `off`, `true`, `false` and `null` from a plain spelling in lowercase, initial-capital and uppercase ASCII spellings.
+   8. Write a key plain only when it passes 5.2–5.7 and matches the entire §3 `name` production. Otherwise quote it by 5.10–5.14.
+   9. Write a string value as a literal when 6.1–6.7 admit it, otherwise plain when it passes 5.2–5.7, otherwise quote it by 5.10–5.14.
+   10. Enclose quoted text in double quotes on one physical line.
+   11. Spell double quote, backslash, backspace, tab, LF, form feed and CR as `\"`, `\\`, `\b`, `\t`, `\n`, `\f` and `\r` respectively.
+   12. Spell each remaining character from 5.1 as `\u` followed by four uppercase hexadecimal digits.
+   13. Copy every other scalar literally, including apostrophes, slash, dollars and supplementary characters.
+   14. Preserve code points without normalization.
+6. Lay out literal bodies:
+   1. Admit a literal only for a mapping value containing LF.
+   2. Set aside exactly one final LF if present, then split the remainder at LF.
+   3. Require a nonempty last line.
+   4. Require the first nonempty line to start with a character other than space.
+   5. Exclude escaped characters from literal body lines, using the set in 5.1.
+   6. Exclude lines ending in space from literal bodies.
+   7. Exclude lines starting with `^^` from literal bodies.
+   8. Use the clip header `|` when 6.2 set aside a final LF.
+   9. Use the strip header `|-` when 6.2 set aside no final LF.
+   10. Put one space between the key's colon and the header.
+   11. Indent each nonempty body line two spaces deeper than its key, including the first key after a dash.
+   12. Write an empty body line as LF alone.
+   13. Preserve the contents after indentation.
+7. Finish the document:
+   1. Return the physical lines in order.
+   2. Terminate each physical line with one LF.
+   3. Omit BOM, fences, document markers, comments and wrapping.

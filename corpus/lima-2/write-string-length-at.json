@@ -1,0 +1,9 @@
+{
+  "id": "write-string-length-at",
+  "specVersion": "2.1",
+  "rules": ["13/step-1.7/report-the-first-failure","13/step-2.27/report-scalar-failures-at","13/step-2.15/limit-keys-and-string"],
+  "writer": {
+    "generator": {"name":"writer-boundary","parameters":{"bound":"string length","offset":"0"}},
+    "expect": {"generatedText":true}
+  }
+}

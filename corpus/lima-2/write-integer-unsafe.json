@@ -1,0 +1,9 @@
+{
+  "id": "write-integer-unsafe",
+  "specVersion": "2.1",
+  "rules": ["13/step-2.16/require-integers-in-the","13/step-2.23/require-an-explicit-int"],
+  "writer": {
+    "host": "writer-integer-unsafe",
+    "expect": {"error":{"code":"INVALID_VALUE","path":["v"]}}
+  }
+}

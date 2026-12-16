@@ -36,6 +36,7 @@ not declare stops the run.
 | `null-text` | The document is the host's null value, a call error. |
 | `parseReferences` | The entry point is the deprecated alias. |
 | `splitFrontMatter` | The entry point is the split at the front matter fences. |
+| `stringifyCore` | The entry point is the canonical Core writer. |
 | `host:<expression>` | The options are a named host fixture or printed expression from the [corpus README](README.md). |
 | `inherited-option` | The options object inherits a `mode` member. |
 | `unknown-option` | An option is not declared for the entry point. |
@@ -44,7 +45,7 @@ not declare stops the run.
 | `mistyped:<option>` | A declared option has another type: `onWarning` always, as JSON holds no function. |
 | `invalid-mode` | The mode is a string other than `references` and `core`. |
 | `core-partials` | The mode is `core` and `partials` is a mapping, a call error. |
-| `host-number:<value>`, `host-date:<value>` | A partial holds that host value. |
+| `host-number:<value>`, `host-date:<value>` | A partial or writer argument holds that host value. |
 
 The features describe the call the binding makes. With `strict` in the request, the binding supplies that
 strictness and a warning callback, so the request leaves out any `strict` and `onWarning` options the case gives.
@@ -57,7 +58,7 @@ nothing needs escaping.
 
 | Value | Wire form |
 | --- | --- |
-| Mapping | `{"type": "mapping", "value": [[key, value], ...]}`. Each key is a `string` or `code-units` value. Keys are distinct and their order has no meaning. |
+| Mapping | `{"type": "mapping", "value": [[key, value], ...]}`. Each key is a `string` or `code-units` value. Keys are distinct. Their listed order applies to writer requests. |
 | Sequence | `{"type": "sequence", "value": [value, ...]}` |
 | String | `{"type": "string", "value": "…"}`, for well-formed text |
 | Text that is not well-formed | `{"type": "code-units", "value": "<hex>"}`, four lowercase hexadecimal digits per UTF-16 code unit |
@@ -191,6 +192,32 @@ came back, so a wrong document is no fault of the case. A wrong document always 
 still come out as the case expects: the document of `literal-strip-after-split` reads the same without its last line
 break. A reading therefore adds to the comparison of the split and never stands for it. A probe that declares it
 cannot split is asked for no reading.
+
+## Writing canonical Core
+
+A writer request has `id`, `entry` as `stringifyCore`, and either `args` or a named `host` fixture. `args` holds the
+positional arguments as tagged values. A successful host call also supplies its expected tagged `reading`.
+The probe builds host-only values locally and advertises the fixtures it can express with `host:<expression>`
+for reused partials fixtures or `writer-host:<name>` for writer-only fixtures. A mapping supplies its listed pair
+order at every level. The probe materializes tagged numbers
+with the supplied kind. For example, a `float` whose payload is `1` stays a float, and a binary64 payload written
+as a JSON integer is converted to binary64 by the probe. Writer requests have no reader options or strictness.
+Rust and Go declare the writer unavailable and explicitly refuse a direct writer request.
+
+| Response | When |
+| --- | --- |
+| `{"id", "text"}` | The writer returned canonical text, a tagged well-formed `string`. This field is present even for zero bytes. |
+| `{"id", "callError"}` | The writer raised the host argument error. Its message is a tagged `string`. |
+| `{"id", "writeError"}` | The writer raised a §13 error. `writeError` has `code`, `message` and `path`. |
+| `{"id", "hostException": true}` | The writer propagated the exact exception from the named host fixture. |
+| `{"id", "exception"}` | The probe failed. |
+
+In `writeError`, the code and message are tagged strings. The path is an array of tagged string keys and
+nonnegative tagged integer indices from the root. The root path is an empty array. A path key can hold ill-formed
+text where an argument supplied it. The runner compares canonical text by its bytes and errors by code and path.
+The probe's messages are shown with failures. Every success is read by strict Core and the YAML oracle, and the
+ordered, typed reading must rewrite to the same bytes. The Python probe also checks its own strict reading and
+rewrites it through its writer before reporting a success.
 
 ## Differential run
 

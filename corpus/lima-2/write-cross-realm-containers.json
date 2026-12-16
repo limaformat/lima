@@ -1,0 +1,10 @@
+{
+  "id": "write-cross-realm-containers",
+  "specVersion": "2.1",
+  "rules": ["13/step-2.12/use-the-intrinsic-entries","13/step-2.13/recognize-javascript-arrays-maps"],
+  "writer": {
+    "host": "writer-cross-realm",
+    "expect": {"text":"v:\n  - 0004-02-29\n  - a: true\n"},
+    "reading": {"v":[{"$type":"instant","value":"0004-02-29T00:00:00Z"},{"a":true}]}
+  }
+}

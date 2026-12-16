@@ -1,0 +1,9 @@
+{
+  "id": "write-call-null",
+  "specVersion": "2.1",
+  "rules": ["13/step-1.1/require-one-mapping-argument"],
+  "writer": {
+    "args": [null],
+    "expect": {"callError":true}
+  }
+}

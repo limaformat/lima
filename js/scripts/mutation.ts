@@ -9,13 +9,17 @@ import { copyWorkingTree, guardLoops, inventory } from './mutants.ts'
 const root = resolve(import.meta.dirname, '../..')
 const started = performance.now()
 const args = process.argv.slice(2)
-if (args.length && !(args.length === 1 && (args[0] === '--list' || args[0] === '--baseline')))
-	throw new Error('Usage: bun js/scripts/mutation.ts [--list | --baseline]')
-const { sources, mutants } = inventory(join(root, 'js/src'))
+const selectedFile = args[0] === '--file' && args.length === 2
+	? args[1].replaceAll('\\', '/').replace(/^js\/src\//, '') : undefined
+if (selectedFile === undefined && args.length && !(args.length === 1 && (args[0] === '--list' || args[0] === '--baseline')))
+	throw new Error('Usage: bun js/scripts/mutation.ts [--list | --baseline | --file js/src/<file>]')
+const { sources, mutants: allMutants } = inventory(join(root, 'js/src'))
+const mutants = selectedFile === undefined ? allMutants : allMutants.filter(mutant => mutant.file.replaceAll('\\', '/') === selectedFile)
+if (!mutants.length) throw new Error(`No mutants for ${selectedFile}`)
 const entries = JSON.parse(readFileSync(join(import.meta.dirname, 'mutation-equivalents.json'), 'utf8'))
 if (!entries || typeof entries !== 'object' || Array.isArray(entries)) throw new Error('Expected a map of mutant IDs to reasons')
 const equivalents = new Map<string, string>(Object.entries(entries))
-const ids = new Set(mutants.map(m => m.id))
+const ids = new Set(allMutants.map(m => m.id))
 for (const [id, reason] of equivalents) {
 	if (!ids.has(id) || typeof reason !== 'string' || !reason.trim() || /[\r\n]/.test(reason))
 		throw new Error(`Stale or invalid mutation equivalence: ${id}`)
@@ -76,6 +80,8 @@ function campaign(baselineOnly: boolean) {
 				`the unmutated suite passes in the campaign's copy, ${baseline.get('./test')} tests`)
 			return
 		}
+		const writerTests = './test/writer.test.ts'
+		if (mutants.some(mutant => mutant.file === 'writer.ts')) runTests(cwd, writerTests, baseline)
 		let killed = 0, equivalent = 0, survived = 0, obsolete = 0
 		for (const mutant of mutants) {
 			const { file, start, end, after, id } = mutant
@@ -83,7 +89,7 @@ function campaign(baselineOnly: boolean) {
 			const path = join(cwd, 'src', file)
 			writeFileSync(path, guardLoops(file, original.slice(0, start) + after + original.slice(end)))
 			let failure
-			try { failure = test(cwd, baseline) }
+			try { failure = (file === 'writer.ts' ? runTests(cwd, writerTests, baseline) : undefined) ?? test(cwd, baseline) }
 			catch (cause) { throw new Error(`Cannot classify ${id}`, { cause }) }
 			writeFileSync(path, pristine.get(file)!)
 			const reason = equivalents.get(id)

@@ -1,0 +1,9 @@
+{
+  "id": "write-block-collections",
+  "specVersion": "2.1",
+  "rules": ["13/step-3.1/write-each-mapping-entry","13/step-3.5/write-each-sequence-element","13/step-3.8/write-empty-child-collections","13/step-4.1/spell-null-and-booleans","13/step-1.6/visit-sequence-indices-from","13/step-3.2/separate-an-inline-value","13/step-3.3/end-a-mapping-key","13/step-3.4/begin-a-child-block","13/step-3.6/put-the-first-key","13/step-3.7/align-subsequent-keys-of"],
+  "writer": {
+    "args": [{"v":[{},{"a":{"k":true},"b":[]},null]}],
+    "expect": {"text":"v:\n  - {}\n  - a:\n      k: true\n    b: []\n  - null\n"}
+  }
+}

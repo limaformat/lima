@@ -183,6 +183,8 @@ if "$js"; then
         done
     )
 
+    # The runner type-checks the YAML oracle shared with the compatibility suite.
+    (cd compat && bun install --frozen-lockfile --ignore-scripts)
     (
         cd corpus/runner
         bun install --frozen-lockfile --ignore-scripts
@@ -195,7 +197,6 @@ if "$js"; then
     )
     (
         cd compat
-        bun install --frozen-lockfile --ignore-scripts
         node node_modules/typescript/bin/tsc --noEmit
         npm --ignore-scripts test
         npm --ignore-scripts run test:node

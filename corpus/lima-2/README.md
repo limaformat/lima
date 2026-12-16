@@ -70,6 +70,35 @@ An options cell prints a long value as the JavaScript expression that builds it:
 
 The schema gives a case its shape and types no number: the decoder reads every integer and every value of a call or a result. It references the existing case schema by its declared resource ID. Register both schema files with an external JSON Schema validator. The repository checker resolves the references locally.
 
+## Writer cases
+
+A §13 case uses `writer` in place of the reader input, options and expectations. A writer call supplies `args`,
+an array holding the positional arguments. Use a `mapping` marker with a list of `[key, value]` pairs to specify
+order explicitly at any level. An ordinary object supplies its JavaScript enumeration order. The existing `int`,
+`float` and `instant` markers supply their respective kinds, including `float` values that are numerically integral.
+
+`writer.expect` gives exactly one of `text`, `callError: true` or `error`. `text` is the exact canonical string,
+including the final LF for a populated root and the empty string for a root with zero entries. An `error` gives
+`code` and `path`. Each path component is a string key or an `int` marker for a zero-based sequence index.
+
+A writer case can instead supply `writer.generator` with `name` and `parameters`, as a generated reader case does.
+`writer-boundary` takes a `bound` and a decimal `offset` of `-1`, `0` or `1` from its §7 maximum. The bounds are
+`root entries`, `depth`, `key length`, `string length` and `UTF-8 bytes`. A key or string boundary can set
+`malformed` to `"true"` to add an isolated surrogate within the requested length. A byte boundary can specify a
+`following` block or invalid string. Each case gives its verdict in `expect`. `generatedText: true` selects the
+generator's exact text, which keeps long repeated values and escapes out of the case file.
+
+A case can give `writer.host` for a named host fixture. Reader partial fixtures supply their partials mapping as
+the writer root. Writer-only fixtures supply other data the wire cannot convey, such as explicit numeric leaves
+with invalid payloads. A successful host case supplies `writer.reading` as its expected ordered, typed mapping.
+`hostException: true` checks that the original exception from a fixture is propagated. Each binding's own tests
+check its message text. [Writer case decoder](../runner/src/lima-2/writer-fixture.ts)
+
+Each portable success is checked against strict Core and js-yaml 5.2.3 with the §11 schema. The runner compares
+the value, numeric kinds, string keys and supplied order, and writes the reading again to compare the bytes.
+The empty YAML stream exception is selected by the number of input root entries. The generated writer cases run
+through the same checks and the writer probes. Native binding tests cover host values and number inference.
+
 ## Coverage and provenance
 
 The suite follows toml-test's separate fixtures and typed values, yaml-test-suite's feature indexing, and CommonMark's one source for the examples a specification shows and its tests run. A complete mapping or diagnostic is the observable result of a Lima call. Event streams, supersession lists, errata layers and frozen case counts add no information to this edition.

@@ -1,0 +1,9 @@
+{
+  "id": "write-propagated-host-exception",
+  "specVersion": "2.1",
+  "rules": ["13/step-1.11/propagate-exceptions-raised-by"],
+  "writer": {
+    "host": "writer-host-exception",
+    "expect": {"hostException":true}
+  }
+}

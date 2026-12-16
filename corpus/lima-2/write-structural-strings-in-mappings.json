@@ -1,0 +1,9 @@
+{
+  "id": "write-structural-strings-in-mappings",
+  "specVersion": "2.1",
+  "rules": ["13/step-5.2/start-a-plain-spelling","13/step-5.9/write-a-string-value","13/step-5.4/exclude-1-whitespace-at","13/step-5.5/exclude-a-colon-before","13/step-5.6/exclude-a-hash-immediately"],
+  "writer": {
+    "args": [{"k0":"- draft","k1":"? key","k2":"a: b","k3":"a:","k4":"a #b","k5":"a　#b","k6":" leading","k7":"trailing ","k8":"　start","k9":"end　","k10":"#x","k11":"[x]","k12":"{}","k13":"&a","k14":"*a","k15":"!t","k16":"---","k17":"|","k18":"|-","k19":"|+","k20":"|2","k21":">","k22":">-","k23":">+","k24":">2"}],
+    "expect": {"text":"k0: \"- draft\"\nk1: \"? key\"\nk2: \"a: b\"\nk3: \"a:\"\nk4: \"a #b\"\nk5: \"a　#b\"\nk6: \" leading\"\nk7: \"trailing \"\nk8: \"　start\"\nk9: \"end　\"\nk10: \"#x\"\nk11: \"[x]\"\nk12: \"{}\"\nk13: \"&a\"\nk14: \"*a\"\nk15: \"!t\"\nk16: \"---\"\nk17: \"|\"\nk18: \"|-\"\nk19: \"|+\"\nk20: \"|2\"\nk21: \">\"\nk22: \">-\"\nk23: \">+\"\nk24: \">2\"\n"}
+  }
+}

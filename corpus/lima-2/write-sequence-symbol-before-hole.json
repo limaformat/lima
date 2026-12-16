@@ -1,0 +1,9 @@
+{
+  "id": "write-sequence-symbol-before-hole",
+  "specVersion": "2.1",
+  "rules": ["13/step-2.5/check-for-non-string","13/step-2.10/require-own-data-elements"],
+  "writer": {
+    "host": "partial-array-symbol-and-hole",
+    "expect": {"error":{"code":"INVALID_VALUE","path":["p"]}}
+  }
+}

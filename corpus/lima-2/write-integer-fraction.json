@@ -1,0 +1,9 @@
+{
+  "id": "write-integer-fraction",
+  "specVersion": "2.1",
+  "rules": ["13/step-2.23/require-an-explicit-int","13/step-2.27/report-scalar-failures-at"],
+  "writer": {
+    "host": "writer-integer-fraction",
+    "expect": {"error":{"code":"INVALID_VALUE","path":["v"]}}
+  }
+}

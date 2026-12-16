@@ -4,28 +4,31 @@
  */
 import { readFileSync } from 'node:fs'
 import { isCallError } from '../../../../js/src/api.ts'
-import { LimaError, parse, parseCore, parseReferences, splitFrontMatter } from '../../../../js/src/index.ts'
+import { CoreWriteError, LimaError, parse, parseCore, parseReferences, splitFrontMatter,
+	stringifyCore } from '../../../../js/src/index.ts'
 import { HOST_DATE_SENTINELS, HOST_NUMBERS } from '../corpus-values.ts'
 import { hasOnlySafeOwnDataProperties } from '../normalize.ts'
 import { hostExpressions, exampleOptions } from './options.ts'
 import { tagDiagnostic, type Capabilities, type WireDiagnostic } from './protocol.ts'
 import { typedResult } from './typescript.ts'
 import { hostValue, intTag, readTagged, stringOf, wireString, type Tagged } from './wire.ts'
+import { writerHostCall, writerHostCapabilities, writerValue } from './writer-host.ts'
 
 export type Entries = Record<'parse' | 'parseCore' | 'parseReferences', (text: string, options?: any) => unknown>
-	& { splitFrontMatter: typeof splitFrontMatter }
+	& { splitFrontMatter: typeof splitFrontMatter; stringifyCore: typeof stringifyCore }
 
-export const entries: Entries = { parse, parseCore, parseReferences, splitFrontMatter }
+export const entries: Entries = { parse, parseCore, parseReferences, splitFrontMatter, stringifyCore }
 
 // JavaScript expresses every call of the corpus except a document given as bytes.
-const capabilities: Capabilities = Object.fromEntries([
-	'lone-surrogate', 'null-text', 'parseReferences', 'splitFrontMatter', 'inherited-option', 'unknown-option', 'invalid-mode',
+const readerCapabilities: Capabilities = Object.fromEntries([
+	'lone-surrogate', 'null-text', 'parseReferences', 'splitFrontMatter', 'stringifyCore', 'inherited-option', 'unknown-option', 'invalid-mode',
 	'core-partials',
 	...['strict', 'onWarning', 'mode', 'partials'].flatMap(name => [`null:${name}`, `mistyped:${name}`]),
 	...hostExpressions.map(expression => `host:${expression}`),
 	...Object.keys(HOST_NUMBERS).map(value => `host-number:${value}`),
 	...HOST_DATE_SENTINELS.map(value => `host-date:${value}`),
 ].map(feature => [feature, true as const]).concat([['bytes', 'the TypeScript API reads JavaScript strings']]))
+export const capabilities: Capabilities = { ...readerCapabilities, ...writerHostCapabilities }
 
 
 // A tagged value of a request that must be one of the given types.
@@ -117,11 +120,45 @@ function respondSplit(id: string, input: string, split: Entries['splitFrontMatte
 
 // Only the public call's own exception is a Lima error or a call error. Reading the result again and checking it is
 // the probe's work, so a failure there is an exception, as is any other failure of the probe.
+function respondWriter(request: Record<string, unknown>, write: Entries['stringifyCore']): Answer {
+	const id = request.id as string
+	const fields = Object.keys(request).sort().join(' ')
+	const call = typeof request.host === 'string' && (fields === 'entry host id' || fields === 'entry host id reading')
+		? writerHostCall(request.host)
+		: fields === 'args entry id' && Array.isArray(request.args)
+			? { args: request.args.map((value, i) => writerValue(readTagged(value, `args[${i}]`, true))) }
+			: undefined
+	if (!call) throw new Error('a writer request supplies args or a named host fixture')
+	let result: unknown
+	try {
+		result = Reflect.apply(write, undefined, call.args)
+	} catch (error) {
+		if (call.exception && error === call.exception) return { id, hostException: true }
+		if (error instanceof CoreWriteError) {
+			if (!Array.isArray(error.path)) throw new Error('writer error path must be a list')
+			const path = error.path.map((part: unknown) => {
+				if (typeof part === 'string') return wireString(part)
+				if (typeof part === 'number' && Number.isSafeInteger(part) && part >= 0) return intTag(part)
+				throw new Error('writer error path components must be strings or nonnegative integers')
+			})
+			return { id, writeError: { code: nativeText(error.code, 'code'), message: nativeText(error.message, 'message'), path } }
+		}
+		if (isCallError(error)) {
+			const field = ['code', 'token', 'key', 'partial', 'path'].find(name => Object.hasOwn(error as object, name))
+			if (field) throw new Error(`call error with the Lima field ${field}: ${(error as Error).message}`)
+			return { id, callError: nativeText((error as Error).message, 'message') }
+		}
+		throw error
+	}
+	return { id, text: nativeText(result, 'writer result') }
+}
+
 function respond(request: Record<string, unknown>, entries: Entries): Answer {
 	const id = request.id as string
 	if (request.entry === 'splitFrontMatter')
 		return respondSplit(id, hostValue(member(request, 'text', 'string', 'code-units')!) as string, entries.splitFrontMatter)
-	const entry = request.entry as Exclude<keyof Entries, 'splitFrontMatter'>
+	if (request.entry === 'stringifyCore') return respondWriter(request, entries.stringifyCore)
+	const entry = request.entry as Exclude<keyof Entries, 'splitFrontMatter' | 'stringifyCore'>
 	const strict = request.strict as boolean | undefined
 	if (request.bytes !== undefined) return { id, exception: 'bytes are not declared' }
 	const text = hostValue(member(request, 'text', 'string', 'code-units', 'null')!)

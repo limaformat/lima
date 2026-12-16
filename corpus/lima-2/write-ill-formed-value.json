@@ -1,0 +1,9 @@
+{
+  "id": "write-ill-formed-value",
+  "specVersion": "2.1",
+  "rules": ["13/step-1.7/report-the-first-failure","13/step-2.27/report-scalar-failures-at","13/step-2.14/require-well-formed-unicode"],
+  "writer": {
+    "args": [{"v":"\ud800"}],
+    "expect": {"error":{"code":"INVALID_VALUE","path":["v"]}}
+  }
+}

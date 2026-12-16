@@ -420,6 +420,6 @@ def test_the_comment_scan_reads_the_whitespace_after_a_closer_once(monkeypatch):
 def test_the_readme_examples_run():
     readme = (Path(__file__).resolve().parents[1] / 'README.md').read_text(encoding='utf-8')
     blocks = re.findall(r'```python\n(.*?)```', readme, re.S)
-    assert len(blocks) == 3
+    assert len(blocks) == 4
     for block in blocks:
         exec(compile(block, 'README.md', 'exec'), {})

@@ -4,3 +4,4 @@
 4.1/step-2.6/outside-a-flow-collection	No case checks a quote after a comma, colon or bracket in plain block text.
 5.3/step-5.6/each-character-of-the	Existing folded references check values. None checks diagnostic coordinates of a token in a folded body.
 9.1/step-2.5/the-7-core-string	No case exceeds the Core string limit with a string that fits after dollar escapes are processed.
+13/step-1.10/name-the-quantity-and	§10 leaves message text to each binding's own tests. The TypeScript and Python tests check that each writer limit message names its quantity and maximum.

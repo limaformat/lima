@@ -1,0 +1,9 @@
+{
+  "id": "write-root-cycle",
+  "specVersion": "2.1",
+  "rules": ["13/step-2.2/refuse-a-cycle-on"],
+  "writer": {
+    "host": "writer-root-cycle",
+    "expect": {"error":{"code":"INVALID_VALUE","path":["self"]}}
+  }
+}

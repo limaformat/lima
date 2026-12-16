@@ -1,0 +1,9 @@
+{
+  "id": "write-structural-strings-in-items",
+  "specVersion": "2.1",
+  "rules": ["13/step-5.2/start-a-plain-spelling","13/step-5.9/write-a-string-value","13/step-5.4/exclude-1-whitespace-at","13/step-5.5/exclude-a-colon-before","13/step-5.6/exclude-a-hash-immediately"],
+  "writer": {
+    "args": [{"v":["- draft","? key","a: b","a:","a #b","a　#b"," leading","trailing ","　start","end　","#x","[x]","{}","&a","*a","!t","---","|","|-","|+","|2",">",">-",">+",">2"]}],
+    "expect": {"text":"v:\n  - \"- draft\"\n  - \"? key\"\n  - \"a: b\"\n  - \"a:\"\n  - \"a #b\"\n  - \"a　#b\"\n  - \" leading\"\n  - \"trailing \"\n  - \"　start\"\n  - \"end　\"\n  - \"#x\"\n  - \"[x]\"\n  - \"{}\"\n  - \"&a\"\n  - \"*a\"\n  - \"!t\"\n  - \"---\"\n  - \"|\"\n  - \"|-\"\n  - \"|+\"\n  - \"|2\"\n  - \">\"\n  - \">-\"\n  - \">+\"\n  - \">2\"\n"}
+  }
+}

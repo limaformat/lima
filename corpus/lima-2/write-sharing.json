@@ -1,0 +1,10 @@
+{
+  "id": "write-sharing",
+  "specVersion": "2.1",
+  "rules": ["13/step-2.4/visit-shared-acyclic-values"],
+  "writer": {
+    "host": "shared-partial",
+    "expect": {"text":"p:\n  - text: ${x}\n  - text: ${x}\n"},
+    "reading": {"p":[{"text":"${x}"},{"text":"${x}"}]}
+  }
+}

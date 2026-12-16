@@ -1,0 +1,9 @@
+{
+  "id": "write-cross-realm-map",
+  "specVersion": "2.1",
+  "rules": ["13/step-2.13/recognize-javascript-arrays-maps"],
+  "writer": {
+    "host": "writer-cross-realm-map",
+    "expect": {"error":{"code":"INVALID_VALUE","path":["v"]}}
+  }
+}

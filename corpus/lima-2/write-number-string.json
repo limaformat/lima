@@ -1,0 +1,9 @@
+{
+  "id": "write-number-string",
+  "specVersion": "2.1",
+  "rules": ["13/step-2.26/refuse-nonnumeric-payloads-including"],
+  "writer": {
+    "host": "writer-number-string",
+    "expect": {"error":{"code":"INVALID_VALUE","path":["v"]}}
+  }
+}

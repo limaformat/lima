@@ -1,0 +1,9 @@
+{
+  "id": "write-plain-prose-and-dollars",
+  "specVersion": "2.1",
+  "rules": ["13/step-5.2/start-a-plain-spelling","13/step-5.9/write-a-string-value","13/step-7.1/return-the-physical-lines","13/step-7.3/omit-bom-fences-document"],
+  "writer": {
+    "args": [{"v":["Don't stop","https://example.test/a#b","a [b","a　b","$","${v}","$(p)","$$","yesterday","nO","A long sentence with many words. A long sentence with many words. A long sentence with many words. A long sentence with many words. A long sentence with many words. End."]}],
+    "expect": {"text":"v:\n  - Don't stop\n  - https://example.test/a#b\n  - a [b\n  - a　b\n  - $\n  - ${v}\n  - $(p)\n  - $$\n  - yesterday\n  - nO\n  - A long sentence with many words. A long sentence with many words. A long sentence with many words. A long sentence with many words. A long sentence with many words. End.\n"}
+  }
+}

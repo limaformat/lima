@@ -4,22 +4,26 @@ import { isValidUnquotedKey } from './key-grammar.ts'
 import { DEPTH, KEY_LENGTH, tooLong, PARTIAL_COUNT, PARTIAL_NODES, STRING_LENGTH } from './limits.ts'
 import { mapping, nil, sequence, type Mapping, type Nodes, type Value } from './value.ts'
 
-function hasMappingPrototype(value: object): boolean {
+export function hasMappingPrototype(value: object): boolean {
 	const proto = Object.getPrototypeOf(value)
 	return proto === null || Object.getPrototypeOf(proto) === null
 }
 
-function instantMilliseconds(value: object): number | undefined {
+function partialInstantMilliseconds(value: object): number | undefined {
 	// The built-in Date tag works across realms and prototype changes. A
 	// custom tag can be an accessor, so use only the intrinsic in that case.
 	if (!(Symbol.toStringTag in value) && Object.prototype.toString.call(value) !== '[object Date]') return
+	return instantMilliseconds(value)
+}
+
+export function instantMilliseconds(value: object): number | undefined {
 	try { return Date.prototype.getTime.call(value) }
 	catch { return undefined }
 }
 
 export function plainObject(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === 'object' && !Array.isArray(value) &&
-		hasMappingPrototype(value) && instantMilliseconds(value) === undefined
+		hasMappingPrototype(value) && partialInstantMilliseconds(value) === undefined
 }
 
 function compareNames(left: string, right: string): number {
@@ -43,8 +47,12 @@ function validText(text: string, max: number): boolean {
 	return text.isWellFormed() && !tooLong(text, max)
 }
 
+export function enumerableKeys(object: object): (string | symbol)[] {
+	return Reflect.ownKeys(object).filter(k => Object.prototype.propertyIsEnumerable.call(object, k))
+}
+
 function names(object: object, partial?: string, path?: string): string[] {
-	const keys = Reflect.ownKeys(object).filter(k => Object.prototype.propertyIsEnumerable.call(object, k))
+	const keys = enumerableKeys(object)
 	if (partial === undefined && keys.length > PARTIAL_COUNT) invalid(`partial count exceeds ${PARTIAL_COUNT}`)
 	const strings: string[] = []
 	for (const key of keys) {
@@ -75,7 +83,7 @@ function member(state: PartialReader, parent: object, key: string, partial: stri
 	if (typeof value === 'number' && Number.isFinite(value)) return { id: state.ids.nextId++, kind: 'float', value: value === 0 ? 0 : value }
 	if (typeof value !== 'object') invalid('unrepresentable value', partial, path)
 	if (!Array.isArray(value)) {
-		const milliseconds = instantMilliseconds(value)
+		const milliseconds = partialInstantMilliseconds(value)
 		if (milliseconds !== undefined) {
 			const year = new Date(milliseconds).getUTCFullYear()
 			if (!(year >= 1 && year <= 9999)) invalid('invalid instant', partial, path)

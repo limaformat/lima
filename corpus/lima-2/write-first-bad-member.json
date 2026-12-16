@@ -1,0 +1,9 @@
+{
+  "id": "write-first-bad-member",
+  "specVersion": "2.1",
+  "rules": ["13/step-1.4/visit-the-values-depth","13/step-1.7/report-the-first-failure","13/step-2.6/validate-each-key-before","13/step-2.27/report-scalar-failures-at","13/step-1.8/give-a-writer-error","13/step-1.9/use-invalid-value-for","13/step-2.32/return-text-only-on"],
+  "writer": {
+    "args": [{"$type":"mapping","value":[["z",{"$type":"host-number","value":"nan"}],["\udfff",null]]}],
+    "expect": {"error":{"code":"INVALID_VALUE","path":["z"]}}
+  }
+}

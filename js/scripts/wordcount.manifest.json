@@ -1,7 +1,7 @@
 {
   "buckets": {
     "lima-2": {
-      "description": "Lima 2.1 TypeScript implementation, including the editor outline, the front matter splitter, the Core inspection and the Bun loader. Excludes generated Unicode table data.",
+      "description": "Lima 2.1 TypeScript implementation, including the canonical Core writer, editor outline, front matter splitter, Core inspection and Bun loader. Excludes generated Unicode table data.",
       "entries": [
         { "file": "js/src/api.ts" },
         { "file": "js/src/block.ts" },
@@ -28,7 +28,8 @@
         { "file": "js/src/result.ts" },
         { "file": "js/src/scalars.ts" },
         { "file": "js/src/tokens.ts" },
-        { "file": "js/src/value.ts" }
+        { "file": "js/src/value.ts" },
+        { "file": "js/src/writer.ts" }
       ]
     },
     "lima-2-core": {
@@ -45,9 +46,9 @@
         { "file": "js/src/key-grammar.ts" },
         { "file": "js/src/keys.ts" },
         { "file": "js/src/limits.ts", "exclude": ["PARTIAL_COUNT", "PARTIAL_NODES", "RESULT_NODES", "EDGES"] },
-        { "file": "js/src/partials.ts", "include": ["hasMappingPrototype", "instantMilliseconds", "plainObject"] },
+        { "file": "js/src/partials.ts", "include": ["hasMappingPrototype", "instantMilliseconds", "partialInstantMilliseconds", "plainObject"] },
         { "file": "js/src/reader.ts", "exclude": ["Key", "scanTokens", "EditorEvents", "InspectionEvents"] },
-        { "file": "js/src/scalars.ts", "exclude": ["scalarText"] },
+        { "file": "js/src/scalars.ts", "exclude": ["scalarText", "floatText"] },
         { "file": "js/src/value.ts", "exclude": ["Token"] }
       ]
     },

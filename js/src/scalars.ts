@@ -118,14 +118,16 @@ export function convert(text: string, ctx: Context & Nodes, line: number, at: nu
 			{ hint: "Quote the value or use Lima's spelling" })
 }
 
+// §9.3 specifies ECMAScript's shortest radix-ten spelling of binary64.
+export const floatText = (value: number): string => String(value).replace('e+', 'e')
+
 export function scalarText(s: Scalar): string {
 	switch (s.kind) {
 		case 'null': return ''
 		case 'bool': return s.value ? 'true' : 'false'
 		case 'string': return s.value
 		case 'instant': return s.spelling ?? new Date(s.epochSeconds * 1000).toISOString().replace('.000Z', 'Z')
-		// §9.3 specifies ECMAScript's shortest radix-ten spelling of binary64.
-		case 'float': return s.spelling ?? String(s.value).replace('e+', 'e')
+		case 'float': return s.spelling ?? floatText(s.value)
 		case 'int': return s.spelling
 	}
 }

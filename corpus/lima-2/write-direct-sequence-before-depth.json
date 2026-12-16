@@ -1,0 +1,12 @@
+{
+  "id": "write-direct-sequence-before-depth",
+  "specVersion": "2.1",
+  "rules": [
+    "13/step-2.1/refuse-a-sequence-directly",
+    "13/step-2.3/refuse-excess-container-depth"
+  ],
+  "writer": {
+    "args": [{"v":{"k":{"k":{"k":{"k":{"k":{"k":{"k":{"k":{"k":{"k":{"k":{"k":{"k":{"k":{"k":[[]]}}}}}}}}}}}}}}}}],
+    "expect": {"error":{"code":"INVALID_VALUE","path":["v","k","k","k","k","k","k","k","k","k","k","k","k","k","k","k",{"$type":"int","value":"0"}]}}
+  }
+}

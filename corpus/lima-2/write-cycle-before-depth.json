@@ -1,0 +1,9 @@
+{
+  "id": "write-cycle-before-depth",
+  "specVersion": "2.1",
+  "rules": ["13/step-2.2/refuse-a-cycle-on","13/step-2.3/refuse-excess-container-depth"],
+  "writer": {
+    "host": "writer-depth-cycle",
+    "expect": {"error":{"code":"INVALID_VALUE","path":["v","k","k","k","k","k","k","k","k","k","k","k","k","k","k","k","k"]}}
+  }
+}

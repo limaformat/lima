@@ -12,6 +12,7 @@ The first campaign had 784 mutants. Ninety of them survived the original tests. 
 ## Reproducing the measurement
 
 Run `./check.sh --release` for the full gate and one serial campaign. The ordinary gate runs `bun js/scripts/mutation.ts --baseline`: it validates the inventory and the equivalence entries, and runs the unmutated tests in the campaign's copy. To inspect the individual IDs, run `bun js/scripts/mutation.ts --list`.
+Use `bun js/scripts/mutation.ts --file js/src/writer.ts` to run the campaign for the writer alone.
 
 The driver walks executable syntax in `js/src` with the repository's TypeScript compiler API. It flips comparison boundaries and equality, swaps logical operators, removes negations, reverses unit offsets and drops postfix updates whose values are consumed. It also removes standalone calls and bare returns, raises named numeric constants and empties numeric tables. Each table contributes one mutant, including the generated Unicode ranges. Comments and type declarations contribute none.
 

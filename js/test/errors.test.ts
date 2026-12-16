@@ -140,6 +140,7 @@ describe('diagnostic messages', () => {
 		['a?: /', 'Quote a key containing "?"'],
 		[':bad /key: value', 'Quote a key containing whitespace'],
 		['a.b: x', 'Write "a:" with "b:" indented below it'],
+		['a.bad key: x', 'Quote a key containing whitespace'],
 		['<<: x', 'YAML merge keys are unsupported'],
 		['%a/b: x', 'Remove the YAML directive and strip surrounding front matter delimiters'],
 		['...: x', 'YAML document marker. Strip surrounding front matter delimiters'],

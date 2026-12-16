@@ -4,7 +4,7 @@
  * dependent and noisy by nature.
  */
 
-export const JSON_OUTPUT = Bun.argv.includes('--json')
+export const JSON_OUTPUT = process.argv.includes('--json')
 const SAMPLES = 7
 
 export interface BenchResult {

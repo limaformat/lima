@@ -7,14 +7,15 @@ import math
 import re
 import sys
 import traceback
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parents[1] / 'src'
 sys.path.insert(0, str(SOURCE))
 
-from limaformat import (FrontMatterFinding, FrontMatterMalformed, FrontMatterNone, FrontMatterPresent,  # noqa: E402
-                        LimaError, parse, parse_core, split_front_matter)
+from limaformat import (CoreNumber, CoreWriteError, FrontMatterFinding, FrontMatterMalformed,  # noqa: E402
+                        FrontMatterNone, FrontMatterPresent, LimaError, parse, parse_core, split_front_matter,
+                        stringify_core)
 
 API = SOURCE / 'limaformat' / 'api.py'
 UTC = timezone.utc
@@ -77,6 +78,63 @@ HOST_OPTIONS = {
     'partial-array-properties': DENSE_LISTS,
 }
 
+
+def writer_call(root, exception=None):
+    return [root], exception
+
+
+def writer_bad_key_at_depth(depth):
+    value = {42: None}
+    for _ in range(1, depth):
+        value = {'k': value}
+    return writer_call({'v': value})
+
+
+def writer_depth_cycle():
+    value = leaf = {}
+    for _ in range(15):
+        leaf['k'] = {}
+        leaf = leaf['k']
+    leaf['k'] = value
+    return writer_call({'v': value})
+
+
+def writer_host_exception():
+    exception = TypeError('caller-controlled timezone')
+
+    class ThrowingZone(tzinfo):
+        def utcoffset(self, dt):
+            raise exception
+
+    return writer_call({'v': datetime(2024, 1, 1, tzinfo=ThrowingZone())}, exception)
+
+
+WRITER_HOSTS = {
+    'writer-depth-cycle': writer_depth_cycle,
+    'writer-root-cycle': lambda: writer_call(partial_cycle()['partials']['p']),
+    'writer-root-count-before-keys': lambda: writer_call(dict.fromkeys([*(f'k{i}' for i in range(128)), 42])),
+    'writer-cross-realm': 'Python objects have no JavaScript realm or Map intrinsics',
+    'writer-cross-realm-date': 'Python objects have no JavaScript realm',
+    'writer-cross-realm-map': 'Python objects have no JavaScript realm',
+    'writer-detached-date-map': 'Python objects have no JavaScript prototypes',
+    'writer-non-string-map-key': lambda: writer_call({'v': {'bad': (), 42: None}}),
+    'writer-non-string-key-at-depth': lambda: writer_bad_key_at_depth(16),
+    'writer-depth-before-key': lambda: writer_bad_key_at_depth(17),
+    'writer-host-exception': writer_host_exception,
+    'writer-number-subclass': lambda: writer_call({'v': type('NumberLeaf', (CoreNumber,), {})('float', 1)}),
+    'writer-integer-fraction': lambda: writer_call({'v': CoreNumber('int', 1.5)}),
+    'writer-integer-unsafe': lambda: writer_call({'v': CoreNumber('int', 2**53)}),
+    'writer-float-nonfinite': lambda: writer_call({'v': CoreNumber('float', math.inf)}),
+    'writer-number-string': lambda: writer_call({'v': CoreNumber('float', '1')}),
+    'writer-number-boolean': lambda: writer_call({'v': CoreNumber('int', True)}),
+    'writer-number-kind': lambda: writer_call({'v': CoreNumber(type('Kind', (str,), {})('int'), 1)}),
+    'writer-number-negative-zero': lambda: writer_call({'v': CoreNumber('float', -0.0)}),
+    'writer-float-inexact-integer': lambda: writer_call({'v': CoreNumber('float', 2**53 + 1)}),
+    'writer-dict-subclass': lambda: writer_call({'v': type('MappingSubclass', (dict,), {})()}),
+    'writer-list-subclass': lambda: writer_call({'v': type('ListSubclass', (list,), {})()}),
+    'writer-datetime-subclass': lambda: writer_call({'v': type('InstantSubclass', (datetime,), {})(2024, 1, 1, tzinfo=UTC)}),
+}
+
 OPTION_NAMES = {'onWarning': 'on_warning'}
 SAFE_DECIMAL = re.compile('0|-?[1-9][0-9]{0,15}')
 
@@ -102,6 +160,7 @@ CAPABILITIES = {
     'core-partials': True,
     'parseReferences': 'limaformat has no deprecated parseReferences alias, which §2 keeps for earlier bindings',
     'splitFrontMatter': True,
+    'stringifyCore': True,
     'inherited-option': 'Python keyword arguments have no inherited members',
     'null:strict': True,
     'null:mode': True,
@@ -109,6 +168,7 @@ CAPABILITIES = {
     'null:onWarning': 'None is the omitted on_warning in Python',
     **{f'mistyped:{name}': True for name in ('strict', 'mode', 'partials', 'onWarning')},
     **{f'host:{expression}': True if callable(call) else call for expression, call in HOST_OPTIONS.items()},
+    **{f'writer-host:{name}': True if callable(call) else call for name, call in WRITER_HOSTS.items()},
     **{f'host-number:{value}': True for value in HOST_NUMBERS},
     **{f'host-date:{value}': True for value in HOST_DATES},
 }
@@ -123,21 +183,26 @@ def host_string(value):
     raise ValueError(f"expected a string, found {value['type']}")
 
 
-def host_value(value):
+def host_value(value, writer=False):
     """A tagged value of a request as a Python value."""
     kind = value['type']
     if kind == 'mapping':
-        return {host_string(key): host_value(member) for key, member in value['value']}
+        mapping = {host_string(key): host_value(member, writer) for key, member in value['value']}
+        if writer and len(mapping) != len(value['value']):
+            raise ValueError('duplicate mapping key in writer request')
+        return mapping
     if kind == 'sequence':
-        return [host_value(item) for item in value['value']]
+        return [host_value(item, writer) for item in value['value']]
     if kind in ('string', 'code-units'):
         return host_string(value)
     if kind == 'int':
         if not SAFE_DECIMAL.fullmatch(value['value']) or abs(int(value['value'])) > 2 ** 53 - 1:
             raise ValueError(f'malformed int {value!r}')
-        return int(value['value'])
+        number = int(value['value'])
+        return CoreNumber('int', number) if writer else number
     if kind == 'float':
-        return float(value['value'])
+        number = float(value['value'])
+        return CoreNumber('float', number) if writer else number
     if kind == 'instant':
         return datetime.fromisoformat(value['value'].replace('Z', '+00:00'))
     if kind == 'bool':
@@ -193,7 +258,7 @@ def tagged_string(text):
     return {'type': 'string', 'value': text}
 
 
-def typed(value):
+def typed(value, explicit_numbers=False):
     """A result as a tagged value, checking that it uses only the binding's representation."""
     kind = type(value)
     if value is None:
@@ -206,16 +271,19 @@ def typed(value):
         return tagged_int(value)
     if kind is float:
         return {'type': 'float', 'value': value}
+    if explicit_numbers and kind is CoreNumber:
+        return typed(value.value)
     if kind is datetime:
         if value.tzinfo is not UTC or value.microsecond != 0:
             raise TypeError(f'instant is not a whole-second UTC datetime: {value!r}')
         return {'type': 'instant', 'value': value.isoformat().replace('+00:00', 'Z')}
     if kind is list:
-        return {'type': 'sequence', 'value': [typed(item) for item in value]}
+        return {'type': 'sequence', 'value': [typed(item, explicit_numbers) for item in value]}
     if kind is dict:
         if not all(type(key) is str for key in value):
             raise TypeError('a mapping key is not a str')
-        return {'type': 'mapping', 'value': [[tagged_string(key), typed(member)] for key, member in value.items()]}
+        return {'type': 'mapping',
+                'value': [[tagged_string(key), typed(member, explicit_numbers)] for key, member in value.items()]}
     raise TypeError(f'unexpected {kind.__name__} in a result')
 
 
@@ -329,11 +397,58 @@ def respond_split(text):
 # Only the public call's own exception is a Lima error or a call error. Encoding its outcome is the probe's work, so
 # warnings are collected as native diagnostics and encoded after the call, where a failure fails the probe. A split
 # answers with its result or an exception, and checking the result is the probe's work too.
+def respond_writer(request):
+    expected_exception = None
+    if set(request) in ({'id', 'entry', 'host'}, {'id', 'entry', 'host', 'reading'}):
+        name = request['host']
+        if name in HOST_OPTIONS:
+            fixture = HOST_OPTIONS[name]
+            if not callable(fixture):
+                raise ValueError(fixture)
+            _, options = fixture()
+            args, expected_exception = writer_call(options['partials'])
+        else:
+            fixture = WRITER_HOSTS[name]
+            if not callable(fixture):
+                raise ValueError(fixture)
+            args, expected_exception = fixture()
+    elif set(request) == {'id', 'entry', 'args'} and type(request['args']) is list:
+        args = [host_value(value, writer=True) for value in request['args']]
+    else:
+        raise ValueError('a writer request supplies args or a named host fixture')
+    try:
+        result = stringify_core(*args)
+    except CoreWriteError as error:
+        if type(error.path) is not list or any(type(part) not in (int, str) for part in error.path):
+            raise TypeError('a writer error path contains strings and integers')
+        path = [native_text(part, 'path') if type(part) is str else tagged_int(part) for part in error.path]
+        return {'writeError': {'code': native_text(error.code, 'code'), 'message': native_text(error.message, 'message'),
+                               'path': path}}
+    except TypeError as error:
+        if error is expected_exception:
+            return {'hostException': True}
+        frames = traceback.extract_tb(error.__traceback__)
+        if frames[-1].name not in ('respond_writer', 'stringify_core') or hasattr(error, 'code'):
+            raise
+        return {'callError': tagged_string(str(error))}
+    text = native_text(result, 'writer result')
+    warnings = []
+    read = parse_core(result, strict=True, on_warning=warnings.append)
+    expected = host_value(request['reading'], writer=True) if 'host' in request else args[0]
+    if warnings or typed(read) != typed(expected, explicit_numbers=True):
+        raise ValueError('the strict Core reading differs from the ordered, typed writer input')
+    if stringify_core(read) != result:
+        raise ValueError('canonical rewriting changed the bytes')
+    return {'text': text}
+
+
 def respond(request):
     if request.get('capabilities') is True:
         return {'capabilities': CAPABILITIES}
     if request['entry'] == 'splitFrontMatter':
         return {'split': respond_split(host_string(request['text']))}
+    if request['entry'] == 'stringifyCore':
+        return respond_writer(request)
     if request['entry'] == 'parseReferences' or 'inheritedMode' in request:
         raise ValueError('the call needs a feature this probe declares it cannot express')
     function = parse_core if request['entry'] == 'parseCore' else parse

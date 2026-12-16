@@ -1,0 +1,9 @@
+{
+  "id": "write-exponent-floats",
+  "specVersion": "2.1",
+  "rules": ["13/step-4.3/spell-a-float-using"],
+  "writer": {
+    "args": [{"v":[{"$type":"float","value":"1e-7"},{"$type":"float","value":"1e21"},{"$type":"float","value":"1.25e21"},{"$type":"float","value":"-1e21"},{"$type":"float","value":"5e-324"},{"$type":"float","value":"1.7976931348623157e308"},{"$type":"float","value":"1000000000000000.25"}]}],
+    "expect": {"text":"v:\n  - 1e-7\n  - 1e21\n  - 1.25e21\n  - -1e21\n  - 5e-324\n  - 1.7976931348623157e308\n  - 1000000000000000.2\n"}
+  }
+}

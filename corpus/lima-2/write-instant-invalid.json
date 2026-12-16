@@ -1,0 +1,9 @@
+{
+  "id": "write-instant-invalid",
+  "specVersion": "2.1",
+  "rules": ["13/step-2.27/report-scalar-failures-at","13/step-2.18/require-valid-instants-in"],
+  "writer": {
+    "args": [{"v":{"$type":"host-date","value":"invalid"}}],
+    "expect": {"error":{"code":"INVALID_VALUE","path":["v"]}}
+  }
+}

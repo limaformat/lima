@@ -1,0 +1,9 @@
+{
+  "id": "write-escapes",
+  "specVersion": "2.1",
+  "rules": ["13/step-5.1/treat-these-inline-characters","13/step-5.8/write-a-key-plain","13/step-5.10/enclose-quoted-text-in","13/step-5.3/exclude-characters-from-5","13/step-5.11/spell-double-quote-backslash","13/step-5.12/spell-each-remaining-character","13/step-5.13/copy-every-other-scalar"],
+  "writer": {
+    "args": [{"$type":"mapping","value":[["\"\\'/\b\t\n\f\r\u0000\u001b\u007f\u0085\u00a0\u2028\u2029\ufeff\ufffe\uffff😀","\"\\'/\b\t\n\f\r\u0000\u001b\u007f\u0085\u00a0\u2028\u2029\ufeff\ufffe\uffff😀"]]}],
+    "expect": {"text":"\"\\\"\\\\'/\\b\\t\\n\\f\\r\\u0000\\u001B\\u007F\\u0085\\u00A0\\u2028\\u2029\\uFEFF\\uFFFE\\uFFFF😀\": \"\\\"\\\\'/\\b\\t\\n\\f\\r\\u0000\\u001B\\u007F\\u0085\\u00A0\\u2028\\u2029\\uFEFF\\uFFFE\\uFFFF😀\"\n"}
+  }
+}

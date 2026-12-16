@@ -110,6 +110,7 @@ func capabilities() map[string]any {
 		"core-partials":    true,
 		"null-text":        "a Go string and a Go byte slice have no null: a nil []byte is the empty document",
 		"splitFrontMatter": true,
+		"stringifyCore":    "the Go binding has no Core writer",
 		"inherited-option": "a Go struct has no inherited members",
 		"unknown-option":   "the options are a struct in Go, so an option that is not declared cannot be passed",
 		"null:strict":      typedOption,
@@ -823,7 +824,7 @@ func answer(line []byte) (response map[string]any) {
 	}
 	_ = json.NewDecoder(bytes.NewReader(line)).Decode(&head)
 	var request request
-	if head.Entry != "splitFrontMatter" {
+	if head.Entry != "splitFrontMatter" && head.Entry != "stringifyCore" {
 		if err := decodeLine(line, &request); err != nil {
 			fmt.Fprintf(os.Stderr, "malformed request %s: %v\n", line, err)
 			os.Exit(1)
@@ -839,6 +840,8 @@ func answer(line []byte) (response map[string]any) {
 	case err != nil:
 	case head.Entry == "splitFrontMatter":
 		response, err = respondSplit(line)
+	case head.Entry == "stringifyCore":
+		err = fmt.Errorf("the Go binding has no Core writer")
 	default:
 		response, err = respond(&request)
 	}

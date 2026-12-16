@@ -1,0 +1,9 @@
+{
+  "id": "write-literal-clip",
+  "specVersion": "2.1",
+  "rules": ["13/step-6.1/admit-a-literal-only","13/step-6.8/use-the-clip-header","13/step-6.11/indent-each-nonempty-body","13/step-7.1/return-the-physical-lines","13/step-6.2/set-aside-exactly-one","13/step-6.10/put-one-space-between","13/step-7.2/terminate-each-physical-line"],
+  "writer": {
+    "args": [{"v":"one\ntwo\n"}],
+    "expect": {"text":"v: |\n  one\n  two\n"}
+  }
+}

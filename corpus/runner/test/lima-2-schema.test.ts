@@ -145,7 +145,7 @@ rejects('lima#', base, [
 	['properties/inheritedMode/const', 'inheritedMode', 'references', 'expected core'],
 	['properties/specVersion/const', 'specVersion', '1.0', 'expected 2.1'],
 	['properties/notes/type', 'notes', false, 'expected string'],
-	...['id', 'specVersion', 'rules', 'expect'].map((key): Rejection => [`required/${key}`, key, omit, `missing ${key}`, '']),
+	...['id', 'specVersion', 'rules'].map((key): Rejection => [`required/${key}`, key, omit, `missing ${key}`, '']),
 	['oneOf', 'inputFile', 'source.lima', alternative, ''],
 	['oneOf', 'input', omit, alternative, ''],
 	...['input', 'inputFile', 'generator'].map((key, index): Rejection =>
@@ -233,6 +233,89 @@ rejects(outcome, withOutcome({ callError: true }), [
 
 const generator = { name: 'nested-mappings', parameters: { depth: '3', key: 'x' } }
 const generatorCase = { ...withoutInput, generator }
+const writerBase = { id: 'schema-case', specVersion: '2.1', rules: ['one'] }
+const writeWith = (expect: unknown) => ({ ...writerBase, writer: { args: [{}], expect } })
+const writer = writeWith({ text: '' })
+for (const [index, valid] of [base, { ...withoutInput, inputFile: 'source.lima' }, generatorCase].entries()) {
+	rejects(`lima#/oneOf/${index}`, valid, [
+		['required/expect', 'expect', omit, 'missing expect', ''],
+		['not', 'writer', writer.writer, forbidden, ''],
+		['not/required/writer', 'writer', writer.writer, forbidden, ''],
+	])
+}
+rejects('lima#/oneOf/3', writer, [
+	['required/writer', 'writer', omit, 'missing writer', ''],
+	['propertyNames', 'options', {}, invalidKey],
+	['propertyNames/enum', 'options', {}, invalidKey],
+])
+
+const writerBound = { ...writerBase, writer: { generator: {
+	name: 'writer-boundary', parameters: { bound: 'depth', offset: '0' },
+}, expect: { generatedText: true } } }
+const writerHost = { ...writerBase, writer: { host: 'writer-host-exception', expect: { hostException: true } } }
+const writerSchema = 'lima#/$defs/writer'
+rejects(writerSchema, writer, [
+	['oneOf', 'args', omit, alternative, ''],
+	['additionalProperties', 'extra', true, 'unknown field'],
+	['properties/args/type', 'args', {}, 'expected array'],
+	['required/expect', 'expect', omit, 'missing expect', ''],
+	...['args', 'host', 'generator'].map((key, index): Rejection =>
+		[`oneOf/${index}/required/${key}`, 'args', omit, `missing ${key}`, '']),
+], 'writer')
+rejects(writerSchema, writerHost, [['properties/host/type', 'host', false, 'expected string']], 'writer')
+rejects(`${writerSchema}/properties/generator`, writerBound, [
+	['type', '', false, 'expected object'],
+	['additionalProperties', 'extra', true, 'unknown field'],
+	['properties/name/const', 'name', 'other', 'expected writer-boundary'],
+	['required/name', 'name', omit, 'missing name', ''],
+	['required/parameters', 'parameters', omit, 'missing parameters', ''],
+], 'writer.generator')
+rejects(`${writerSchema}/properties/generator/properties/parameters`, writerBound, [
+	['type', '', false, 'expected object'],
+	['additionalProperties', 'extra', true, 'unknown field'],
+	['properties/bound/enum', 'bound', 'unknown', enumeration],
+	['properties/malformed/const', 'malformed', 'false', 'expected true'],
+	['properties/following/enum', 'following', 'unknown', enumeration],
+	['required/bound', 'bound', omit, 'missing bound', ''],
+	['required/offset', 'offset', omit, 'missing offset', ''],
+], 'writer.generator.parameters')
+
+const writerErrorCase = writeWith({ error: { code: 'INVALID_VALUE', path: [{ $type: 'int', value: '0' }] } })
+const writerOutcome = 'lima#/$defs/writerOutcome'
+rejects(writerOutcome, writer, [
+	['oneOf', 'text', omit, alternative, ''],
+	['additionalProperties', 'extra', true, 'unknown field'],
+	['properties/text/type', 'text', false, 'expected string'],
+], 'writer.expect')
+const writerCallError = writeWith({ callError: true })
+rejects(writerOutcome, writerCallError, [['properties/callError/const', 'callError', false, 'expected true']], 'writer.expect')
+rejects(writerOutcome, writerHost, [['properties/hostException/const', 'hostException', false, 'expected true']], 'writer.expect')
+rejects(writerOutcome, writerBound, [['properties/generatedText/const', 'generatedText', false, 'expected true']], 'writer.expect')
+for (const [index, [valid, key]] of [[writer, 'text'], [writerCallError, 'callError'], [writerErrorCase, 'error'],
+	[writerHost, 'hostException'], [writerBound, 'generatedText']].entries()) {
+	rejects(`${writerOutcome}/oneOf/${index}`, valid, [[`required/${key}`, key as string, omit, `missing ${key}`, '']], 'writer.expect')
+}
+
+const writerError = 'lima#/$defs/writerOutcome/properties/error'
+rejects(writerError, writerErrorCase, [
+	['type', '', false, 'expected object'],
+	['additionalProperties', 'extra', true, 'unknown field'],
+	['properties/code/enum', 'code', 'UNKNOWN', enumeration],
+	['properties/path/type', 'path', false, 'expected array'],
+	['required/code', 'code', omit, 'missing code', ''],
+	['required/path', 'path', omit, 'missing path', ''],
+], 'writer.expect.error')
+const pathItem = 'lima#/$defs/writerOutcome/properties/error/properties/path/items'
+rejects(pathItem, writerErrorCase, [
+	['oneOf', '', false, alternative],
+	['oneOf/0/type', '', false, 'expected string'],
+	['oneOf/1/type', '', false, 'expected object'],
+	['oneOf/1/additionalProperties', 'extra', true, 'unknown field'],
+	['oneOf/1/properties/$type/const', '$type', 'float', 'expected int'],
+	['oneOf/1/required/$type', '$type', omit, 'missing $type', ''],
+	['oneOf/1/required/value', 'value', omit, 'missing value', ''],
+], 'writer.expect.error.path.0')
+
 rejects('shared#/$defs/generator', generatorCase, [
 	['type', '', false, 'expected object'],
 	['additionalProperties', 'extra', true, 'unknown field'],
@@ -298,6 +381,8 @@ for (const [name, samples, wrap, scope] of [
 for (const [address, invalid, path, after] of [
 	['lima#/type', false, 'case', forbidden],
 	['lima#/$defs/outcome/type', withOutcome(false), 'case.expect.both', alternative],
+	['lima#/$defs/writer/type', { ...writerBase, writer: false }, 'case.writer', alternative],
+	['lima#/$defs/writerOutcome/type', writeWith(false), 'case.writer.expect', alternative],
 	['lima#/$defs/generator/properties/parameters/type', { ...generatorCase, generator: { ...generator, parameters: false } },
 		'case.generator.parameters', 'expected object'],
 	['shared#/$defs/generator/properties/parameters/type', { ...generatorCase, generator: { ...generator, parameters: false } },

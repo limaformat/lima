@@ -1,0 +1,9 @@
+{
+  "id": "write-header-before-child",
+  "specVersion": "2.1",
+  "rules": ["13/step-2.30/emit-a-child-block","13/step-2.31/report-resource-limit-at"],
+  "writer": {
+    "generator": {"name":"writer-boundary","parameters":{"bound":"UTF-8 bytes","offset":"0","following":"block"}},
+    "expect": {"error":{"code":"RESOURCE_LIMIT","path":[]}}
+  }
+}
