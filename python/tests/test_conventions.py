@@ -95,6 +95,11 @@ def test_the_build_tools_are_each_pinned_to_one_release():
     }
     for tool, requirements in pinned.items():
         assert len(requirements) == 1 and re.fullmatch(tool + release, requirements[0]), (tool, requirements)
+    # python/pylock.build.toml locks the same releases with their hashes, for a build without a package index.
+    lock = tomllib.loads((PYTHON / 'pylock.build.toml').read_text(encoding='utf-8'))
+    locked = {package['name'].replace('-', '_'): package['version'] for package in lock['packages']}
+    for tool, requirements in pinned.items():
+        assert locked.get(tool) == requirements[0].split('==')[1], (tool, locked.get(tool))
 
 
 def test_the_package_carries_the_major_version_of_the_language():
