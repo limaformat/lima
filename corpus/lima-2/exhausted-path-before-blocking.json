@@ -2,7 +2,8 @@
   "id": "exhausted-path-before-blocking",
   "specVersion": "2.1",
   "rules": [
-    "9.2/step-5/an-invalid-interpolation-or"
+    "9.2/step-5/an-invalid-interpolation-or",
+    "9.2/step-3.4/only-a-target-selected"
   ],
   "input": "y: $(p)${k0.k}\nk0: ${k1}\nk1: ${k2}\nk2: ${k3}\nk3: ${k4}\nk4: ${k5}\nk5: ${k6}\nk6: ${k7}\nk7: ${k8}\nk8:\n  k: see ${m}\nm: {}",
   "options": {

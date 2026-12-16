@@ -1,7 +1,14 @@
 {
   "id": "folded-clip-with-a-final-line-break",
   "specVersion": "2.1",
-  "rules": ["4.1/step-1/at-a-block-mapping", "5.3/step-5/a-folded-body-is", "10/core-41/keyed-folded-header-or"],
+  "rules": [
+    "4.1/step-1.3/a-raw-value-that",
+    "5.3/step-5.1/a-folded-body-is",
+    "5.3/step-5.2/yaml-1-2-2",
+    "5.3/step-5.3/the-scalar-is-a",
+    "5.3/step-5.4/its-input-is-the",
+    "10/core-41/keyed-folded-header-or"
+  ],
   "notes": "The same body as folded-clip-without-a-final-line-break, with the line break that clip keeps.",
   "api": "parseCore",
   "input": "x: >\n  a\n",

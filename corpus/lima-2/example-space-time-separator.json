@@ -2,13 +2,16 @@
   "id": "example-space-time-separator",
   "specVersion": "2.1",
   "rules": [
-    "6/step-5/for-a-value-matching",
+    "6/step-5.1/for-a-value-matching",
+    "6/step-5.2/in-non-strict-mode",
+    "6/step-5.3/a-value-matching-loose",
     "6/timestamp-shape",
     "6/day-time-sep",
     "6/hour-minute",
     "6/short-field",
     "10.1/source-13/date-time-spelling-rejected",
-    "6/horizontal"
+    "6/horizontal",
+    "6/step-5.6/the-hint-for-a"
   ],
   "examples": [
     {

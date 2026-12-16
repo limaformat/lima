@@ -3,7 +3,8 @@
   "specVersion": "2.1",
   "rules": [
     "10/core-39/whitespace-other-than-padding",
-    "5.1/step-5/at-b-an-entry",
+    "5.1/step-5.2/an-other-line-or",
+    "5.1/step-5.3/an-item-could-begin",
     "10/core-14/remaining-other-line-at"
   ],
   "examples": [{"at": "5.1/example-4"}],

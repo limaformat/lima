@@ -2,8 +2,12 @@
   "id": "wide-dash-gap-key-edge-at-object-item-key",
   "specVersion": "2.1",
   "rules": [
-    "5.1/step-3/in-an-object-item",
-    "3/step-2/take-the-source-before",
+    "5.1/step-3.2/an-item-or-other",
+    "5.1/step-3.6/the-dash-gap-check",
+    "3/step-2.1/take-the-source-before",
+    "3/step-2.2/the-remaining-candidate-must",
+    "3/step-2.7/apply-the-1-diagnostic",
+    "3/step-2.8/on-recovery-a-malformed",
     "10/core-39/whitespace-other-than-padding",
     "10/core-12/at-root-offset-zero"
   ],

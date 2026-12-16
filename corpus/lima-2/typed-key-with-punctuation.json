@@ -1,7 +1,7 @@
 {
   "id": "typed-key-with-punctuation",
   "specVersion": "2.1",
-  "rules": ["3/step-3/decode-a-quoted-key"],
+  "rules": ["3/step-3.2/for-an-unquoted-candidate"],
   "examples": [
     {
       "at": "12/example-69",

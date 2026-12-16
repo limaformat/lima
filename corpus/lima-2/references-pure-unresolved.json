@@ -1,7 +1,7 @@
 {
   "id": "references-pure-unresolved",
   "specVersion": "2.1",
-  "rules": ["9.2/step-3/for-interpolation-check-the"],
+  "rules": ["9.2/step-3.7/in-non-strict-mode", "9.2/step-3.9/in-strict-mode-record"],
   "from": ["references-2.pure.unresolved.non-strict"],
   "input": "b: ${missing}\n",
   "expect": {

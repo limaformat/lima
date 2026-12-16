@@ -1,7 +1,7 @@
 {
   "id": "invalid-warning-callback",
   "specVersion": "2.1",
-  "rules": ["2/step-1/check-the-call-contract"],
+  "rules": ["2/step-1.10/reject-incorrectly-typed-supplied", "2/step-1.15/call-errors-are-host"],
   "input": "a: 1",
   "options": {"onWarning": true},
   "expect": {"asCalled": {"callError": true}}

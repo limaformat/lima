@@ -1,7 +1,7 @@
 {
   "id": "example-first-outer-closer",
   "specVersion": "2.1",
-  "rules": ["4.2/step-3/a-closer-must-match", "10/core-21/mismatched-or-missing-flow"],
+  "rules": ["4.2/step-3.2/the-first-pop-that", "4.2/step-3.3/after-the-1-whitespace", "4.2/step-3.4/these-conditions-give-invalid", "10/core-21/mismatched-or-missing-flow"],
   "examples": [
     {"at": "4.2/example-3"},
     {

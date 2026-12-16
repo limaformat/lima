@@ -1,7 +1,7 @@
 {
   "id": "core-block-scalar-continuation-bare-dropped",
   "specVersion": "2.1",
-  "rules": ["5.3/step-3/start-an-empty-list"],
+  "rules": ["5.3/step-3.1/start-an-empty-list", "5.3/step-3.2/otherwise-remove-the-two", "5.3/step-3.3/discard-a-zero-length"],
   "from": ["core.block-scalar.continuation.bare-dropped"],
   "api": "parseCore",
   "input": "description: |\n  Line one.\n  ^^\n  Line two.\n",

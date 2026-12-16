@@ -1,7 +1,7 @@
 {
   "id": "example-undefined-core-partials",
   "specVersion": "2.1",
-  "rules": ["2/step-1/check-the-call-contract"],
+  "rules": ["2/step-1.9/a-data-property-with", "2/step-1.11/on-parse-the-mode"],
   "examples": [
     {"at": "2/example-6"},
     {

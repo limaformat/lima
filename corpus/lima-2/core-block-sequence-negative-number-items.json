@@ -1,7 +1,7 @@
 {
   "id": "core-block-sequence-negative-number-items",
   "specVersion": "2.1",
-  "rules": ["5.2/step-2/if-the-first-character"],
+  "rules": ["5.2/step-4/without-a-separator-read"],
   "from": ["core.block-sequence.negative-number-items.strict", "core.block-sequence.negative-number-items"],
   "api": "parseCore",
   "input": "l:\n  - -7\n  - -0.5\n  - -1e3\n",

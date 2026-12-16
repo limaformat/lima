@@ -1,7 +1,7 @@
 {
   "id": "example-nested-dash-body",
   "specVersion": "2.1",
-  "rules": ["5.2/step-2/if-the-first-character", "10/core-16/nested-block-sequence-introduced"],
+  "rules": ["5.2/step-2.4/a-second-item-prefix", "10/core-16/nested-block-sequence-introduced"],
   "examples": [{"at": "5.2/example-1"}],
   "input": "s:\n  - - one\n    - x\n  - -2",
   "expect": {

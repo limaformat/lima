@@ -2,7 +2,7 @@
   "id": "partial-structural-mapping",
   "specVersion": "2.1",
   "rules": [
-    "8.1/step-4/for-a-container-reject"
+    "8.1/step-4.2/accept-an-ordered-dense"
   ],
   "input": "x: $(p)",
   "jsOptions": "partial-structural-mapping",

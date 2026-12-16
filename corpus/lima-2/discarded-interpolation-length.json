@@ -1,7 +1,14 @@
 {
   "id": "discarded-interpolation-length",
   "specVersion": "2.1",
-  "rules": ["9.4/step-2/record-an-invalid-interpolation", "9.2/step-3/for-interpolation-check-the"],
+  "rules": [
+    "9.4/step-2.3/count-a-retained-spelling",
+    "9.2/step-3.5/for-an-unblocked-target",
+    "9.2/step-3.6/for-a-blocked-or",
+    "9.2/step-3.7/in-non-strict-mode",
+    "9.2/step-3.9/in-strict-mode-record",
+    "9.2/step-3.10/each-definition-in-the"
+  ],
   "examples": [{"at": "9.4/example-6"}],
   "input": "e: ${d}\nd: $(p)${w}\nw: ${r}\nr: ${s}\ns: ${t}\nt: ${u}\nu: ${v}\nv: ${y}\ny: ${z}\nz: null",
   "options": {"partials": {"p": "y"}},

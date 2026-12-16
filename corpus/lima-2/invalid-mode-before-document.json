@@ -1,7 +1,7 @@
 {
   "id": "invalid-mode-before-document",
   "specVersion": "2.1",
-  "rules": ["2/step-1/check-the-call-contract"],
+  "rules": ["2/step-1.11/on-parse-the-mode", "2/step-1.15/call-errors-are-host"],
   "input": "\ud800",
   "options": {"mode": "invalid"},
   "expect": {"both": {"callError": true}}

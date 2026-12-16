@@ -1,7 +1,7 @@
 {
   "id": "core-normalization-distinct",
   "specVersion": "2.1",
-  "rules": ["3/step-2/take-the-source-before"],
+  "rules": ["3/step-2.2/the-remaining-candidate-must"],
   "from": ["core.keys.normalization-distinct"],
   "api": "parseCore",
   "input": "größe: NFC\ngröße: NFD\n",

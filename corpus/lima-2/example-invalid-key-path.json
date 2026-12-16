@@ -1,7 +1,7 @@
 {
   "id": "example-invalid-key-path",
   "specVersion": "2.1",
-  "rules": ["8.1/step-2/visit-values-in-that"],
+  "rules": ["8.1/step-2.2/start-a-path-at", "8.1/step-2.5/for-a-mapping-member"],
   "examples": [
     {
       "at": "12.1/example-13",

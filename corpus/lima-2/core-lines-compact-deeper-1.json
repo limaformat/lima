@@ -1,7 +1,7 @@
 {
   "id": "core-lines-compact-deeper-1",
   "specVersion": "2.1",
-  "rules": ["5.1/step-3/in-an-object-item"],
+  "rules": ["5.1/step-3.1/in-an-object-item", "5.1/step-3.5/a-line-at-d"],
   "from": ["core.lines.compact-deeper-1"],
   "api": "parseCore",
   "input": "k:\n- name: A\n  role: x\n- name: B\nb: 2\n",

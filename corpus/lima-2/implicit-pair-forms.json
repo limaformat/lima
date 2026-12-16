@@ -1,7 +1,20 @@
 {
   "id": "implicit-pair-forms",
   "specVersion": "2.1",
-  "rules": ["4.2/step-5/for-each-nonempty-sequence", "10/core-35/implicit-mapping-in-flow", "4.1/step-2/scan-left-to-right", "4.2/step-6/check-nesting-only-on"],
+  "rules": [
+    "4.2/step-5.1/for-each-nonempty-sequence",
+    "4.2/step-5.2/such-an-implicit-mapping",
+    "4.2/step-5.3/the-item-is-an",
+    "4.2/step-5.4/its-key-and-value",
+    "4.2/step-5.6/keep-every-other-such",
+    "10/core-35/implicit-mapping-in-flow",
+    "4.1/step-2.1/scan-left-to-right",
+    "4.1/step-2.2/in-non-strict-mode",
+    "4.1/step-2.3/pass-over-the-entire",
+    "4.1/step-2.5/use-4-2-to",
+    "4.2/step-6.4/for-other-values-use",
+    "4.2/step-5.5/report-in-this-order"
+  ],
   "notes": "Plain and quoted keys, an empty value, a quoted value that holds a comma, a closer and a hash, and a typed key. The colon of the fourth item has no padding after it, so that item stays text.",
   "api": "parseCore",
   "input": "x: [a: b, \"q k\": 2, 'it''s': true, c:, d: , e: \"x, y] #\", 01: 2024-03-01]",

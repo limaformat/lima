@@ -1,7 +1,7 @@
 {
   "id": "example-interior-empty-line-before-join",
   "specVersion": "2.1",
-  "rules": ["5.3/step-3/start-an-empty-list"],
+  "rules": ["5.3/step-3.1/start-an-empty-list", "5.3/step-3.2/otherwise-remove-the-two", "5.3/step-3.4/for-a-positive-length"],
   "examples": [{"at": "5.3/example-3"}],
   "input": "d: |\n  first\n\n  ^^second",
   "expect": {"both": {"result": {"d": "first\n\nsecond\n"}}}

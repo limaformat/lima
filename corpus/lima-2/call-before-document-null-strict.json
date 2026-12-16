@@ -2,7 +2,8 @@
   "id": "call-before-document-null-strict",
   "specVersion": "2.1",
   "rules": [
-    "2/step-1/check-the-call-contract"
+    "2/step-1.10/reject-incorrectly-typed-supplied",
+    "2/step-1.15/call-errors-are-host"
   ],
   "input": "junk",
   "options": {

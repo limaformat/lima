@@ -1,7 +1,7 @@
 {
   "id": "core-string-flow-sequence-unterminated-quote",
   "specVersion": "2.1",
-  "rules": ["4.1/step-4/trim-the-surviving-whole"],
+  "rules": ["4.1/step-4.5/a-leading-or-selects"],
   "from": ["core.strings.flow-sequence.unterminated-quote.strict"],
   "rewritten": true,
   "api": "parseCore",

@@ -1,7 +1,7 @@
 {
   "id": "example-wide-whitespace-before-dash-key",
   "specVersion": "2.1",
-  "rules": ["3/step-2/take-the-source-before", "10/core-12/at-root-offset-zero"],
+  "rules": ["3/step-2.7/apply-the-1-diagnostic", "3/step-2.8/on-recovery-a-malformed", "10/core-12/at-root-offset-zero"],
   "examples": [
     {
       "at": "12.2/example-13",

@@ -2,7 +2,8 @@
   "id": "inactive-dollar-escapes",
   "specVersion": "2.1",
   "rules": [
-    "9.1/step-2/in-each-eligible-span"
+    "9.1/step-2.9/references-never-scans-substitutions",
+    "9.1/step-1/during-syntactic-reading-associate"
   ],
   "input": "\"$$\": \"$${x}\" # ${ error\ns: $(p)",
   "options": {

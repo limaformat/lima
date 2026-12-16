@@ -2,7 +2,10 @@
   "id": "core-ignores-partials-option-accessor",
   "specVersion": "2.1",
   "rules": [
-    "2/step-1/check-the-call-contract"
+    "2/step-1.4/an-unknown-key-raises",
+    "2/step-1.14/on-the-direct-parsecore",
+    "2/step-1.15/call-errors-are-host",
+    "2/step-1.3/inspect-the-own-enumerable"
   ],
   "api": "parseCore",
   "input": "x: 1",

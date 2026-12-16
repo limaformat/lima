@@ -1,7 +1,7 @@
 {
   "id": "core-block-sequence-object-item-past-two-skipped-lines",
   "specVersion": "2.1",
-  "rules": ["5.1/step-3/in-an-object-item"],
+  "rules": ["5.1/step-3.1/in-an-object-item", "5.1/step-3.2/an-item-or-other"],
   "from": ["core.block-sequence.object-item-past-skipped-line"],
   "api": "parseCore",
   "input": "l:\n  - a: 1\n    ---\n    x.y: 1\n    b: 2\n",

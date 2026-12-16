@@ -1,7 +1,7 @@
 {
   "id": "references-api-parse-references-deprecated-alias",
   "specVersion": "2.1",
-  "rules": ["2/step-1/check-the-call-contract"],
+  "rules": ["2/step-6/for-a-core-call"],
   "from": ["references-2.api.parse-references.deprecated-alias"],
   "api": "parseReferences",
   "input": "copy: ${source}\nsource: 42\n",

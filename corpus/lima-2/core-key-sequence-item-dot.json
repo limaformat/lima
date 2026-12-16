@@ -1,7 +1,7 @@
 {
   "id": "core-key-sequence-item-dot",
   "specVersion": "2.1",
-  "rules": ["5.1/step-5/at-b-an-entry"],
+  "rules": ["5.1/step-5.2/an-other-line-or"],
   "from": ["core.keys.sequence-item.dot.strict"],
   "api": "parseCore",
   "input": "outer:\n  - k: 1\n    a.b: v\n",

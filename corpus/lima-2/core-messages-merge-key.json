@@ -1,7 +1,7 @@
 {
   "id": "core-messages-merge-key",
   "specVersion": "2.1",
-  "rules": ["5.1/step-5/at-b-an-entry"],
+  "rules": ["5.1/step-5.2/an-other-line-or"],
   "from": ["core.messages.merge-key.strict"],
   "api": "parseCore",
   "input": "<<: *base\n",

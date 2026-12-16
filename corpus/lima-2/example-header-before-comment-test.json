@@ -1,7 +1,7 @@
 {
   "id": "example-header-before-comment-test",
   "specVersion": "2.1",
-  "rules": ["4.1/step-1/at-a-block-mapping", "4.1/step-3/outside-a-quoted-region"],
+  "rules": ["4.1/step-1.2/if-only-removing-a", "4.1/step-3/outside-a-quoted-region"],
   "examples": [{"at": "4.1/example-2"}],
   "input": "k: | # note",
   "expect": {

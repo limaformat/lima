@@ -2,7 +2,7 @@
   "id": "core-limits-key-length-above",
   "specVersion": "2.1",
   "rules": [
-    "3/step-3/decode-a-quoted-key",
+    "3/step-3.3/check-every-decoded-key",
     "7/quantity-3/key-or-partial-name",
     "10/core-5/decoded-key-length"
   ],

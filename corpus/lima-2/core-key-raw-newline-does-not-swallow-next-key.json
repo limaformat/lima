@@ -1,7 +1,7 @@
 {
   "id": "core-key-raw-newline-does-not-swallow-next-key",
   "specVersion": "2.1",
-  "rules": ["5.1/step-5/at-b-an-entry"],
+  "rules": ["5.1/step-5.2/an-other-line-or", "3/step-2.3/a-key-starting-with"],
   "from": ["core.keys.quoted.raw-newline-does-not-swallow-next-key"],
   "api": "parseCore",
   "input": "\"a\nc\": 1\nd: 2\n",

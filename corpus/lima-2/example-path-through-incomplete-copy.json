@@ -1,7 +1,13 @@
 {
   "id": "example-path-through-incomplete-copy",
   "specVersion": "2.1",
-  "rules": ["9.2/step-1/select-the-first-component", "9.2/step-2/track-unfinished-demands-on"],
+  "rules": [
+    "9.2/step-1/select-the-first-component",
+    "9.2/step-2.1/track-unfinished-demands-on",
+    "9.2/step-2.2/exposing-a-pure-reference",
+    "9.2/step-2.3/once-a-container-is",
+    "9.2/step-2.4/completing-a-value-requires"
+  ],
   "examples": [
     {"at": "9.2/example-7"},
     {

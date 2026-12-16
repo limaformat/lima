@@ -1,7 +1,7 @@
 {
   "id": "references-api-parse-mode-core-equivalent",
   "specVersion": "2.1",
-  "rules": ["2/step-1/check-the-call-contract"],
+  "rules": ["2/step-1.11/on-parse-the-mode", "2/step-1.16/dispatch-core-mode-directly"],
   "from": ["references-2.api.parse.mode-core-equivalent"],
   "input": "copy: ${source}\nsource: 42\n",
   "options": {"mode": "core"},

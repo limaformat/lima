@@ -1,7 +1,15 @@
 {
   "id": "example-loose-invalid-component",
   "specVersion": "2.1",
-  "rules": ["6/step-5/for-a-value-matching", "6/step-4/for-date-validate-the"],
+  "rules": [
+    "6/step-5.1/for-a-value-matching",
+    "6/step-5.2/in-non-strict-mode",
+    "6/step-5.3/a-value-matching-loose",
+    "6/step-5.5/return-every-other-value",
+    "6/step-4.1/for-date-validate-the",
+    "6/step-4.7/an-invalid-component-or",
+    "6/step-5.7/for-one-whose-date"
+  ],
   "examples": [
     {
       "at": "12.2/example-7",

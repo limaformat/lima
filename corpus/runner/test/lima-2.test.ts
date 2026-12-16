@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -377,10 +377,98 @@ test('reordering numbered decisions with the same set of ordinals invalidates th
 	assert.throws(() => checkCoverage([c], reordered), /unknown rule/)
 })
 
+test('sub-steps require a citation or a gap, and covered or removed rules invalidate a gap', () => {
+	const source = [
+		'## 9. Values',
+		'',
+		'1. Inspect the input:',
+		'   1. Read the input.',
+		'   2. Compare the values.',
+		'2.  Prepare the value:',
+		'    1. Preserve its kind.',
+		'3. Return the result.',
+	].join('\n')
+	const classification: SpecForms = { '9': [{ kind: 'numbered list', use: 'rules' }] }
+	const spec = readSpec(source, classification)
+	const gap = '9/step-1.2/compare-the-values'
+	const cited = ['9/step-1.1/read-the-input', '9/step-2.1/preserve-its-kind', '9/step-3/return-the-result']
+	assert.deepEqual([...spec.rules], [cited[0], gap, ...cited.slice(1)])
+
+	const cases = [loadFixture('.', { ...fixture, rules: cited })]
+	assert.throws(() => checkCoverage(cases, spec), { message: `uncovered rule ${gap}` })
+	checkCoverage(cases, spec, new Set([gap]))
+	assert.throws(() => checkCoverage([{ ...cases[0], rules: [cited[0], cited[2]] }], spec, new Set([gap])),
+		{ message: `uncovered rule ${cited[1]}` })
+	const covered = loadFixture('.', { ...fixture, id: 'compare', rules: [gap] })
+	assert.throws(() => checkCoverage([...cases, covered], spec, new Set([gap])),
+		{ message: `coverage gap already has a case for ${gap}` })
+	assert.throws(() => checkCoverage(cases, readSpec(source.replace('   2. Compare the values.\n', ''), classification), new Set([gap])),
+		{ message: `coverage gap refers to unknown rule ${gap}` })
+	assert.throws(() => readSpec(source.replace('   2. Compare', '   3. Compare'), classification), /expected sub-step 1\.2/)
+})
+
+for (const [invalid, lines, message] of [
+	['a first step outside column one', [' 1. Read.'], 'line 3: step §9 1 must start in column 1'],
+	['a skipped top-level ordinal', ['1. Read.', '3. Return.'], 'line 4: expected step §9 2'],
+	['a sub-step at the wrong column', ['1. Inspect:', '  1. Read.'], 'line 4: sub-step §9 1.1 must start in column 4'],
+	['a sub-step misaligned with its label', ['1.  Inspect:', '   1. Read.'], 'line 4: sub-step §9 1.1 must start in column 5'],
+	['a label indented as code', ['1.     Inspect:', '      1. Read.'], 'line 3: label for step §9 1 starts inside indented code'],
+	['a third level of numbering', ['1. Inspect:', '   1. Read.', '      1. Compare.'], 'line 5: sub-step §9 1.2 must start in column 4'],
+	['a bare step', ['1.', '2. Return.'], 'line 3: step §9 1 has no wording'],
+	['a bare parent', ['1.', '   1. Read.'], 'line 3: step §9 1 has no wording'],
+	['an empty label', ['1. :', '   1. Read.'], 'line 3: step §9 1 has no wording'],
+	['a label without sub-steps', ['1. Inspect:', '2. Return.'], 'line 3: label for step §9 1 must be followed by sub-steps'],
+	['continuation text after a label', ['1. Inspect:', '   the input', '   1. Read.'],
+		'line 3: label for step §9 1 must be followed by sub-steps'],
+	['HTML in a sub-step', ['1. Inspect:', '   1. Read.<br>'], 'line 4: HTML <br> outside code'],
+	['a sub-step with a closing parenthesis marker', ['1. Inspect:', '   1) Read.'], 'line 4: sub-step §9 1.1 must use a "." marker'],
+	['an empty sub-step', ['1. Inspect:', '   1.'], 'line 4: sub-step §9 1.1 has no wording'],
+	['a sub-step under a rule', ['1. Read.', '   1. Compare.'],
+		'line 4: a sub-step in §9 must follow a one-line parent label ending with ":" or another sub-step'],
+] as const) {
+	test(`rule lists reject ${invalid}`, () => {
+		const source = ['## 9. Values', '', ...lines].join('\n')
+		assert.throws(() => readSpec(source, { '9': [{ kind: 'numbered list', use: 'rules' }] }),
+			{ message: `specification ${message}` })
+	})
+}
+
+test('a numbered line after text continuing a rule list is never silently dropped', () => {
+	for (const text of ['lazy text', ' lazy text', '\tlazy text']) {
+		const source = ['## 9. Values', '', '1. Inspect:', '   1. Read.', text, '    2. Compare.'].join('\n')
+		assert.throws(() => readSpec(source, { '9': [{ kind: 'numbered list', use: 'rules' }] }),
+			{ message: 'specification line 6: a sub-step in §9 must follow a one-line parent label ending with ":" or another sub-step' })
+	}
+})
+
+test('the suite rejects malformed coverage gap records and repeated rules', () => {
+	const root = mkdtempSync(join(tmpdir(), 'lima-coverage-'))
+	const suite = join(root, 'corpus', 'lima-2')
+	const docs = join(root, 'docs')
+	try {
+		mkdirSync(suite, { recursive: true })
+		mkdirSync(docs)
+		writeFileSync(join(docs, 'lima-spec.md'), readFileSync(join(corpus, '..', 'docs', 'lima-spec.md')))
+		const path = join(suite, 'coverage-gaps.txt')
+		const id = '2/step-1.1/the-input-type-is'
+		for (const line of [id, `${id}\t`, `${id}\tA reason.\tExtra field.`]) {
+			writeFileSync(path, line + '\n')
+			assert.throws(() => loadSuite(join(root, 'corpus')),
+				{ message: 'coverage-gaps.txt:1: expected a rule ID and a reason separated by a tab' })
+		}
+		writeFileSync(path, `${id}\tFirst reason.\n${id}\tSecond reason.\n`)
+		assert.throws(() => loadSuite(join(root, 'corpus')),
+			{ message: `coverage-gaps.txt:2: duplicate coverage gap ${id}` })
+	} finally {
+		rmSync(root, { recursive: true, force: true })
+	}
+})
+
 test('classification controls extraction by form position within a section', () => {
 	const source = [
 		'## 9. Values',
 		'1. Background.',
+		'   1. An illustration.',
 		'',
 		'The procedure follows.',
 		'',

@@ -1,7 +1,7 @@
 {
   "id": "core-duplicate-key-nested-warning",
   "specVersion": "2.1",
-  "rules": ["3/step-3/decode-a-quoted-key"],
+  "rules": ["3/step-3.4/a-second-or-later"],
   "from": ["core.keys.duplicate.nested-mapping-warning"],
   "api": "parseCore",
   "input": "author:\n  name: Alice\n  name: Bob",

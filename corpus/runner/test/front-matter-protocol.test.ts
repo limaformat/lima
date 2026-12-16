@@ -191,7 +191,7 @@ test('a wrong document fails its split and its reading, and is not taken for a f
 		id: 'second-line', specVersion: '1.0', rules: ['2/step-4/on-a-closer-the'], input: '---\na: 1\nbad\n---\n',
 		expect: { kind: 'present', document: 'a: 1\nbad\n', body: '', documentStart: { line: '2', column: '1' },
 			documentEnd: { line: '4', column: '1' }, bodyStart: { line: '5', column: '1' } },
-		parseCore: { rules: ['2/step-1/check-the-call-contract'], expect: { strict: { error: unrecognized },
+		parseCore: { rules: ['5.1/step-5.2/an-other-line-or'], expect: { strict: { error: unrecognized },
 			nonStrict: { result: { a: { $type: 'int', value: '1' } }, warnings: [unrecognized] } } },
 	}, limaRules)
 	assert.deepEqual(runFrontMatterCorpus([c], TYPESCRIPT_PROBE).failures, [])

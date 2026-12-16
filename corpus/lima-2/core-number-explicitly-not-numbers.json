@@ -2,7 +2,8 @@
   "id": "core-number-explicitly-not-numbers",
   "specVersion": "2.1",
   "rules": [
-    "6/step-3/for-number-without-fraction"
+    "6/step-6/for-a-remaining-spelling",
+    "6/step-7/return-all-remaining-text"
   ],
   "from": [
     "core.numbers.explicitly-not-numbers"

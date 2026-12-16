@@ -9,13 +9,18 @@ The checker reads section numbers from Markdown headings. The form classificatio
 | Source in the specification | Identifier | Example |
 | --- | --- | --- |
 | Step in a rule list | Section, `step-N`, opening words | `2/step-3/validate-the-original-text` |
+| Sub-step in a rule list | Section, `step-N.M`, opening words of sub-step M under step N | `2/step-1.1/the-input-type-is` |
 | Production in a rule EBNF fence | Section and left-hand name, omitting offset parameters | `5.4/entry` |
 | Data row of a rule table | Section, first word of the first column header in lowercase, one-based row number, opening words of the first cell or the first text cell when the first cell is numeric | `9.3/target-6/utc-instant` |
 | Example in the example table of a section | Section and one-based example number in that section | `12.1/example-17` |
 
 Opening words are the first four runs of ASCII letters or digits, lowercased, or all runs for a shorter label. Including them makes exchanging two numbered rules detectable even when both numbers still exist. Editing those words requires updating the citations.
 
+Number steps consecutively from one, starting each at column one. A step with sub-steps has a short imperative label that names their shared phase and ends with a colon on the same line. The label has no rule identifier. Number its sub-steps consecutively from one with `.` markers aligned to the label. Sub-steps run in the order written.
+
 Every case lists one or more `rules`. A case that the specification shows also lists each position in `examples`: `{"at": "4.2/example-3"}` is the third example of §4.2. The examples of a section are numbered from one without a gap, and each position belongs to one case. A case can be shown at several positions.
+
+Every rule needs a case. The gap list records rules awaiting a case, one identifier and one reason per line, separated by a tab. Delete a gap when a case starts citing the rule or the rule is removed. The gate rejects stale entries and uncovered rules without an entry. Review preserves coverage for existing rules and checks the reasons for any gaps exposed by a split. Record those gaps in [coverage-gaps.txt](coverage-gaps.txt).
 
 A table of changed readings (§12, §12.1 and §12.2) also shows what changed and the earlier reading of each row. A position there adds `change` and `earlier`, both Markdown as the cell prints them. `earlier` gives one reading for `both`, one each for `strict` and `nonStrict`, or one for `asCalled`, as `expect` gives the outcomes. A case with one outcome for both settings takes a strict and a non-strict row where its earlier readings differ.
 

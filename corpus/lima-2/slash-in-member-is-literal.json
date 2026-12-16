@@ -2,7 +2,9 @@
   "id": "slash-in-member-is-literal",
   "specVersion": "2.1",
   "rules": [
-    "9.1/step-2/in-each-eligible-span",
+    "9.1/step-2.3/at-or-take-a",
+    "9.1/step-2.4/after-core-has-completed",
+    "9.1/step-2.6/strict-mode-reports-the",
     "8/partial-name"
   ],
   "input": "x: $(p.a/b) ${a/b}",

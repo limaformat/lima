@@ -1,7 +1,7 @@
 {
   "id": "example-nonzero-underflow",
   "specVersion": "2.1",
-  "rules": ["6/step-3/for-number-without-fraction", "10/core-29/float-overflow-or-nonzero"],
+  "rules": ["6/step-3.2/with-a-fraction-or", "10/core-29/float-overflow-or-nonzero"],
   "examples": [{"at": "6/example-2"}],
   "input": "x: 2e-324",
   "expect": {

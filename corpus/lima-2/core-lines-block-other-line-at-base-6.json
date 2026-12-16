@@ -1,7 +1,7 @@
 {
   "id": "core-lines-block-other-line-at-base-6",
   "specVersion": "2.1",
-  "rules": ["5.1/step-5/at-b-an-entry"],
+  "rules": ["5.1/step-5.2/an-other-line-or"],
   "from": ["core.lines.block-other-line-at-base-6-strict", "core.lines.block-other-line-at-base-6"],
   "api": "parseCore",
   "input": "a: 1\n---\nb: 2\n",

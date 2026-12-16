@@ -1,7 +1,7 @@
 {
   "id": "example-array-completion-cycle",
   "specVersion": "2.1",
-  "rules": ["9.2/step-2/track-unfinished-demands-on", "10/references-4/missing-path-or-component"],
+  "rules": ["9.2/step-2.1/track-unfinished-demands-on", "9.2/step-2.4/completing-a-value-requires", "10/references-4/missing-path-or-component"],
   "examples": [{"at": "9.2/example-2"}],
   "input": "list:\n  - ${list}\n",
   "expect": {

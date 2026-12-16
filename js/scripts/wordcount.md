@@ -12,7 +12,7 @@ The npm tarball measures what an application downloads.
 | Reader comment words | <!-- facts:typescript_2.reader_words.lima_core.comments -->1,824<!-- /facts --> | js-yaml `load` <!-- facts:typescript_2.reader_words.js_yaml_load.comments -->2,144<!-- /facts --> |
 | Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->12,216<!-- /facts --> | |
 | Whole npm tarball, bytes | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_bytes -->61,438<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_bytes -->338,050<!-- /facts --> |
-| Specification words | <!-- facts:word_counts.specifications.lima_2 -->21,115<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
+| Specification words | <!-- facts:word_counts.specifications.lima_2 -->21,152<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 ## Counting source
 
@@ -32,8 +32,8 @@ bun scripts/wordcount.ts --manifest scripts/wordcount.manifest.json --bucket lim
 
 ## Counting specifications and packages
 
-The Lima count covers the entire raw specification Markdown, including tables and examples. It leaves out
-the two marker lines around each example table, which render as nothing.
+The Lima counts cover the raw specification Markdown, including tables and examples. They exclude
+the marker lines around example tables and ordered list ordinals in prose.
 The external YAML figure is the recorded word count for YAML 1.2.2. For the tarballs, the facts
 script reads `size` from `npm pack --ignore-scripts --dry-run --json` for the built Lima package and
 the installed js-yaml package. Exact compressed sizes are measured on Linux.

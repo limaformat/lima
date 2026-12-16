@@ -2,7 +2,11 @@
   "id": "discarded-trial-at-earlier-definition",
   "specVersion": "2.1",
   "rules": [
-    "9.2/step-3/for-interpolation-check-the"
+    "9.2/step-3.5/for-an-unblocked-target",
+    "9.2/step-3.6/for-a-blocked-or",
+    "9.2/step-3.7/in-non-strict-mode",
+    "9.2/step-3.9/in-strict-mode-record",
+    "9.2/step-3.10/each-definition-in-the"
   ],
   "input": "a: ${b}\nb: 1\nk0: ${k1}\nk1: ${k2}\nk2: ${k3}\nk3: ${k4}\nk4: ${k5}\nk5: ${k6}\nk6: ${k7}\nk7: ${a}",
   "expect": {

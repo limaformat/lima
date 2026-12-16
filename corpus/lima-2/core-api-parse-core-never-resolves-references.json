@@ -1,7 +1,7 @@
 {
   "id": "core-api-parse-core-never-resolves-references",
   "specVersion": "2.1",
-  "rules": ["2/step-1/check-the-call-contract"],
+  "rules": ["2/step-6/for-a-core-call"],
   "from": ["core.api.parse-core-never-resolves-references"],
   "api": "parseCore",
   "input": "a: ($missing)\nb: (%alsoMissing)\n",

@@ -2,7 +2,9 @@
   "id": "partial-array-properties",
   "specVersion": "2.1",
   "rules": [
-    "8.1/step-4/for-a-container-reject"
+    "8.1/step-4.2/accept-an-ordered-dense",
+    "8.1/step-4.3/in-an-array-each",
+    "8.1/step-4.4/after-the-symbol-key"
   ],
   "input": "x: $(p)",
   "jsOptions": "partial-array-properties",

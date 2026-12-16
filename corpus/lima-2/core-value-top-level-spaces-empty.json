@@ -1,7 +1,7 @@
 {
   "id": "core-value-top-level-spaces-empty",
   "specVersion": "2.1",
-  "rules": ["4.1/step-4/trim-the-surviving-whole"],
+  "rules": ["4.1/step-4.1/trim-the-surviving-whole", "4.1/step-4.2/an-empty-slice-leaves"],
   "from": ["core.value.top-level-spaces.empty"],
   "api": "parseCore",
   "input": "a:    \nb:    # comment\nc: x\n",

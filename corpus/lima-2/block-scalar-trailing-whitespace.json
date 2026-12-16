@@ -3,7 +3,9 @@
   "specVersion": "2.1",
   "rules": [
     "5.3/step-2/remove-the-body-indentation",
-    "2/step-3/validate-the-original-text"
+    "2/step-3/validate-the-original-text",
+    "5.3/step-3.2/otherwise-remove-the-two",
+    "5.3/step-3.4/for-a-positive-length"
   ],
   "input": "v: |   \r\n  a   \r\n    \r\n  \t \r\n \r\n  ^^  \r\nlast: |-\n  b\t  ",
   "expect": {

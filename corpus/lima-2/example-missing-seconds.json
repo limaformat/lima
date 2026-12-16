@@ -1,7 +1,7 @@
 {
   "id": "example-missing-seconds",
   "specVersion": "2.1",
-  "rules": ["6/step-5/for-a-value-matching", "6/timestamp-shape", "10.1/source-13/date-time-spelling-rejected"],
+  "rules": ["6/step-5.1/for-a-value-matching", "6/step-5.2/in-non-strict-mode", "6/step-5.5/return-every-other-value", "6/timestamp-shape", "10.1/source-13/date-time-spelling-rejected", "6/step-5.8/for-omitted-seconds-include"],
   "examples": [
     {
       "at": "12/example-56",

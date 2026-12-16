@@ -1,7 +1,7 @@
 {
   "id": "example-quoted-key-padding",
   "specVersion": "2.1",
-  "rules": ["3/step-2/take-the-source-before"],
+  "rules": ["3/step-2.5/all-contexts-allow-padding"],
   "examples": [
     {
       "at": "12/example-3",

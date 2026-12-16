@@ -1,7 +1,7 @@
 {
   "id": "references-limits-partial-mapping-key-length-allowed",
   "specVersion": "2.1",
-  "rules": ["8.1/step-2/visit-values-in-that"],
+  "rules": ["8.1/step-2.5/for-a-mapping-member"],
   "from": ["references-2.limits.partial-mapping-key-length.allowed"],
   "input": "a: $(m)",
   "options": {

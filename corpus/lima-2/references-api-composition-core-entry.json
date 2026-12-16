@@ -1,7 +1,7 @@
 {
   "id": "references-api-composition-core-entry",
   "specVersion": "2.1",
-  "rules": ["2/step-1/check-the-call-contract"],
+  "rules": ["2/step-6/for-a-core-call"],
   "from": ["references-2.api.composition.core-entry"],
   "api": "parseCore",
   "input": "published: 2024-03-01\nscore: 3.5\nnote: \"literal $(not-a-partial)\"\n",

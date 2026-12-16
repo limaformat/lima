@@ -1,7 +1,7 @@
 {
   "id": "core-api-parse-returns-mapping",
   "specVersion": "2.1",
-  "rules": ["2/step-1/check-the-call-contract", "5.4/document", "5.4/entry", "5.4/rhs"],
+  "rules": ["5.4/document", "5.4/entry", "5.4/rhs", "2/step-6/for-a-core-call"],
   "from": ["core.api.parse-returns-mapping"],
   "api": "parseCore",
   "input": "a: 1\nb: 2\n",

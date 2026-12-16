@@ -15,8 +15,8 @@ const examples = { kind: 'table', use: 'excluded', examples: true, reason: 'Show
 const changed = (earlier: string) =>
 	({ kind: 'table', use: 'excluded', examples: true, earlier, reason: 'Compares earlier readings with Lima 2.1 examples.' }) as const
 
-// Each section lists its forms in source order. Example tables show cases,
-// so they are excluded from rule extraction.
+// Each section lists its forms in source order. A numbered list includes its sub-steps in the same form.
+// Example tables show cases, so they are excluded from rule extraction.
 export const specForms: SpecForms = {
 	'2': [steps, examples],
 	'3': [grammar, steps, examples],

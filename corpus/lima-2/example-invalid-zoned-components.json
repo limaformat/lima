@@ -1,7 +1,7 @@
 {
   "id": "example-invalid-zoned-components",
   "specVersion": "2.1",
-  "rules": ["6/step-4/for-date-validate-the", "10/core-30/invalid-component-offset-or"],
+  "rules": ["6/step-4.1/for-date-validate-the", "6/step-4.7/an-invalid-component-or", "10/core-30/invalid-component-offset-or"],
   "examples": [{"at": "6/example-7"}],
   "input": "x: 2024-02-30T09:00:00Z",
   "expect": {

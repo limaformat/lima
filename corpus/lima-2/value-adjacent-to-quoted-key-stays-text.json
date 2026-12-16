@@ -1,7 +1,18 @@
 {
   "id": "value-adjacent-to-quoted-key-stays-text",
   "specVersion": "2.1",
-  "rules": ["4.2/step-5/for-each-nonempty-sequence", "10/core-35/implicit-mapping-in-flow", "4.1/step-4/trim-the-surviving-whole", "10/core-19/unclosed-value-quote-or", "10/core-26/missing-flow-mapping-separator"],
+  "rules": [
+    "4.2/step-5.1/for-each-nonempty-sequence",
+    "4.2/step-5.7/a-sequence-item-without",
+    "4.2/step-5.8/for-a-mapping-item",
+    "4.2/step-5.9/without-a-separator-apply",
+    "4.1/step-4.3/a-leading-quote-requires",
+    "4.1/step-4.5/a-leading-or-selects",
+    "4.1/step-4.6/apply-this-dispatch-to",
+    "10/core-19/unclosed-value-quote-or",
+    "10/core-26/missing-flow-mapping-separator",
+    "4.2/step-5.6/keep-every-other-such"
+  ],
   "notes": "YAML reads a value right after a quoted key. Lima needs padding after the colon: in a sequence the item is text after a closing quote, and in a mapping the item has no separator.",
   "api": "parseCore",
   "input": "x: [\"a\":1]\ny: {\"a\":1}",

@@ -1,7 +1,7 @@
 {
   "id": "core-key-array-item-unquoted-space-invalid",
   "specVersion": "2.1",
-  "rules": ["5.2/step-3/otherwise-look-for-a"],
+  "rules": ["5.2/step-3.4/if-the-candidate-key"],
   "from": ["core.keys.array-item.unquoted-space-invalid"],
   "rewritten": true,
   "api": "parseCore",

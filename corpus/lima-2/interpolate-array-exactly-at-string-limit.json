@@ -3,7 +3,8 @@
   "specVersion": "2.1",
   "rules": [
     "9.3/step-3/after-the-shape-passes",
-    "9.4/step-2/record-an-invalid-interpolation"
+    "9.4/step-2.2/measure-the-emitted-literal",
+    "9.4/step-2.5/if-that-length-exceeds"
   ],
   "input": "x: $(p)${n}\nn:\ny: ${x}!",
   "expect": {

@@ -65,9 +65,9 @@ corpus:
     references_cases: 156
 word_counts:
   specifications:
-    lima_2: 21115
-    lima_core: 12312
-    lima_references: 3293
+    lima_2: 21152
+    lima_core: 12293
+    lima_references: 3290
     json_rfc_8259: 3998
     toml: 4254
     yaml_1_2_2: 21961
@@ -98,7 +98,7 @@ compatibility_samples:
 typescript_2:
   corpus:
     cases: 1033
-    rules: 211
+    rules: 366
     examples: 225
   limits:
     document_bytes: 65536

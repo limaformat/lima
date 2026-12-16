@@ -1,7 +1,7 @@
 {
   "id": "example-empty-line-breaks-join",
   "specVersion": "2.1",
-  "rules": ["5.3/step-3/start-an-empty-list"],
+  "rules": ["5.3/step-3.1/start-an-empty-list", "5.3/step-3.2/otherwise-remove-the-two", "5.3/step-3.4/for-a-positive-length"],
   "examples": [
     {
       "at": "12/example-38",

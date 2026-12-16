@@ -1,7 +1,7 @@
 {
   "id": "core-unquoted-key-grammar",
   "specVersion": "2.1",
-  "rules": ["3/step-2/take-the-source-before", "3/key", "3/key-char", "3/name", "3/initial"],
+  "rules": ["3/step-2.2/the-remaining-candidate-must", "3/key", "3/key-char", "3/name", "3/initial"],
   "from": ["core.keys.unquoted-grammar.accepts-letters-digits-underscore-colon-dash"],
   "api": "parseCore",
   "input": "title: a\nfirstName: b\nh1: c\n_draft: d\nsnake_case: e\nkebab-case: f\n1st: g\n42: h",

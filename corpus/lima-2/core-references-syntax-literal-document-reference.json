@@ -1,7 +1,7 @@
 {
   "id": "core-references-syntax-literal-document-reference",
   "specVersion": "2.1",
-  "rules": ["2/step-1/check-the-call-contract"],
+  "rules": ["2/step-6/for-a-core-call"],
   "from": ["core.references-syntax.literal-document-reference"],
   "api": "parseCore",
   "input": "a: 1\nx: ${a}\n",

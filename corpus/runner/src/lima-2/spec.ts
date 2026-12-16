@@ -34,6 +34,8 @@ function numericCell(cell: string) {
 	return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(cell.replace(/^`(.*)`$/, '$1').trim())
 }
 
+const listItem = /^([ \t]*)(\d{1,9})([.)])(?:([ \t]+)(.*))?$/
+
 // Read the specification's top-level Markdown blocks directly: the rules, and where each section's example table
 // stands. The rows of an example table are not read: the cases are their source.
 export function readSpec(markdown: string, classification: SpecForms = specForms) {
@@ -48,7 +50,7 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 	const sections = new Map<string, { line: number; forms: number }>()
 	let section = ''
 	let sectionState = { line: 1, forms: 0 }
-	let list: { marker: string; rules: boolean } | undefined
+	let list: { marker: string; rules: boolean; steps: number } | undefined
 
 	function classify(kind: FormKind) {
 		const position = ++sectionState.forms
@@ -124,14 +126,54 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 				continue
 			}
 
-			const step = /^ {0,3}(\d{1,9})([.)])(?:[ \t]+(.*))?$/.exec(line)
-			if (step) {
-				if (list?.marker !== step[2]) list = { marker: step[2], rules: classify('numbered list').use === 'rules' }
-				if (list.rules) numbered('step', step[1], step[3] ?? '')
+			const step = listItem.exec(line)
+			if (step && (list || step[1].length <= 3)) {
+				const [, indent, ordinal, marker, padding, wording] = step
+				if (indent && list) {
+					if (list.rules)
+						throw new Error(`a sub-step in §${section} must follow a one-line parent label ending with ":" or another sub-step`)
+					continue
+				}
+				if (list?.marker !== marker) list = { marker, rules: classify('numbered list').use === 'rules', steps: 0 }
+				if (!list.rules) continue
+				if (indent) throw new Error(`step §${section} ${ordinal} must start in column 1`)
+				if (ordinal !== String(++list.steps)) throw new Error(`expected step §${section} ${list.steps}`)
+				const text = wording?.trim()
+				if (!text || text === ':') throw new Error(`step §${section} ${ordinal} has no wording`)
+				if (!text.endsWith(':')) {
+					numbered('step', ordinal, text)
+					continue
+				}
+
+				// The sub-list aligns with the label. With more than four columns of padding, Markdown reads code.
+				const markerWidth = ordinal.length + 1
+				const childIndent = [...padding].reduce((column, character) =>
+					column + (character === '\t' ? 4 - column % 4 : 1), markerWidth)
+				if (childIndent - markerWidth > 4)
+					throw new Error(`label for step §${section} ${ordinal} starts inside indented code`)
+				let children = 0
+				for (let next = index + 1; next < lines.length; next++) {
+					if (!lines[next].trim()) continue
+					const child = listItem.exec(lines[next])
+					if (!child?.[1]) break
+					index = next
+					rejectHtml(lines[index])
+					const number = `${ordinal}.${++children}`
+					const location = `sub-step §${section} ${number}`
+					if (child[1] !== ' '.repeat(childIndent))
+						throw new Error(`${location} must start in column ${childIndent + 1}`)
+					if (child[3] !== '.') throw new Error(`${location} must use a "." marker`)
+					if (child[2] !== String(children)) throw new Error(`expected sub-step ${number}`)
+					if (!child[5]?.trim()) throw new Error(`${location} has no wording`)
+					numbered('step', number, child[5])
+				}
+				if (children === 0) throw new Error(`label for step §${section} ${ordinal} must be followed by sub-steps`)
 				continue
 			}
 
-			if (line.trim() && !/^ {2,}\S/.test(line)) list = undefined
+			// A line of prose can lazily continue a list item. Keep the list open so that a numbered
+			// line after that prose is checked, even when it is too far indented to open a list.
+			if (line.trim() && !/^[ \t]/.test(line) && !lines[index - 1]?.trim()) list = undefined
 			const header = tableCells(line)
 			if (!header) continue
 			const delimiter = tableCells(lines[index + 1])

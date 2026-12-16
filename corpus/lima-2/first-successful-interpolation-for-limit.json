@@ -1,7 +1,7 @@
 {
   "id": "first-successful-interpolation-for-limit",
   "specVersion": "2.1",
-  "rules": ["9.4/step-2/record-an-invalid-interpolation", "9.4/step-5/put-these-errors-and"],
+  "rules": ["9.4/step-2.2/measure-the-emitted-literal", "9.4/step-2.5/if-that-length-exceeds", "9.4/step-5/put-these-errors-and"],
   "examples": [
     {
       "at": "12.1/example-21",

@@ -210,11 +210,11 @@ function checkPositions(input: string, expect: Record<string, Outcome>) {
 }
 
 /**
- * Check the suite as a whole: case IDs are unique, every rule of the specification is cited and every cited rule
- * exists, and the examples of each section are numbered from one without a gap. Returns the case of each example.
+ * Check the suite as a whole: case IDs are unique, every rule exists and has either a citation or a recorded gap,
+ * and the examples of each section are numbered from one without a gap. Returns the case of each example.
  */
 export function checkCoverage<C extends Pick<Case, 'id' | 'rules' | 'examples'>>(cases: C[],
-	spec: Pick<ReturnType<typeof readSpec>, 'rules'>): Map<string, C> {
+	spec: Pick<ReturnType<typeof readSpec>, 'rules'>, gaps: ReadonlySet<string> = new Set()): Map<string, C> {
 	const ids = new Set<string>()
 	const covered = new Set<string>()
 	const examples = new Map<string, C>()
@@ -233,7 +233,11 @@ export function checkCoverage<C extends Pick<Case, 'id' | 'rules' | 'examples'>>
 			shown.set(section, (shown.get(section) ?? 0) + 1)
 		}
 	}
-	for (const id of spec.rules) if (!covered.has(id)) throw new Error(`uncovered rule ${id}`)
+	for (const id of gaps) {
+		if (!spec.rules.has(id)) throw new Error(`coverage gap refers to unknown rule ${id}`)
+		if (covered.has(id)) throw new Error(`coverage gap already has a case for ${id}`)
+	}
+	for (const id of spec.rules) if (!covered.has(id) && !gaps.has(id)) throw new Error(`uncovered rule ${id}`)
 	for (const [section, count] of shown) {
 		for (let number = 1; number <= count; number++)
 			if (!examples.has(`${section}/example-${number}`)) throw new Error(`§${section} shows ${count} examples and none is ${section}/example-${number}`)
@@ -256,5 +260,15 @@ export function loadSuite(corpusRoot: string) {
 	const spec = readSpec(readFileSync(join(corpusRoot, '..', 'docs', 'lima-spec.md'), 'utf8'))
 	const directory = join(corpusRoot, 'lima-2')
 	const cases = readdirSync(directory).filter(name => name.endsWith('.json')).sort().map(file => loadFile(directory, file))
-	return { cases, spec, examples: checkCoverage(cases, spec) }
+	const gapsFile = 'coverage-gaps.txt'
+	const gaps = new Set<string>()
+	for (const [index, line] of readFileSync(join(directory, gapsFile), 'utf8').split(/\r?\n/).entries()) {
+		if (!line.trim()) continue
+		const [id, reason, extra] = line.split('\t')
+		if (!id || !reason?.trim() || extra !== undefined)
+			throw new Error(`${gapsFile}:${index + 1}: expected a rule ID and a reason separated by a tab`)
+		if (gaps.has(id)) throw new Error(`${gapsFile}:${index + 1}: duplicate coverage gap ${id}`)
+		gaps.add(id)
+	}
+	return { cases, spec, examples: checkCoverage(cases, spec, gaps) }
 }

@@ -2,7 +2,7 @@
   "id": "partial-undefined",
   "specVersion": "2.1",
   "rules": [
-    "8.1/step-4/for-a-container-reject"
+    "8.1/step-4.5/reject-class-instances-other"
   ],
   "input": "x: $(p)",
   "jsOptions": "partial-undefined",

@@ -1,7 +1,7 @@
 {
   "id": "core-comments-inside-array-objects",
   "specVersion": "2.1",
-  "rules": ["5.1/step-3/in-an-object-item"],
+  "rules": ["5.1/step-3.1/in-an-object-item", "5.1/step-3.5/a-line-at-d"],
   "from": ["core.comments.inside-array-objects"],
   "api": "parseCore",
   "input": "authors:\n  - name: Alice   # comment\n    role: editor   # another comment\n  - name: Bob\n",

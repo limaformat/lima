@@ -1,7 +1,7 @@
 {
   "id": "core-block-sequence-object-item-key-after-wide-dash",
   "specVersion": "2.1",
-  "rules": ["5.1/step-3/in-an-object-item"],
+  "rules": ["5.1/step-3.1/in-an-object-item", "3/step-2.6/only-a-flow-item"],
   "from": [
     "core.block-sequence.object-item-key-after-wide-dash.strict",
     "core.block-sequence.object-item-key-after-wide-dash"

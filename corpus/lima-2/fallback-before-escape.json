@@ -1,7 +1,7 @@
 {
   "id": "fallback-before-escape",
   "specVersion": "2.1",
-  "rules": ["4.1/step-4/trim-the-surviving-whole", "3.1/step-2/decode-only-a-complete"],
+  "rules": ["4.1/step-4.3/a-leading-quote-requires", "3.1/step-2/decode-only-a-complete"],
   "input": "x: \"\\q\" extra",
   "expect": {
     "strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}},

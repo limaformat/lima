@@ -1,7 +1,7 @@
 {
   "id": "tabs-and-wide-space-after-dash",
   "specVersion": "2.1",
-  "rules": ["5.2/step-3/otherwise-look-for-a", "5.1/step-3/in-an-object-item"],
+  "rules": ["5.2/step-3.2/if-there-is-a", "5.2/step-3.3/measure-the-offset-of", "5.1/step-3.3/a-deeper-line-than"],
   "input": "s:\n-\t　a: 1\n   b: 2",
   "expect": {
     "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},

@@ -1,7 +1,15 @@
 {
   "id": "unresolved-warnings-in-physical-order",
   "specVersion": "2.1",
-  "rules": ["9.4/step-6/with-no-candidate-return", "10/references-4/missing-path-or-component", "9.2/step-3/for-interpolation-check-the"],
+  "rules": [
+    "9.4/step-6/with-no-candidate-return",
+    "10/references-4/missing-path-or-component",
+    "9.2/step-3.5/for-an-unblocked-target",
+    "9.2/step-3.6/for-a-blocked-or",
+    "9.2/step-3.7/in-non-strict-mode",
+    "9.2/step-3.8/other-resolvable-tokens-in",
+    "9.2/step-3.9/in-strict-mode-record"
+  ],
   "input": "b: ${y} and ${x}\na: ${b}\nc:\n  - ${a.k}\n  - $(p)\nok: 1\nd: ${ok} ${zz}",
   "expect": {
     "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "4", "token": "${y}"}},

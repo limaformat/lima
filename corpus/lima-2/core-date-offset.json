@@ -1,7 +1,7 @@
 {
   "id": "core-date-offset",
   "specVersion": "2.1",
-  "rules": ["6/step-4/for-date-validate-the"],
+  "rules": ["6/step-4.5/offset-hours-are-00", "6/step-4.6/subtract-the-signed-offset"],
   "from": ["core.dates.iso-offset.utc-conversion"],
   "api": "parseCore",
   "input": "published: 2024-03-01T09:00:00+02:00\n",

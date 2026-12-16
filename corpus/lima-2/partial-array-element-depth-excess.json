@@ -1,7 +1,7 @@
 {
   "id": "partial-array-element-depth-excess",
   "specVersion": "2.1",
-  "rules": ["7/quantity-5/container-depth", "8.1/step-2/visit-values-in-that"],
+  "rules": ["7/quantity-5/container-depth", "8.1/step-4.1/for-a-container-reject", "8.1/step-2.6/otherwise-append-a-literal", "8.1/step-2.7/for-an-array-element"],
   "input": "",
   "options": {"partials": {"p": [{"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {}}}}}}}}}}}}}}}}]}},
   "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p[0].k.k.k.k.k.k.k.k.k.k.k.k.k.k.k"}}}

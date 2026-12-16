@@ -1,7 +1,7 @@
 {
   "id": "shape-with-several-timestamp-spelling-errors",
   "specVersion": "2.1",
-  "rules": ["6/step-5/for-a-value-matching"],
+  "rules": ["6/step-5.1/for-a-value-matching", "6/step-5.2/in-non-strict-mode", "6/step-5.5/return-every-other-value"],
   "input": "d: 2024-2-30t9:00:00. +1:00",
   "expect": {
     "strict": {"error": {"code": "INVALID_DATE", "line": "1"}},

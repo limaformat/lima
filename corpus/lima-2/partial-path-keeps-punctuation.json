@@ -1,7 +1,7 @@
 {
   "id": "partial-path-keeps-punctuation",
   "specVersion": "2.1",
-  "rules": ["8.1/step-2/visit-values-in-that"],
+  "rules": ["8.1/step-2.6/otherwise-append-a-literal"],
   "input": "",
   "options": {"partials": {"p": {"a.b[]": {"": {"$type": "host-number", "value": "infinity"}}}}},
   "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p.a.b[]."}}}

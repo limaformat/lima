@@ -1,7 +1,15 @@
 {
   "id": "example-pick-past-missing-sibling",
   "specVersion": "2.1",
-  "rules": ["9.2/step-1/select-the-first-component", "9.2/step-3/for-interpolation-check-the"],
+  "rules": [
+    "9.2/step-1/select-the-first-component",
+    "9.2/step-3.2/for-a-permitted-shape",
+    "9.2/step-3.5/for-an-unblocked-target",
+    "9.2/step-3.6/for-a-blocked-or",
+    "9.2/step-3.7/in-non-strict-mode",
+    "9.2/step-3.9/in-strict-mode-record",
+    "9.2/step-3.10/each-definition-in-the"
+  ],
   "examples": [{"at": "9.2/example-8"}],
   "input": "copy: ${record}\nrecord:\n  number: 7\n  label: ${copy.number}\n  missing: ${absent}\npicked: ${copy.number}",
   "expect": {

@@ -1,7 +1,7 @@
 {
   "id": "partial-root-accessor",
   "specVersion": "2.1",
-  "rules": ["8.1/step-2/visit-values-in-that"],
+  "rules": ["8.1/step-2.2/start-a-path-at", "8.1/step-2.8/use-the-extended-path"],
   "input": "",
   "jsOptions": "partial-root-accessor",
   "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "p", "path": "p"}}}

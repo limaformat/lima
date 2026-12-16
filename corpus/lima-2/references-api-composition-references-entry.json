@@ -1,7 +1,7 @@
 {
   "id": "references-api-composition-references-entry",
   "specVersion": "2.1",
-  "rules": ["2/step-1/check-the-call-contract"],
+  "rules": ["2/step-6/for-a-core-call", "9.1/step-1/during-syntactic-reading-associate"],
   "from": ["references-2.api.composition.references-entry"],
   "input": "published: 2024-03-01\nscore: 3.5\nnote: \"literal $(not-a-partial)\"\n",
   "expect": {

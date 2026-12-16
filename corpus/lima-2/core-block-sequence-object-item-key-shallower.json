@@ -1,7 +1,7 @@
 {
   "id": "core-block-sequence-object-item-key-shallower",
   "specVersion": "2.1",
-  "rules": ["5.1/step-3/in-an-object-item"],
+  "rules": ["5.1/step-3.4/a-line-between-d"],
   "from": [
     "core.block-sequence.object-item-key-shallower.strict",
     "core.block-sequence.object-item-key-shallower"

@@ -1,7 +1,7 @@
 {
   "id": "example-mixed-token-success",
   "specVersion": "2.1",
-  "rules": ["9.2/step-3/for-interpolation-check-the"],
+  "rules": ["9.2/step-3.7/in-non-strict-mode", "9.2/step-3.8/other-resolvable-tokens-in", "9.2/step-3.9/in-strict-mode-record"],
   "examples": [{"at": "9.2/example-4"}],
   "input": "ok: 1\na: ${ok} and ${missing}\n",
   "expect": {

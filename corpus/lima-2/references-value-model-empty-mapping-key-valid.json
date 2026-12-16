@@ -1,7 +1,7 @@
 {
   "id": "references-value-model-empty-mapping-key-valid",
   "specVersion": "2.1",
-  "rules": ["8.1/step-2/visit-values-in-that"],
+  "rules": ["8.1/step-2.5/for-a-mapping-member"],
   "from": ["references-2.value-model.empty-mapping-key-valid"],
   "input": "a: $(m)",
   "options": {"partials": {"m": {"": "empty-key-value", "x": {"$type": "float", "value": "1.0"}}}},

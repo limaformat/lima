@@ -1,7 +1,7 @@
 {
   "id": "core-string-flow-sequence-trailing-content",
   "specVersion": "2.1",
-  "rules": ["4.1/step-4/trim-the-surviving-whole"],
+  "rules": ["4.1/step-4.3/a-leading-quote-requires", "4.1/step-4.6/apply-this-dispatch-to"],
   "from": ["core.strings.flow-sequence.trailing-content.strict"],
   "api": "parseCore",
   "input": "v: [\"x\" trailing]\n",

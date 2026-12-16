@@ -1,7 +1,7 @@
 {
   "id": "core-flow-sequence-unclosed-at-end-of-input",
   "specVersion": "2.1",
-  "rules": ["4.2/step-3/a-closer-must-match"],
+  "rules": ["4.2/step-3.1/a-closer-must-match", "4.2/step-3.4/these-conditions-give-invalid"],
   "from": ["core.flow-sequence.unclosed.strict"],
   "api": "parseCore",
   "input": "a: [x, y\n",

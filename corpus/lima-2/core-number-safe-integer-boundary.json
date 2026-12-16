@@ -1,7 +1,7 @@
 {
   "id": "core-number-safe-integer-boundary",
   "specVersion": "2.1",
-  "rules": ["6/step-3/for-number-without-fraction"],
+  "rules": ["6/step-3.1/for-number-without-fraction"],
   "from": ["core.numbers.safe-integer-boundary"],
   "api": "parseCore",
   "input": "max: 9007199254740991\nmin: -9007199254740991\n",

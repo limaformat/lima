@@ -1,7 +1,7 @@
 {
   "id": "core-lines-block-member-at-base-1",
   "specVersion": "2.1",
-  "rules": ["5.1/step-5/at-b-an-entry"],
+  "rules": ["5.1/step-5.1/at-b-an-entry"],
   "from": ["core.lines.block-member-at-base-1"],
   "api": "parseCore",
   "input": "p:\n  a: 1\n  b: 2\n",

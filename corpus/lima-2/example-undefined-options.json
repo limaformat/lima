@@ -1,7 +1,7 @@
 {
   "id": "example-undefined-options",
   "specVersion": "2.1",
-  "rules": ["2/step-1/check-the-call-contract"],
+  "rules": ["2/step-1.2/in-javascript-an-omitted"],
   "examples": [{"at": "2/example-5"}],
   "input": "junk",
   "jsOptions": "undefined",

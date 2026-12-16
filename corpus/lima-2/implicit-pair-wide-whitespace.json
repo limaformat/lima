@@ -1,7 +1,22 @@
 {
   "id": "implicit-pair-wide-whitespace",
   "specVersion": "2.1",
-  "rules": ["4.2/step-5/for-each-nonempty-sequence", "10/core-35/implicit-mapping-in-flow", "3/step-2/take-the-source-before", "4.2/step-4/for-a-matched-frame", "10/core-39/whitespace-other-than-padding"],
+  "rules": [
+    "4.2/step-5.1/for-each-nonempty-sequence",
+    "4.2/step-5.2/such-an-implicit-mapping",
+    "4.2/step-5.3/the-item-is-an",
+    "4.2/step-5.4/its-key-and-value",
+    "10/core-35/implicit-mapping-in-flow",
+    "3/step-2.1/take-the-source-before",
+    "3/step-2.2/the-remaining-candidate-must",
+    "3/step-2.7/apply-the-1-diagnostic",
+    "3/step-2.10/for-recognised-keys-retain",
+    "4.2/step-4.1/for-a-matched-frame",
+    "4.2/step-4.3/visit-the-slices-from",
+    "4.2/step-4.5/apply-steps-5-6",
+    "10/core-39/whitespace-other-than-padding",
+    "4.2/step-5.5/report-in-this-order"
+  ],
   "notes": "The item edges are checked as the item is visited, the key edge and the value edge as the pair is read.",
   "api": "parseCore",
   "input": "x: [\u00a0a: b, c\u00a0: d, e: \u00a0f, g: h\u00a0]",

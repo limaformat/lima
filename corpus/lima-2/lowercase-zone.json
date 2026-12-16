@@ -1,7 +1,7 @@
 {
   "id": "lowercase-zone",
   "specVersion": "2.1",
-  "rules": ["6/zone-shape"],
+  "rules": ["6/zone-shape", "6/step-5.1/for-a-value-matching", "6/step-5.2/in-non-strict-mode", "6/step-5.5/return-every-other-value"],
   "examples": [
     {
       "at": "12/example-49",

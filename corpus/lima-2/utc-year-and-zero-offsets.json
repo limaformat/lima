@@ -1,7 +1,7 @@
 {
   "id": "utc-year-and-zero-offsets",
   "specVersion": "2.1",
-  "rules": ["6/step-4/for-date-validate-the"],
+  "rules": ["6/step-4.1/for-date-validate-the", "6/step-4.3/for-a-date-time", "6/step-4.6/subtract-the-signed-offset"],
   "input": "x: [0001-01-01T00:00:00-00:00, 9999-12-31T23:59:59+00:00]",
   "expect": {
     "both": {

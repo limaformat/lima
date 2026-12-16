@@ -1,7 +1,7 @@
 {
   "id": "core-flow-mapping",
   "specVersion": "2.1",
-  "rules": ["3/step-2/take-the-source-before"],
+  "rules": ["3/step-2.2/the-remaining-candidate-must"],
   "from": ["core.keys.flow-mapping"],
   "api": "parseCore",
   "input": "map: {größe: 1}\n",

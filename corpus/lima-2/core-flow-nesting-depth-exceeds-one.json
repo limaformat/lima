@@ -1,7 +1,7 @@
 {
   "id": "core-flow-nesting-depth-exceeds-one",
   "specVersion": "2.1",
-  "rules": ["4.2/step-6/check-nesting-only-on"],
+  "rules": ["4.2/step-6.3/if-the-collection-fills"],
   "from": ["core.flow-nesting.depth-exceeds-one.non-strict", "core.flow-nesting.depth-exceeds-one.strict"],
   "api": "parseCore",
   "input": "matrix: [[1, 2], [3, 4]]",

@@ -1,7 +1,7 @@
 {
   "id": "core-key-double-quoted-unknown-escape",
   "specVersion": "2.1",
-  "rules": ["3.1/step-3/after-x-u-or"],
+  "rules": ["3.1/step-3/after-x-u-or", "2/step-5.4/within-an-accepted-entry"],
   "from": ["core.keys.double-quoted.unknown-escape.strict"],
   "api": "parseCore",
   "input": "\"bad\\q\": value\n",

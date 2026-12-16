@@ -1,7 +1,7 @@
 {
   "id": "core-indentation-mixed-block-after-compact-sequence",
   "specVersion": "2.1",
-  "rules": ["5.1/step-5/at-b-an-entry"],
+  "rules": ["5.1/step-5.1/at-b-an-entry", "5.1/step-5.2/an-other-line-or"],
   "from": [
     "core.indentation.mixed-block.after-compact-sequence.strict",
     "core.indentation.mixed-block.after-compact-sequence"

@@ -1,7 +1,7 @@
 {
   "id": "references-value-model-nested-arrays-invalid",
   "specVersion": "2.1",
-  "rules": ["8.1/step-4/for-a-container-reject"],
+  "rules": ["8.1/step-4.1/for-a-container-reject"],
   "from": ["references-2.value-model.nested-arrays-invalid"],
   "input": "a: $(arr)",
   "options": {"partials": {"arr": [[{"$type": "float", "value": "1.0"}, {"$type": "float", "value": "2.0"}], [{"$type": "float", "value": "3.0"}, {"$type": "float", "value": "4.0"}]]}},

@@ -3,7 +3,8 @@
   "specVersion": "2.1",
   "rules": [
     "5.1/step-4/in-any-other-block",
-    "5.1/step-3/in-an-object-item",
+    "5.1/step-3.2/an-item-or-other",
+    "5.1/step-3.6/the-dash-gap-check",
     "10/core-14/remaining-other-line-at"
   ],
   "examples": [

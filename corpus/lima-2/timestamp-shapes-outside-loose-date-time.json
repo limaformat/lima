@@ -1,7 +1,15 @@
 {
   "id": "timestamp-shapes-outside-loose-date-time",
   "specVersion": "2.1",
-  "rules": ["6/step-5/for-a-value-matching", "6/timestamp-shape", "6/loose-date-time", "10/core-31/other-timestamp-shape-6"],
+  "rules": [
+    "6/step-5.1/for-a-value-matching",
+    "6/step-5.2/in-non-strict-mode",
+    "6/step-5.5/return-every-other-value",
+    "6/timestamp-shape",
+    "6/loose-date-time",
+    "10/core-31/other-timestamp-shape-6",
+    "6/step-5.8/for-omitted-seconds-include"
+  ],
   "notes": "Two spaces, a tab, lowercase letters, one-digit fields, an offset without minutes, a missing zone and missing seconds stay text.",
   "api": "parseCore",
   "input": "x: [2024-03-01  09:00:00Z, 2024-03-01\t09:00:00Z, 2024-03-01t09:00:00Z, 2024-03-01 09:00:00z, 2024-3-01 09:00:00Z, 2024-03-01 9:00:00Z, 2024-03-01 09:00:00  Z, 2024-03-01 09:00:00 +01, 2024-03-01 09:00:00 +1:00, 2024-03-01 09:00:00, 2024-03-01 09:00Z]",

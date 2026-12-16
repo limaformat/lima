@@ -1,7 +1,7 @@
 {
   "id": "core-date-excluded-forms",
   "specVersion": "2.1",
-  "rules": ["6/step-5/for-a-value-matching", "6/loose-date-time"],
+  "rules": ["6/step-5.1/for-a-value-matching", "6/step-5.2/in-non-strict-mode", "6/step-5.3/a-value-matching-loose", "6/step-5.5/return-every-other-value", "6/loose-date-time", "6/step-5.8/for-omitted-seconds-include", "6/step-5.6/the-hint-for-a"],
   "from": ["core.dates.excluded-forms"],
   "rewritten": true,
   "api": "parseCore",

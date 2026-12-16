@@ -1,7 +1,7 @@
 {
   "id": "example-mapping-completion-cycle",
   "specVersion": "2.1",
-  "rules": ["9.2/step-2/track-unfinished-demands-on"],
+  "rules": ["9.2/step-2.1/track-unfinished-demands-on", "9.2/step-2.4/completing-a-value-requires"],
   "examples": [{"at": "9.2/example-3"}],
   "input": "x: ${y}\ny:\n  k: ${x}\n",
   "expect": {

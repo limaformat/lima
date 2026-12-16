@@ -1,7 +1,7 @@
 {
   "id": "core-integer-basic",
   "specVersion": "2.1",
-  "rules": ["6/step-3/for-number-without-fraction"],
+  "rules": ["6/step-3.1/for-number-without-fraction"],
   "from": ["core.numbers.integer.basic"],
   "api": "parseCore",
   "input": "count: 42\n",

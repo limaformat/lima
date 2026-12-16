@@ -1,7 +1,7 @@
 {
   "id": "core-block-sequence-nested-sequence",
   "specVersion": "2.1",
-  "rules": ["5.2/step-2/if-the-first-character"],
+  "rules": ["5.2/step-2.4/a-second-item-prefix"],
   "from": ["core.block-sequence.nested-sequence.non-strict", "core.block-sequence.nested-sequence.strict"],
   "api": "parseCore",
   "input": "a:\n  - - 1\n    - 2\n  - 3\n",

@@ -1,7 +1,7 @@
 {
   "id": "references-cycles-self-reference",
   "specVersion": "2.1",
-  "rules": ["9.2/step-2/track-unfinished-demands-on"],
+  "rules": ["9.2/step-2.1/track-unfinished-demands-on", "9.2/step-2.4/completing-a-value-requires"],
   "from": ["references-2.cycles.self-reference.non-strict", "references-2.cycles.self-reference.strict"],
   "input": "a: ${a}",
   "expect": {

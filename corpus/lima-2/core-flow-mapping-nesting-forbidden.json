@@ -1,7 +1,7 @@
 {
   "id": "core-flow-mapping-nesting-forbidden",
   "specVersion": "2.1",
-  "rules": ["4.2/step-6/check-nesting-only-on"],
+  "rules": ["4.2/step-6.3/if-the-collection-fills"],
   "from": ["core.flow-mapping.nesting-forbidden.non-strict"],
   "api": "parseCore",
   "input": "a: {b: {c: 1}}",

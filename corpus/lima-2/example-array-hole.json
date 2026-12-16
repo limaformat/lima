@@ -1,7 +1,7 @@
 {
   "id": "example-array-hole",
   "specVersion": "2.1",
-  "rules": ["8.1/step-4/for-a-container-reject"],
+  "rules": ["8.1/step-4.3/in-an-array-each"],
   "examples": [
     {
       "at": "12.1/example-12",

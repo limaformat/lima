@@ -1,7 +1,7 @@
 {
   "id": "core-block-sequence-bracket-item-not-a-flow-sequence",
   "specVersion": "2.1",
-  "rules": ["5.2/step-2/if-the-first-character"],
+  "rules": ["5.2/step-2.1/if-the-first-character", "5.2/step-2.3/otherwise-apply-4-including"],
   "from": [
     "core.block-sequence.bracket-item-not-a-flow-sequence.strict",
     "core.block-sequence.bracket-item-not-a-flow-sequence"

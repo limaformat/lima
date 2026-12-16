@@ -2,7 +2,7 @@
   "id": "integer-beyond-uint64",
   "specVersion": "2.1",
   "rules": [
-    "6/step-3/for-number-without-fraction"
+    "6/step-3.1/for-number-without-fraction"
   ],
   "input": "n: 18446744073709551616",
   "expect": {

@@ -1,7 +1,7 @@
 {
   "id": "core-keys-single-quoted-key-no-escape-item",
   "specVersion": "2.1",
-  "rules": ["5.2/step-3/otherwise-look-for-a"],
+  "rules": ["5.2/step-3.1/otherwise-look-for-a", "5.2/step-3.4/if-the-candidate-key"],
   "from": [
     "core.keys.single-quoted-key-no-escape-item.strict",
     "core.keys.single-quoted-key-no-escape-item"

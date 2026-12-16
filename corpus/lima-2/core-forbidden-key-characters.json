@@ -1,7 +1,7 @@
 {
   "id": "core-forbidden-key-characters",
   "specVersion": "2.1",
-  "rules": ["3/step-2/take-the-source-before"],
+  "rules": ["3/step-2.2/the-remaining-candidate-must", "3/step-2.8/on-recovery-a-malformed"],
   "from": ["core.keys.forbidden-key-characters"],
   "api": "parseCore",
   "input": "a‍b: no\nc​d: no\ne‮f: no\ng h: no\ni😀j: no\nvalid: yes\n",

@@ -1,7 +1,19 @@
 {
   "id": "implicit-pair-value-recoveries",
   "specVersion": "2.1",
-  "rules": ["4.2/step-5/for-each-nonempty-sequence", "10/core-35/implicit-mapping-in-flow", "4.1/step-4/trim-the-surviving-whole", "10/core-19/unclosed-value-quote-or", "10/core-37/literal-header-in-flow"],
+  "rules": [
+    "4.2/step-5.1/for-each-nonempty-sequence",
+    "4.2/step-5.2/such-an-implicit-mapping",
+    "4.2/step-5.3/the-item-is-an",
+    "4.2/step-5.4/its-key-and-value",
+    "10/core-35/implicit-mapping-in-flow",
+    "4.1/step-4.3/a-leading-quote-requires",
+    "4.1/step-4.4/for-a-complete-quoted",
+    "4.1/step-4.6/apply-this-dispatch-to",
+    "10/core-19/unclosed-value-quote-or",
+    "10/core-37/literal-header-in-flow",
+    "4.2/step-5.5/report-in-this-order"
+  ],
   "notes": "The value of a pair is read as a flow mapping member value, with its own recoveries.",
   "api": "parseCore",
   "input": "x: [a: \"b\" c, d: >, e: |, f: 007, g: \"\\q\"]",

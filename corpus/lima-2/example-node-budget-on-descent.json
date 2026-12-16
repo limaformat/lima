@@ -1,7 +1,7 @@
 {
   "id": "example-node-budget-on-descent",
   "specVersion": "2.1",
-  "rules": ["8.1/step-2/visit-values-in-that"],
+  "rules": ["8.1/step-2.4/at-each-occurrence-check"],
   "examples": [
     {
       "at": "12.1/example-15",

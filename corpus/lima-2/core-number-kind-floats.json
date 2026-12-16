@@ -1,7 +1,7 @@
 {
   "id": "core-number-kind-floats",
   "specVersion": "2.1",
-  "rules": ["6/step-3/for-number-without-fraction"],
+  "rules": ["6/step-3.2/with-a-fraction-or"],
   "from": ["core.number-kind.floats"],
   "api": "parseCore",
   "input": "exponent: 1e3\nupper_exponent: 1E+3\ndecimal_integer: 3.0\nleading_decimal: .5\ndecimal_exponent: 1.5e-2",

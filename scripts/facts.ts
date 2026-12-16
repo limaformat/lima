@@ -9,7 +9,7 @@ import { EXAMPLES_BEGIN, EXAMPLES_END } from '../corpus/runner/src/lima-2/spec.t
 import { loadSuite } from '../corpus/runner/src/lima-2/suite.ts'
 import { parseCore } from '../js/src/api'
 import { DOCUMENT_BYTES, EDGES } from '../js/src/limits'
-import { countSpecificationWords, countWords, formatFacts, packageFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes, type FactTree, type TarballByteCounts } from './facts-lib'
+import { countSpecificationWords, formatFacts, packageFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes, type FactTree, type TarballByteCounts } from './facts-lib'
 import { readPackageSources } from './facts-sources'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -260,8 +260,8 @@ const measure = async (): Promise<Measurements> => {
 		referencesVersion: specVersion('docs/lima-references-2.0-spec.md', 'References'),
 		unicodeVersion: /Unicode (\d+\.\d+)/.exec(spec)?.[1] ?? (() => { throw new Error('could not read Unicode version from Lima spec') })(),
 		corpus: corpusFacts(),
-		coreWords: countWords(read('docs/lima-core-1.0-spec.md')),
-		referencesWords: countWords(read('docs/lima-references-2.0-spec.md')),
+		coreWords: countSpecificationWords(read('docs/lima-core-1.0-spec.md')),
+		referencesWords: countSpecificationWords(read('docs/lima-references-2.0-spec.md')),
 		implementation,
 		readerWords: { lima_core: limaCore, js_yaml_load: jsYamlLoad },
 		tarballBytes,

@@ -2,7 +2,9 @@
   "id": "direct-core-unknown-mode",
   "specVersion": "2.1",
   "rules": [
-    "2/step-1/check-the-call-contract"
+    "2/step-1.4/an-unknown-key-raises",
+    "2/step-1.14/on-the-direct-parsecore",
+    "2/step-1.15/call-errors-are-host"
   ],
   "input": "a: ${b}",
   "options": {

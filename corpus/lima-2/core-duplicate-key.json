@@ -1,7 +1,7 @@
 {
   "id": "core-duplicate-key",
   "specVersion": "2.1",
-  "rules": ["3/step-3/decode-a-quoted-key"],
+  "rules": ["3/step-3.4/a-second-or-later"],
   "from": ["core.keys.duplicate.non-strict"],
   "api": "parseCore",
   "input": "title: First\ntitle: Second\n",

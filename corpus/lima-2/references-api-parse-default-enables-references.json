@@ -1,7 +1,7 @@
 {
   "id": "references-api-parse-default-enables-references",
   "specVersion": "2.1",
-  "rules": ["2/step-1/check-the-call-contract"],
+  "rules": ["2/step-1.11/on-parse-the-mode"],
   "from": ["references-2.api.parse.default-enables-references"],
   "input": "copy: ${source}\nsource: 42\n",
   "expect": {"both": {"result": {"copy": {"$type": "int", "value": "42"}, "source": {"$type": "int", "value": "42"}}}}

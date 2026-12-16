@@ -1,7 +1,7 @@
 {
   "id": "example-header-with-tab",
   "specVersion": "2.1",
-  "rules": ["4.1/step-1/at-a-block-mapping"],
+  "rules": ["4.1/step-1.1/at-a-block-mapping"],
   "examples": [{"at": "4.1/example-1"}],
   "input": "k: |\t\n  text",
   "expect": {"both": {"result": {"k": "text\n"}}}

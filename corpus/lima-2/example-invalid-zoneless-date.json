@@ -2,7 +2,9 @@
   "id": "example-invalid-zoneless-date",
   "specVersion": "2.1",
   "rules": [
-    "6/step-5/for-a-value-matching",
+    "6/step-5.1/for-a-value-matching",
+    "6/step-5.2/in-non-strict-mode",
+    "6/step-5.5/return-every-other-value",
     "6/timestamp-shape",
     "6/day-time-sep",
     "6/hour-minute",

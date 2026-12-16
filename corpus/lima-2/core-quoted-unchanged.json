@@ -1,7 +1,7 @@
 {
   "id": "core-quoted-unchanged",
   "specVersion": "2.1",
-  "rules": ["3/step-2/take-the-source-before"],
+  "rules": ["3/step-2.3/a-key-starting-with"],
   "from": ["core.keys.quoted-unchanged"],
   "api": "parseCore",
   "input": "\"a b\": one\n'😀': two\n",

@@ -1,7 +1,7 @@
 {
   "id": "core-invalid-initial-asterisk",
   "specVersion": "2.1",
-  "rules": ["3/step-2/take-the-source-before"],
+  "rules": ["3/step-2.2/the-remaining-candidate-must", "3/step-2.8/on-recovery-a-malformed"],
   "from": ["core.keys.invalid-initial-asterisk-strict"],
   "api": "parseCore",
   "input": "*star: no\n",

@@ -2,7 +2,7 @@
   "id": "negative-subnormal-underflow",
   "specVersion": "2.1",
   "rules": [
-    "6/step-3/for-number-without-fraction"
+    "6/step-3.2/with-a-fraction-or"
   ],
   "input": "x: -2e-324",
   "expect": {
