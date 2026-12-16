@@ -4,7 +4,8 @@ Start with `parseCore(text)`. Give it the text between the Markdown fences. It i
 and leaves dollar signs alone. Its comparison point is the YAML 1.2 core schema with the YAML 1.1
 timestamp type. That detail matters if your current reader uses YAML 1.1 booleans or leaves every
 date as text. For example, `country: NO` is a string in Lima, and `published: 2026-12-07` is an
-instant at UTC midnight. [Reference YAML](lima-spec.md#11-versions-and-the-yaml-boundary)
+instant at UTC midnight. As in YAML, `version: 1.10` is the number 1.1: quote a version, as in
+`version: "1.10"`, to keep its digits. [Reference YAML](lima-spec.md#11-versions-and-the-yaml-boundary)
 
 ## YAML form → what Lima does → how to write it
 
