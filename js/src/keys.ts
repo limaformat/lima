@@ -1,7 +1,7 @@
 import { commentStart, lookAhead, nextCodePoint, padding, trimEnd, trimPadding, white, type CommentScan } from './chars.ts'
 import { checkPadding, quotePreview, quoteText, recover, type Context } from './errors.ts'
-import { isKeyCharacterCodePoint, isValidUnquotedKey } from './key-grammar.ts'
-import { keyRequiresQuotes, typedPrefix } from './scalars.ts'
+import { asciiWordKey, isKeyCharacterCodePoint, isValidUnquotedKey } from './key-grammar.ts'
+import { keyRequiresQuotes } from './scalars.ts'
 import { KEY_LENGTH, tooLong, limit } from './limits.ts'
 import type { Mapping } from './value.ts'
 
@@ -60,9 +60,7 @@ export function decode(text: string, start: number, close: number, ctx: Context,
 }
 
 export function separator(text: string, i: number): boolean {
-	if (text[i] !== ':') return false
-	const afterColon = lookAhead(text, i + 1)
-	return afterColon === ' ' || afterColon === '\t'
+	return text[i] === ':' && padding(text, i + 1)
 }
 
 // A leading question mark is the YAML explicit-key indicator only at a boundary.
@@ -91,7 +89,7 @@ export function keyAt(text: string, start: number, colon: number, rawStart = sta
 	const quoted = quote(lookAhead(text, start))
 	const last = trimPadding(text, rawStart, colon)
 	const candidate = text.slice(start, end)
-	const typed = typedPrefix.test(candidate) && keyRequiresQuotes(candidate)
+	const typed = keyRequiresQuotes(candidate)
 	const hasWideEdge = rawStart < start || end < last
 	// A delimited key ends at its closing quote: whitespace after it is text that the quote does not cover.
 	const valid = quoted ? quoteEnd(text, start, end) === end - 1 && (start > rawStart || end === last)
@@ -105,20 +103,29 @@ export function keyAt(text: string, start: number, colon: number, rawStart = sta
 // diagnostic (§2 step 4), so the search records the wide whitespace it meets before a hash in a recognised key, and
 // checkKey reports it. A skipped line needs no such check, and an item kept as text is scanned as a value.
 export function blockKey(text: string, start: number, rawStart = start): Key | undefined {
-	let wideBeforeHash: number[] | undefined
-	const scan: CommentScan = { start: rawStart, onWide: i => { (wideBeforeHash ??= []).push(i) } }
 	let from = start
 	if (quote(lookAhead(text, rawStart))) {
 		const close = quoteEnd(text, start, text.length)
 		if (close === text.length) return
 		from = close + 1
 	}
-	const end = commentStart(text, scan, from)
-	for (let i = text.indexOf(':', from); i >= 0 && i < end; i = text.indexOf(':', i + 1)) {
-		if (i + 1 === text.length || separator(text, i)) {
-			const key = keyAt(text, start, i, rawStart)
-			// A hash after the separator belongs to the value, whose own scan reports it.
-			if (key.valid) key.wideBeforeHash = wideBeforeHash?.filter(offset => offset < i)
+	for (let colon = text.indexOf(':', from); colon >= 0; colon = text.indexOf(':', colon + 1)) {
+		if (colon + 1 === text.length || padding(text, colon + 1)) {
+			// These keys have no whitespace or hash to scan between their start and the colon.
+			if (start === rawStart) {
+				const spelling = text.slice(start, colon)
+				if (asciiWordKey.test(spelling)) return { start, end: colon, colon, valid: true, paddingStart: colon,
+					spelling, typed: keyRequiresQuotes(spelling), wideBeforeHash: undefined }
+			}
+			// Only hashes before the separator can affect key recognition.
+			let wideBeforeHash: number[] | undefined
+			const hash = text.indexOf('#', from)
+			if (hash !== -1 && hash < colon) {
+				const scan: CommentScan = { start: rawStart, onWide: i => { (wideBeforeHash ??= []).push(i) } }
+				if (commentStart(text.slice(0, colon), scan, hash) < colon) return
+			}
+			const key = keyAt(text, start, colon, rawStart)
+			if (key.valid) key.wideBeforeHash = wideBeforeHash
 			return key
 		}
 	}
@@ -126,8 +133,9 @@ export function blockKey(text: string, start: number, rawStart = start): Key | u
 
 // §3 step 2. Diagnose the key's comment scan and its edge before applying invalid-key recovery.
 export function checkKey(text: string, key: Key, ctx: Context, line: number): boolean {
-	for (const offset of key.wideBeforeHash ?? []) checkPadding(text, offset, offset + 1, ctx, line)
-	checkPadding(text, key.paddingStart, key.colon, ctx, line)
+	if (key.wideBeforeHash)
+		for (const offset of key.wideBeforeHash) checkPadding(text, offset, offset + 1, ctx, line)
+	if (key.paddingStart !== key.colon) checkPadding(text, key.paddingStart, key.colon, ctx, line)
 	return key.valid
 }
 

@@ -9,6 +9,7 @@ The package's major version follows the Lima language's major version.
 
 - `stringifyCore` writes an ordered mapping as canonical strict Core. `CoreNumber` preserves an explicit
   integer or float kind, and `CoreWriteError` reports invalid values and resource limits by value path.
+- `parseCore` and `parse` read faster, most under Node. Values, diagnostics and their order are unchanged.
 
 ## [2.2.1] — 2026-12-15
 

@@ -2,7 +2,7 @@ import type { Token } from './tokens.ts'
 
 // §§1–2. Instants store whole epoch seconds. The public binding materialises
 // each occurrence independently, after References has checked the logical size.
-export interface Nodes { nextId: number }
+export interface Nodes { nextId: number; containerCount: number }
 
 type Node = { id: number }
 export type Mapping = Node & { kind: 'mapping'; entries: Record<string, Value> }
@@ -16,20 +16,32 @@ export type Scalar = Node & (
 	| { kind: 'string'; value: string; tokens?: Token[] }
 )
 export type Value = Mapping | Sequence | Scalar
-export const mapping = (nodes: Nodes): Mapping => ({ id: nodes.nextId++, kind: 'mapping', entries: Object.create(null) })
-export const sequence = (nodes: Nodes): Sequence => ({ id: nodes.nextId++, kind: 'array', items: [] })
+export function mapping(nodes: Nodes): Mapping {
+	nodes.containerCount++
+	return { id: nodes.nextId++, kind: 'mapping', entries: Object.create(null) }
+}
+
+export function sequence(nodes: Nodes): Sequence {
+	nodes.containerCount++
+	return { id: nodes.nextId++, kind: 'array', items: [] }
+}
+
 export const nil = (nodes: Nodes): Scalar => ({ id: nodes.nextId++, kind: 'null' })
 
-export function native(value: Value): unknown {
-	switch (value.kind) {
-		case 'mapping': {
-			const object = Object.create(null)
-			for (const k in value.entries) object[k] = native(value.entries[k])
-			return object
+// An unshared tree can hand its dictionaries to the caller after replacing their abstract values.
+export function native(value: Value, reuseEntries = false): unknown {
+	function visit(node: Value): unknown {
+		switch (node.kind) {
+			case 'mapping': {
+				const object: Record<string, unknown> = reuseEntries ? node.entries : Object.create(null)
+				for (const key in node.entries) object[key] = visit(node.entries[key])
+				return object
+			}
+			case 'array': return node.items.map(visit)
+			case 'instant': return new Date(node.epochSeconds * 1000)
+			case 'null': return null
+			default: return node.value
 		}
-		case 'array': return value.items.map(native)
-		case 'instant': return new Date(value.epochSeconds * 1000)
-		case 'null': return null
-		default: return value.value
 	}
+	return visit(value)
 }

@@ -46,9 +46,12 @@ export function documentBytes(input: string, ctx: Context): number {
 export function documentLines(input: string, ctx: Context): Line[] {
 	if (documentBytes(input, ctx) > DOCUMENT_BYTES) documentLimit(ctx, 'document bytes', DOCUMENT_BYTES)
 	const lines: Line[] = []
-	const parts = input.split(lineBreak)
+	// LF needs no captured separators because every line break has the same width.
+	const hasCarriageReturn = input.includes('\r')
+	const parts = hasCarriageReturn ? input.split(lineBreak) : input.split('\n')
+	const stride = hasCarriageReturn ? 2 : 1
 	let offset = 0, count = 0
-	for (let i = 0; i < parts.length; i += 2) {
+	for (let i = 0; i < parts.length; i += stride) {
 		// Structural readers trim their slices. Literal bodies need the physical text.
 		const text = parts[i]
 		let indent = 0
@@ -58,7 +61,7 @@ export function documentLines(input: string, ctx: Context): Line[] {
 		const topKey = contentStart === 0 ? blockKey(text, skipSpace(text, 0, text.length), 0) : undefined
 		if (topKey?.valid && ++count > TOP_ENTRIES) documentLimit(ctx, 'top-level entries', TOP_ENTRIES)
 		lines.push({ topKey, text, number: lines.length + 1, indent, offset, contentStart })
-		if (i + 1 < parts.length) offset += text.length + parts[i + 1].length
+		offset += text.length + (hasCarriageReturn ? parts[i + 1]?.length ?? 0 : 1)
 	}
 	return lines
 }

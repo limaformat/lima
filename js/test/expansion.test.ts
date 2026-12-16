@@ -42,7 +42,7 @@ test('recovery checks the length of a retained spelling before joining the strin
 })
 
 test('checking the logical size of repeated copies visits their backing collection once', () => {
-	const ids = { nextId: 0 }
+	const ids = { nextId: 0, containerCount: 0 }
 	const source = mapping(ids)
 	source.entries.leaf = mapping(ids)
 	let scans = 0

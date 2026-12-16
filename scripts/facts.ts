@@ -224,6 +224,7 @@ interface Measurements {
 	referencesWords: number
 	implementation: WordCount
 	readerWords: { lima_core: WordCount; js_yaml_load: WordCount }
+	writerWords: { lima_core: WordCount; js_yaml_dump: WordCount }
 	suite: { cases: number; rules: number; examples: number }
 	tarballBytes: TarballByteCounts
 	jsYamlVersion: string
@@ -240,10 +241,12 @@ const readTarballBytes = selectTarballBytes(
 )
 
 const measure = async (): Promise<Measurements> => {
-	const [implementation, limaCore, jsYamlLoad, tarballBytes, compatibility] = await Promise.all([
+	const [implementation, limaCore, jsYamlLoad, limaWriter, jsYamlDump, tarballBytes, compatibility] = await Promise.all([
 		wordCountBucket('lima-2'),
 		wordCountBucket('lima-2-core'),
 		wordCountBucket('js-yaml-load'),
+		wordCountBucket('lima-2-writer'),
+		wordCountBucket('js-yaml-dump'),
 		readTarballBytes(),
 		compatibilityFacts(),
 	])
@@ -264,6 +267,7 @@ const measure = async (): Promise<Measurements> => {
 		referencesWords: countSpecificationWords(read('docs/lima-references-2.0-spec.md')),
 		implementation,
 		readerWords: { lima_core: limaCore, js_yaml_load: jsYamlLoad },
+		writerWords: { lima_core: limaWriter, js_yaml_dump: jsYamlDump },
 		tarballBytes,
 		jsYamlVersion: jsYamlVersion(),
 		compatibility,
@@ -332,6 +336,7 @@ const toFacts = (m: Measurements): FactTree => ({
 		limits: { document_bytes: DOCUMENT_BYTES, reference_edges: EDGES },
 		implementation_words: m.implementation,
 		reader_words: m.readerWords,
+		writer_words: m.writerWords,
 		package_sizes: packageSizeFacts(m.tarballBytes),
 		compatibility_samples: m.compatibility,
 	},

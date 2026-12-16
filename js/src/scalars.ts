@@ -56,19 +56,21 @@ function epochSeconds(text: string): number | undefined {
 }
 
 // Prefix test for §6, including the three words true, false and null.
-export const typedPrefix = /^(?:[0-9+.~-]|tr|fa|nu)/i
+const typedPrefix = /^(?:[0-9+.~-]|tr|fa|nu)/i
 
 // The same scalar productions apply to values and unquoted key candidates.
 function scalarForm(text: string) {
 	if (text === 'null' || text === '~') return 'null'
 	if (text === 'true' || text === 'false') return 'bool'
+	const datePrefix = text[4] === '-'
+	if (datePrefix && date.test(text)) return 'date'
 	if (number.test(text)) return /[.eE]/.test(text) ? 'float' : 'int'
-	if (date.test(text)) return 'date'
-	if (timestampShape.test(text)) return 'timestamp'
+	if (datePrefix && timestampShape.test(text)) return 'timestamp'
 	if (yamlScalar.test(text)) return 'yaml'
 }
 
 export function keyRequiresQuotes(text: string): boolean {
+	if (!typedPrefix.test(text)) return false
 	switch (scalarForm(text)) {
 		case 'null': return text !== 'null'
 		case 'int': return !Number.isSafeInteger(Number(text)) || String(Number(text)) !== text
@@ -80,12 +82,7 @@ export function keyRequiresQuotes(text: string): boolean {
 // An unconverted spelling remains a source string under §4.1. The spelling stands at the offset at of its line.
 export function convert(text: string, ctx: Context & Nodes, line: number, at: number): Scalar | undefined {
 	const form = typedPrefix.test(text) ? scalarForm(text) : undefined
-	if (unsupported.test(text)) {
-		const hint = text[0] === '|' || text[0] === '>'
-			? blockScalarHint
-			: 'Quote the value to keep its text'
-		recover(ctx, 'UNSUPPORTED_YAML', line, at, `unsupported YAML spelling: ${quotePreview(text)}`, { hint })
-	} else if (form === 'null') return nil(ctx)
+	if (form === 'null') return nil(ctx)
 	else if (form === 'bool') return { id: ctx.nextId++, kind: 'bool', value: text === 'true' }
 	else if (form === 'int' || form === 'float') {
 		const value = Number(text) // IEEE 754, round to nearest, ties to even.
@@ -113,9 +110,15 @@ export function convert(text: string, ctx: Context & Nodes, line: number, at: nu
 		}
 		recover(ctx, 'INVALID_DATE', line, at, `timestamp outside Lima's date grammar: ${quotePreview(text)}`, { hint })
 		if (seconds !== undefined) return { id: ctx.nextId++, kind: 'instant', spelling: text, epochSeconds: seconds }
-	} else if (form === 'yaml')
+	} else if (form === 'yaml') {
 		recover(ctx, 'UNSUPPORTED_YAML', line, at, `unsupported YAML scalar: ${quotePreview(text)}`,
 			{ hint: "Quote the value or use Lima's spelling" })
+	} else if (unsupported.test(text)) {
+		const hint = text[0] === '|' || text[0] === '>'
+			? blockScalarHint
+			: 'Quote the value to keep its text'
+		recover(ctx, 'UNSUPPORTED_YAML', line, at, `unsupported YAML spelling: ${quotePreview(text)}`, { hint })
+	}
 }
 
 // §9.3 specifies ECMAScript's shortest radix-ten spelling of binary64.

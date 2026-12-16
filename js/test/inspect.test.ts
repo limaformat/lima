@@ -205,6 +205,31 @@ describe('the Core inspection reads as non-strict parseCore', () => {
 		assert.deepStrictEqual([scalars[0].path, scalars[0].kind, scalars[0].spelling], [['version'], 'float', '1.10'])
 	})
 
+	test('the depth limit considers only containers left after duplicate recovery', () => {
+		const deep = Array.from({ length: 18 }, (_, i) => '  '.repeat(i) + 'a:').join('\n')
+		const { value, diagnostics } = checkedInspection(`${deep}\na: shallow`)
+		assert.deepStrictEqual(value, { __proto__: null, a: 'shallow' })
+		assert.deepStrictEqual(diagnostics.map(diagnostic => [diagnostic.code, placed(diagnostic)]), [
+			['DUPLICATE_KEY', [19, 1, deep.length + 1]],
+		])
+	})
+
+	test('the depth limit counts a mapping inside a sequence', () => {
+		const nesting = Array.from({ length: 16 }, (_, i) => '  '.repeat(i) + 'a:').join('\n')
+		const { diagnostics } = checkedInspection(`${nesting}\n${'  '.repeat(16)}- a: 1`)
+		assert.deepStrictEqual(diagnostics.map(diagnostic => [diagnostic.code, placed(diagnostic)]), [
+			['RESOURCE_LIMIT', 'document'],
+		])
+	})
+
+	test('Core keeps a malformed reference opener literal in a document with many mappings', () => {
+		const mappings = Array.from({ length: 17 }, (_, i) => `m${i}: {a: b}`)
+		const input = [...mappings, 'value: ${unfinished'].join('\n')
+		const { value, diagnostics } = checkedInspection(input)
+		assert.equal(value?.value, '${unfinished')
+		assert.deepStrictEqual(diagnostics, [])
+	})
+
 	test('an input that is not a string is a call error', () => {
 		for (const input of [undefined, null, 1, {}, ['a: 1']])
 			assert.throws(() => inspectCore(input as string), error => isCallError(error) && !(error instanceof LimaError))

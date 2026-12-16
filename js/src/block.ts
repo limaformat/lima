@@ -27,6 +27,9 @@ export function readDocument(input: string, ctx: Reader) {
 	const root = mapping(ctx)
 	const state: BlockReader = { ctx, lines, lineIndex: 0 }
 	block(state, 0, root)
+	// Each level requires a container, including the root at level zero. Counting even discarded containers
+	// gives an upper bound. Above it, check the tree that survived. References also needs to check tokens.
+	if (!ctx.references && ctx.containerCount <= DEPTH + 1) return { root, hasTokens: false }
 	const invalid: Token[] = []
 	const hasTokens = checkDepth(ctx, root, 0, invalid)
 	// Only surviving strings participate. Numeric mapping keys need not iterate in source order.
@@ -227,7 +230,12 @@ function checkDepth(ctx: Reader, value: Value, level: number, invalid: Token[]):
 	}
 	if (level > DEPTH) documentLimit(ctx, 'container depth', DEPTH)
 	let hasTokens = false
-	for (const child of value.kind === 'mapping' ? Object.values(value.entries) : value.items)
-		if (checkDepth(ctx, child, level + 1, invalid)) hasTokens = true
+	if (value.kind === 'mapping') {
+		for (const key in value.entries)
+			if (checkDepth(ctx, value.entries[key], level + 1, invalid)) hasTokens = true
+	} else {
+		for (const child of value.items)
+			if (checkDepth(ctx, child, level + 1, invalid)) hasTokens = true
+	}
 	return hasTokens
 }

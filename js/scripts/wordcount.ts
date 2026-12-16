@@ -175,7 +175,7 @@ const analyze = (filePath: string, sourceText: string, entry: BucketEntry) => {
 }
 
 // Read the unbundled source embedded by the upstream compiler.
-function originalSources(mapPath: string): Map<string, string> {
+export function originalSources(mapPath: string): Map<string, string> {
 	const map = JSON.parse(fs.readFileSync(mapPath, 'utf8'))
 	if (map.version !== 3 || !Array.isArray(map.sources) || !Array.isArray(map.sourcesContent)
 		|| map.sources.length !== map.sourcesContent.length)
@@ -228,4 +228,4 @@ const main = () => {
 	console.log(`TOTAL\tcode=${totalCode}\tcomment=${totalComment}\tsum=${totalCode + totalComment}`)
 }
 
-main()
+if (import.meta.main) main()

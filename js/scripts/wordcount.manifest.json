@@ -90,6 +90,58 @@
         { "file": "tag/mapping/map.ts" },
         { "file": "tag/mapping/set.ts" }
       ]
+    },
+    "lima-2-writer": {
+      "description": "Declarations used by stringifyCore, including the complete bodies of shared functions. Excludes generated Unicode data.",
+      "entries": [
+        { "file": "js/src/api.ts", "include": ["argumentError", "argumentErrors"] },
+        { "file": "js/src/chars.ts", "include": ["white", "nextCodePoint"] },
+        { "file": "js/src/index.ts", "include": ["stringifyCore"] },
+        { "file": "js/src/key-grammar.ts" },
+        { "file": "js/src/limits.ts", "include": ["DEPTH", "DOCUMENT_BYTES", "KEY_LENGTH", "STRING_LENGTH", "TOP_ENTRIES", "tooLong", "codePointCount"] },
+        { "file": "js/src/partials.ts", "include": ["enumerableKeys", "hasMappingPrototype", "instantMilliseconds"] },
+        { "file": "js/src/scalars.ts", "include": ["floatText"] },
+        { "file": "js/src/writer.ts" }
+      ]
+    },
+    "js-yaml-dump": {
+      "description": "Source modules reachable from dump(), including the JavaScript-to-AST conversion, visitor, presenter, schemas and their tag definitions. The installed source map supplies the original TypeScript. To use a matching source checkout, pass --root pointing to its src directory.",
+      "sourceMap": "js/node_modules/js-yaml/dist/js-yaml.mjs.map",
+      "root": "js/node_modules/js-yaml/src",
+      "entries": [
+        { "file": "dump.ts" },
+        { "file": "ast/from_js.ts" },
+        { "file": "ast/nodes.ts" },
+        { "file": "ast/visit.ts" },
+        { "file": "ast/presenter.ts" },
+        { "file": "common/exception.ts" },
+        { "file": "common/object.ts" },
+        { "file": "common/snippet.ts" },
+        { "file": "common/tagname.ts" },
+        { "file": "schema.ts" },
+        { "file": "tag.ts" },
+        { "file": "tag/scalar/str.ts" },
+        { "file": "tag/scalar/null_core.ts" },
+        { "file": "tag/scalar/null_json.ts" },
+        { "file": "tag/scalar/null_yaml11.ts" },
+        { "file": "tag/scalar/bool_core.ts" },
+        { "file": "tag/scalar/bool_json.ts" },
+        { "file": "tag/scalar/bool_yaml11.ts" },
+        { "file": "tag/scalar/int_core.ts" },
+        { "file": "tag/scalar/int_json.ts" },
+        { "file": "tag/scalar/int_yaml11.ts" },
+        { "file": "tag/scalar/float_core.ts" },
+        { "file": "tag/scalar/float_json.ts" },
+        { "file": "tag/scalar/float_yaml11.ts" },
+        { "file": "tag/scalar/merge.ts" },
+        { "file": "tag/scalar/binary.ts" },
+        { "file": "tag/scalar/timestamp.ts" },
+        { "file": "tag/sequence/seq.ts" },
+        { "file": "tag/sequence/omap.ts" },
+        { "file": "tag/sequence/pairs.ts" },
+        { "file": "tag/mapping/map.ts" },
+        { "file": "tag/mapping/set.ts" }
+      ]
     }
   }
 }

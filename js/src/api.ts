@@ -50,29 +50,35 @@ function shared({ strict, onWarning }: CoreOptions, references: boolean): Reader
 	return reader({ strict: strict ?? true, references, onWarning: deliver })
 }
 
-// Keep the abstract kinds until the binding materialises the returned tree.
-export function parseValue(input: string, options: ParseOptions | null | undefined, references: boolean): Mapping {
+function read(input: string, options: ParseOptions | null | undefined, references: boolean) {
 	const suppliedOptions = readOptions(input, options, references)
 	const ctx = shared(suppliedOptions, references)
 	const { mode, partials } = suppliedOptions
 	if (!references || mode === 'core') {
 		if (partials !== undefined) throw argumentError('Core mode has no partials')
 		ctx.references = false
-		return readDocument(input, ctx).root
+		return readDocument(input, ctx)
 	}
 	if (mode !== undefined && mode !== 'references') throw argumentError('unknown parse mode')
 	if (partials !== undefined && !plainObject(partials)) throw argumentError('partials must be a plain mapping')
 	const supplied = partials === undefined ? mapping(ctx) : copyPartials(ctx, partials)
-	const { root, hasTokens } = readDocument(input, ctx)
-	return hasTokens ? evaluate(root, supplied, ctx) as Mapping : root
+	const document = readDocument(input, ctx)
+	if (document.hasTokens) document.root = evaluate(document.root, supplied, ctx) as Mapping
+	return document
+}
+
+// Keep the abstract kinds for the conformance probe.
+export function parseValue(input: string, options: ParseOptions | null | undefined, references: boolean): Mapping {
+	return read(input, options, references).root
 }
 
 export function parseCore<T extends Meta = Meta>(input: string, options?: CoreOptions | null): T {
-	return native(parseValue(input, options, false)) as T
+	return native(parseValue(input, options, false), true) as T
 }
 
 export function parse<T extends Meta = Meta>(input: string, options?: ParseOptions | null): T {
-	return native(parseValue(input, options, true)) as T
+	const { root, hasTokens } = read(input, options, true)
+	return native(root, !hasTokens) as T
 }
 
 /** @deprecated Use parse. */

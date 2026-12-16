@@ -39,7 +39,7 @@ export interface Reader extends Context, Nodes {
 export function reader(fields: { strict: boolean; references: boolean; onWarning?: Context['onWarning'];
 	editor?: EditorEvents; inspection?: InspectionEvents }): Reader {
 	return {
-		nextId: 0, strict: fields.strict, references: fields.references,
+		nextId: 0, containerCount: 0, strict: fields.strict, references: fields.references,
 		onWarning: Object.hasOwn(fields, 'onWarning') ? fields.onWarning : undefined,
 		editor: Object.hasOwn(fields, 'editor') ? fields.editor : undefined,
 		inspection: Object.hasOwn(fields, 'inspection') ? fields.inspection : undefined,
