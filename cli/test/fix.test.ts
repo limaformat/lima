@@ -231,7 +231,8 @@ test('Git applies a multi-file, multi-hunk preview to the exact bytes that --fix
 		assert.equal(diff.status, 1)
 		assert.equal(diff.stdout.match(/^@@ /gm)?.length, 6)
 		inTree(files, target => {
-			const patch = spawnSync('git', ['apply', '--whitespace=nowarn', '-'], {
+			// Git for Windows defaults to core.autocrlf=true and would write the patched lines with CRLF.
+			const patch = spawnSync('git', ['-c', 'core.autocrlf=false', 'apply', '--whitespace=nowarn', '-'], {
 				cwd: target, input: diff.stdout, encoding: 'utf8', timeout: 120_000,
 			})
 			if (patch.error) throw patch.error
