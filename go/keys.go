@@ -138,7 +138,7 @@ func keyAt(text string, start, colon, rawStart int) *key {
 	if quoted {
 		valid = quoteEnd(text, start, end) == end-1 && (start > rawStart || end == last)
 	} else {
-		valid = typed || isValidUnquotedKey(candidate, false) || (start == end && rawStart < start)
+		valid = typed || isValidUnquotedKey(candidate) || (start == end && rawStart < start)
 	}
 	spelling := candidate
 	if hasWideEdge {
@@ -223,7 +223,7 @@ func keyHint(candidate string, hasSeparator bool) string {
 	if candidate == "---" || candidate == "..." {
 		return "YAML document marker. Strip surrounding front matter delimiters"
 	}
-	if wide := strings.Index(candidate, "："); wide > 0 && isValidUnquotedKey(candidate[:wide], false) {
+	if wide := strings.Index(candidate, "："); wide > 0 && isValidUnquotedKey(candidate[:wide]) {
 		return "Use U+003A followed by a space, tab or line end"
 	}
 	if !hasSeparator {
@@ -235,7 +235,7 @@ func keyHint(candidate string, hasSeparator bool) string {
 	parts := strings.Split(candidate, ".")
 	dotted := len(parts) > 1
 	for _, part := range parts {
-		dotted = dotted && isValidUnquotedKey(part, false)
+		dotted = dotted && isValidUnquotedKey(part)
 	}
 	if dotted {
 		return fmt.Sprintf("Write %s with %s indented below it", quotePreview(parts[0]+":"), quotePreview(parts[1]+":"))

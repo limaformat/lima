@@ -1,0 +1,8 @@
+{
+  "id": "slash-key-counts-as-top-level-entry",
+  "specVersion": "2.3",
+  "rules": ["2/step-4/count-all-lexically-recognised", "7/quantity-2/top-level-entries", "10/core-3/top-level-entry-limit"],
+  "notes": "The key with a slash is the 129th top-level entry. Lima 2.2 reported an unrecognised line 129.",
+  "input": "k0: 1\nk1: 1\nk2: 1\nk3: 1\nk4: 1\nk5: 1\nk6: 1\nk7: 1\nk8: 1\nk9: 1\nk10: 1\nk11: 1\nk12: 1\nk13: 1\nk14: 1\nk15: 1\nk16: 1\nk17: 1\nk18: 1\nk19: 1\nk20: 1\nk21: 1\nk22: 1\nk23: 1\nk24: 1\nk25: 1\nk26: 1\nk27: 1\nk28: 1\nk29: 1\nk30: 1\nk31: 1\nk32: 1\nk33: 1\nk34: 1\nk35: 1\nk36: 1\nk37: 1\nk38: 1\nk39: 1\nk40: 1\nk41: 1\nk42: 1\nk43: 1\nk44: 1\nk45: 1\nk46: 1\nk47: 1\nk48: 1\nk49: 1\nk50: 1\nk51: 1\nk52: 1\nk53: 1\nk54: 1\nk55: 1\nk56: 1\nk57: 1\nk58: 1\nk59: 1\nk60: 1\nk61: 1\nk62: 1\nk63: 1\nk64: 1\nk65: 1\nk66: 1\nk67: 1\nk68: 1\nk69: 1\nk70: 1\nk71: 1\nk72: 1\nk73: 1\nk74: 1\nk75: 1\nk76: 1\nk77: 1\nk78: 1\nk79: 1\nk80: 1\nk81: 1\nk82: 1\nk83: 1\nk84: 1\nk85: 1\nk86: 1\nk87: 1\nk88: 1\nk89: 1\nk90: 1\nk91: 1\nk92: 1\nk93: 1\nk94: 1\nk95: 1\nk96: 1\nk97: 1\nk98: 1\nk99: 1\nk100: 1\nk101: 1\nk102: 1\nk103: 1\nk104: 1\nk105: 1\nk106: 1\nk107: 1\nk108: 1\nk109: 1\nk110: 1\nk111: 1\nk112: 1\nk113: 1\nk114: 1\nk115: 1\nk116: 1\nk117: 1\nk118: 1\nk119: 1\nk120: 1\nk121: 1\nk122: 1\nk123: 1\nk124: 1\nk125: 1\nk126: 1\nk127: 1\na/b: 1",
+  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": "1"}}}
+}

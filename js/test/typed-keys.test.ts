@@ -21,8 +21,6 @@ test('ASCII key validation agrees with the character rules at each position', ()
 	for (let code = 0; code <= 0x7f; code++) {
 		const c = String.fromCharCode(code)
 		assert.equal(isValidUnquotedKey(c + 'A'), isKeyInitialCodePoint(code))
-		for (const slash of [false, true]) {
-			assert.equal(isValidUnquotedKey('Z' + c, slash), isKeyCharacterCodePoint(code) || (slash && c === '/'))
-		}
+		assert.equal(isValidUnquotedKey('Z' + c), isKeyCharacterCodePoint(code))
 	}
 })

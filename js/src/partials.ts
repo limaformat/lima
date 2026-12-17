@@ -119,7 +119,7 @@ export function copyPartials(ids: Nodes, object: Record<string, unknown>): Mappi
 	const result = mapping(ids)
 	const ordered = names(object)
 	for (const name of ordered) {
-		if (!validText(name, KEY_LENGTH) || !isValidUnquotedKey(name, true))
+		if (!validText(name, KEY_LENGTH) || !isValidUnquotedKey(name))
 			invalid(`invalid partial name (maximum ${KEY_LENGTH} characters)`, name)
 	}
 	const state: PartialReader = { ids, count: 0, ancestors: new Set() }

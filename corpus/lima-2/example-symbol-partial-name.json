@@ -1,6 +1,6 @@
 {
   "id": "example-symbol-partial-name",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["8.1/step-1/after-2-has-checked", "10/references-1/partial-count-or-combined"],
   "examples": [{"at": "12.1/example-10", "change": "Symbol name in the partial set (§8.1)", "earlier": {"both": "`{}`"}}],
   "input": "",

@@ -1,6 +1,6 @@
 {
   "id": "write-call-scalar",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["13/step-1.1/require-one-mapping-argument"],
   "writer": {
     "args": [true],

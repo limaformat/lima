@@ -1,6 +1,6 @@
 {
   "id": "partial-undefined",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": [
     "8.1/step-4.5/reject-class-instances-other"
   ],

@@ -1,6 +1,6 @@
 {
   "id": "core-lines-block-deeper-otherwise-9",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.1/step-4/in-any-other-block"],
   "from": ["core.lines.block-deeper-otherwise-9-strict", "core.lines.block-deeper-otherwise-9"],
   "api": "parseCore",

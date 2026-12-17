@@ -10,6 +10,15 @@ releases through 0.9.0 counted on their own. The last of them implemented
 and [Lima References
 2.1](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md).
 
+## [Unreleased]
+
+### Changed
+
+- The crate implements Lima 2.3, which admits `/` after the first character of an unquoted key and of every
+  reference name: `Autor/in: x` reads as YAML reads it, and `${Autor/in}` reaches it. `/a: 1` stays refused. Every
+  document that Lima 2.2 read without a diagnostic keeps its value.
+- `stringify_core` still writes a key containing `/` in quotes, so canonical text is unchanged.
+
 ## [2.3.0] — 2026-12-17
 
 ### Added

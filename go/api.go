@@ -1,4 +1,4 @@
-// Package lima implements Lima 2.2, a format for the front matter of Markdown files.
+// Package lima implements Lima 2.3, a format for the front matter of Markdown files.
 //
 // Parse reads a document and resolves its references. ParseCore reads it with the Core reader, which leaves
 // reference spellings as text. Both return the document's root mapping:

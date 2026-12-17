@@ -93,6 +93,17 @@ fn native_subtrees_enforce_the_same_bounds_and_layout() {
     assert_eq!(error.path, [CorePathPart::Key("v".into())]);
 }
 
+/// §13 step 5.8. The reader takes a slash in an unquoted key, and the writer keeps the bytes it wrote before that.
+#[test]
+fn a_key_that_holds_a_slash_is_written_in_quotes_and_read_from_either_spelling() {
+    let root = BTreeMap::from([("Autor/in".into(), Value::from("x")), ("path".into(), Value::from("/a"))]);
+    let text = stringify_core(CoreMapping::Native(&root)).unwrap();
+    assert_eq!(text, "\"Autor/in\": x\npath: \"/a\"\n");
+    let unquoted = parse_core("Autor/in: x\npath: \"/a\"", CoreOptions::default()).unwrap();
+    assert_eq!(parse_core(&text, CoreOptions::default()).unwrap(), unquoted);
+    assert_eq!(unquoted, Value::Mapping(root));
+}
+
 #[test]
 fn writer_limit_errors_name_the_quantity_and_maximum() {
     let wrap = |value| ordered([("v", value)]);

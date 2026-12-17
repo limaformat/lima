@@ -381,7 +381,6 @@ describe('the hint of a diagnostic', () => {
 		['<<: x', 'UNRECOGNIZED_LINE', 'YAML merge keys are unsupported'],
 		['a.b: 1', 'UNRECOGNIZED_LINE', 'Write "a:" with "b:" indented below it'],
 		['a b: 1', 'UNRECOGNIZED_LINE', 'Quote a key containing whitespace'],
-		['Autor/in: x', 'UNRECOGNIZED_LINE', 'Quote a key containing "/"'],
 		['Autor+in: x', 'UNRECOGNIZED_LINE', 'Quote a key containing "+"'],
 		['Autor🌱/in: x', 'UNRECOGNIZED_LINE', 'Quote a key containing "🌱"'],
 		['a: 1\n  ...', 'INVALID_INDENTATION', 'YAML document marker. Strip surrounding front matter delimiters'],

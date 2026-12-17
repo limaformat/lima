@@ -1,6 +1,6 @@
 {
   "id": "direct-core-reads-declared-options",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": [
     "2/step-1.4/an-unknown-key-raises",
     "2/step-1.14/on-the-direct-parsecore",

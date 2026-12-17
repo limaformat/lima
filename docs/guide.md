@@ -10,7 +10,7 @@ refer to its own fields or to values supplied by the host. Both readers are stri
 ```lima
 title: A field guide
 og:title: Field notes
-"cover/photo": jetty.jpg
+cover/photo: jetty.jpg
 contributors:
   - name: Ada
     roles: [writer, editor]
@@ -21,7 +21,8 @@ details: {language: en, draft: false}
 Separate key and value with a colon followed by a space or tab. A colon at the end of a block line
 opens a field whose value can follow below it. A bare key with no children reads as null. Unquoted
 names begin with a Unicode letter, number or underscore. They can also contain combining marks,
-`:`, `-`, `*` and `·` after the first character. Quotes let you use spaces or other punctuation.
+`:`, `-`, `*`, `·` and `/` after the first character, as `og:title` and `cover/photo` do. Quotes let
+you use spaces or other punctuation, as in `"cover photo"`.
 Keys are case-sensitive and each decoded key can occur only once in its mapping.
 
 Indent block members with spaces and align siblings. A sequence of dash items can also start in the
@@ -95,7 +96,8 @@ the document spelling. A standalone reference copies the selected value, includi
 sequence. A scalar sequence interpolates as text separated by a comma and space. A mapping cannot be
 interpolated into a string.
 
-Lookups can point forward. Dots select mapping members. A partial can have a slash in its name.
+Lookups can point forward. Dots select mapping members, and a slash belongs to a name: `${cover/photo}`
+reaches the key `cover/photo`, and a partial can have a slash in its name.
 For example, the caller supplies the value used by `byline` here.
 
 ```ts

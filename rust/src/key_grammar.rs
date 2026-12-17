@@ -35,16 +35,15 @@ pub(crate) fn is_key_initial(c: char) -> bool {
 
 pub(crate) fn is_key_character(c: char) -> bool {
     if c.is_ascii() {
-        return is_key_initial(c) || c == ':' || c == '-' || c == '*';
+        return is_key_initial(c) || c == ':' || c == '-' || c == '*' || c == '/';
     }
     c == '\u{b7}' || unicode_key_category(c) & (LETTER | MARK | NUMBER) != 0
 }
 
-/// `allow_slash` admits the slash of a partial name (§8).
-pub(crate) fn is_valid_unquoted_key(name: &str, allow_slash: bool) -> bool {
+pub(crate) fn is_valid_unquoted_key(name: &str) -> bool {
     let mut characters = name.chars();
     let Some(initial) = characters.next() else {
         return false;
     };
-    is_key_initial(initial) && characters.all(|c| is_key_character(c) || allow_slash && c == '/')
+    is_key_initial(initial) && characters.all(is_key_character)
 }

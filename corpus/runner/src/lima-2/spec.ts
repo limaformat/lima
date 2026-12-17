@@ -1,4 +1,4 @@
-import { specForms, type FormKind, type SpecForms } from './spec-forms.ts'
+import { specForms, type ChangedColumns, type FormKind, type SpecForms } from './spec-forms.ts'
 
 /**
  * The markers around an example table. The table between them is rendered from the cases (examples.ts) and never
@@ -8,8 +8,8 @@ import { specForms, type FormKind, type SpecForms } from './spec-forms.ts'
 export const EXAMPLES_BEGIN = '<!-- examples -->'
 export const EXAMPLES_END = '<!-- /examples -->'
 
-/** The lines of a section's example table: its two markers, and the column of earlier readings if it has one. */
-export interface ExampleTable { begin: number; end: number; earlier?: string }
+/** The lines of a section's example table: its two markers, and its columns of readings if they compare editions. */
+export interface ExampleTable { begin: number; end: number; changed?: ChangedColumns }
 
 function tableCells(line: string | undefined) {
 	if (line === undefined || /^(?: {4}| *\t)/.test(line)) return
@@ -44,7 +44,7 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 	const ruleRows = new Map<string, string[]>()
 	const exampleTables = new Map<string, ExampleTable>()
 	// The line of the opening marker, and the table found after it.
-	let marked: { begin: number; earlier?: string; table: boolean } | undefined
+	let marked: { begin: number; changed?: ChangedColumns; table: boolean } | undefined
 	const openings = new Set<string>()
 	const lines = markdown.split(/\r?\n/)
 	const sections = new Map<string, { line: number; forms: number }>()
@@ -110,7 +110,7 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 			}
 			if (line === EXAMPLES_END) {
 				if (!marked?.table) throw new Error(marked ? 'no example table between the example markers' : 'a closing example marker without its opening')
-				exampleTables.set(section, { begin: marked.begin, end: index, ...(marked.earlier === undefined ? {} : { earlier: marked.earlier }) })
+				exampleTables.set(section, { begin: marked.begin, end: index, ...(marked.changed === undefined ? {} : { changed: marked.changed }) })
 				marked = undefined
 				continue
 			}
@@ -184,7 +184,7 @@ export function readSpec(markdown: string, classification: SpecForms = specForms
 			const examples = form.use === 'excluded' && form.examples === true
 			if (examples && (!marked || marked.table)) throw new Error(`an example table stands alone between ${EXAMPLES_BEGIN} and ${EXAMPLES_END}`)
 			if (!examples && marked) throw new Error('only an example table stands between the example markers')
-			if (examples && marked) Object.assign(marked, { table: true }, form.earlier === undefined ? {} : { earlier: form.earlier })
+			if (examples && marked) Object.assign(marked, { table: true }, form.changed === undefined ? {} : { changed: form.changed })
 			const group = header[0].split(' ')[0].toLowerCase()
 			index++ // Skip the delimiter row.
 			for (let row = 1; ; row++) {

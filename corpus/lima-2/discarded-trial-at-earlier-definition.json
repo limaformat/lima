@@ -1,6 +1,6 @@
 {
   "id": "discarded-trial-at-earlier-definition",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": [
     "9.2/step-3.5/for-an-unblocked-target",
     "9.2/step-3.6/for-a-blocked-or",

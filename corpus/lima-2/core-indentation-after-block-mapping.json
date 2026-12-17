@@ -1,6 +1,6 @@
 {
   "id": "core-indentation-after-block-mapping",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.1/step-4/in-any-other-block"],
   "from": ["core.indentation.after-block-mapping.non-strict", "core.indentation.after-block-mapping.strict"],
   "api": "parseCore",

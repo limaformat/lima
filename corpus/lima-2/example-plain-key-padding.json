@@ -1,6 +1,6 @@
 {
   "id": "example-plain-key-padding",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["3/step-2.5/all-contexts-allow-padding"],
   "examples": [
     {

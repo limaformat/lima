@@ -1,6 +1,6 @@
 {
   "id": "core-block-continuation",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.3/step-3.1/start-an-empty-list", "5.3/step-3.2/otherwise-remove-the-two", "5.3/step-3.4/for-a-positive-length", "5.4/body"],
   "from": ["core.block-scalar.continuation.basic"],
   "api": "parseCore",

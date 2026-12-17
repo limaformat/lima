@@ -1,6 +1,6 @@
 {
   "id": "references-mode-pure-reference-after-inline-pipeline",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["9.1/step-3/if-one-active-token"],
   "from": ["references-2.mode.pure-reference-after-inline-pipeline"],
   "input": "a: 42\nb: ${a}   # comment\n",

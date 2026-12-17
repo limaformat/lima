@@ -9,18 +9,18 @@ break, Lima returns `"a\n"` where YAML 1.2.2 gives `"a"`. [Differences from the 
 Strict Core uses the YAML 1.2 core schema plus the YAML 1.1 timestamp type as its baseline. For
 `draft: True`, strict Core reports an unsupported YAML scalar. Write `true` for a
 boolean or `"True"` for a string. Hard limits bound the document and its expansion. There are no aliases
-or tags. The TypeScript tests run the Lima 2.2 conformance corpus on Bun and Node, checking the selected
+or tags. The TypeScript tests run the Lima 2.3 conformance corpus on Bun and Node, checking the selected
 error and its source position. [Corpus](https://github.com/limaformat/lima/tree/main/corpus/lima-2) · [YAML differential test](https://github.com/limaformat/lima/blob/main/compat/test/frontmatter.test.ts)
 
 The front matter survey records agreement with the reference reader and counts each kind of refusal. [Measurement and migration table](https://github.com/limaformat/lima/blob/main/docs/migrating-from-yaml.md#measured-front-matter)
 
 | Measurement | Lima | Comparison |
 | --- | ---: | ---: |
-| Reader code words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->7,544<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
-| Writer code words | Core <!-- facts:typescript_2.writer_words.lima_core.code -->1,704<!-- /facts --> | js-yaml `dump` path <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
-| Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->13,698<!-- /facts --> | |
-| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->67<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
-| Specification words | <!-- facts:word_counts.specifications.lima_2 -->22,863<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
+| Reader code words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->7,539<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
+| Writer code words | Core <!-- facts:typescript_2.writer_words.lima_core.code -->1,701<!-- /facts --> | js-yaml `dump` path <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
+| Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->13,684<!-- /facts --> | |
+| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->67.1<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
+| Specification words | <!-- facts:word_counts.specifications.lima_2 -->23,659<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 The full TypeScript implementation includes References, the canonical Core writer, the editor outline, the front matter splitter, the Core inspection and the Bun loader. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
 

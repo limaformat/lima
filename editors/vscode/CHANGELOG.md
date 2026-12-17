@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 - The literal block scalar quick fix now handles folded block scalars whose lines end in spaces or tabs.
+- The bundled parser reads Lima 2.3, which admits `/` after the first character of an unquoted key and of every
+  reference name: `Autor/in: x` reads as YAML reads it, and `${Autor/in}` reaches it.
+- The grammar highlights such a key as a key and such a reference as one token.
 
 ## [2.4.0] — 2026-12-17
 

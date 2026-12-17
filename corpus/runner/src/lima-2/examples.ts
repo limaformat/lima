@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FixtureValue } from './fixture.ts'
 import { EXAMPLES_BEGIN, EXAMPLES_END, readSpec } from './spec.ts'
-import { specForms, type SpecForms } from './spec-forms.ts'
+import { specForms, type ChangedColumns, type SpecForms } from './spec-forms.ts'
 import { decodeCase, loadSuite, type Case, type Shown, type WrittenDiagnostic, type WrittenOutcome } from './suite.ts'
 
 // A run of one character, or of zeroes, longer than this prints as the JavaScript expression that builds it.
@@ -156,14 +156,14 @@ function rowModes(c: Case, shown: Shown): readonly Mode[] {
 
 const outcomeOf = (c: Case, mode: Mode): WrittenOutcome => Reflect.get(c.expect, mode) ?? Reflect.get(c.expect, 'both')
 
-interface Columns { entry: boolean; options: boolean; strictness: boolean; warnings: boolean; earlier?: string }
+interface Columns { entry: boolean; options: boolean; strictness: boolean; warnings: boolean }
 
 /**
  * The table of a section: its examples in their order. A column of the call or of the warnings appears when an example
- * of the section fills it. Earlier names the column of earlier readings of a table of changed readings, whose
- * examples each say what changed.
+ * of the section fills it. A table of changed readings names its columns of readings, the earlier ones and the
+ * edition its cases give, and its examples each say what changed.
  */
-export function renderTable(examples: { c: Case; shown: Shown }[], earlier?: string): string[] {
+export function renderTable(examples: { c: Case; shown: Shown }[], changed?: ChangedColumns): string[] {
 	// A failure names the position and its case.
 	const named = <T>({ c, shown }: { c: Case; shown: Shown }, read: () => T): T => {
 		try {
@@ -176,8 +176,8 @@ export function renderTable(examples: { c: Case; shown: Shown }[], earlier?: str
 	for (const { c } of examples) decodeCase(c)
 	const rows = examples.map(example => named(example, () => {
 		const { c, shown } = example
-		if ((shown.change === undefined) !== (earlier === undefined) || (shown.earlier === undefined) !== (earlier === undefined))
-			throw new Error(`${earlier === undefined ? 'only a table of changed readings shows' : 'a table of changed readings shows'} a change and an earlier reading`)
+		if ((shown.change === undefined) !== (changed === undefined) || (shown.earlier === undefined) !== (changed === undefined))
+			throw new Error(`${changed === undefined ? 'only a table of changed readings shows' : 'a table of changed readings shows'} a change and an earlier reading`)
 		for (const prose of [shown.change, ...Object.values(shown.earlier ?? {})])
 			if (prose !== undefined && /[|\r\n]/.test(prose)) throw new Error('a cell holds no vertical bar and no line break')
 		return { c, shown, modes: rowModes(c, shown) }
@@ -187,14 +187,13 @@ export function renderTable(examples: { c: Case; shown: Shown }[], earlier?: str
 		options: rows.some(({ c }) => c.options !== undefined || c.jsOptions !== undefined || c.inheritedMode !== undefined),
 		strictness: rows.some(({ modes }) => modes[0] !== 'both'),
 		warnings: rows.some(({ c, modes }) => modes.some(mode => outcomeOf(c, mode).warnings?.length)),
-		earlier,
 	}
 	// A column the table lacks is false.
 	const line = (cells: (string | false)[]) => '|' + cells.filter(cell => cell !== false).map(cell => cell === '' ? ' ' : ` ${cell} `).join('|') + '|'
-	const outcome = earlier === undefined ? 'Result' : 'Lima 2.1'
-	const header: (string | false)[] = [earlier !== undefined && 'Changed reading and rule', 'Document (JSON string)',
-		columns.entry && 'Entry point', columns.options && 'Options', columns.strictness && 'Strictness', earlier ?? false, outcome,
-		columns.warnings && (earlier === undefined ? 'Warnings' : `${outcome} warnings`)]
+	const outcome = changed?.edition ?? 'Result'
+	const header: (string | false)[] = [changed !== undefined && 'Changed reading and rule', 'Document (JSON string)',
+		columns.entry && 'Entry point', columns.options && 'Options', columns.strictness && 'Strictness', changed?.earlier ?? false, outcome,
+		columns.warnings && (changed === undefined ? 'Warnings' : `${outcome} warnings`)]
 	const table = [line(header), line(header.map(cell => cell !== false && '---'))]
 	for (const row of rows) {
 		const { c, shown, modes } = row
@@ -203,9 +202,9 @@ export function renderTable(examples: { c: Case; shown: Shown }[], earlier?: str
 			const first = index === 0
 			const expected = outcomeOf(c, mode)
 			table.push(line([
-				earlier !== undefined && (first ? shown.change! : ''), first ? documentCell(c) : '',
+				changed !== undefined && (first ? shown.change! : ''), first ? documentCell(c) : '',
 				columns.entry && (first && c.api ? code(c.api) : ''), columns.options && (first ? optionsCell(c) : ''),
-				columns.strictness && STRICTNESS[mode], earlier !== undefined && shown.earlier![mode]!, outcomeCell(expected),
+				columns.strictness && STRICTNESS[mode], changed !== undefined && shown.earlier![mode]!, outcomeCell(expected),
 				columns.warnings && (expected.warnings ?? []).map(diagnosticCell).join(', '),
 			]))
 		}))
@@ -228,11 +227,11 @@ export function renderExamples(markdown: string, cases: Case[], classification: 
 	for (const section of bySection.keys())
 		if (!exampleTables.has(section)) throw new Error(`§${section} shows examples and has no ${EXAMPLES_BEGIN} … ${EXAMPLES_END} for their table`)
 	// From the last table to the first, so that the lines of the tables before it keep their numbers.
-	for (const [section, { begin, end, earlier }] of [...exampleTables].reverse()) {
+	for (const [section, { begin, end, changed }] of [...exampleTables].reverse()) {
 		const examples = bySection.get(section)
 		if (!examples) throw new Error(`specification line ${begin + 1}: no case is an example of §${section}`)
 		examples.sort((a, b) => a.number - b.number)
-		lines.splice(begin + 1, end - begin - 1, '', ...renderTable(examples, earlier), '')
+		lines.splice(begin + 1, end - begin - 1, '', ...renderTable(examples, changed), '')
 	}
 	return lines.join('\n')
 }

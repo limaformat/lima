@@ -25,8 +25,8 @@ const pick = <T>(rng: Rng, items: readonly T[]): T => items[Math.floor(rng() * i
 
 // Names the claim generator defines, names it never defines, and the entries added below.
 const DOCUMENT_TOKENS = ['${topic0}', '${topic1}', '${topic2}', '${topic0.topic1}', '${topic1.topic0}', '${山0}',
-	'${2032}', '${true}', '${missing}', '${r0}', '${r1}', '${r2}', '${r1.a}', '${r0.a}']
-const PARTIAL_TOKENS = ['$(p)', '$(p.k)', '$(p.list)', '$(p.k.k)', '$(n)', '$(f)', '$(d)', '$(people/a)', '$(gone)']
+	'${deck/0}', '${topic0.deck/1}', '${2032}', '${true}', '${missing}', '${r0}', '${r1}', '${r2}', '${r1.a}', '${r0.a}']
+const PARTIAL_TOKENS = ['$(p)', '$(p.k)', '$(p.list)', '$(p.k.k)', '$(p.k/s)', '$(n)', '$(f)', '$(d)', '$(people/a)', '$(gone)']
 const OTHER = ['$$', '$${topic0}', '${', '$(', '${topic0', '$']
 
 // The partials are values as a fixture writes them (fixture.ts): an integer and a float by their spelling.

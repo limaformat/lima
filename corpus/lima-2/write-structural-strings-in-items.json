@@ -1,6 +1,6 @@
 {
   "id": "write-structural-strings-in-items",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["13/step-5.2/start-a-plain-spelling","13/step-5.9/write-a-string-value","13/step-5.4/exclude-1-whitespace-at","13/step-5.5/exclude-a-colon-before","13/step-5.6/exclude-a-hash-immediately"],
   "writer": {
     "args": [{"v":["- draft","? key","a: b","a:","a #b","a　#b"," leading","trailing ","　start","end　","#x","[x]","{}","&a","*a","!t","---","|","|-","|+","|2",">",">-",">+",">2"]}],

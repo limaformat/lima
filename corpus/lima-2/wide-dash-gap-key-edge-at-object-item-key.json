@@ -1,6 +1,6 @@
 {
   "id": "wide-dash-gap-key-edge-at-object-item-key",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": [
     "5.1/step-3.2/an-item-or-other",
     "5.1/step-3.6/the-dash-gap-check",

@@ -276,8 +276,12 @@ impl Writer {
         if too_long(key, KEY_LENGTH) {
             return Err(limit(self.path.clone(), "mapping key length", KEY_LENGTH));
         }
-        let spelling =
-            if plain(key) && is_valid_unquoted_key(key, false) { Cow::Borrowed(key) } else { Cow::Owned(quote(key)) };
+        // §13 step 5.8. A key that holds a slash stays quoted: its canonical bytes are frozen within Lima 2.x.
+        let spelling = if plain(key) && is_valid_unquoted_key(key) && !key.contains('/') {
+            Cow::Borrowed(key)
+        } else {
+            Cow::Owned(quote(key))
+        };
         self.path.push(CorePathPart::Key(key.into()));
         write_value(self, &format!("{start}{spelling}:"))?;
         self.path.pop();

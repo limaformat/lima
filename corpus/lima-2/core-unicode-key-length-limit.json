@@ -1,6 +1,6 @@
 {
   "id": "core-unicode-key-length-limit",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["3/step-3.3/check-every-decoded-key"],
   "from": ["core.keys.unicode-key-length-limit"],
   "api": "parseCore",

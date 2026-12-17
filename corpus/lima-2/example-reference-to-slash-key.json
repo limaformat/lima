@@ -1,0 +1,17 @@
+{
+  "id": "example-reference-to-slash-key",
+  "specVersion": "2.3",
+  "rules": ["3/key-char", "8/reference", "9.1/step-2.3/at-or-take-a", "9.2/step-1/select-the-first-component"],
+  "examples": [
+    {
+      "at": "12.4/example-6",
+      "change": "A reference reaches a key that holds a slash (§8)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"INVALID_REFERENCE_SYNTAX\",\"line\":2,\"column\":4,\"token\":\"${\"}`",
+        "nonStrict": "`{\"Autor/in\":\"x\",\"y\":\"${Autor/in}\"}`"
+      }
+    }
+  ],
+  "input": "\"Autor/in\": x\ny: ${Autor/in}",
+  "expect": {"both": {"result": {"Autor/in": "x", "y": "x"}}}
+}

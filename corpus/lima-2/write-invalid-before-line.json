@@ -1,6 +1,6 @@
 {
   "id": "write-invalid-before-line",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["13/step-2.30/validate-the-current-key"],
   "writer": {
     "generator": {"name":"writer-boundary","parameters":{"bound":"UTF-8 bytes","offset":"0","following":"invalid"}},

@@ -1,6 +1,6 @@
 {
   "id": "example-undefined-reference-partials",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["2/step-1.9/a-data-property-with", "2/step-1.11/on-parse-the-mode"],
   "examples": [{"at": "2/example-7"}],
   "input": "a: 1",

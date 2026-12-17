@@ -1,6 +1,6 @@
-# Lima 2.2
+# Lima 2.3
 
-**Status:** Final · **Version:** 2.2.0
+**Status:** Final · **Version:** 2.3.0
 
 Lima is a language for front matter. This document specifies its Core reader and its References facility. A Core implementation reads document text. A full implementation also resolves references to document values and caller-supplied values. Both implement the same language version.
 
@@ -97,7 +97,7 @@ digit         = "0" | nonzero ;
 nonzero       = ? "1" through "9" ? ;
 hex           = digit | ? ASCII A through F or a through f ? ;
 initial       = ? Unicode 18.0.0 general category L or N ? | "_" ;
-key-char      = initial | ? Unicode 18.0.0 general category M ? | ":" | "-" | "*" | "·" ;
+key-char      = initial | ? Unicode 18.0.0 general category M ? | ":" | "-" | "*" | "·" | "/" ;
 name          = initial { key-char } ;
 key           = name | quoted ;
 sep           = ":" ( " " | tab ) ;
@@ -132,6 +132,9 @@ The literal `·` is U+00B7 MIDDLE DOT. Readers need category data for the exact 
 | --- | --- | --- | --- |
 | `"a:b: c\n'a ' : b\n42: x"` | | `{"42":"x","a:b":"c","a ":"b"}` | |
 | `":"` | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |
+| | Non-strict | `{}` | `{"code":"UNRECOGNIZED_LINE","line":1}` |
+| `"Autor/in: x\nAutor/-in: y"` | | `{"Autor/in":"x","Autor/-in":"y"}` | |
+| `"/a: 1"` | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |
 | | Non-strict | `{}` | `{"code":"UNRECOGNIZED_LINE","line":1}` |
 
 <!-- /examples -->
@@ -571,16 +574,17 @@ The `partials` option supplies the second namespace in the reference grammar.
 ```ebnf
 reference     = "${" name { "." name } "}"
               | "$(" partial-name { "." name } ")" ;
-partial-name  = initial { key-char | "/" } ;
+partial-name  = name ;
 ```
 
-A dot always starts a mapping path component. A colon is an ordinary name character in either namespace.
+A dot always starts a mapping path component, and the dot alone separates components. A colon and a slash are ordinary name characters in either namespace and in every component.
 
 <!-- examples -->
 
 | Document (JSON string) | Options | Result |
 | --- | --- | --- |
 | `"x: [$(_author), $(people/zoë)]"` | `{partials: {_author: "A", "people/zoë": "B"}}` | `{"x":["A","B"]}` |
+| `"Autor/in: Kim\np:\n  a/b: Lee\nx: [${Autor/in}, ${p.a/b}, $(p/q.a/b)]"` | `{partials: {"p/q": {"a/b": "Roe"}}}` | `{"Autor/in":"Kim","p":{"a/b":"Lee"},"x":["Kim","Lee","Roe"]}` |
 
 <!-- /examples -->
 
@@ -659,7 +663,7 @@ A continuation line reports the position on that physical line, even after deden
 
 Work from the parsed document as an immutable tree. Forward and backward references use the same tree. A fresh evaluation of a document value has the §7 edge budget. Following a token spends one edge on that dependency branch, including a partial lookup. Descending through a mapping or visiting collection children spends none. Each sibling item, member or interpolated token inherits its parent's remaining budget independently.
 
-1. Select the first component from the document root for `${…}`, or from the partial set for `$(…)`. To select each later component, expose the current value just far enough to obtain its mapping, following any pure reference with the remaining budget. Select the exact member and carry the reduced budget forward. Sibling members contribute no dependencies to this selection. A missing component, an array or scalar where a mapping is required, or an edge required with zero budget makes the lookup unresolved. Digits may name mapping keys, never array indices. A dot cannot occur in a segment, and a slash is available only in the partial name.
+1. Select the first component from the document root for `${…}`, or from the partial set for `$(…)`. To select each later component, expose the current value just far enough to obtain its mapping, following any pure reference with the remaining budget. Select the exact member and carry the reduced budget forward. Sibling members contribute no dependencies to this selection. A missing component, an array or scalar where a mapping is required, or an edge required with zero budget makes the lookup unresolved. Digits may name mapping keys, never array indices. A dot cannot occur in a segment. A slash is a name character in every segment.
 2. Track dependency demands:
    1. Track unfinished demands on the current dependency branch.
    2. Exposing a pure reference follows aliases until the outer kind of its target is known. A repeated demand for that same source occurrence's still-unknown kind is a cycle.
@@ -883,7 +887,7 @@ Non-strict mode reads front matter that already exists: a site moving from YAML,
 
 ## 12. Changes from Core 1.3 and References 2.1
 
-Correcting an implementation that deviated from the earlier specifications does not change the language. The two parts now share one version. Both editions use the example notation of §2. The last columns give the readings for Lima 2.1, which are unchanged in Lima 2.2 (§12.3). §12.2 lists what changed since Lima 2.0. In bindings with distinct numeric kinds, a pure copy of a supplied safe integer now retains its integer kind (§8.1). JavaScript supplies a float in both editions. Earlier errors are identified by their equivalent §10 codes. Where the earlier text left behaviour open, the earlier column gives the TypeScript reading. Core 1.3 read the alternate timestamp spellings below as text without a diagnostic, apart from ISO date-times with an omitted zone or seconds. It used UTC for an omitted zone and zero for omitted seconds after component validation.
+Correcting an implementation that deviated from the earlier specifications does not change the language. The two parts now share one version. Both editions use the example notation of §2. The last columns give the readings for Lima 2.1, which are unchanged in Lima 2.2 (§12.3) and Lima 2.3 (§12.4). §12.2 lists what changed since Lima 2.0. In bindings with distinct numeric kinds, a pure copy of a supplied safe integer now retains its integer kind (§8.1). JavaScript supplies a float in both editions. Earlier errors are identified by their equivalent §10 codes. Where the earlier text left behaviour open, the earlier column gives the TypeScript reading. Core 1.3 read the alternate timestamp spellings below as text without a diagnostic, apart from ISO date-times with an omitted zone or seconds. It used UTC for an omitted zone and zero for omitted seconds after component validation.
 
 <!-- examples -->
 
@@ -1135,6 +1139,56 @@ The canonical UTF-8 bytes for a previously accepted ordered, typed value are fro
 In strict and non-strict modes, every reading call has the same outcome, including values, errors, warnings
 and diagnostic order, as in Lima 2.1.
 
+### 12.4 Changes in 2.3
+
+Lima 2.3 admits `/` as a `key-char` (§3), so an unquoted key such as `Autor/in` reads as YAML reads it. Through
+`name`, every component of a reference takes the slash as well (§8), so `${Autor/in}` reaches that key, and
+`partial-name` is the same language as `name`. A slash is no `initial`: `/a: 1` stays refused, and the writer still
+quotes a value such as `/path` (§13 step 5.2).
+
+Every call whose strict outcome changes was refused in Lima 2.2, and §11 lets a minor version admit a form
+specified as an error. Strict mode now accepts a key that contains a slash as a block key at every level, as the
+first key of a sequence item and as a flow mapping key. It accepts a reference with a slash in a document component
+or in a component after the partial name. A call that stays refused can select another diagnostic, which §11 also
+allows. Such a key is measured against the key length and counted among the top-level entries, each a
+`RESOURCE_LIMIT` (§7). Its second occurrence in a mapping is a `DUPLICATE_KEY` (§3 step 3). A reference with a slash
+that selects nothing is an `UNRESOLVED_REFERENCE` with its whole token, where Lima 2.2 reported the opener as
+`INVALID_REFERENCE_SYNTAX`. For a call that strict mode refuses, the non-strict recovery value and warnings are
+outside the frozen value contract (§11), and they follow the new readings: a line that Lima 2.2 skipped supplies its
+member, an implicit pair with such a key is a mapping, and an error that both modes throw, such as a limit or an
+invalid interpolation, takes the place of a recovery.
+
+Canonical writing keeps its bytes. §13 freezes the canonical bytes of an accepted value within Lima 2.x, and Lima
+2.2 wrote the key `Autor/in` as `"Autor/in"`. §13 step 5.8 therefore still quotes a key that contains `/`. Strict
+Core reads both spellings as the same key.
+
+<!-- examples -->
+
+| Changed reading and rule | Document (JSON string) | Options | Strictness | Lima 2.2 | Lima 2.3 | Lima 2.3 warnings |
+| --- | --- | --- | --- | --- | --- | --- |
+| A slash in a block key (§3) | `"Autor/in: x\nAutor/-in: y"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | `{"Autor/in":"x","Autor/-in":"y"}` | |
+| | | | Non-strict | `{}` | `{"Autor/in":"x","Autor/-in":"y"}` | |
+| In a nested block key (§5.1) | `"p:\n  a/b: 1"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":2}` | `{"p":{"a/b":1}}` | |
+| | | | Non-strict | `{"p":null}` | `{"p":{"a/b":1}}` | |
+| In the first key of a sequence item (§5.2) | `"s:\n  - a/b: 1"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":2}` | `{"s":[{"a/b":1}]}` | |
+| | | | Non-strict | `{"s":["a/b: 1"]}` | `{"s":[{"a/b":1}]}` | |
+| In a flow mapping key (§4.2) | `"x: {a/b: 1}"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | `{"x":{"a/b":1}}` | |
+| | | | Non-strict | `{"x":{}}` | `{"x":{"a/b":1}}` | |
+| In the key of an implicit pair, which strict mode refuses (§4.2) | `"x: [a/b: 1]"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | | Non-strict | `{"x":["a/b: 1"]}` | `{"x":[{"a/b":1}]}` | `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
+| A reference reaches a key that holds a slash (§8) | `"\"Autor/in\": x\ny: ${Autor/in}"` | | Strict | Error `{"code":"INVALID_REFERENCE_SYNTAX","line":2,"column":4,"token":"${"}` | `{"Autor/in":"x","y":"x"}` | |
+| | | | Non-strict | `{"Autor/in":"x","y":"${Autor/in}"}` | `{"Autor/in":"x","y":"x"}` | |
+| A slash in a component after the partial name (§8) | `"y: $(p/q.a/b)"` | `{partials: {"p/q": {"a/b": "x"}}}` | Strict | Error `{"code":"INVALID_REFERENCE_SYNTAX","line":1,"column":4,"token":"$("}` | `{"y":"x"}` | |
+| | | | Non-strict | `{"y":"$(p/q.a/b)"}` | `{"y":"x"}` | |
+| A reference with a slash that selects nothing is unresolved (§9.2) | `"x: $(p.a/b) ${a/b}"` | | Strict | Error `{"code":"INVALID_REFERENCE_SYNTAX","line":1,"column":4,"token":"$("}` | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"$(p.a/b)"}` | |
+| | | | Non-strict | `{"x":"$(p.a/b) ${a/b}"}` | `{"x":"$(p.a/b) ${a/b}"}` | `{"code":"UNRESOLVED_REFERENCE","line":1,"column":4,"token":"$(p.a/b)"}`, `{"code":"UNRESOLVED_REFERENCE","line":1,"column":13,"token":"${a/b}"}` |
+| A second occurrence of such a key is a duplicate (§3) | `"a/b: 1\na/b: 2"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | Error `{"code":"DUPLICATE_KEY","line":2,"key":"a/b"}` | |
+| | | | Non-strict | `{}` | `{"a/b":2}` | `{"code":"DUPLICATE_KEY","line":2,"key":"a/b"}` |
+| An error of both modes takes the place of a recovery (§9.3) | `"\"a/b\": {}\nx: see ${a/b}"` | | Strict | Error `{"code":"INVALID_REFERENCE_SYNTAX","line":2,"column":8,"token":"${"}` | Error `{"code":"INVALID_INTERPOLATION","line":2,"column":8,"token":"${a/b}"}` | |
+| | | | Non-strict | `{"a/b":{},"x":"see ${a/b}"}` | Error `{"code":"INVALID_INTERPOLATION","line":2,"column":8,"token":"${a/b}"}` | |
+
+<!-- /examples -->
+
 ## 13. Canonical Core writing
 
 `stringifyCore(mapping) → text` writes a Core document. The input supplies an order for every mapping and a kind for
@@ -1232,7 +1286,7 @@ scalar kinds and key order of the TypeScript reader can be used to construct an 
    5. Exclude a colon before a space or at the end of a plain spelling.
    6. Exclude a hash immediately after §1 whitespace from a plain spelling.
    7. Exclude the whole words `y`, `n`, `yes`, `no`, `on`, `off`, `true`, `false` and `null` from a plain spelling in lowercase, initial-capital and uppercase ASCII spellings.
-   8. Write a key plain only when it passes 5.2–5.7 and matches the entire §3 `name` production. Otherwise quote it by 5.10–5.14.
+   8. Write a key plain only when it passes 5.2–5.7, matches the entire §3 `name` production and contains no `/`. Otherwise quote it by 5.10–5.14.
    9. Write a string value as a literal when 6.1–6.7 admit it, otherwise plain when it passes 5.2–5.7, otherwise quote it by 5.10–5.14.
    10. Enclose quoted text in double quotes on one physical line.
    11. Spell double quote, backslash, backspace, tab, LF, form feed and CR as `\"`, `\\`, `\b`, `\t`, `\n`, `\f` and `\r` respectively.

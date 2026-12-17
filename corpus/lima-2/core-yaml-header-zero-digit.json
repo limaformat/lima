@@ -1,6 +1,6 @@
 {
   "id": "core-yaml-header-zero-digit",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["6/step-1/if-the-first-character"],
   "from": ["core.yaml-header.zero-digit.strict", "core.yaml-header.zero-digit"],
   "api": "parseCore",

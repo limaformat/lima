@@ -1,6 +1,6 @@
 {
   "id": "example-trailing-text-after-child-sequence",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": [
     "4.2/step-6.2/if-it-begins-with",
     "10/core-22/trailing-text-after-a",

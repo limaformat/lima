@@ -116,7 +116,7 @@ def copy_partials(ids: Nodes, supplied: dict[Any, Any]) -> Value:
     result = mapping(ids)
     ordered = _names(supplied)
     for name in ordered:
-        if not _valid_text(name, KEY_LENGTH) or not is_valid_unquoted_key(name, True):
+        if not _valid_text(name, KEY_LENGTH) or not is_valid_unquoted_key(name):
             _invalid(f'invalid partial name (maximum {KEY_LENGTH} characters)', name)
     state = _PartialReader(ids)
     for name in ordered:

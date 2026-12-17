@@ -1,6 +1,6 @@
 {
   "id": "core-lines-bare-key-first-other-deeper-3",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.1/step-2/after-an-entry-whose"],
   "from": ["core.lines.bare-key-first-other-deeper-3-strict", "core.lines.bare-key-first-other-deeper-3"],
   "api": "parseCore",

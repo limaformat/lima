@@ -68,7 +68,6 @@ def test_a_warning_carries_the_message_its_error_would():
 
 
 @pytest.mark.parametrize('source, hint', [
-    ('Autor/in: x', 'Quote a key containing "/"'),
     ('Autor+in: x', 'Quote a key containing "+"'),
     ('Autor🌱/in: x', 'Quote a key containing "🌱"'),
     ('a?: /', 'Quote a key containing "?"'),
@@ -80,6 +79,7 @@ def test_a_warning_carries_the_message_its_error_would():
     ('a：b: x', 'Use U+003A followed by a space, tab or line end'),
     ('Autor/in', ''),
     ('·key: x', ''),
+    ('/in: x', ''),
     ('"a/b"junk: x', ''),
     ('{a: 1}', ''),
     ('{a/b: 1}', ''),

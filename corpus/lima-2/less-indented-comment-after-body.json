@@ -1,6 +1,6 @@
 {
   "id": "less-indented-comment-after-body",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.3/step-1/starting-on-the-line"],
   "examples": [
     {

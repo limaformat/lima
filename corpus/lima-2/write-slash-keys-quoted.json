@@ -1,0 +1,10 @@
+{
+  "id": "write-slash-keys-quoted",
+  "specVersion": "2.3",
+  "rules": ["13/step-5.2/start-a-plain-spelling", "13/step-5.8/write-a-key-plain", "13/step-5.13/copy-every-other-scalar"],
+  "notes": "A key that holds a slash is a name and is still written in quotes: Lima 2.2 wrote these bytes, and §13 freezes them.",
+  "writer": {
+    "args": [{"$type":"mapping","value":[["Autor/in","x"],["Autor/-in",null],["a/b",{"c/d":[{"e/f":{"$type":"int","value":"1"}}]}],["k","/path"],["u","a/b"]]}],
+    "expect": {"text": "\"Autor/in\": x\n\"Autor/-in\": null\n\"a/b\":\n  \"c/d\":\n    - \"e/f\": 1\nk: \"/path\"\nu: a/b\n"}
+  }
+}

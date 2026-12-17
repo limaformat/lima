@@ -30,13 +30,13 @@ func isKeyInitialCodePoint(c rune) bool {
 
 func isKeyCharacterCodePoint(c rune) bool {
 	if c <= 0x7f {
-		return isKeyInitialCodePoint(c) || c == ':' || c == '-' || c == '*'
+		return isKeyInitialCodePoint(c) || c == ':' || c == '-' || c == '*' || c == '/'
 	}
 	return c == 0xb7 || unicodeKeyCategory(c) != 0 // L, M or N
 }
 
-// §3. A partial name also takes a slash after its first character (§8.1).
-func isValidUnquotedKey(name string, allowSlash bool) bool {
+// §3. The name of an unquoted key, of a reference component and of a partial (§8).
+func isValidUnquotedKey(name string) bool {
 	if len(name) == 0 {
 		return false
 	}
@@ -46,7 +46,7 @@ func isValidUnquotedKey(name string, allowSlash bool) bool {
 			if !isKeyInitialCodePoint(c) {
 				return false
 			}
-		} else if !isKeyCharacterCodePoint(c) && !(allowSlash && c == '/') {
+		} else if !isKeyCharacterCodePoint(c) {
 			return false
 		}
 		offset += size

@@ -24,14 +24,17 @@ test("canonical grammar fragments cover keys and references", () => {
   expect(whole(UNQUOTED_KEY).test("題名")).toBe(true);
   expect(whole(UNQUOTED_KEY).test("autor*in")).toBe(true);
   expect(whole(UNQUOTED_KEY).test("autor·in")).toBe(true);
+  expect(whole(UNQUOTED_KEY).test("Autor/in")).toBe(true);
   expect(whole(UNQUOTED_KEY).test("\u0308mark")).toBe(false);
   expect(whole(UNQUOTED_KEY).test("*name")).toBe(false);
   expect(whole(UNQUOTED_KEY).test("·name")).toBe(false);
+  expect(whole(UNQUOTED_KEY).test("/name")).toBe(false);
   expect(whole(DOUBLE_QUOTED_KEY).test('"say \\"hi\\""')).toBe(true);
   expect(whole(KEY).test("not a key")).toBe(false);
   expect(whole(DOCUMENT_REFERENCE).test("${site.title}")).toBe(true);
   expect(whole(DOCUMENT_REFERENCE).test("${größe}")).toBe(true);
   expect(whole(DOCUMENT_REFERENCE).test("${autor*in}")).toBe(true);
+  expect(whole(DOCUMENT_REFERENCE).test("${Autor/in}")).toBe(true);
   expect(whole(PARTIAL_REFERENCE).test("$(people/alice.name)")).toBe(true);
   expect(whole(PARTIAL_REFERENCE).test("$(personen/zoë.name)")).toBe(true);
 });

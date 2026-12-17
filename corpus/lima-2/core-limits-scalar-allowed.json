@@ -1,6 +1,6 @@
 {
   "id": "core-limits-scalar-allowed",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["2/step-5.5/for-a-value-use", "7/quantity-4/string"],
   "from": ["core.limits.scalar.allowed"],
   "api": "parseCore",

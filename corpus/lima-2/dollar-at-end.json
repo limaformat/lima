@@ -1,6 +1,6 @@
 {
   "id": "dollar-at-end",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["9.1/step-2.7/all-other-characters-are"],
   "input": "a: cost $",
   "expect": {"both": {"result": {"a": "cost $"}}}

@@ -1,6 +1,6 @@
 {
   "id": "example-null-options",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["2/step-1.2/in-javascript-an-omitted"],
   "examples": [{"at": "2/example-4"}],
   "input": "junk",

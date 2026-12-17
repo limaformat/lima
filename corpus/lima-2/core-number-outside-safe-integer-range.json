@@ -1,6 +1,6 @@
 {
   "id": "core-number-outside-safe-integer-range",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": [
     "6/step-3.1/for-number-without-fraction"
   ],

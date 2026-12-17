@@ -137,7 +137,7 @@ pub(crate) fn copy_partials<'p>(nodes: &mut Nodes, supplied: &'p Mapping) -> Res
         return Err(invalid(&format!("partial count exceeds {PARTIAL_COUNT}"), Location::Set));
     }
     for name in supplied.keys() {
-        if too_long(name, KEY_LENGTH) || !is_valid_unquoted_key(name, true) {
+        if too_long(name, KEY_LENGTH) || !is_valid_unquoted_key(name) {
             let message = format!("invalid partial name (maximum {KEY_LENGTH} characters)");
             return Err(invalid(&message, Location::Name(name)));
         }

@@ -5,6 +5,13 @@ All notable changes to `limaformat` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
+## [Unreleased]
+
+- The package implements Lima 2.3, which admits `/` after the first character of an unquoted key and of every
+  reference name: `Autor/in: x` reads as YAML reads it, and `${Autor/in}` reaches it. `/a: 1` stays refused. Every
+  document that Lima 2.2 read without a diagnostic keeps its value.
+- `stringify_core` still writes a key containing `/` in quotes, so canonical text is unchanged.
+
 ## [2.3.0] — 2026-12-17
 
 - The package implements Lima 2.2, which adds canonical Core writing. Reading is unchanged.

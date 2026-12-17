@@ -1,6 +1,6 @@
 {
   "id": "leading-tab-before-body",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["10/core-40/tab-on-an-empty"],
   "examples": [
     {

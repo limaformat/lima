@@ -159,7 +159,7 @@ pub(crate) fn key_at(text: &str, start: usize, colon: usize, raw_start: usize) -
     let valid = if quoted {
         quote_end(text, start, end) + 1 == end && (start > raw_start || end == last)
     } else {
-        typed || is_valid_unquoted_key(candidate, false) || (start == end && raw_start < start)
+        typed || is_valid_unquoted_key(candidate) || (start == end && raw_start < start)
     };
     Key {
         start: raw_start,
@@ -253,7 +253,7 @@ pub(crate) fn key_hint(candidate: &str, has_separator: bool) -> Option<String> {
         return Some("YAML document marker. Strip surrounding front matter delimiters".to_owned());
     }
     if let Some(wide) = candidate.find('：').filter(|&wide| wide > 0) {
-        if is_valid_unquoted_key(&candidate[..wide], false) {
+        if is_valid_unquoted_key(&candidate[..wide]) {
             return Some("Use U+003A followed by a space, tab or line end".to_owned());
         }
     }
@@ -264,7 +264,7 @@ pub(crate) fn key_hint(candidate: &str, has_separator: bool) -> Option<String> {
         return Some("YAML merge keys are unsupported".to_owned());
     }
     let parts: Vec<&str> = candidate.split('.').collect();
-    if parts.len() > 1 && parts.iter().all(|part| is_valid_unquoted_key(part, false)) {
+    if parts.len() > 1 && parts.iter().all(|part| is_valid_unquoted_key(part)) {
         let outer = quote_preview(&format!("{}:", parts[0]));
         let inner = quote_preview(&format!("{}:", parts[1]));
         return Some(format!("Write {outer} with {inner} indented below it"));

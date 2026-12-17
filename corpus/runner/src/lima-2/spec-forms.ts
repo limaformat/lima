@@ -1,10 +1,13 @@
 export type FormKind = 'numbered list' | 'table' | 'ebnf fence'
 
+/** The two columns of readings in a table of changed readings: the earlier ones, and the edition its cases give. */
+export interface ChangedColumns { earlier: string; edition: string }
+
 type Form =
 	| { kind: FormKind; use: 'rules' }
 	| { kind: FormKind; use: 'excluded'; reason: string; examples?: false }
-	// A table of examples, rendered from the cases. Earlier names its column of earlier readings, if it has one.
-	| { kind: 'table'; use: 'excluded'; reason: string; examples: true; earlier?: string }
+	// A table of examples, rendered from the cases. A table of changed readings names its columns of readings.
+	| { kind: 'table'; use: 'excluded'; reason: string; examples: true; changed?: ChangedColumns }
 
 export type SpecForms = Readonly<Record<string, readonly Form[]>>
 
@@ -12,8 +15,8 @@ const steps = { kind: 'numbered list', use: 'rules' } as const
 const grammar = { kind: 'ebnf fence', use: 'rules' } as const
 const ruleTable = { kind: 'table', use: 'rules' } as const
 const examples = { kind: 'table', use: 'excluded', examples: true, reason: 'Shows example calls and outcomes.' } as const
-const changed = (earlier: string) =>
-	({ kind: 'table', use: 'excluded', examples: true, earlier, reason: 'Compares earlier readings with Lima 2.1 examples.' }) as const
+const changed = (earlier: string, edition: string) =>
+	({ kind: 'table', use: 'excluded', examples: true, changed: { earlier, edition }, reason: `Compares earlier readings with ${edition} examples.` }) as const
 
 // Each section lists its forms in source order. A numbered list includes its sub-steps in the same form.
 // Example tables show cases, so they are excluded from rule extraction.
@@ -42,8 +45,9 @@ export const specForms: SpecForms = {
 		{ kind: 'numbered list', use: 'excluded', reason: 'Describes release decisions.' },
 		{ kind: 'table', use: 'excluded', reason: 'Summarises differences from the YAML baseline.' },
 	],
-	'12': [changed('Earlier reading')],
-	'12.1': [changed('Earlier reading')],
-	'12.2': [changed('Lima 2.0')],
+	'12': [changed('Earlier reading', 'Lima 2.1')],
+	'12.1': [changed('Earlier reading', 'Lima 2.1')],
+	'12.2': [changed('Lima 2.0', 'Lima 2.1')],
+	'12.4': [changed('Lima 2.2', 'Lima 2.3')],
 	'13': [{ kind: 'table', use: 'excluded', reason: 'Lists the public representations by binding.' }, steps],
 }

@@ -1,4 +1,4 @@
-//! Lima 2.2, a format for the metadata of a document: a strict subset of YAML's block and flow notation with
+//! Lima 2.3, a format for the metadata of a document: a strict subset of YAML's block and flow notation with
 //! references between values.
 //!
 //! [`parse`] reads a document with its references resolved, and [`parse_core`] reads Lima Core, where a reference

@@ -141,7 +141,6 @@ describe('diagnostic messages', () => {
 	})
 
 	const keyHints = [
-		['Autor/in: x', 'Quote a key containing "/"'],
 		['Autor+in: x', 'Quote a key containing "+"'],
 		['Autor🌱/in: x', 'Quote a key containing "🌱"'],
 		['a?: /', 'Quote a key containing "?"'],
@@ -154,6 +153,7 @@ describe('diagnostic messages', () => {
 		['a：b: x', 'Use U+003A followed by a space, tab or line end'],
 		['Autor/in', ''],
 		['·key: x', ''],
+		['/in: x', ''],
 		['"a/b"junk: x', ''],
 		['{a: 1}', ''],
 		['{a/b: 1}', ''],

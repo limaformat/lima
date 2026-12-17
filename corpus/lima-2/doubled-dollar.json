@@ -1,6 +1,6 @@
 {
   "id": "doubled-dollar",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["9.1/step-2.2/a-pair-contributes-one"],
   "examples": [
     {

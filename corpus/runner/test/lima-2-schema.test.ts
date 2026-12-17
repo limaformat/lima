@@ -22,7 +22,7 @@ const invalidKey = 'invalid key'
 const rejectionRules = new Set<Address>()
 const overlappingRules = new Set<Address>()
 
-const base = { id: 'schema-case', specVersion: '2.2', rules: ['one'], input: '', expect: { both: { result: {} } } }
+const base = { id: 'schema-case', specVersion: '2.3', rules: ['one'], input: '', expect: { both: { result: {} } } }
 const withExpect = (expect: unknown) => ({ ...base, expect })
 const withOutcome = (outcome: unknown) => withExpect({ both: outcome })
 const withError = (error: unknown) => withOutcome({ error })
@@ -143,7 +143,7 @@ rejects('lima#', base, [
 	['properties/input/oneOf/1/type', 'input', false, 'expected null'],
 	['properties/jsOptions/type', 'jsOptions', false, 'expected string'],
 	['properties/inheritedMode/const', 'inheritedMode', 'references', 'expected core'],
-	['properties/specVersion/const', 'specVersion', '2.1', 'expected 2.2'],
+	['properties/specVersion/const', 'specVersion', '2.2', 'expected 2.3'],
 	['properties/notes/type', 'notes', false, 'expected string'],
 	...['id', 'specVersion', 'rules'].map((key): Rejection => [`required/${key}`, key, omit, `missing ${key}`, '']),
 	['oneOf', 'inputFile', 'source.lima', alternative, ''],
@@ -233,7 +233,7 @@ rejects(outcome, withOutcome({ callError: true }), [
 
 const generator = { name: 'nested-mappings', parameters: { depth: '3', key: 'x' } }
 const generatorCase = { ...withoutInput, generator }
-const writerBase = { id: 'schema-case', specVersion: '2.2', rules: ['one'] }
+const writerBase = { id: 'schema-case', specVersion: '2.3', rules: ['one'] }
 const writeWith = (expect: unknown) => ({ ...writerBase, writer: { args: [{}], expect } })
 const writer = writeWith({ text: '' })
 for (const [index, valid] of [base, { ...withoutInput, inputFile: 'source.lima' }, generatorCase].entries()) {
@@ -408,7 +408,7 @@ rejects('frontMatter#', fence, [
 	['additionalProperties', 'extra', true, 'unknown field'],
 	['properties/id/type', 'id', 3, 'expected string'],
 	['properties/id/pattern', 'id', 'UPPER', 'invalid spelling'],
-	['properties/specVersion/const', 'specVersion', '2.2', 'expected 1.0'],
+	['properties/specVersion/const', 'specVersion', '2.3', 'expected 1.0'],
 	['properties/notes/type', 'notes', false, 'expected string'],
 	['properties/input/type', 'input', false, 'expected string'],
 	['properties/expect/oneOf', 'expect', {}, alternative],
@@ -511,7 +511,7 @@ function schemaRules(): Set<Address> {
 	return rules
 }
 
-test('every reachable rule of the Lima 2.2 and the front matter case schemas has a rejecting case or a checked overlap', () => {
+test('every reachable rule of the Lima 2.3 and the front matter case schemas has a rejecting case or a checked overlap', () => {
 	const rules = schemaRules()
 	const covered = new Set([...rejectionRules, ...overlappingRules])
 	assert.deepEqual({

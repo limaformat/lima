@@ -1,6 +1,6 @@
 {
   "id": "example-active-spans-and-literal-syntax",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["9.1/step-3/if-one-active-token"],
   "examples": [{"at": "9.1/example-6"}],
   "input": "a: 2\nliteral: \"${a}\"\npure: ${a} # note\ntext: ${a}#note\nold: [($name), (%name), ($old)]",

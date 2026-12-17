@@ -1,6 +1,6 @@
 {
   "id": "cycle-with-invalid-interpolation",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["9.2/step-3.1/for-interpolation-check-the", "9.2/step-3.3/examine-all-required-branches", "9.2/step-5/an-invalid-interpolation-or"],
   "examples": [{"at": "9.2/example-9"}],
   "input": "c: ${d} ${m}\nd: ${c}\nm: {}",

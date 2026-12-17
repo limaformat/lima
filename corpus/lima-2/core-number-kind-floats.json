@@ -1,6 +1,6 @@
 {
   "id": "core-number-kind-floats",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["6/step-3.2/with-a-fraction-or"],
   "from": ["core.number-kind.floats"],
   "api": "parseCore",

@@ -92,7 +92,7 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 	// Unique names keep duplicate keys, which YAML refuses, out of every mapping. A later member of an object item
 	// starts at its key, so that it stands under the first.
 	function key(index: number, leadingEdge = true): string {
-		const name = pick(['k', 'name', '山', 'k_2', 'x-y']) + index
+		const name = pick(['k', 'name', '山', 'k_2', 'x-y', 'a/b']) + index
 		const roll = random()
 		if (roll < 0.15) return `"${name} q"`
 		if (roll < 0.2) return `'${name}''s'`

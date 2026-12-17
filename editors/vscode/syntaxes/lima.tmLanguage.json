@@ -32,7 +32,7 @@
 
     "mapping-key": {
       "comment": "Lima §§3 and 5.1. A mapping key, its separator and an optional block scalar header or comment. GENERATED:textmate-mapping-key",
-      "match": "^ *(?:(-)[ \\t]+)?([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*|'(?:''|[^'])*'|\"(?:\\\\.|[^\"\\\\])*\")[ \\t]*(:)(?:$|[ \\t]+(?:(\\|-?)[ \\t]*$|((#).*))?)",
+      "match": "^ *(?:(-)[ \\t]+)?([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*/\\x{00B7}-]*|'(?:''|[^'])*'|\"(?:\\\\.|[^\"\\\\])*\")[ \\t]*(:)(?:$|[ \\t]+(?:(\\|-?)[ \\t]*$|((#).*))?)",
       "captures": {
         "1": { "name": "punctuation.definition.list.begin.lima" },
         "2": { "name": "entity.name.tag.lima" },
@@ -70,7 +70,7 @@
 
     "plain-flow": {
       "comment": "GENERATED:textmate-plain-flow",
-      "match": "(?:\\$\\{[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*(?:\\.[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*)*\\}|[^ \\t\\r\\n,\\]}])+(?:[ \\t]+(?:\\$\\{[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*(?:\\.[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*)*\\}|[^ \\t\\r\\n,\\]}#])(?:\\$\\{[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*(?:\\.[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*)*\\}|[^ \\t\\r\\n,\\]}])*)*",
+      "match": "(?:\\$\\{[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*/\\x{00B7}-]*(?:\\.[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*/\\x{00B7}-]*)*\\}|[^ \\t\\r\\n,\\]}])+(?:[ \\t]+(?:\\$\\{[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*/\\x{00B7}-]*(?:\\.[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*/\\x{00B7}-]*)*\\}|[^ \\t\\r\\n,\\]}#])(?:\\$\\{[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*/\\x{00B7}-]*(?:\\.[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*/\\x{00B7}-]*)*\\}|[^ \\t\\r\\n,\\]}])*)*",
       "captures": { "0": { "patterns": [{ "include": "#scalar" }] } }
     },
 
@@ -96,13 +96,13 @@
 
     "reference-document": {
       "comment": "Lima §9.1: ${document.path} reads a value from the current document. Inactive (literal) inside quoted strings. GENERATED:textmate-document-reference",
-      "match": "\\$\\{[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*(?:\\.[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*)*\\}",
+      "match": "\\$\\{[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*/\\x{00B7}-]*(?:\\.[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*/\\x{00B7}-]*)*\\}",
       "name": "variable.other.reference.document.lima"
     },
 
     "reference-partial": {
       "comment": "Lima §9.1: $(partial.path) reads from the partials option. GENERATED:textmate-partial-reference",
-      "match": "\\$\\([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*/\\x{00B7}-]*(?:\\.[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*)*\\)",
+      "match": "\\$\\([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*/\\x{00B7}-]*(?:\\.[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*/\\x{00B7}-]*)*\\)",
       "name": "variable.other.reference.partial.lima"
     },
 
@@ -122,7 +122,7 @@
 
     "flow-mapping": {
       "comment": "Read the first key after the opening brace. GENERATED:textmate-flow-mapping-start",
-      "begin": "(\\{)[ \\t]*(?:([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*|'(?:''|[^'])*'|\"(?:\\\\.|[^\"\\\\])*\")[ \\t]*(:)[ \\t]+((#).*)?)?",
+      "begin": "(\\{)[ \\t]*(?:([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*/\\x{00B7}-]*|'(?:''|[^'])*'|\"(?:\\\\.|[^\"\\\\])*\")[ \\t]*(:)[ \\t]+((#).*)?)?",
       "end": "(\\})|$",
       "beginCaptures": {
         "1": { "name": "punctuation.definition.mapping.begin.lima" },
@@ -136,7 +136,7 @@
         { "include": "#comment" },
         {
           "comment": "Only a comma can introduce another key in this mapping. GENERATED:textmate-flow-mapping-next",
-          "match": "(,)[ \\t]*(?:([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*\\x{00B7}-]*|'(?:''|[^'])*'|\"(?:\\\\.|[^\"\\\\])*\")[ \\t]*(:)[ \\t]+((#).*)?)?",
+          "match": "(,)[ \\t]*(?:([\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*/\\x{00B7}-]*|'(?:''|[^'])*'|\"(?:\\\\.|[^\"\\\\])*\")[ \\t]*(:)[ \\t]+((#).*)?)?",
           "captures": {
             "1": { "name": "punctuation.separator.mapping.lima" },
             "2": { "name": "entity.name.tag.lima" },

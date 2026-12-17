@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
-import { CoreNumber, CoreWriteError, inspectCore, stringifyCore } from '../src/index.ts'
+import { CoreNumber, CoreWriteError, inspectCore, parseCore, stringifyCore } from '../src/index.ts'
 import { isCallError } from '../src/api.ts'
 import { DEPTH } from '../src/limits.ts'
 import { loadWriterCase } from '../../corpus/runner/src/lima-2/writer-fixture.ts'
@@ -46,7 +46,7 @@ test('native number inference and explicit CoreNumber kinds survive writing and 
 		+ '  - 9007199254740991\n  - -9007199254740991\n  - 1.0\n  - 0.0\n  - 1\n')
 	const portable = { v: [i('1'), i('1'), i('0'), f('9007199254740992.0'), f('-9007199254740992.0'),
 		i('9007199254740991'), i('-9007199254740991'), f('1.0'), f('0.0'), i('1')] }
-	const { request } = loadWriterCase({ id: 'native-numbers', specVersion: '2.2', rules: ['13/step-4.3/spell-a-float-using'],
+	const { request } = loadWriterCase({ id: 'native-numbers', specVersion: '2.3', rules: ['13/step-4.3/spell-a-float-using'],
 		writer: { args: [portable], expect: { text } } })
 	assert.ok('args' in request)
 	checkWriterReading(request.args[0], text)
@@ -55,6 +55,15 @@ test('native number inference and explicit CoreNumber kinds survive writing and 
 		number('int', 1.5), number('int', true), number('float', '1'), number('float', NaN), number('other', 1)]) {
 		fail({ v: value }, ['v'])
 	}
+})
+
+// §13 step 5.8. The reader takes a slash in an unquoted key, and the writer keeps the bytes it wrote before that.
+test('a key that holds a slash is written in quotes and read from either spelling', () => {
+	const value = { 'Autor/in': 'x', path: '/a' }
+	const text = stringifyCore(value)
+	assert.equal(text, '"Autor/in": x\npath: "/a"\n')
+	assert.deepEqual({ ...parseCore(text) }, value)
+	assert.deepEqual(parseCore('Autor/in: x\npath: "/a"'), parseCore(text))
 })
 
 test('inspection supplies ordered string keys and numeric kinds at equal-valued leaves', () => {

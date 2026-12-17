@@ -1,6 +1,6 @@
 {
   "id": "write-repeated-pair",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["13/step-2.7/refuse-a-repeated-key", "13/step-2.8/report-key-failures-at"],
   "writer": {
     "host": "writer-repeated-pair",

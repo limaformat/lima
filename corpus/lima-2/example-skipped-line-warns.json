@@ -1,6 +1,6 @@
 {
   "id": "example-skipped-line-warns",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.1/step-5.2/an-other-line-or", "10/core-13/any-remaining-unrecognised-line", "5.1/step-5.4/read-the-next-line"],
   "examples": [
     {

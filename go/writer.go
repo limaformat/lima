@@ -228,8 +228,9 @@ func (w *coreWriter) entry(key, padding, start string, value func() reflect.Valu
 	if err := w.checkText(key, "mapping key length", maxKeyLength); err != nil {
 		return err
 	}
+	// §13 step 5.8. A key that holds a slash stays quoted: its canonical bytes are frozen within Lima 2.x.
 	spelling := key
-	if !writePlain(key) || !isValidUnquotedKey(key, false) {
+	if !writePlain(key) || !isValidUnquotedKey(key) || strings.Contains(key, "/") {
 		spelling = writeQuote(key)
 	}
 	w.path = append(w.path, key)

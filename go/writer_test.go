@@ -178,6 +178,19 @@ func TestWriterKeyValidationPrecedesChildren(t *testing.T) {
 	writingError(t, badKey, lima.CoreWriteResourceLimit, nil, "top-level entries exceeds 128")
 }
 
+// §13 step 5.8. The reader takes a slash in an unquoted key, and the writer keeps the bytes it wrote before that.
+func TestWriterQuotesAKeyThatHoldsASlash(t *testing.T) {
+	value := map[string]any{"Autor/in": "x", "path": "/a"}
+	text := "\"Autor/in\": x\npath: \"/a\"\n"
+	written(t, value, text)
+	for _, document := range []string{text, "Autor/in: x\npath: \"/a\""} {
+		read, err := lima.ParseCore(document, lima.CoreOptions{})
+		if err != nil || !reflect.DeepEqual(read, value) {
+			t.Fatalf("strict Core read %v, %v from %q", read, err, document)
+		}
+	}
+}
+
 func TestWriterLimitMessages(t *testing.T) {
 	writingError(t, map[string]string{"v": strings.Repeat("a", 16_385)}, lima.CoreWriteResourceLimit, []any{"v"}, "string length exceeds 16384")
 	writingError(t, map[string]any{strings.Repeat("é", 129): nil}, lima.CoreWriteResourceLimit, nil, "mapping key length exceeds 128")

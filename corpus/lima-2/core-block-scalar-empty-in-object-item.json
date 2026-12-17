@@ -1,6 +1,6 @@
 {
   "id": "core-block-scalar-empty-in-object-item",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.3/step-1/starting-on-the-line"],
   "from": ["core.block-scalar.empty-in-object-item.strict", "core.block-scalar.empty-in-object-item"],
   "api": "parseCore",

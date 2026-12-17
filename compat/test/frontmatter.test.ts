@@ -17,7 +17,6 @@ const examples = {
 	'capitalized booleans': ['ready: True'],
 	'leading zero integers': ['edition: 09'],
 	'multiline quotes': ['title: "red\n  kite"', "title: 'quiet\n  lake'"],
-	'slash in a key': ['deck/level: 4'],
 	'exclamation in a key': ['launch!: now'],
 	'space in a key': ['deck level: upper'],
 	'multiline flow': ['colors: [red,\n  blue]', 'legend: {red: warm,\n  blue: cool}'],
@@ -69,6 +68,11 @@ function compareDocuments(label: string, inputs: Iterable<FrontmatterDocument>, 
 }
 
 for (const [label, inputs] of Object.entries(examples)) compareDocuments(label, inputs.map(source => ({ source })))
+// A slash in an unquoted key reads as YAML reads it (§3), so both readers accept each of these and they are compared.
+const slashKeys = ['deck/level: 4', 'Autor/-in: x', 'crew:\n  deck/level: 4', 'crew:\n  - deck/level: 4',
+	'crew: {deck/level: 4}', 'deck/level:c: 4', '2032/02/29: sail', 'http://localhost:', 'log:\n  - http://harbour/a: b',
+	'home: http://harbour/a']
+compareDocuments('slash in a key', slashKeys.map(source => ({ source })), slashKeys.length)
 compareDocuments('literal continuation', [
 	{ source: 'caption: |\n  red\n  ^^blue\n', usesLineJoin: true },
 	{ source: 'caption: |-\n  red\n  ^^blue\n', usesLineJoin: true },

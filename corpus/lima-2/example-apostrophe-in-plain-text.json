@@ -1,6 +1,6 @@
 {
   "id": "example-apostrophe-in-plain-text",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["4.1/step-2.4/a-quote-encountered-within"],
   "examples": [
     {

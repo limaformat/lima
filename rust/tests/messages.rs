@@ -250,7 +250,6 @@ fn an_eight_digit_escape_hint_is_only_for_surrogate_values() {
 #[test]
 fn a_malformed_key_gets_the_applicable_hint() {
     let cases = [
-        ("Autor/in: x", "Quote a key containing \"/\""),
         ("Autor+in: x", "Quote a key containing \"+\""),
         ("Autor🌱/in: x", "Quote a key containing \"🌱\""),
         ("a?: /", "Quote a key containing \"?\""),
@@ -262,6 +261,7 @@ fn a_malformed_key_gets_the_applicable_hint() {
         ("a：b: x", "Use U+003A followed by a space, tab or line end"),
         ("Autor/in", ""),
         ("·key: x", ""),
+        ("/in: x", ""),
         ("\"a/b\"junk: x", ""),
         ("{a: 1}", ""),
         ("{a/b: 1}", ""),

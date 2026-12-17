@@ -1,4 +1,4 @@
-"""Read and write Lima 2.2 front matter and find its fences in Markdown files."""
+"""Read and write Lima 2.3 front matter and find its fences in Markdown files."""
 from .api import parse, parse_core
 from .errors import Diagnostic, LimaError
 from .front_matter import (FrontMatterFinding, FrontMatterMalformed, FrontMatterNone, FrontMatterPresent,

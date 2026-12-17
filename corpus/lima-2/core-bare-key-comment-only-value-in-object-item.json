@@ -1,6 +1,6 @@
 {
   "id": "core-bare-key-comment-only-value-in-object-item",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.1/step-2/after-an-entry-whose"],
   "from": [
     "core.bare-key.comment-only-value-in-object-item.strict",

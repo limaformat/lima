@@ -1,6 +1,6 @@
 {
   "id": "core-unknown-escape-default-strict",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["2/step-1.2/in-javascript-an-omitted", "3.1/step-3/after-x-u-or", "2/step-6/for-a-core-call"],
   "from": ["core.api.strict-defaults-to-false"],
   "rewritten": true,

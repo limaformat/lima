@@ -1,6 +1,6 @@
 {
   "id": "write-quoted-keys",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["13/step-5.2/start-a-plain-spelling","13/step-5.8/write-a-key-plain","13/step-5.10/enclose-quoted-text-in"],
   "writer": {
     "args": [{"$type":"mapping","value":[["",null],["42",null],["true",null],["false",null],["null",null],["-0",null],["~",null],["1.0",null],["2024-01-01",null],["NO",null],["0x10",null],["3D",null],["a.b",null],["a b",null],["a:",null],["$x",null],["<<",null],["one\ntwo",null]]}],

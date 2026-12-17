@@ -36,7 +36,7 @@ export function* generatedDocuments(seed: number, count: number): Generator<Fron
 		switch (pick(['sequence', 'mapping', 'pair'])) {
 			case 'sequence': return `[${left}, ${right}]`
 			case 'pair': return `[${left}, ${pick(['field: ' + right, 'field:', '? ' + right])}]`
-			default: return `{${pick(['left', ...typedKeys])}: ${left}, right: ${right}}`
+			default: return `{${pick(['left', 'port/left', ...typedKeys])}: ${left}, right: ${right}}`
 		}
 	}
 
@@ -44,7 +44,7 @@ export function* generatedDocuments(seed: number, count: number): Generator<Fron
 		const lines: string[] = []
 		const width = pick([1, 2, 3])
 		for (let i = 0; i < width; i++) {
-			const key = random() < 0.8 ? pick([`topic${i}`, `山${i}`, `"section / ${i}"`])
+			const key = random() < 0.8 ? pick([`topic${i}`, `山${i}`, `deck/${i}`, `"section / ${i}"`])
 				: pick([pick(typedKeys), 'field' + pick(wideSpaces), '? field'])
 			const field = indent + key + ':'
 			if (random() < 0.25) lines.push(indent + '# detail')

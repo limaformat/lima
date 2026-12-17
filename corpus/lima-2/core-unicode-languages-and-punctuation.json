@@ -1,6 +1,6 @@
 {
   "id": "core-unicode-languages-and-punctuation",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["3/key-char"],
   "from": ["core.keys.unicode-languages-and-punctuation"],
   "api": "parseCore",

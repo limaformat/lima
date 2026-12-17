@@ -1,0 +1,17 @@
+{
+  "id": "example-slash-reference-interpolates-mapping",
+  "specVersion": "2.3",
+  "rules": ["8/reference", "9.3/step-1/expose-the-selected-value", "10/references-5/mapping-or-nonscalar-array"],
+  "examples": [
+    {
+      "at": "12.4/example-10",
+      "change": "An error of both modes takes the place of a recovery (§9.3)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"INVALID_REFERENCE_SYNTAX\",\"line\":2,\"column\":8,\"token\":\"${\"}`",
+        "nonStrict": "`{\"a/b\":{},\"x\":\"see ${a/b}\"}`"
+      }
+    }
+  ],
+  "input": "\"a/b\": {}\nx: see ${a/b}",
+  "expect": {"both": {"error": {"code": "INVALID_INTERPOLATION", "line": "2", "column": "8", "token": "${a/b}"}}}
+}

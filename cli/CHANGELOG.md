@@ -8,6 +8,8 @@ The package's major version follows the Lima language's major version.
 ## [Unreleased]
 
 - `lima check --fix` and `--diff` now include fixes for folded block scalars whose lines end in spaces or tabs.
+- The bundled parser reads Lima 2.3, which admits `/` after the first character of an unquoted key and of every
+  reference name: `Autor/in: x` reads as YAML reads it, and `${Autor/in}` reaches it.
 
 ## [2.4.0] — 2026-12-17
 

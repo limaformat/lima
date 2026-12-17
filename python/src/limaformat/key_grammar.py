@@ -25,14 +25,14 @@ def is_key_initial(c: str) -> bool:
 def is_key_character(c: str) -> bool:
     code_point = ord(c)
     if code_point <= 0x7f:
-        return is_key_initial(c) or c in ':-*'
+        return is_key_initial(c) or c in ':-*/'
     return code_point == 0xb7 or _unicode_key_category(code_point) != 0  # L, M or N
 
 
-def is_valid_unquoted_key(name: str, allow_slash: bool = False) -> bool:
+def is_valid_unquoted_key(name: str) -> bool:
     # Each ASCII letter, digit or underscore is valid at every key position.
     if _ASCII_NAME.fullmatch(name):
         return True
     if not name or not is_key_initial(name[0]):
         return False
-    return all(is_key_character(c) or allow_slash and c == '/' for c in name[1:])
+    return all(is_key_character(c) for c in name[1:])

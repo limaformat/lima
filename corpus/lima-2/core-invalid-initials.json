@@ -1,6 +1,6 @@
 {
   "id": "core-invalid-initials",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["3/step-2.2/the-remaining-candidate-must", "3/step-2.8/on-recovery-a-malformed"],
   "from": ["core.keys.invalid-initials-non-strict"],
   "api": "parseCore",

@@ -1,0 +1,14 @@
+{
+  "id": "example-slash-in-item-key",
+  "specVersion": "2.3",
+  "rules": ["3/key-char", "5.2/step-3.1/otherwise-look-for-a", "5.2/step-3.2/if-there-is-a"],
+  "examples": [
+    {
+      "at": "12.4/example-3",
+      "change": "In the first key of a sequence item (§5.2)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":2}`", "nonStrict": "`{\"s\":[\"a/b: 1\"]}`"}
+    }
+  ],
+  "input": "s:\n  - a/b: 1",
+  "expect": {"both": {"result": {"s": [{"a/b": {"$type": "int", "value": "1"}}]}}}
+}

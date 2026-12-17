@@ -2,11 +2,9 @@
 
 /** Lima §3 names and §9.1 reference paths, using Oniguruma Unicode categories. */
 const KEY_INITIAL = String.raw`[\p{L}\p{N}_]`;
-const KEY_CHARACTER = String.raw`[\p{L}\p{M}\p{N}_:*\x{00B7}-]`;
+const KEY_CHARACTER = String.raw`[\p{L}\p{M}\p{N}_:*/\x{00B7}-]`;
 export const UNQUOTED_KEY = `${KEY_INITIAL}${KEY_CHARACTER}*`;
-const DOC_PATH = `${UNQUOTED_KEY}(?:\\.${UNQUOTED_KEY})*`;
-const PARTIAL_NAME = `${KEY_INITIAL}[\\p{L}\\p{M}\\p{N}_:*/\\x{00B7}-]*`;
-const PARTIAL_PATH = `${PARTIAL_NAME}(?:\\.${UNQUOTED_KEY})*`;
+const PATH = `${UNQUOTED_KEY}(?:\\.${UNQUOTED_KEY})*`;
 
 /** Contents of a §3.1 double-quoted key, excluding its delimiters. */
 export const DOUBLE_QUOTED_KEY_BODY = String.raw`(?:\\.|[^"\\])*`;
@@ -15,8 +13,8 @@ export const SINGLE_QUOTED_KEY = String.raw`'(?:''|[^'])*'`;
 export const DOUBLE_QUOTED_KEY = `"${DOUBLE_QUOTED_KEY_BODY}"`;
 export const KEY = `${UNQUOTED_KEY}|${SINGLE_QUOTED_KEY}|${DOUBLE_QUOTED_KEY}`;
 
-export const DOCUMENT_REFERENCE = String.raw`\$\{${DOC_PATH}\}`;
-export const PARTIAL_REFERENCE = String.raw`\$\(${PARTIAL_PATH}\)`;
+export const DOCUMENT_REFERENCE = String.raw`\$\{${PATH}\}`;
+export const PARTIAL_REFERENCE = String.raw`\$\(${PATH}\)`;
 
 /**
  * Lima §1 padding. Only a space and a tab act as whitespace in structure:

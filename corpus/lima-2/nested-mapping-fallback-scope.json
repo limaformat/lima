@@ -1,6 +1,6 @@
 {
   "id": "nested-mapping-fallback-scope",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": [
     "4.2/step-5.8/for-a-mapping-item",
     "4.2/step-5.9/without-a-separator-apply",

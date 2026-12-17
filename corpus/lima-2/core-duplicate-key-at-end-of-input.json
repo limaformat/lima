@@ -1,6 +1,6 @@
 {
   "id": "core-duplicate-key-at-end-of-input",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["3/step-3.4/a-second-or-later"],
   "from": ["core.keys.duplicate.strict-throws-with-key-and-line", "core.keys.duplicate.top-level-warning"],
   "api": "parseCore",
