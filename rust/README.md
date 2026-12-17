@@ -239,6 +239,13 @@ comparison documents. Run it from a repository checkout.
 `cargo bench --bench cross_language` measures the scenarios that the TypeScript and Go benchmarks share. It is not
 part of the gate.
 
+`cargo bench --bench vs_yaml` compares the reading speed of strict Core with yaml-rust2 0.10.4, as gray_matter 0.3
+reads front matter, and serde_yaml 0.9.34, as Zola does, on the same six documents. Before timing it checks that every
+reader accepts each document and that each YAML value equals Lima's. It prints each reader's median and p95 and Lima's
+speed as a multiple of each YAML reader's; `-- --json` prints JSON. Run it from a repository checkout, on an idle
+machine: numbers from a virtual machine are not numbers to publish.
+[Benchmarks](https://github.com/limaformat/lima/blob/main/go/bench/README.md)
+
 Migrating existing YAML front matter:
 [docs/migrating-from-yaml.md](https://github.com/limaformat/lima/blob/main/docs/migrating-from-yaml.md).
 Static site generator integration status:

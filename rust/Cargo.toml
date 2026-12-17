@@ -13,9 +13,13 @@ readme = "README.md"
 
 # No runtime dependencies, as the TypeScript implementation has none. serde_json is for development only: the probe
 # of the conformance runner (examples/probe.rs) reads and writes its JSON lines with it, and no user of the crate
-# builds it. float_roundtrip makes it round a float correctly, which the runner's protocol requires.
+# builds it. float_roundtrip makes it round a float correctly, which the runner's protocol requires. The two YAML
+# readers are the benchmark's references, also for development only: yaml-rust2 0.10 as gray_matter 0.3 reads front
+# matter, and serde_yaml 0.9.34 as Zola does. benches/vs_yaml.rs compares Lima with them.
 [dev-dependencies]
 serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_yaml = "=0.9.34"
+yaml-rust2 = "=0.10.4"
 
 # The probe's own tests: how it converts the byte offsets of a split to positions, and the results it refuses.
 [[example]]
@@ -24,4 +28,8 @@ test = true
 
 [[bench]]
 name = "cross_language"
+harness = false
+
+[[bench]]
+name = "vs_yaml"
 harness = false

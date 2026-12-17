@@ -1,51 +1,13 @@
 //! Cross-language Lima benchmark, the counterpart of `js/bench/cross-language.ts` and `go/bench`. It is not part
 //! of the gate. `cargo bench --bench cross_language -- --json` prints machine-readable results.
 
+mod common;
+
 use std::env;
-use std::fs;
 use std::hint::black_box;
-use std::path::Path;
-use std::time::Instant;
 
+use common::{bench, yaml_documents, Measurement, YamlDocument};
 use lima::{parse, parse_core, stringify_core, CoreMapping, CoreOptions, Mapping, ParseMode, ParseOptions, Value};
-use serde_json::Value as Json;
-
-const SAMPLES: usize = 7;
-
-/// The time of one call in microseconds over the samples of a scenario.
-struct Measurement {
-    name: String,
-    iterations: usize,
-    median: f64,
-    p95: f64,
-    min: f64,
-    max: f64,
-}
-
-fn bench(name: &str, iterations: usize, mut run: impl FnMut()) -> Measurement {
-    for _ in 0..iterations.min(50) {
-        run();
-    }
-    let mut samples: Vec<f64> = (0..SAMPLES)
-        .map(|_| {
-            let start = Instant::now();
-            for _ in 0..iterations {
-                run();
-            }
-            start.elapsed().as_secs_f64() * 1e6 / iterations as f64
-        })
-        .collect();
-    samples.sort_by(f64::total_cmp);
-    let p95 = ((SAMPLES as f64 * 0.95).ceil() as usize - 1).min(SAMPLES - 1);
-    Measurement {
-        name: name.to_owned(),
-        iterations,
-        median: samples[SAMPLES / 2],
-        p95: samples[p95],
-        min: samples[0],
-        max: samples[SAMPLES - 1],
-    }
-}
 
 /// A document read by `parse` with these partials, or by `parse_core` without any, both non-strict.
 struct Scenario {
@@ -122,22 +84,12 @@ fn scenarios() -> Vec<Scenario> {
 
 // The six documents used for the Go and TypeScript YAML comparisons. Run from a repository checkout.
 fn bench_writer() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../go/bench/yaml-documents.json");
-    let source = fs::read_to_string(path).expect("read the shared YAML benchmark documents");
-    let documents: Vec<Json> = serde_json::from_str(&source).expect("decode the YAML benchmark documents");
-    for document in documents {
-        let name = document["name"].as_str().expect("benchmark document name");
-        let mut text = String::new();
-        for line in document["lines"].as_array().expect("benchmark document lines") {
-            text.push_str(line.as_str().expect("benchmark document line"));
-            text.push('\n');
-        }
-        let iterations = document["iterations"].as_u64().expect("benchmark iterations") as usize;
+    for YamlDocument { name, text, iterations } in yaml_documents() {
         let input = parse_core(&text, CoreOptions::default()).expect("read benchmark input");
         let mapping = CoreMapping::Native(input.as_mapping().expect("benchmark input is a mapping"));
         let output = stringify_core(mapping).expect("write benchmark input");
         assert_eq!(parse_core(output, CoreOptions::default()).expect("read written text"), input);
-        let Measurement { median, p95, .. } = bench(name, iterations, || {
+        let Measurement { median, p95, .. } = bench(&name, iterations, || {
             black_box(stringify_core(black_box(mapping)).unwrap());
         });
         println!("{name:<60} median {median:>9.2} us/op p95 {p95:>9.2}");
@@ -192,17 +144,7 @@ fn main() {
         }));
     }
     if json {
-        let rows: Vec<String> = results
-            .iter()
-            .map(|Measurement { name, iterations, median, p95, min, max }| {
-                format!(
-                    "{{\"name\":{name:?},\"implementation\":\"rust-lima\",\"iterations\":{iterations},\
-                     \"samples\":{SAMPLES},\"medianUs\":{median},\"p95Us\":{p95},\"minUs\":{min},\"maxUs\":{max},\
-                     \"opsPerSec\":{}}}",
-                    1e6 / median
-                )
-            })
-            .collect();
+        let rows: Vec<String> = results.iter().map(|result| result.json("rust-lima")).collect();
         println!("[{}]", rows.join(","));
     }
 }

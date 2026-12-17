@@ -2,8 +2,9 @@
 
 Manual, non-gating performance benchmarks for the Go port. Run them on an
 otherwise idle machine; build time and process startup are outside every
-timed loop. Results compare speed, not syntax compatibility—Lima deliberately
-does not implement all of YAML.
+timed loop. Numbers from a virtual machine, a container or a shared CI runner
+are not numbers to publish. Results compare speed, not syntax
+compatibility—Lima deliberately does not implement all of YAML.
 
 ## Dependency isolation and YAML choice
 
@@ -15,6 +16,58 @@ canonical successor to the archived `gopkg.in/yaml.v3` repository and keeps
 the v3 API. The comparison calls `yaml.Unmarshal` into `any`, while Lima calls
 `ParseCore(document, CoreOptions{})`, its strict default. References are never
 compared with YAML because YAML has no equivalent feature.
+
+## Reading against YAML in Rust and Python
+
+The six documents of `yaml-documents.json` are read in Rust and Python too,
+by Lima's strict Core reader with its default options and by YAML readers
+that front matter tools of the language use:
+
+| Run | YAML readers and the call that is timed |
+| --- | --- |
+| `cargo bench --bench vs_yaml [-- --json]` from `rust/` | yaml-rust2 0.10.4 as gray_matter 0.3 reads: `YamlLoader::load_from_str`, taking the first document. serde_yaml 0.9.34 as Zola reads: `serde_yaml::from_str::<serde_yaml::Value>`. Both are locked dev-dependencies of the crate. |
+| `python bench/vs_yaml.py [--json]` from `python/` | PyYAML 6.0.5: `yaml.load(text, Loader=yaml.CSafeLoader)` (libyaml) as python-frontmatter and MkDocs read, and `yaml.load(text, Loader=yaml.SafeLoader)` (pure Python) as Material for MkDocs' blog and MyST-Parser read. |
+
+No lock of the repository holds PyYAML. Install it into a virtual
+environment on the host and run the benchmark with that environment's Python
+(`Scripts\` in place of `bin/` on Windows):
+
+```sh
+python -m venv <environment>
+<environment>/bin/pip install pyyaml==6.0.5
+cd python
+<environment>/bin/python bench/vs_yaml.py
+```
+
+Without PyYAML it stops with one line that says so. A PyYAML built without
+libyaml has no `CSafeLoader`; the benchmark says so and leaves that reader out.
+
+Before any timing, each benchmark reads every document once with every
+reader. A document that a reader refuses stops it with the document's name,
+and so does one where a YAML reader's value differs from Lima's. A mapping's
+order does not count, a value equals one of its own type only (`true` is not
+`1`, `1` is not `1.0`), and an instant of Lima equals what a YAML reader
+returns for its timestamp. PyYAML returns a `datetime` of the same instant,
+or a `date`, which stands for midnight in UTC. yaml-rust2 and serde_yaml
+follow YAML 1.2's core schema, which has no timestamps, and return the text,
+which must write the instant as `2024-03-01T09:00:00Z`, or as `2024-03-01`
+for midnight in UTC.
+
+Both print per document each reader's median and p95, and Lima's speed as a
+multiple of each YAML reader's from the medians, as `js/bench/vs-yaml.ts`
+does. With `--json` they print the rows of the cross-language runners, named
+by document and implementation: `rust-lima-core`, `rust-yaml-rust2` and
+`rust-serde-yaml` in an array, and `python-lima-core`,
+`python-pyyaml-csafeloader` and `python-pyyaml-safeloader` as the `results`
+of an object that also names `pythonVersion` and `pyyamlVersion`.
+`compare.mjs` puts them beside Go's `go-lima-core` and `go-yaml-v3`.
+
+Rust times each reader for the document's iterations in seven samples after
+a warm-up, as `cross_language` does. A reader in pure Python is far slower
+than those iterations assume, so Python has `timeit`'s autorange warm a
+reader up and find the calls of a sample, the fewest that take 0.2 seconds or
+more. It takes seven samples and keeps the garbage collector on, as a program
+that reads front matter does.
 
 ## Writing Core
 
@@ -58,15 +111,22 @@ go run ./cmd/benchjson -samples 9 -iterations 2000 > go.json
 
 cd ../../rust
 cargo bench --bench cross_language -- --json > ../go/bench/rust.json
+cargo bench --bench vs_yaml -- --json > ../go/bench/rust-yaml.json
 
 cd ../js
 bun run bench:cross-language -- --json > ../go/bench/js.json
 
+cd ../python
+<environment>/bin/python bench/vs_yaml.py --json > ../go/bench/python-yaml.json
+
 cd ../go/bench
-node compare.mjs go.json rust.json js.json
+node compare.mjs go.json rust.json js.json rust-yaml.json python-yaml.json
 ```
 
-The six Go-vs-YAML documents are identical to `js/bench/vs-yaml.ts`. The
+The Python environment is the one with PyYAML from the section above.
+
+The six Go-vs-YAML documents are those of `js/bench/vs-yaml.ts`,
+`rust/benches/vs_yaml.rs` and `python/bench/vs_yaml.py`. The
 cross-language scripts share names, document construction, warm-up, seven or
 more independent samples, median/p95 output, and the Core/References/scaling
 scenarios. In Go and in `js/bench/cross-language.ts` a scenario reads in
@@ -94,7 +154,7 @@ versions and Git revision when publishing any result.
 
 ## Scenario inventory
 
-Go versus YAML, Core only:
+Lima versus YAML, Core only (Go, TypeScript, Rust and Python):
 
 1. typical blog post (nine flat keys)
 2. nested author plus block tag array

@@ -174,4 +174,13 @@ From `python/`, run the package's own tests with `python -m pytest`. From `corpu
 `bun src/front-matter.ts --probe python3 ../../python/tests/probe.py` for the fences suite and
 `bun src/front-matter-differential.ts --probe python3 ../../python/tests/probe.py` for the differential of the split.
 
+From `python/` in a repository checkout, `python bench/vs_yaml.py` compares the reading speed of strict Core
+(`parse_core`) with PyYAML 6.0.5, `yaml.load` with `CSafeLoader` (libyaml) and with `SafeLoader` (pure Python), on the
+six documents of the Go, TypeScript and Rust comparisons; `--json` prints JSON. PyYAML is no dependency of the package:
+install it first, `pip install pyyaml==6.0.5` in a virtual environment. Before timing the benchmark checks that every
+reader accepts each document and that each YAML value equals Lima's. It prints each reader's median and p95 and Lima's
+speed as a multiple of each YAML reader's. The package does not hold it. Run it on an idle machine: numbers from a
+virtual machine are not numbers to publish.
+[Benchmarks](https://github.com/limaformat/lima/blob/main/go/bench/README.md)
+
 [ISC license](https://github.com/limaformat/lima/blob/main/python/LICENSE) · [Unicode license of the key tables](https://github.com/limaformat/lima/blob/main/python/LICENSE-UNICODE)
