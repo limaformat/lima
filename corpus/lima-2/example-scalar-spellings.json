@@ -1,6 +1,6 @@
 {
   "id": "example-scalar-spellings",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["6/step-7/return-all-remaining-text"],
   "examples": [{"at": "6/example-9"}],
   "input": "x: [yes, no, on, 2024-03, 09:00, 2024]",

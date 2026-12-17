@@ -1,6 +1,6 @@
 {
   "id": "write-direct-sequence",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-1.9/report-the-first-failure","13/step-2.1/refuse-a-sequence-directly"],
   "writer": {
     "args": [{"v":[[true]]}],

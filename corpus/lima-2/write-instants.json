@@ -1,6 +1,6 @@
 {
   "id": "write-instants",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-2.28/report-scalar-failures-at","13/step-4.5/spell-an-instant-at","13/step-2.19/require-valid-instants-in","13/step-4.6/spell-any-other-instant","13/step-4.7/pad-the-year-to"],
   "writer": {
     "args": [{"v":[{"$type":"instant","value":"0001-01-01T00:00:00Z"},{"$type":"instant","value":"0004-02-29T00:00:00Z"},{"$type":"instant","value":"0050-03-01T09:00:00Z"},{"$type":"instant","value":"2024-01-01T00:00:00Z"},{"$type":"instant","value":"9999-12-31T23:59:59Z"}]}],

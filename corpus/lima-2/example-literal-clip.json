@@ -1,6 +1,6 @@
 {
   "id": "example-literal-clip",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["5.4/rhs", "5.3/step-4/remove-trailing-zero-length"],
   "examples": [
     {

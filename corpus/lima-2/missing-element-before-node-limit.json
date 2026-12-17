@@ -1,6 +1,6 @@
 {
   "id": "missing-element-before-node-limit",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["8.1/step-2.4/at-each-occurrence-check", "8.1/step-2.7/for-an-array-element", "8.1/step-2.8/use-the-extended-path"],
   "input": "",
   "jsOptions": "partial-hole-at-node-limit",

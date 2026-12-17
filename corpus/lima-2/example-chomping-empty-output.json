@@ -1,6 +1,6 @@
 {
   "id": "example-chomping-empty-output",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["5.3/step-4/remove-trailing-zero-length"],
   "examples": [{"at": "5.3/example-14"}],
   "input": "clip: |\n\n  ^^\nstrip: |-\n  ^^\n\n",

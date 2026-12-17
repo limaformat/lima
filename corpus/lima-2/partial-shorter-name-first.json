@@ -1,6 +1,6 @@
 {
   "id": "partial-shorter-name-first",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "8.1/step-2.1/visit-values-in-that",
     "8.1/step-2.2/start-a-path-at"

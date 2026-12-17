@@ -1,6 +1,6 @@
 {
   "id": "example-join-tab-remainder",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["5.3/step-3.1/start-an-empty-list", "5.3/step-3.2/otherwise-remove-the-two", "5.3/step-3.4/for-a-positive-length", "5.3/step-3.3/discard-a-zero-length"],
   "examples": [{"at": "5.3/example-4"}],
   "input": "d: |\n  first\n  ^^\n  ^^\t",

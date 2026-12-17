@@ -1,6 +1,6 @@
 {
   "id": "block-key-hash-after-wide-whitespace",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "3/step-1/at-the-key-s",
     "3/step-2.1/take-the-source-before",

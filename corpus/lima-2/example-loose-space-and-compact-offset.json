@@ -1,6 +1,6 @@
 {
   "id": "example-loose-space-and-compact-offset",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "6/step-5.1/for-a-value-matching",
     "6/step-5.2/in-non-strict-mode",

@@ -1,6 +1,6 @@
 {
   "id": "write-call-missing",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-1.1/require-one-mapping-argument"],
   "writer": {
     "args": [],

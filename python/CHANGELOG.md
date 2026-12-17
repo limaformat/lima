@@ -7,6 +7,7 @@ The package's major version follows the Lima language's major version.
 
 ## [Unreleased]
 
+- The package implements Lima 2.2, which adds canonical Core writing. Reading is unchanged.
 - `stringify_core` writes a dictionary as canonical strict Core in insertion order. `CoreNumber` supplies an explicit
   integer or float kind, and `CoreWriteError` reports invalid values and resource limits by value path.
 

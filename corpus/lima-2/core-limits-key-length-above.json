@@ -1,6 +1,6 @@
 {
   "id": "core-limits-key-length-above",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "3/step-3.3/check-every-decoded-key",
     "7/quantity-3/key-or-partial-name",

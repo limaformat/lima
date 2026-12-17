@@ -1,6 +1,6 @@
 {
   "id": "partial-structural-mapping",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "8.1/step-4.2/accept-an-ordered-dense"
   ],

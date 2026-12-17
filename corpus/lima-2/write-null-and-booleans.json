@@ -1,6 +1,6 @@
 {
   "id": "write-null-and-booleans",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-4.1/spell-null-and-booleans"],
   "writer": {
     "args": [{"v":[true,false,null]}],

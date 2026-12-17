@@ -46,7 +46,7 @@ const forms: SpecForms = {
 }
 const readFixtureSpec = (source: string) => readSpec(source, forms)
 const rules = ['3/key', '3/step-1/decode', '7/quantity-1/keys']
-const fixture = { specVersion: '2.1', id: 'key', input: 'k: x', rules, expect: { both: { result: { k: 'x' } } } }
+const fixture = { specVersion: '2.2', id: 'key', input: 'k: x', rules, expect: { both: { result: { k: 'x' } } } }
 const example = { ...fixture, examples: [{ at: '3/example-1' }] }
 
 // The rows of the table that shows the given cases, each at the position 3/example-N of its place in the list.
@@ -588,8 +588,8 @@ test('check each diagnostic field combination, the warning list and the input al
 })
 
 // The generators serve the frozen corpora as well, whose cases supply an integer parameter as a JSON number. That
-// contract is not Lima 2.1's to change: a 2.1 case supplies strings, and generated.ts decodes them at its own boundary.
-test('the generators keep the numeric contract of the frozen corpora, and a 2.1 case supplies strings at its own boundary', () => {
+// contract is not Lima 2.2's to change: a 2.2 case supplies strings, and generated.ts decodes them at its own boundary.
+test('the generators keep the numeric contract of the frozen corpora, and a 2.2 case supplies strings at its own boundary', () => {
 	const read = (directory: string, name: string) => JSON.parse(readFileSync(join(corpus, directory, name), 'utf8'))
 	const frozen = read('core', 'limits-nesting-depth-allowed.json').generator
 	assert.deepEqual(frozen, { name: 'nested-mappings', parameters: { depth: 16 } })
@@ -611,9 +611,9 @@ test('the generators keep the numeric contract of the frozen corpora, and a 2.1 
 })
 
 // A generator reads the parameters it takes and no other, so one it does not take would reach no check at all: a
-// JSON number there would be a number in a case. Every parameter a 2.1 case supplies is a string, and each is one of
+// JSON number there would be a number in a case. Every parameter a 2.2 case supplies is a string, and each is one of
 // the selected generator's.
-test('a 2.1 case supplies a generator its own parameters, each as a string', () => {
+test('a 2.2 case supplies a generator its own parameters, each as a string', () => {
 	const { input: _, ...withoutInput } = fixture
 	const generate = (name: string, parameters: object) => loadFixture('.', { ...withoutInput, generator: { name, parameters } })
 	assert.equal(generate('nested-mappings', { depth: '0' }).input, 'k: v')

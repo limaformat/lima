@@ -1,6 +1,6 @@
 {
   "id": "core-block-sequence-negative-number-items",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["5.2/step-4/without-a-separator-read"],
   "from": ["core.block-sequence.negative-number-items.strict", "core.block-sequence.negative-number-items"],
   "api": "parseCore",

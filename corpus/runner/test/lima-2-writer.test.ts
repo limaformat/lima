@@ -12,7 +12,7 @@ test('writer wire distinguishes an empty document from an omitted response', () 
 })
 
 test('writer fixtures refuse duplicate ordered keys and untyped numbers', () => {
-	const written = { id: 'input', specVersion: '2.1', rules: ['13/step-1.1/require-one-mapping-argument'] }
+	const written = { id: 'input', specVersion: '2.2', rules: ['13/step-1.1/require-one-mapping-argument'] }
 	const fixture = (args: unknown[]) => ({ ...written, writer: { args, expect: { text: '' } } })
 	assert.throws(() => loadWriterCase(fixture([{ $type: 'mapping', value: [['v', true], ['v', false]] }])), /duplicate ordered key/)
 	assert.throws(() => loadWriterCase(fixture([{ v: 1 }])), /number is an int or a float marker/)

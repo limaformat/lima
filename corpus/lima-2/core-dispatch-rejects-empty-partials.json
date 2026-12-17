@@ -1,6 +1,6 @@
 {
   "id": "core-dispatch-rejects-empty-partials",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["2/step-1.13/on-parse-in-core", "2/step-1.15/call-errors-are-host"],
   "input": "junk",
   "options": {"mode": "core", "partials": {}},

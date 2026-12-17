@@ -1,6 +1,6 @@
 {
   "id": "write-root-count-above",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-1.2/count-the-root-entries","13/step-1.9/report-the-first-failure"],
   "writer": {
     "generator": {"name":"writer-boundary","parameters":{"bound":"root entries","offset":"1"}},

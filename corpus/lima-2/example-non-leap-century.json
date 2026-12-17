@@ -1,6 +1,6 @@
 {
   "id": "example-non-leap-century",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["6/step-4.1/for-date-validate-the", "6/step-4.7/an-invalid-component-or", "10/core-30/invalid-component-offset-or"],
   "examples": [{"at": "6/example-6"}],
   "input": "x: 1900-02-29",

@@ -9,8 +9,8 @@ break, Lima returns `"a\n"` where YAML 1.2.2 gives `"a"`. [Differences from the 
 
 The name stands for *LIMA Is Metadata Annotation*.
 
-This crate implements Lima <!-- facts:language.version -->2.1.0<!-- /facts -->, Core and References, in safe Rust with <!-- facts:packages.runtime_dependencies_by_package.rust -->0<!-- /facts --> runtime
-dependencies. It is a port of the TypeScript reference, module by module, and passes every case of the Lima 2.1
+This crate implements Lima <!-- facts:language.version -->2.2.0<!-- /facts -->, Core and References, in safe Rust with <!-- facts:packages.runtime_dependencies_by_package.rust -->0<!-- /facts --> runtime
+dependencies. It is a port of the TypeScript reference, module by module, and passes every case of the Lima 2.2
 conformance corpus that Rust can express. [Specification](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md) ·
 [Corpus](https://github.com/limaformat/lima/tree/main/corpus/lima-2) ·
 [TypeScript package](https://github.com/limaformat/lima/tree/main/js)
@@ -215,7 +215,7 @@ optimised build on x86-64 and about 350 KiB in an unoptimised one. The crate has
 
 ## Conformance and tests
 
-The corpus runner executes every Lima 2.1 case through a probe of this crate (`examples/probe.rs`), as text and as
+The corpus runner executes every Lima 2.2 case through a probe of this crate (`examples/probe.rs`), as text and as
 UTF-8 bytes, in both strict settings and as called, and compares values, selected errors and warnings. Calls that
 only JavaScript can express, such as option accessors or array holes, are listed with the reason Rust cannot express
 them. A differential run compares the crate with the TypeScript reference on generated documents. The cases of the

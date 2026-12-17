@@ -1,6 +1,6 @@
 {
   "id": "null-input",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["2/step-1.1/the-input-type-is", "2/step-1.15/call-errors-are-host"],
   "input": null,
   "expect": {"both": {"callError": true}}

@@ -1,6 +1,6 @@
 {
   "id": "write-digit-upper-edge",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-5.2/start-a-plain-spelling","13/step-5.8/write-a-key-plain","13/step-5.9/write-a-string-value"],
   "writer": {
     "args": [{"$type":"mapping","value":[["9lives","9lives"]]}],

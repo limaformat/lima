@@ -1,6 +1,6 @@
 {
   "id": "core-flow-sequence-empty-and-flat",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["4.2/step-4.1/for-a-matched-frame", "4.2/step-4.2/an-interior-of-only", "4.2/step-4.5/apply-steps-5-6"],
   "from": ["core.flow-sequence.empty-and-flat"],
   "api": "parseCore",

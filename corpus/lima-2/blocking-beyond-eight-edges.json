@@ -1,6 +1,6 @@
 {
   "id": "blocking-beyond-eight-edges",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "9.2/step-5/an-invalid-interpolation-or"
   ],

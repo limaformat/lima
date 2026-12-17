@@ -1,6 +1,6 @@
 {
   "id": "explicit-block-key",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["10/core-36/explicit-yaml-key-indicator"],
   "examples": [
     {

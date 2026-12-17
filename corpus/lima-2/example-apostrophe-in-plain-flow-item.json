@@ -1,6 +1,6 @@
 {
   "id": "example-apostrophe-in-plain-flow-item",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["4.2/step-1/when-a-value-begins", "4.1/step-2.4/a-quote-encountered-within", "4.1/step-2.5/use-4-2-to"],
   "examples": [{"at": "4.2/example-1"}],
   "input": "x: [don't, stop]",

@@ -1,6 +1,6 @@
 {
   "id": "wide-hash-boundary",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["10/core-39/whitespace-other-than-padding"],
   "examples": [
     {

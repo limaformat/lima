@@ -1,6 +1,6 @@
 {
   "id": "core-key-top-level-dot",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["5.1/step-5.2/an-other-line-or"],
   "from": ["core.keys.top-level.dot.strict"],
   "api": "parseCore",

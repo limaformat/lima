@@ -16,6 +16,7 @@ and [Lima References
 
 ### Added
 
+- The module implements Lima 2.2, which adds canonical Core writing. Reading is unchanged.
 - `StringifyCore` writes canonical Core. `OrderedMapping` keeps the supplied order, and native maps write
   in ascending Unicode code-point order. Floats keep their kind, and `float32` widens exactly to binary64.
 

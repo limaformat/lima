@@ -1,6 +1,6 @@
 {
   "id": "write-hash-after-earlier-hash",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-5.6/exclude-a-hash-immediately","13/step-5.9/write-a-string-value"],
   "writer": {
     "args": [{"v":"a#b #c"}],

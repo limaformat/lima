@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- The bundled parser reads Lima 2.2. It reads front matter faster, most under Node. Values, diagnostics and their order are unchanged.
+
 ## [2.2.1] — 2026-12-15
 
 - A malformed unquoted key such as `Autor/in` or `Autor+in` has a hint to quote the key, naming the first

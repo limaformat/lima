@@ -1,6 +1,6 @@
 {
   "id": "core-fullwidth-colon-hint",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["10.1/source-2/a-valid-unquoted-key", "3/sep"],
   "from": ["core.keys.fullwidth-colon-hint"],
   "api": "parseCore",

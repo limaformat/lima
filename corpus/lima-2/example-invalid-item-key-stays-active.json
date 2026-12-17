@@ -1,6 +1,6 @@
 {
   "id": "example-invalid-item-key-stays-active",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["9.1/step-1/during-syntactic-reading-associate"],
   "examples": [{"at": "9.1/example-1"}],
   "input": "n: 2\ns:\n  - Step ${n}: Preheat",

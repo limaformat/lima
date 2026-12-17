@@ -1,6 +1,6 @@
 {
   "id": "unknown-option-spelled-in-snake-case",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["2/step-1.4/an-unknown-key-raises", "2/step-1.15/call-errors-are-host"],
   "notes": "on_warning is not an option name. A binding whose own spelling of onWarning it is declines the call.",
   "input": "",

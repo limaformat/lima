@@ -1,6 +1,6 @@
 {
   "id": "write-nested-non-string-key",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-2.5/check-for-non-string","13/step-2.8/report-key-failures-at"],
   "writer": {
     "host": "writer-non-string-map-key",

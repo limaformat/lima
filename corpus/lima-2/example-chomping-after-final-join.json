@@ -1,6 +1,6 @@
 {
   "id": "example-chomping-after-final-join",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["5.3/step-3.1/start-an-empty-list", "5.3/step-3.2/otherwise-remove-the-two", "5.3/step-3.4/for-a-positive-length", "5.3/step-4/remove-trailing-zero-length"],
   "examples": [{"at": "5.3/example-13"}],
   "input": "clip: |\n  one  \n  ^^two\t \n\nstrip: |-\n  one\n    \n  ^^two  \n\n",

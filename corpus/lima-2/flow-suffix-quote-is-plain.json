@@ -1,6 +1,6 @@
 {
   "id": "flow-suffix-quote-is-plain",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "4.2/step-3.1/a-closer-must-match",
     "4.2/step-3.2/the-first-pop-that",

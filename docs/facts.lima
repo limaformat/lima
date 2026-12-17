@@ -22,7 +22,7 @@ packages:
 editors:
   node_minimum_version: "22"
 language:
-  version: "2.1.0"
+  version: "2.2.0"
   major: 2
   core_version: "1.3"
   references_version: "2.1"
@@ -65,7 +65,7 @@ corpus:
     references_cases: 156
 word_counts:
   specifications:
-    lima_2: 22799
+    lima_2: 22863
     lima_core: 12293
     lima_references: 3290
     json_rfc_8259: 3998
@@ -121,8 +121,8 @@ typescript_2:
       code: 8621
       comments: 3657
   package_sizes:
-    lima_npm_tarball_bytes: 66239
-    lima_npm_tarball_kilobytes_decimal: 66.2
+    lima_npm_tarball_bytes: 66262
+    lima_npm_tarball_kilobytes_decimal: 66.3
     js_yaml_npm_tarball_bytes: 338050
     js_yaml_npm_tarball_kilobytes_decimal: 338
     js_yaml_ratio_to_lima: 5.1

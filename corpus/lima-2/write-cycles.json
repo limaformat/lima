@@ -1,6 +1,6 @@
 {
   "id": "write-cycles",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-1.9/report-the-first-failure","13/step-2.2/refuse-a-cycle-on"],
   "writer": {
     "host": "partial-cycle",

@@ -1,6 +1,6 @@
 {
   "id": "core-flow-mapping-empty-element",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["4.2/step-4.1/for-a-matched-frame", "4.2/step-4.4/for-an-empty-trimmed", "4.2/step-4.5/apply-steps-5-6"],
   "from": ["core.flow-mapping.empty-element.strict", "core.flow-mapping.leading-comma-skipped.non-strict"],
   "api": "parseCore",

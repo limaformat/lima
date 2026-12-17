@@ -1,6 +1,6 @@
 {
   "id": "example-hash-after-flow-padding",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["4.1/step-3/outside-a-quoted-region", "4.2/step-3.1/a-closer-must-match", "4.2/step-3.4/these-conditions-give-invalid"],
   "examples": [{"at": "4.1/example-4"}],
   "input": "x: [a, #x]",

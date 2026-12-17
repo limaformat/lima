@@ -1,6 +1,6 @@
 {
   "id": "example-dedent-before-join",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["5.3/step-3.2/otherwise-remove-the-two", "5.3/step-3.4/for-a-positive-length"],
   "examples": [{"at": "5.3/example-5"}],
   "input": "d: |\n    ^^literal\n  end\n",

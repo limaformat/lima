@@ -1,6 +1,6 @@
 {
   "id": "core-unicode-version-boundary",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["3/step-2.2/the-remaining-candidate-must", "3/step-2.8/on-recovery-a-malformed"],
   "from": ["core.keys.unicode-version-boundary"],
   "api": "parseCore",

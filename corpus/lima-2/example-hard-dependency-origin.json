@@ -1,6 +1,6 @@
 {
   "id": "example-hard-dependency-origin",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["9.2/step-5/an-invalid-interpolation-or"],
   "examples": [
     {"at": "9.2/example-6"},

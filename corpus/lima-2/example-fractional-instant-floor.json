@@ -1,6 +1,6 @@
 {
   "id": "example-fractional-instant-floor",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["8.1/step-3/accept-null-booleans-finite"],
   "examples": [{"at": "8.1/example-1"}],
   "input": "d: $(p)",

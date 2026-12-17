@@ -1,6 +1,6 @@
 {
   "id": "write-native-map-order",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-1.7/visit-rust-btreemap-and"],
   "writer": {
     "host": "writer-native-map-order",

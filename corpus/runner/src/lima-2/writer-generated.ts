@@ -54,7 +54,7 @@ const floatSpelling = (sample: number) => /[.e]/.test(String(sample)) ? String(s
 export function generatedWriterCases(): WriterCase[] {
 	const cases: WriterCase[] = []
 	const add = (name: string, rules: string[], writer: unknown) => cases.push(loadWriterCase({
-		id: `generated-write-${name}`, specVersion: '2.1', rules, writer,
+		id: `generated-write-${name}`, specVersion: '2.2', rules, writer,
 	}))
 	const success = (name: string, rule: string, value: FixtureValue, text: string) =>
 		add(name, [rule], { args: [value], expect: { text } })

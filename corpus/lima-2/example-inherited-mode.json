@@ -1,6 +1,6 @@
 {
   "id": "example-inherited-mode",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["2/step-1.6/non-enumerable-and-inherited"],
   "examples": [
     {

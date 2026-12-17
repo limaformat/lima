@@ -1,6 +1,6 @@
 {
   "id": "token-after-incomplete-prefix",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "9.1/step-2.1/in-each-eligible-span",
     "9.1/step-2.3/at-or-take-a",

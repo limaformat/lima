@@ -1,6 +1,6 @@
 {
   "id": "example-unclosed-mapping-around-token",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "4.2/step-3.1/a-closer-must-match",
     "10/core-21/mismatched-or-missing-flow",

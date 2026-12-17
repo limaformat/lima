@@ -1,6 +1,6 @@
 {
   "id": "write-ill-formed-before-key-length",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-2.15/require-well-formed-unicode","13/step-2.16/limit-keys-and-string"],
   "writer": {
     "generator": {"name":"writer-boundary","parameters":{"bound":"key length","offset":"1","malformed":"true"}},

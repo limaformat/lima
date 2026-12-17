@@ -1,6 +1,6 @@
 {
   "id": "yaml-core-scalar",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "6/step-6/for-a-remaining-spelling",
     "6/yaml-core-scalar",

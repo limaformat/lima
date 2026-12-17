@@ -1,6 +1,6 @@
 {
   "id": "example-item-block-scalar-marker",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "5.2/step-4/without-a-separator-read",
     "10/core-18/bare-block-scalar-marker",

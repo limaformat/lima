@@ -1,6 +1,6 @@
 {
   "id": "invalid-mode-before-document",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["2/step-1.11/on-parse-the-mode", "2/step-1.15/call-errors-are-host"],
   "input": "\ud800",
   "options": {"mode": "invalid"},

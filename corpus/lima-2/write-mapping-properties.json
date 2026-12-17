@@ -1,6 +1,6 @@
 {
   "id": "write-mapping-properties",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-2.9/omit-inherited-and-non"],
   "writer": {
     "host": "partial-structural-mapping",

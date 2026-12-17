@@ -1,6 +1,6 @@
 {
   "id": "overflow-independent-of-failed-interpolation",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "9.4/step-2.2/measure-the-emitted-literal",
     "9.4/step-2.4/a-hard-failed-or",

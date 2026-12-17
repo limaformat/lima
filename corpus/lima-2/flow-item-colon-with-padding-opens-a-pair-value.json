@@ -1,6 +1,6 @@
 {
   "id": "flow-item-colon-with-padding-opens-a-pair-value",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "4.1/step-2.2/in-non-strict-mode",
     "4.1/step-2.5/use-4-2-to",

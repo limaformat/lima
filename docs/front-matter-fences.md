@@ -2,7 +2,7 @@
 
 **Status:** Final · **Version:** 1.0.0
 
-This companion to [Lima 2.1](lima-spec.md) specifies how a caller splits a Markdown file into its front matter and its body. Lima reads the **document**, the text between the front matter delimiters, and leaves removing the delimiters to the caller (Lima §1). This companion is normative for splitting only. The Lima specification does not depend on it, and a Lima reader conforms without it. Its conformance cases are in [`corpus/front-matter/`](../corpus/front-matter/).
+This companion to [Lima 2.2](lima-spec.md) specifies how a caller splits a Markdown file into its front matter and its body. Lima reads the **document**, the text between the front matter delimiters, and leaves removing the delimiters to the caller (Lima §1). This companion is normative for splitting only. The Lima specification does not depend on it, and a Lima reader conforms without it. Its conformance cases are in [`corpus/front-matter/`](../corpus/front-matter/).
 
 The baseline is the default YAML front matter of `micromark-extension-frontmatter` 2.0.0, read by `micromark` 4.0.3. Both read the same fence lines: a first line of three hyphens with trailing spaces or tabs, the first such line after it as the closer, the three line breaks of Lima, and a byte order mark passed over before the opener. §5 lists where this procedure differs from the baseline and what authors gain.
 

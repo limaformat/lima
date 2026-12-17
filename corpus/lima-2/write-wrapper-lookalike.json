@@ -1,6 +1,6 @@
 {
   "id": "write-wrapper-lookalike",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-2.23/honor-an-explicit-numeric","13/step-3.1/write-each-mapping-entry"],
   "writer": {
     "args": [{"v":{"kind":"float","value":{"$type":"int","value":"1"}}}],

@@ -1,6 +1,6 @@
 {
   "id": "write-count-before-root-keys",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-1.2/count-the-root-entries","13/step-2.5/check-for-non-string"],
   "writer": {
     "host": "writer-root-count-before-keys",

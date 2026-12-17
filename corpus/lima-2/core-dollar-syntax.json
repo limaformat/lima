@@ -1,6 +1,6 @@
 {
   "id": "core-dollar-syntax",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "2/step-6/for-a-core-call"
   ],

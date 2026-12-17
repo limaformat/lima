@@ -1,6 +1,6 @@
 {
   "id": "core-references-syntax-literal-document-reference",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["2/step-6/for-a-core-call"],
   "from": ["core.references-syntax.literal-document-reference"],
   "api": "parseCore",

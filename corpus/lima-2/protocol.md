@@ -1,6 +1,6 @@
 # Running the corpus through a probe
 
-The runner executes every Lima 2.1 case, including the specification's example rows, against any implementation
+The runner executes every Lima 2.2 case, including the specification's example rows, against any implementation
 through a small probe program of that implementation. The probe reads one JSON request per line on standard
 input and writes one JSON response per line on standard output, in request order. Both streams are UTF-8 with
 LF line ends. A probe may answer each line as it arrives or after reading all of them. The TypeScript reference
@@ -185,7 +185,7 @@ Each response passes the common checks first: it is no exception, and its docume
 well-formed text unless the file was not. The runner then compares a split with its case exactly: the kind, the
 document and the body by their code units, each position and the finding. For a case with a `parseCore` reading, it
 then sends the document that the probe returned to the same probe's `parseCore`, in each mode of the reading and as
-its UTF-8 bytes where the binding reads them, and compares that with the case as it compares a call of the Lima 2.1
+its UTF-8 bytes where the binding reads them, and compares that with the case as it compares a call of the Lima 2.2
 suite. The reading shows that the line break before the closing fence reaches the binding's reader. It is decoded as
 the case it is, with the document its case expects, before the probe starts, and is then asked of whatever document
 came back, so a wrong document is no fault of the case. A wrong document always fails its split. Its reading can

@@ -1,6 +1,6 @@
 {
   "id": "wide-dash-gap",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "10/core-39/whitespace-other-than-padding",
     "5.2/step-1/after-the-dash-pass",

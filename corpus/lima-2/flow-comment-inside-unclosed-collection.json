@@ -1,6 +1,6 @@
 {
   "id": "flow-comment-inside-unclosed-collection",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["4.1/step-3/outside-a-quoted-region", "4.2/step-3.1/a-closer-must-match", "4.2/step-3.4/these-conditions-give-invalid"],
   "notes": "The first hash ends the slice. A second hash in the comment follows no closing delimiter.",
   "input": "k: [x # # note",

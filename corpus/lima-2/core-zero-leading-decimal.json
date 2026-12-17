@@ -1,6 +1,6 @@
 {
   "id": "core-zero-leading-decimal",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["6/step-3.2/with-a-fraction-or", "6/step-3.3/normalise-either-numeric-kind"],
   "from": ["core.scalars.zero-leading-decimal"],
   "api": "parseCore",

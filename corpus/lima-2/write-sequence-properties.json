@@ -1,6 +1,6 @@
 {
   "id": "write-sequence-properties",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-2.11/require-own-data-elements","13/step-2.12/ignore-string-properties-of"],
   "writer": {
     "host": "partial-array-properties",

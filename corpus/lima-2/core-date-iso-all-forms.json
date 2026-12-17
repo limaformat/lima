@@ -1,6 +1,6 @@
 {
   "id": "core-date-iso-all-forms",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["6/step-4.2/a-day-alone-represents", "6/step-4.4/a-date-time-requires", "6/step-4.6/subtract-the-signed-offset", "6/step-5.1/for-a-value-matching", "6/step-5.2/in-non-strict-mode", "6/step-5.5/return-every-other-value", "6/step-5.8/for-omitted-seconds-include"],
   "from": ["core.dates.iso.all-forms"],
   "rewritten": true,

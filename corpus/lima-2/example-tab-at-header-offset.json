@@ -1,6 +1,6 @@
 {
   "id": "example-tab-at-header-offset",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["5.3/step-1/starting-on-the-line"],
   "examples": [
     {"at": "5.3/example-6"},

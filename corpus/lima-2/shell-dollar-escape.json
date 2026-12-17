@@ -1,6 +1,6 @@
 {
   "id": "shell-dollar-escape",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["9.1/step-2.2/a-pair-contributes-one"],
   "examples": [{"at": "9.1/example-7"}],
   "input": "shell: |\n  echo $${HOME}\nprice: $$",

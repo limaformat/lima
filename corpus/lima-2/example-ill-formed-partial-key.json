@@ -1,6 +1,6 @@
 {
   "id": "example-ill-formed-partial-key",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["8.1/step-2.2/start-a-path-at", "8.1/step-2.5/for-a-mapping-member"],
   "examples": [{"at": "12.1/example-9", "change": "Ill-formed partial key (§8.1)", "earlier": {"both": "`{}`"}}],
   "input": "",

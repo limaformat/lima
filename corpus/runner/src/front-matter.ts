@@ -1,5 +1,5 @@
 /**
- * The conformance suite of the front matter fences companion: its rules, read from the companion as the Lima 2.1
+ * The conformance suite of the front matter fences companion: its rules, read from the companion as the Lima 2.2
  * suite reads its own, and its cases, checked against their schema. [Case format](../../front-matter/README.md)
  *
  *   bun src/front-matter.ts [--probe <command> [arguments...]]
@@ -32,7 +32,7 @@ export type Expected =
 	| { kind: 'present'; document: string; body: string; documentStart: Position; documentEnd: Position; bodyStart: Position }
 	| { kind: 'malformed'; finding: { id: 'frontmatter/unclosed'; line: number; column: number } }
 
-/** A case decoded: its positions are numbers, and the reading of its document is a Lima 2.1 case. */
+/** A case decoded: its positions are numbers, and the reading of its document is a Lima 2.2 case. */
 export interface FrontMatterCase {
 	id: string
 	specVersion: '1.0'
@@ -94,7 +94,7 @@ function decodeExpected(expect: Written<Expected>, input: string): Expected {
 
 /**
  * A case from the value of its file: checked against the schema, its positions decoded, and the reading of its
- * document decoded as the Lima 2.1 case it is. That reading cites rules of the Lima specification.
+ * document decoded as the Lima 2.2 case it is. That reading cites rules of the Lima specification.
  */
 export function loadFrontMatterCase(value: unknown, limaRules: ReadonlySet<string>): FrontMatterCase {
 	validate(value, schema)
@@ -103,7 +103,7 @@ export function loadFrontMatterCase(value: unknown, limaRules: ReadonlySet<strin
 	if (!parseCore) return { ...c, expect }
 	if (expect.kind !== 'present') throw new Error('parseCore reads a document, which only a present result has')
 	for (const rule of parseCore.rules) if (!limaRules.has(rule)) throw new Error(`parseCore: unknown rule ${rule} of the Lima specification`)
-	const reading = loadFixture('.', { id: c.id, specVersion: '2.1', rules: parseCore.rules, api: 'parseCore', input: expect.document, expect: parseCore.expect })
+	const reading = loadFixture('.', { id: c.id, specVersion: '2.2', rules: parseCore.rules, api: 'parseCore', input: expect.document, expect: parseCore.expect })
 	return { ...c, expect, parseCore: reading }
 }
 

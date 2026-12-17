@@ -1,6 +1,6 @@
 {
   "id": "core-date-offset-boundary",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["6/step-4.5/offset-hours-are-00", "6/step-4.6/subtract-the-signed-offset", "6/step-4.7/an-invalid-component-or"],
   "from": ["core.dates.offset-boundary"],
   "rewritten": true,

@@ -1,6 +1,6 @@
 {
   "id": "write-ill-formed-key",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-2.6/validate-each-key-before","13/step-2.8/report-key-failures-at","13/step-2.15/require-well-formed-unicode"],
   "writer": {
     "args": [{"v":{"$type":"mapping","value":[["\udfff",null]]}}],

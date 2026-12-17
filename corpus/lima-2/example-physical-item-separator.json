@@ -1,6 +1,6 @@
 {
   "id": "example-physical-item-separator",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["5.2/step-3.1/otherwise-look-for-a", "5.2/step-4/without-a-separator-read"],
   "examples": [{"at": "5.2/example-2"}],
   "input": "s:\n  - k:\u00a0# note\n  - text # note: x",

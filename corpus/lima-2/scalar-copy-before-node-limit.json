@@ -1,6 +1,6 @@
 {
   "id": "scalar-copy-before-node-limit",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["9.4/step-4/check-final-depth-and"],
   "examples": [
     {

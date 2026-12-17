@@ -1,6 +1,6 @@
 {
   "id": "example-array-element-insertion-site",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["9.4/step-3/examine-the-logical-result", "10/references-6/array-directly-inserted-as"],
   "examples": [{"at": "9.4/example-4"}],
   "input": "mid: ${array}\narray: [1]\nl:\n  - ${mid}",

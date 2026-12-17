@@ -1,12 +1,12 @@
 # Contributing
 
-The TypeScript and Python packages, the Rust crate and the Go module implement Lima 2.1.
+The TypeScript and Python packages, the Rust crate and the Go module implement Lima 2.2.
 [Project instructions](AGENTS.md) · [Reporting a vulnerability](SECURITY.md)
 
 ## Before you start
 
 An issue first, for anything larger than a fix: it saves work on a change that would not fit.
-[The Lima specification](docs/lima-spec.md) and [conformance corpus](corpus/lima-2/) define Lima 2.1.
+[The Lima specification](docs/lima-spec.md) and [conformance corpus](corpus/lima-2/) define Lima 2.2.
 The earlier specifications and suites remain normative for their implementations. A report says whether it is a defect of an
 implementation, of the corpus, or an ambiguity of a specification.
 

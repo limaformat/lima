@@ -1,6 +1,6 @@
 {
   "id": "core-block-scalar-freetext-without-pipe",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["5.1/step-5.2/an-other-line-or"],
   "from": [
     "core.block-scalar.freetext-without-pipe.non-strict",

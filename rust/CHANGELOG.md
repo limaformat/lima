@@ -14,6 +14,7 @@ and [Lima References
 
 ### Added
 
+- The crate implements Lima 2.2, which adds canonical Core writing. Reading is unchanged.
 - `stringify_core` takes a `CoreMapping` and writes canonical Core. `CoreValue` accepts native values
   and ordered pairs at any mapping level. Native maps write in ascending Unicode code-point order.
 

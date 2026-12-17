@@ -1,6 +1,6 @@
 {
   "id": "example-escape-before-stray-line",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["2/step-5.1/read-core-structure-5", "2/step-5.7/emit-each-prescribed-warning", "2/step-5.8/stop-at-the-first", "10/core-20/invalid-double-quoted-escape"],
   "examples": [{"at": "2/example-1"}],
   "input": "a: \"\\q\"\njunk",

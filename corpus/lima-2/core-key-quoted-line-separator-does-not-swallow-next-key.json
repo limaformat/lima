@@ -1,6 +1,6 @@
 {
   "id": "core-key-quoted-line-separator-does-not-swallow-next-key",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["3/step-2.3/a-key-starting-with"],
   "from": ["core.keys.quoted.line-separator-does-not-swallow-next-key"],
   "api": "parseCore",

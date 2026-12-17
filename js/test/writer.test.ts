@@ -46,7 +46,7 @@ test('native number inference and explicit CoreNumber kinds survive writing and 
 		+ '  - 9007199254740991\n  - -9007199254740991\n  - 1.0\n  - 0.0\n  - 1\n')
 	const portable = { v: [i('1'), i('1'), i('0'), f('9007199254740992.0'), f('-9007199254740992.0'),
 		i('9007199254740991'), i('-9007199254740991'), f('1.0'), f('0.0'), i('1')] }
-	const { request } = loadWriterCase({ id: 'native-numbers', specVersion: '2.1', rules: ['13/step-4.3/spell-a-float-using'],
+	const { request } = loadWriterCase({ id: 'native-numbers', specVersion: '2.2', rules: ['13/step-4.3/spell-a-float-using'],
 		writer: { args: [portable], expect: { text } } })
 	assert.ok('args' in request)
 	checkWriterReading(request.args[0], text)

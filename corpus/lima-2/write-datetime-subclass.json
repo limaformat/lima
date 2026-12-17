@@ -1,6 +1,6 @@
 {
   "id": "write-datetime-subclass",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-2.21/refuse-host-values-outside"],
   "writer": {
     "host": "writer-datetime-subclass",

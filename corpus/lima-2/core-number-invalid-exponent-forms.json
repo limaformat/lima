@@ -1,6 +1,6 @@
 {
   "id": "core-number-invalid-exponent-forms",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["6/step-7/return-all-remaining-text"],
   "from": ["core.numbers.invalid-exponent-forms"],
   "api": "parseCore",

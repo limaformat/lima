@@ -1,6 +1,6 @@
 {
   "id": "flow-mapping-item-edges-without-separator",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["4.2/step-5.8/for-a-mapping-item", "4.2/step-5.9/without-a-separator-apply", "10/core-26/missing-flow-mapping-separator", "10/core-39/whitespace-other-than-padding"],
   "notes": "Wide whitespace at either edge of a mapping item without a separator is reported before the whole mapping becomes text.",
   "api": "parseCore",

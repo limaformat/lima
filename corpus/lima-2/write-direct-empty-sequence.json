@@ -1,6 +1,6 @@
 {
   "id": "write-direct-empty-sequence",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["13/step-2.1/refuse-a-sequence-directly","13/step-3.8/write-empty-child-collections"],
   "writer": {
     "args": [{"v":[[]]}],

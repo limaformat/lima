@@ -1,6 +1,6 @@
 {
   "id": "example-entry-like-item",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["5.2/step-3.4/if-the-candidate-key"],
   "examples": [
     {

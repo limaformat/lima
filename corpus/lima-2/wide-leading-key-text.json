@@ -1,6 +1,6 @@
 {
   "id": "wide-leading-key-text",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "10/core-39/whitespace-other-than-padding",
     "3/step-2.1/take-the-source-before",

@@ -1,6 +1,6 @@
 {
   "id": "core-indentation-mixed-block-after-compact-sequence",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["5.1/step-5.1/at-b-an-entry", "5.1/step-5.2/an-other-line-or"],
   "from": [
     "core.indentation.mixed-block.after-compact-sequence.strict",

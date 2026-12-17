@@ -1,6 +1,6 @@
 {
   "id": "references-limits-final-nesting-depth-above",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["9.4/step-4/check-final-depth-and"],
   "from": [
     "references-2.limits.final-nesting-depth.above.strict",

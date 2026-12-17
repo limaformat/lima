@@ -1,6 +1,6 @@
 {
   "id": "core-errata-trim-nbsp",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["4.1/step-4.1/trim-the-surviving-whole"],
   "from": ["core.errata.trim-nbsp.strict", "core.errata.trim-nbsp"],
   "api": "parseCore",

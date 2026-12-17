@@ -1,6 +1,6 @@
 {
   "id": "example-folded-header-with-comment",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["6/step-1/if-the-first-character", "10/core-28/unsupported-yaml-header-anchor", "4.1/step-1.4/a-folded-header-before"],
   "examples": [{"at": "6/example-1"}],
   "input": "key: > # note",

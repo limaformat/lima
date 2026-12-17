@@ -1,6 +1,6 @@
 {
   "id": "interpolation-literal-code-points",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "9.4/step-2.1/record-an-invalid-interpolation",
     "9.4/step-2.2/measure-the-emitted-literal"

@@ -1,6 +1,6 @@
-# Lima 2.1
+# Lima 2.2
 
-**Status:** Final · **Version:** 2.1.0
+**Status:** Final · **Version:** 2.2.0
 
 Lima is a language for front matter. This document specifies its Core reader and its References facility. A Core implementation reads document text. A full implementation also resolves references to document values and caller-supplied values. Both implement the same language version.
 
@@ -883,7 +883,7 @@ Non-strict mode reads front matter that already exists: a site moving from YAML,
 
 ## 12. Changes from Core 1.3 and References 2.1
 
-Correcting an implementation that deviated from the earlier specifications does not change the language. The two parts now share one version. Both editions use the example notation of §2. The last columns give the reading of this edition, Lima 2.1. §12.2 lists what changed since Lima 2.0. In bindings with distinct numeric kinds, a pure copy of a supplied safe integer now retains its integer kind (§8.1). JavaScript supplies a float in both editions. Earlier errors are identified by their equivalent §10 codes. Where the earlier text left behaviour open, the earlier column gives the TypeScript reading. Core 1.3 read the alternate timestamp spellings below as text without a diagnostic, apart from ISO date-times with an omitted zone or seconds. It used UTC for an omitted zone and zero for omitted seconds after component validation.
+Correcting an implementation that deviated from the earlier specifications does not change the language. The two parts now share one version. Both editions use the example notation of §2. The last columns give the readings for Lima 2.1, which are unchanged in Lima 2.2 (§12.3). §12.2 lists what changed since Lima 2.0. In bindings with distinct numeric kinds, a pure copy of a supplied safe integer now retains its integer kind (§8.1). JavaScript supplies a float in both editions. Earlier errors are identified by their equivalent §10 codes. Where the earlier text left behaviour open, the earlier column gives the TypeScript reading. Core 1.3 read the alternate timestamp spellings below as text without a diagnostic, apart from ISO date-times with an omitted zone or seconds. It used UTC for an omitted zone and zero for omitted seconds after component validation.
 
 <!-- examples -->
 
@@ -1127,6 +1127,13 @@ The table gives the new readings in both modes. Four of its documents read diffe
 | | | Non-strict | `{"x":["two words: 1"]}` | `{"x":["two words: 1"]}` | `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
 
 <!-- /examples -->
+
+### 12.3 Changes in 2.2
+
+Lima 2.2 adds canonical Core writing (§13), with bindings for TypeScript, Python, Rust and Go.
+The canonical UTF-8 bytes for a previously accepted ordered, typed value are frozen within Lima 2.x.
+In strict and non-strict modes, every reading call has the same outcome, including values, errors, warnings
+and diagnostic order, as in Lima 2.1.
 
 ## 13. Canonical Core writing
 

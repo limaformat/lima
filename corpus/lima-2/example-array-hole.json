@@ -1,6 +1,6 @@
 {
   "id": "example-array-hole",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["8.1/step-4.3/in-an-array-each"],
   "examples": [
     {

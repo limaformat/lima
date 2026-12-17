@@ -1,6 +1,6 @@
 {
   "id": "cyclic-alias-as-field-owner",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["9.2/step-2.1/track-unfinished-demands-on", "9.2/step-2.2/exposing-a-pure-reference"],
   "input": "alias: ${alias}\nfield: ${alias.x}",
   "expect": {

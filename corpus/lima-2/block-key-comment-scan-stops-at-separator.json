@@ -1,6 +1,6 @@
 {
   "id": "block-key-comment-scan-stops-at-separator",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["3/step-1/at-the-key-s", "3/step-2.7/apply-the-1-diagnostic", "4.1/step-3/outside-a-quoted-region", "10/core-39/whitespace-other-than-padding"],
   "notes": "The leading wide space and the wide space before the value's hash each produce one warning.",
   "api": "parseCore",

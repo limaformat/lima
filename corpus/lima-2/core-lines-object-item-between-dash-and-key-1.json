@@ -1,6 +1,6 @@
 {
   "id": "core-lines-object-item-between-dash-and-key-1",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["5.1/step-3.4/a-line-between-d"],
   "from": [
     "core.lines.object-item-between-dash-and-key-1-strict",

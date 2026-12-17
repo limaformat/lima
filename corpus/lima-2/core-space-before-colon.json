@@ -1,6 +1,6 @@
 {
   "id": "core-space-before-colon",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["3/step-2.1/take-the-source-before", "3/step-2.3/a-key-starting-with", "3/step-2.5/all-contexts-allow-padding"],
   "from": ["core.keys.quoted.space-before-colon.non-strict", "core.keys.quoted.space-before-colon.strict"],
   "rewritten": true,

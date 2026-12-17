@@ -1,6 +1,6 @@
 {
   "id": "example-strict-option-type",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["2/step-1.10/reject-incorrectly-typed-supplied", "2/step-1.14/on-the-direct-parsecore", "2/step-1.15/call-errors-are-host"],
   "examples": [
     {

@@ -1,6 +1,6 @@
 {
   "id": "example-default-strict",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["2/step-1.2/in-javascript-an-omitted"],
   "examples": [
     {

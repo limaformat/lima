@@ -1,6 +1,6 @@
 {
   "id": "value-adjacent-to-quoted-key-stays-text",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": [
     "4.2/step-5.1/for-each-nonempty-sequence",
     "4.2/step-5.7/a-sequence-item-without",

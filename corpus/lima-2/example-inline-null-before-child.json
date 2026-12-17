@@ -1,6 +1,6 @@
 {
   "id": "example-inline-null-before-child",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["5.1/step-4/in-any-other-block", "10/core-10/misaligned-content-including-a"],
   "examples": [{"at": "5.1/example-2"}],
   "input": "color: null\n  shade: red",

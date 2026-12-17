@@ -1,6 +1,6 @@
 {
   "id": "core-number-float-underflow",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["6/step-3.2/with-a-fraction-or"],
   "from": ["core.numbers.float-underflow.non-strict", "core.numbers.float-underflow.strict"],
   "api": "parseCore",

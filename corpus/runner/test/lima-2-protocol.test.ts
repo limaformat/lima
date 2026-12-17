@@ -22,7 +22,7 @@ const faulty = (mode = '') => [process.execPath, join(import.meta.dirname, 'prot
 const altered = (mode: string) => [process.execPath, join(import.meta.dirname, 'altered-probe.ts'), mode]
 
 const fixture = (expect: object, extra: object = {}) => loadFixture('.', {
-	specVersion: '2.1', id: 'probe-case', input: 'a: 1', rules: ['6/step-3.1/for-number-without-fraction'], expect, ...extra,
+	specVersion: '2.2', id: 'probe-case', input: 'a: 1', rules: ['6/step-3.1/for-number-without-fraction'], expect, ...extra,
 })
 
 const s = (value: string): Tagged => ({ type: 'string', value })
@@ -159,7 +159,7 @@ test('requests and responses stay within the wire nesting bound, and a case that
 // it whole and within the range of its field, wherever it stands and however it comes in. The text of a case file is
 // read as loadFile reads it.
 const file = (members: string) => loadFixture('.', readJson(
-	`{"specVersion": "2.1", "id": "probe-case", "rules": ["6/step-3.1/for-number-without-fraction"], ${members}}`, 'the case file'))
+	`{"specVersion": "2.2", "id": "probe-case", "rules": ["6/step-3.1/for-number-without-fraction"], ${members}}`, 'the case file'))
 const junk = (strict: string, nonStrict: string) => '"input": "junk", "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", '
 	+ `"line": ${strict}}}, "nonStrict": {"result": {}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": ${nonStrict}}]}}`
 const partial = (p: string) => `"input": "", "options": {"partials": {"p": ${p}}}, "expect": {"both": {"result": {}}}`
@@ -605,7 +605,7 @@ test('a case file that repeats a member name is refused, as a probe response is'
 	const directory = mkdtempSync(join(tmpdir(), 'lima-'))
 	try {
 		const write = (x: string, expect = `{"both": {"result": {"x": ${x}}}}`) => writeFileSync(join(directory, 'probe-case.json'),
-			`{\n\t"specVersion": "2.1",\n\t"id": "probe-case",\n\t"rules": ["6/step-3.1/for-number-without-fraction"],\n\t"input": "x: 1",\n\t"expect": ${expect}\n}\n`)
+			`{\n\t"specVersion": "2.2",\n\t"id": "probe-case",\n\t"rules": ["6/step-3.1/for-number-without-fraction"],\n\t"input": "x: 1",\n\t"expect": ${expect}\n}\n`)
 		write('{"$type": "int", "value": "1"}')
 		assert.deepEqual(runModes(loadFile(directory, 'probe-case.json'), typescript), [])
 		write('{"$type": "int", "value": 2.5, "value": "1"}')

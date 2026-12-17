@@ -1,6 +1,6 @@
 {
   "id": "trim-whitespace-range-ends",
-  "specVersion": "2.1",
+  "specVersion": "2.2",
   "rules": ["3/W", "4.1/step-4.1/trim-the-surviving-whole", "4.1/step-4.5/a-leading-or-selects"],
   "input": "v: \t\u000b\f \u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000\ufefftrue\t\u000b\f \u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000\ufeff",
   "expect": {
