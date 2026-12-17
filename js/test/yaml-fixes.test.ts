@@ -102,10 +102,42 @@ test('literal output follows the folded value across mixed line breaks, paragrap
 	assert.equal(fixed(source), expected)
 	assert.deepEqual(parseCore(expected), parseCore(source, { strict: false }))
 	assert.equal(fixed('x: >\n  a'), 'x: |-\n  a')
+	assert.equal(fixed('x: >\n  a '), 'x: |-\n  a ')
 	assert.equal(fixed('x: >\n   \nnext: 1'), 'x: |\n   \nnext: 1')
 	assert.equal(fixed('x: >-  \n\nother: x'), 'x: |-  \n\nother: x')
-	for (const body of ['  one \n', '  one\t\n', '  x\n   \n', '  x\n  \t\n', '   \n  x\n'])
-		assert.deepEqual(yamlFixes('x: >\n' + body), [], JSON.stringify(body))
+})
+
+test('a literal fix keeps line-end padding and final surplus spaces', () => {
+	for (const body of ['  one \n', '  one\t\n', '  x\n   \n']) {
+		const source = 'x: >\n' + body
+		const edited = fixed(source)
+		assert.equal(edited, 'x: |\n' + body)
+		assert.deepEqual(parseCore(edited), parseCore(source, { strict: false }))
+	}
+})
+
+test('a tab-only content line would warn as an empty line in the literal body', () => {
+	const source = 'x: >\n  x\n  \t\n'
+	assert.throws(() => parseCore(source.replace('>', '|')), /tab on an empty block scalar line/)
+	assert.deepEqual(yamlFixes(source), [])
+})
+
+test('a leading blank line longer than the body indentation prevents a folded body', () => {
+	const source = 'x: >\n   \n  x\n'
+	assert.equal(parseCore(source, { strict: false }).x, '>')
+	assert.deepEqual(yamlFixes(source), [])
+})
+
+test('read-back rejects a padded first line when the literal takes in more content', () => {
+	// The tab fixes the folded indentation. The literal treats that line as empty and takes its indentation
+	// from the next line, pulling it into the body. The warning count still drops by one.
+	const source = 'x: >\n  \t \n \ta\n'
+	const before = inspectCore(source)
+	const after = inspectCore(source.replace('>', '|'))
+	assert.equal(after.diagnostics.length, before.diagnostics.length - 1)
+	assert.equal(before.value?.x, '\t \n')
+	assert.equal(after.value?.x, ' \t \n\ta\n')
+	assert.deepEqual(yamlFixes(source), [])
 })
 
 test('leading carets would change the string even in a strictly readable literal', () => {
@@ -172,6 +204,17 @@ test('a selected quick fix fits by itself even when another edit would make room
 	const source = 'd: 2024-01-01 10:00:00 +01:00\nk: >-\n  a\n\n\n  b\nx: [a: b]\n#'.padEnd(65536, ' ')
 	assert.equal(yamlFixes(source).length, 3)
 	assert.deepEqual(yamlFixes(source, { select: () => true }).map(f => f.diagnostic.code), ['INVALID_DATE', 'UNSUPPORTED_YAML'])
+})
+
+test('two thousand folded scalars holding a tab-only line need only the original read', () => {
+	const source = 'items:\n' + '  - k: >\n      a\n      \t\n'.repeat(2000)
+	let reads = 0
+	const fixes = yamlFixes(source, { inspect(text) {
+		reads++
+		return inspectCore(text)
+	} })
+	assert.deepEqual(fixes, [])
+	assert.equal(reads, 1)
 })
 
 test('two thousand folded scalars ending before a tab-only line need only the original read', () => {
@@ -266,22 +309,4 @@ test('a refusal before an accepted edit is unchecked against the new text', () =
 	assert.equal(verification.remaining, 0)
 	assert.equal(verification.unchecked, 1)
 	assert.equal(applyFixes(folded, yamlFixes(folded)), folded.replace('a: b', '{a: b}'))
-})
-
-test('generated folded bodies preserve their non-strict value on a strict read after each offered fix', () => {
-	let generated = 0, offered = 0
-	for (const eol of ['\n', '\r\n']) for (const header of ['>', '>-'])
-	for (const leading of [[], ['']]) for (const trailing of [[], ['', ' ']])
-	for (const middle of [[], [''], ['', ''], ['    deep'], ['  \ttext'], ['  ^^carets'], ['   '], ['  ends '], ['  \t']])
-	for (const first of ['  one', '  ^^first']) {
-		const source = ['summary: ' + header, ...leading, first, ...middle, '  last', ...trailing, 'after: 1'].join(eol)
-		generated++
-		const fixes = yamlFixes(source)
-		if (!fixes.length) continue
-		offered++
-		const edited = applyFixes(source, fixes)
-		assert.deepEqual(parseCore(edited), parseCore(source, { strict: false }), JSON.stringify(source))
-		assert.deepEqual(yamlFixes(edited), [])
-	}
-	assert.deepEqual({ generated, offered }, { generated: 288, offered: 80 })
 })

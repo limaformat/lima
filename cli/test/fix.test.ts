@@ -11,17 +11,22 @@ import { MAXIMUM_FILE_BYTES, readText } from '../src/read.ts'
 import { replaceFile } from '../src/write.ts'
 import { findingsOf, inTree, lima, page, refusedLink } from './run.ts'
 
-const source = '\uFEFF--- \r\n# note\r\nsummary: >-  \r\n  red\r\n  kite\r\n\r\n  returns\r\n' +
+const source = '\uFEFF--- \r\n# note\r\nsummary: >-  \r\n  red  \r\n  kite\r\n\r\n  returns\r\n' +
 	"date: 2020-03-01 02:00:00 -0700  # here\r\ntags: ['😀', key: value, a: True]\r\n---\t\r\nbody: [k: v]"
 const expected = source.replace('>-', '|-').replace('  kite\r\n\r\n', '  ^^kite\r\n')
 	.replace('01 02:00:00 -0700', '01T02:00:00-07:00').replace('key: value', '{key: value}')
 
-test('--fix edits only the header spans, reports remaining findings and skips writes on a second run', () => {
+test('--diff previews and --fix edits the header spans, with no writes on a second fix run', () => {
 	inTree({ 'page.md': source, 'plain.md': '# Heading\n' }, root => {
 		const file = join(root, 'page.md')
 		const plain = join(root, 'plain.md')
 		const stamp = new Date('2001-01-01T00:00:00Z')
 		utimesSync(plain, stamp, stamp)
+		const preview = lima(root, 'check', '--diff')
+		assert.equal(preview.status, 1)
+		assert.equal(preview.stderr, '')
+		assert.match(preview.stdout, /\+summary: \|-  \r\n   red  \r\n-  kite\r\n/)
+		assert.equal(readFileSync(file, 'utf8'), source)
 		const first = lima(root, 'check', '--fix', '--format', 'json', '--fail-on-warnings')
 		assert.equal(first.status, 1)
 		assert.equal(first.stderr, '')

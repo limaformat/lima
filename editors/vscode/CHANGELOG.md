@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- The literal block scalar quick fix now handles folded block scalars whose lines end in spaces or tabs.
+
 ## [2.4.0] — 2026-12-17
 
 - Quick fixes for folded block scalars, date-times with a space and a zone, and pairs in flow sequences, checked as

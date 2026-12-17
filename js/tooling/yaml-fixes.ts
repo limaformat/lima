@@ -57,12 +57,15 @@ function literalEdits(text: string, scalar: InspectedScalar, value: string): Tex
 		const line = lines[i]
 		const lineStart = offset
 		offset += line.length + (lines[i + 1]?.length ?? 0)
+		// A literal reads a line of only padding as empty and warns at a tab in it, so the read-back would refuse
+		// the fix. Refuse it here, as above for the line after the span, so that it spends no verification read.
+		if (/^[ \t]*$/.test(line) && line.includes('\t')) return
 		const content = line.slice(indent)
 		if (content === '') {
 			blanks.push(lineStart)
 			continue
 		}
-		if (/[ \t]$/.test(content) || content.startsWith('^^')) return
+		if (content.startsWith('^^')) return
 		const from = at
 		while (value[at] === '\n') at++
 		const breaks = at - from

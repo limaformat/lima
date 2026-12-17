@@ -5,6 +5,10 @@ All notable changes to `@limaformat/cli` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
+## [Unreleased]
+
+- `lima check --fix` and `--diff` now include fixes for folded block scalars whose lines end in spaces or tabs.
+
 ## [2.4.0] — 2026-12-17
 
 - `lima check --fix` fixes three YAML forms that Lima reads as YAML does: folded block scalars, date-times with a
