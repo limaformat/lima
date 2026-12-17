@@ -12,7 +12,12 @@ func quote(c byte) bool {
 
 // §3.1. Return the closing character, or end for an unclosed region.
 func quoteEnd(text string, start, end int) int {
-	delimiter := text[start]
+	return closingQuote(text, start, end, text[start])
+}
+
+// The closing character of the region whose text starts after start, where its opening delimiter stands. A later line
+// of a quoted value (§5.5) has none and names the delimiter.
+func closingQuote(text string, start, end int, delimiter byte) int {
 	for i := indexFrom(text, delimiter, start+1); i >= 0 && i < end; i = indexFrom(text, delimiter, i+1) {
 		if delimiter == '\'' {
 			if i+1 == end || text[i+1] != '\'' {
@@ -49,9 +54,15 @@ func hexDigit(c byte) int {
 	return -1
 }
 
+// The text of the quoted region from the quote at start to its closing quote.
 func decode(text string, start, closing int, ctx *reader, line int) string {
+	return decodeRegion(text, start, closing, text[start], ctx, line)
+}
+
+// The text of a region in the quotes of delimiter: what stands after start and before closing.
+func decodeRegion(text string, start, closing int, delimiter byte, ctx *reader, line int) string {
 	body := text[start+1 : closing]
-	if text[start] == '\'' {
+	if delimiter == '\'' {
 		return strings.ReplaceAll(body, "''", "'")
 	}
 	var out strings.Builder

@@ -31,6 +31,7 @@ mod key_grammar;
 mod keys;
 mod limits;
 mod partials;
+mod quoted_lines;
 mod reader;
 mod result;
 mod scalars;

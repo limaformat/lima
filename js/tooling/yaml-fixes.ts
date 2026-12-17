@@ -1,9 +1,10 @@
-// Source edits for the three YAML forms that non-strict Core reads. All offsets are in the original document.
+// Source edits for the four YAML forms that non-strict Core reads. All offsets are in the original document.
 import { isDeepStrictEqual } from 'node:util'
 import { parse } from '../src/api.ts'
 import { LimaError, type LimaDiagnostic } from '../src/errors.ts'
 import { DOCUMENT_BYTES } from '../src/limits.ts'
-import { inspectCore, type CoreInspection, type InspectedDiagnostic, type InspectedScalar, type SourceSpan } from '../src/inspect.ts'
+import { inspectCore, type CoreInspection, type InspectedDiagnostic, type InspectedKey, type InspectedScalar, type SourceSpan }
+	from '../src/inspect.ts'
 import { floatSpellingFinding } from './float-spelling.ts'
 
 export interface TextEdit {
@@ -14,6 +15,7 @@ export interface TextEdit {
 
 export interface YamlFix {
 	readonly diagnostic: InspectedDiagnostic
+	/** The text that the edits lie in. */
 	readonly span: SourceSpan
 	readonly edits: readonly TextEdit[]
 	readonly title: string
@@ -33,6 +35,21 @@ export function applyEdits(text: string, edits: readonly TextEdit[], start = 0, 
 
 export function applyFixes(text: string, fixes: readonly YamlFix[]): string {
 	return applyEdits(text, fixes.flatMap(fix => fix.edits))
+}
+
+/**
+ * Where an offset of a text stands once the edits are made in it, or with `back` where an offset of the edited text
+ * stood before them. An offset inside a replaced span or inside its replacement is the start of the other.
+ */
+export function throughEdits(offset: number, edits: readonly TextEdit[], back = false): number {
+	let delta = 0
+	for (const edit of edits) {
+		const start = back ? edit.start + delta : edit.start
+		if (offset < start) break
+		if (offset < (back ? start + edit.replacement.length : edit.end)) return back ? edit.start : start + delta
+		delta += edit.replacement.length - (edit.end - edit.start)
+	}
+	return back ? offset - delta : offset + delta
 }
 
 // Follow the folded value between successive pieces of source text. The only body edits are a join before
@@ -85,11 +102,55 @@ function literalEdits(text: string, scalar: InspectedScalar, value: string): Tex
 	return edits
 }
 
-/** The three recovery diagnostics, including occurrences for which there is no safe edit. */
+// A quoted value over several lines whose value has no line break stays quoted: its lines move onto the opening line
+// as they are written, each joined by what folding put between them. That spelling reads alike in YAML and in Lima.
+function oneLineEdit(text: string, { lines = [], span }: InspectedScalar): TextEdit {
+	const pieces = lines.map((line, i) => (i === 0 ? '' : line.separator) + text.slice(line.span.start.offset, line.span.end.offset))
+	const quote = text[span.start.offset]
+	return { start: span.start.offset, end: span.end.offset, replacement: quote + pieces.join('') + quote }
+}
+
+// A value with a line break reads best as a literal block scalar, which stands under a mapping key (§5.3). Each line
+// of the quoted value stays a line of the body, with its escapes decoded: a line that folding joined by a space
+// starts with the join marker, one after an escaped line break continues the line before it, and each empty line was
+// one line break. The body stands two spaces deeper than the key.
+function literalBlockEdit(text: string, { lines = [], span }: InspectedScalar, key: InspectedKey): TextEdit | undefined {
+	// Padding after the closing quote would become text of the last body line, and a header takes no comment.
+	let end = span.end.offset
+	while (text[end] === ' ' || text[end] === '\t') end++
+	if (end < text.length && text[end] !== '\r' && text[end] !== '\n') return
+	const body: string[] = []
+	for (const [i, { separator, text: decoded }] of lines.entries()) {
+		const [first, ...later] = decoded.split('\n')
+		if (i === 0) body.push(first)
+		else if (separator === '') body[body.length - 1] += first
+		else if (separator === ' ') body.push('^^' + first)
+		else body.push(...Array<string>(separator.length - 1).fill(''), first)
+		body.push(...later)
+	}
+	// Clip keeps one final line break and strip none (§5.3 step 4), so the empty lines that end the body say nothing.
+	const marker = body.at(-1) === '' ? '|' : '|-'
+	while (body.at(-1) === '') body.pop()
+	const lineBreak = /\r\n|\r|\n/g
+	lineBreak.lastIndex = lines[0].span.end.offset
+	const eol = lineBreak.exec(text)![0]
+	const indent = ' '.repeat(key.span.start.column + 1)
+	return { start: span.start.offset, end, replacement: [marker, ...body.map(line => line === '' ? '' : indent + line)].join(eol) }
+}
+
+// Where no literal block scalar can stand, in a sequence item or before a comment, a value with a line break goes on
+// one line in double quotes. A JSON string is such a spelling (§3.1), each line break of the value as \n.
+function escapedLineEdit({ lines = [], span }: InspectedScalar): TextEdit {
+	const value = lines.map(line => line.separator + line.text).join('')
+	return { start: span.start.offset, end: span.end.offset, replacement: JSON.stringify(value) }
+}
+
+/** The four recovery diagnostics, including occurrences for which there is no safe edit. */
 export function yamlForm({ code, detail }: InspectedDiagnostic) {
 	if (code === 'INVALID_DATE' && detail.startsWith('timestamp outside')) return 'date'
 	if (code === 'INVALID_FLOW_SYNTAX' && detail === 'implicit mapping in flow sequence') return 'pair'
 	if (code === 'UNSUPPORTED_YAML' && detail.startsWith('folded block scalar:')) return 'folded'
+	if (code === 'INVALID_QUOTE' && detail.startsWith('quoted value over several lines:')) return 'quoted'
 }
 
 function candidates(text: string, inspection: CoreInspection): YamlFix[] {
@@ -97,6 +158,7 @@ function candidates(text: string, inspection: CoreInspection): YamlFix[] {
 	if (!value || !diagnostics.some(yamlForm)) return []
 	const atStart = new Map(scalars.map(s => [s.span.start.offset, s]))
 	const keyAt = new Map(keys.map(k => [k.span.start.offset, k]))
+	const keyOf = new Map(keys.map(k => [JSON.stringify(k.path), k]))
 	const byPath = new Map(scalars.map(s => [JSON.stringify(s.path), s]))
 	const ordered = diagnostics.flatMap(diagnostic => diagnostic.position === 'document' ? [] : [{ diagnostic, position: diagnostic.position }])
 		.sort((a, b) => a.position.offset - b.position.offset)
@@ -114,6 +176,16 @@ function candidates(text: string, inspection: CoreInspection): YamlFix[] {
 			const folded = scalar.path.reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], value)
 			const edits = literalEdits(text, scalar, folded as string)
 			if (edits) fixes.push({ diagnostic, span: scalar.span, edits, title: 'Use a literal block scalar' })
+		} else if (form === 'quoted' && scalar?.lines) {
+			// An item of a sequence has no key, and so no literal block scalar.
+			const key = keyOf.get(JSON.stringify(scalar.path))
+			const hasLineBreak = scalar.lines.some(line => line.separator.includes('\n') || line.text.includes('\n'))
+			const literal = hasLineBreak && key ? literalBlockEdit(text, scalar, key) : undefined
+			const edit = literal ?? (hasLineBreak ? escapedLineEdit(scalar) : oneLineEdit(text, scalar))
+			// An editor replaces the span of a fix: the literal's ends after the padding that it removes.
+			const { start, end } = scalar.span
+			const span = { start, end: { line: end.line, column: end.column + edit.end - end.offset, offset: edit.end } }
+			fixes.push({ diagnostic, span, edits: [edit], title: literal ? 'Use a literal block scalar' : 'Write the value on one line' })
 		} else if (form === 'pair') {
 			// A recovered pair has one key and a scalar at that same path. A whole-item string fallback has no key.
 			const key = keyAt.get(position.offset)
@@ -164,7 +236,11 @@ export class FixVerification {
 	remaining = MAX_FIX_READS
 	/** Candidates still awaiting a decision against the last verified text when reads ran out. */
 	unchecked = 0
-	blockedByReferences?: { diagnostic: LimaDiagnostic; document: string; dateOnly: boolean }
+	/**
+	 * The first References diagnostic that withheld a fix, and the document it was read in: the text given to
+	 * `yamlFixes` with `edits` made in it.
+	 */
+	blockedByReferences?: { diagnostic: LimaDiagnostic; document: string; edits: readonly TextEdit[]; dateOnly: boolean }
 
 	read<T>(reader: () => T): T | undefined {
 		if (!this.remaining) return
@@ -202,12 +278,12 @@ export function yamlFixes(text: string, { select, inspection, verification = new
 	}
 	const isDate = (fix: YamlFix) => yamlForm(fix.diagnostic) === 'date'
 	if (references?.error) {
-		verification.blockedByReferences ??= { diagnostic: references.error, document: text, dateOnly: proposed.every(isDate) }
+		verification.blockedByReferences ??= { diagnostic: references.error, document: text, edits: [], dateOnly: proposed.every(isDate) }
 		return []
 	}
 	const allowed = (fix: YamlFix) => !references?.missingPartial || !isDate(fix)
 	if (references?.missingPartial && proposed.some(isDate)) {
-		verification.blockedByReferences ??= { diagnostic: references.missingPartial, document: text, dateOnly: true }
+		verification.blockedByReferences ??= { diagnostic: references.missingPartial, document: text, edits: [], dateOnly: true }
 		proposed = proposed.filter(allowed)
 	}
 
@@ -222,8 +298,8 @@ export function yamlFixes(text: string, { select, inspection, verification = new
 		if (references) {
 			const result = verification.read(() => referenceValue(edited, evaluate))
 			if (!result) return
-			if (result.error && batch.length === 1)
-				verification.blockedByReferences ??= { diagnostic: result.error, document: edited, dateOnly: isDate(batch[0]) }
+			if (result.error && batch.length === 1) verification.blockedByReferences ??= { diagnostic: result.error, document: edited,
+				edits: fixes.flatMap(fix => fix.edits), dateOnly: isDate(batch[0]) }
 			if (!result.value || Boolean(result.missingPartial) !== Boolean(references.missingPartial) ||
 				!isDeepStrictEqual(references.value, result.value)) return false
 		}

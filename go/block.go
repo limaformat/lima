@@ -74,6 +74,10 @@ func entry(state *blockReader, parent *value, key *key, line *line, column int) 
 	text := line.text
 	name := memberName(text, key, parent, ctx, line.number)
 	start := skipPadding(text, key.colon+1, len(text))
+	if quoted := quotedLines(&state.cursor, column, line, start, ctx); quoted != nil {
+		parent.set(name, quoted)
+		return
+	}
 	scan := scanInline(line, start, ctx, start)
 	spelling := text[start:scan.end]
 	var value *value
@@ -211,6 +215,10 @@ func item(state *blockReader, line *line) *value {
 		}
 		scan := scanInline(line, start, ctx, keyStart)
 		return plain(ctx, line, scan.start, scan.end)
+	}
+	// §4.1 step 1. The members of the item's sequence stand at the offset of its dash.
+	if quoted := quotedLines(&state.cursor, line.indent, line, start, ctx); quoted != nil {
+		return quoted
 	}
 	scan := scanInline(line, start, ctx, start)
 	if isLiteralHeader(text[start:scan.end]) {

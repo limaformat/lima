@@ -1,0 +1,8 @@
+{
+  "id": "quoted-lines-escaped-line-break-then-empty-line",
+  "specVersion": "2.3",
+  "rules": ["5.5/step-1/yaml-1-2-2"],
+  "notes": "YAML 1.2.2 production 112 reads the empty lines after an escaped line break as line feeds. js-yaml 5.2.3 drops them and reads \"ab\".",
+  "input": "k: \"a\\\n\n  b\"\n",
+  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"k": "a\nb"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}]}}
+}

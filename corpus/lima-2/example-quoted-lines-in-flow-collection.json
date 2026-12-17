@@ -1,0 +1,9 @@
+{
+  "id": "example-quoted-lines-in-flow-collection",
+  "specVersion": "2.3",
+  "rules": ["4.1/step-1.7/strict-mode-every-other"],
+  "notes": "YAML continues this quote as well. Lima keeps a flow collection to its line.",
+  "examples": [{"at": "5.5/example-10"}],
+  "input": "k: [\"one\n  two\"]\n",
+  "expect": {"strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}}, "nonStrict": {"result": {"k": "[\"one"}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_INDENTATION", "line": "2"}]}}
+}

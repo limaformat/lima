@@ -9,6 +9,7 @@ use crate::errors::{
 use crate::flow::{read_inline, scan_inline};
 use crate::keys::{block_key, check_key, explicit_key, key_hint, member_name, quote, Key};
 use crate::limits::{code_point_count, limit, DEPTH};
+use crate::quoted_lines::quoted_lines;
 use crate::reader::{plain, Reader};
 use crate::result::{compare_sites, with_columns};
 use crate::scalars::BLOCK_SCALAR_HINT;
@@ -261,6 +262,10 @@ fn entry<'a>(
     let text = line.text;
     let name = member_name(text, key, parent, ctx, line.number)?;
     let start = skip_padding(text, key.colon + 1, text.len());
+    if let Some(value) = quoted_lines(&mut state.cursor, column, line, start, ctx)? {
+        parent.insert(name, value);
+        return Ok(None);
+    }
     let scan = scan_inline(line, start, ctx, start)?;
     let spelling = &text[start..scan.end];
     let value = if is_literal_header(spelling) {
@@ -402,6 +407,10 @@ fn item<'a>(
         }
         let scan = scan_inline(line, start, ctx, key_start)?;
         return plain(ctx, line, scan.start, scan.end).map(Some);
+    }
+    // §4.1 step 1. The members of the item's sequence stand at the offset of its dash.
+    if let Some(value) = quoted_lines(&mut state.cursor, line.indent, line, start, ctx)? {
+        return Ok(Some(value));
     }
     let scan = scan_inline(line, start, ctx, start)?;
     if is_literal_header(&text[start..scan.end]) {

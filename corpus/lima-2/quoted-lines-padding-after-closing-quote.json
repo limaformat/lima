@@ -1,0 +1,7 @@
+{
+  "id": "quoted-lines-padding-after-closing-quote",
+  "specVersion": "2.3",
+  "rules": ["5.5/step-5/after-the-closing-quote"],
+  "input": "k:   \"one\n two\" \t\n",
+  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"k": "one two"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}]}}
+}

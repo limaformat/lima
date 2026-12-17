@@ -14,9 +14,9 @@ A **physical line** ends at CRLF, CR, LF or end of input. The first three each c
 
 **Whitespace** comprises U+0009, U+000A–U+000D, U+0020, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF. **Space** means U+0020. **Padding** consists of spaces and tabs. **Trim** removes padding at both ends of a slice. Whitespace other than padding and the line breaks U+000A and U+000D is **wide**. At a trimmed edge, immediately before an unquoted hash in the comment scan, or after a dash where an item could begin, wide whitespace is a strict `UNSUPPORTED_YAML` error naming the offending U+ number. An item could begin at the base of a block (§5.1 step 5) and where the text of an item starts (§5.2 step 2), and nowhere else. Only this **dash-gap check** is bound to those places: the edge and hash checks run where §§3–5 prescribe them. Report the first such character per boundary. In non-strict mode each such report is a warning and leaves the reading unchanged: wide whitespace is ordinary text, as in YAML. Only space and tab act as whitespace for comments, trimming, key separators, indentation and item dashes, so wide whitespace after a closing quote or bracket is trailing text. Whitespace within plain text or quoted content is data. An **empty line** contains only spaces and tabs, possibly none. A **comment line** has `#` as its first character after padding. **Indentation** is the number of consecutive spaces at the beginning of a line.
 
-**Block form** expresses a mapping or sequence by line position and indentation. **Flow form** expresses one on a single line using brackets or braces. A **block scalar** is a string drawn from the lines following a mapping value written with `|` or `|-`. Non-strict mode also reads the **folded** block scalar that `>` or `>-` introduces (§5.3).
+**Block form** expresses a mapping or sequence by line position and indentation. **Flow form** expresses one on a single line using brackets or braces. A **block scalar** is a string drawn from the lines following a mapping value written with `|` or `|-`. Non-strict mode also reads the **folded** block scalar that `>` or `>-` introduces (§5.3), and a quoted value that closes on a later line (§5.5).
 
-An **entry** is a key and separator (§3) followed by its value. An entry with an empty inline value after comment removal and trimming is **bare**. An **item** in block form begins with a dash followed by padding or line end. An **object item** is a mapping with its first entry on the dash line. A **structural line** is a nonempty, non-comment line outside a block scalar body. Its content begins immediately after its indentation. An **other line** is a structural line that supplies neither an entry nor an item.
+An **entry** is a key and separator (§3) followed by its value. An entry with an empty inline value after comment removal and trimming is **bare**. An **item** in block form begins with a dash followed by padding or line end. An **object item** is a mapping with its first entry on the dash line. A **structural line** is a nonempty, non-comment line outside a block scalar body and outside the later lines of a quoted value that §5.5 reads. Its content begins immediately after its indentation. An **other line** is a structural line that supplies neither an entry nor an item.
 
 A **partial** is a named value supplied by the caller (§8). A **reference** is a token selecting a document or partial value. An **edge** is one lookup required by an active reference. Core reads these spellings as ordinary text.
 
@@ -161,12 +161,14 @@ hex4          = hex hex hex hex ;
 
 Apply this procedure once to the whole value after an entry separator or item prefix. For an object item first identify its key under §§3 and 5.2. Retain the source slices, including whitespace after colons inside flow collections.
 
-1. Handle block scalar headers:
+1. Handle a value that takes further lines:
    1. At a block mapping entry (including an object item's key), trim the raw value to **test** for exactly `|` or `|-`. If either matches, read §5.3 immediately.
    2. If only removing a comment leaves one of these headers, report `UNSUPPORTED_YAML` with the block scalar hint. In non-strict mode warn and read the header as a string.
    3. A raw value that trims to exactly `>` or `>-` is a folded header. Strict mode reports `UNSUPPORTED_YAML` at it with the block scalar hint. Non-strict mode warns once at the header. It reads the body by §5.3 step 5, or, where YAML rejects that body, the header as a scalar under §6 step 1.
    4. A folded header before a comment is a scalar under §6 step 1.
    5. No other context takes a block scalar body.
+   6. A quoted value over several lines can begin in non-strict mode, at a block mapping entry (including an object item's key) and at a block sequence item read as an inline value (§5.2 step 4): the first character of the raw value after padding is a quote, and §3.1 finds no closing quote on that line. Read §5.5 first. A value that §5.5 reads is complete, and the steps below do not apply to it.
+   7. Strict mode, every other context, and a value that §5.5 does not read keep to the line: the open quote takes the quote error or recovery of step 4. A quote inside a flow collection and the quote of a key never continue on a later line.
 2. Scan quotes and flow boundaries:
    1. Scan left to right, initially at the start of a value. A quote opens a region only as the first character after padding of the whole value, of an item after a flow opener or comma, or of a flow-mapping value after its first separator.
    2. In non-strict mode a quote also opens a region where the value of an implicit pair would begin: as the first character after padding that follows the colon of a flow sequence item (§4.2 step 5), where that colon is a `sep`. The colon of an item is one colon, and a later colon opens no such start: in `[a:[]: "b,c"]` the colon of the item stands before a bracket, so the quote is ordinary and the comma ends the item. Strict mode scans without that start, so the error it selects in such an item is that of the ordinary scan.
@@ -455,7 +457,49 @@ body(k)       = ? zero or more physical lines collected by §5.3 step 1 ? ;
 comment       = ? from a comment-opening hash under §4.1 through the last character of the line ? ;
 ```
 
-In `child(k)` the first two alternatives require *b > k*. In `item(d)`, *k* is the offset reached after the dash and its padding. Select the header, object and item-value alternatives by §§4.1 and 5.2. No production continues quoted or flow text across LF.
+In `child(k)` the first two alternatives require *b > k*. In `item(d)`, *k* is the offset reached after the dash and its padding. Select the header, object and item-value alternatives by §§4.1 and 5.2. No production continues quoted or flow text across LF. The quoted value that non-strict mode reads over several lines (§5.5) is outside this grammar.
+
+### 5.5 Quoted value over several lines
+
+YAML continues a quoted scalar on the lines after its opening quote and folds each line break. Strict mode refuses the form as an unclosed quote (§4.1 step 4). Non-strict mode reads it where §4.1 step 1 names it, by the steps below.
+
+1. YAML 1.2.2 (the revision of 2021-10-01) is normative for the extent and the value of the scalar: §7.3.1 of that specification for double quotes, including a line break that a backslash escapes, §7.3.2 for single quotes, and §6.5 for the line folding. This section states only what YAML cannot.
+2. The scalar is a flow scalar in a block collection whose members have the indentation *p*: the key offset *k* of an entry, also of the first key of an object item (§5.3), and the offset of the dash of an item read as an inline value. YAML's *n* is *p* + 1, so a line that continues the text has more than *p* leading spaces.
+3. Its input is the opening line from the quote on and the physical lines after it. A space and a tab are YAML's, and every other character of a line is a non-space character for YAML's productions, also one that YAML's character set excludes (§1).
+4. §3.1 finds the closing quote, in each line on its own from where the text of that line starts. In double quotes a backslash and the character after it pass together, whatever that character is, and a backslash that ends a line escapes its line break.
+5. After the closing quote its line holds only padding, or padding and a comment (§4.1 step 3).
+6. Where YAML 1.2.2 rejects the scalar, Lima reads no such value and reports nothing by this section. §4.1 then reads the opening line alone, with its unclosed quote, and §5.1 reads every line after it. YAML rejects the scalar where a line of text has at most *p* leading spaces, where an empty line has a tab after at most *p* leading spaces, where the input ends before a closing quote, and where step 5 fails.
+7. Warn `INVALID_QUOTE` once, at the line of the opening quote, before any warning of step 8. The hint names the two spellings that strict mode reads: the value on one line, and a literal block scalar.
+8. §3.1 decodes the text of each line, the lines in order. The escapes are Lima's: one that §3.1 refuses warns at its own line and keeps its spelling, also where YAML reads that escape or rejects the scalar for it.
+9. The value is a string, as every quoted value is, and supplies no active token (§9.1). §7 bounds it, and the limit is reported at the line of the opening quote.
+10. §5.1 reads the lines after the line of the closing quote, also a line that fits nowhere in YAML: that is no rejection of the scalar.
+
+<!-- examples -->
+
+| Document (JSON string) | Strictness | Result | Warnings |
+| --- | --- | --- | --- |
+| `"intro: 'A sentence that its author\n  wrapped by hand.'\n"` | Strict | Error `{"code":"INVALID_QUOTE","line":1}` | |
+| | Non-strict | `{"intro":"A sentence that its author wrapped by hand."}` | `{"code":"INVALID_QUOTE","line":1}` |
+| `"k: \"one\n\n  two\n\n\n  three\"\n"` | Strict | Error `{"code":"INVALID_QUOTE","line":1}` | |
+| | Non-strict | `{"k":"one\ntwo\n\nthree"}` | `{"code":"INVALID_QUOTE","line":1}` |
+| `"k: \"one \\\n  two\\\n  three\"\n"` | Strict | Error `{"code":"INVALID_QUOTE","line":1}` | |
+| | Non-strict | `{"k":"one twothree"}` | `{"code":"INVALID_QUOTE","line":1}` |
+| `"list:\n  - \"one\n    two\"\n  - 'three\n   four'\n"` | Strict | Error `{"code":"INVALID_QUOTE","line":2}` | |
+| | Non-strict | `{"list":["one two","three four"]}` | `{"code":"INVALID_QUOTE","line":2}`, `{"code":"INVALID_QUOTE","line":4}` |
+| `"a:\n  b: \"one\n   two\"\n  c: 1\n"` | Strict | Error `{"code":"INVALID_QUOTE","line":2}` | |
+| | Non-strict | `{"a":{"b":"one two","c":1}}` | `{"code":"INVALID_QUOTE","line":2}` |
+| `"k: \"one\n  two\" # note\nn: 1\n"` | Strict | Error `{"code":"INVALID_QUOTE","line":1}` | |
+| | Non-strict | `{"k":"one two","n":1}` | `{"code":"INVALID_QUOTE","line":1}` |
+| `"k: \"one\ntwo\"\n"` | Strict | Error `{"code":"INVALID_QUOTE","line":1}` | |
+| | Non-strict | `{"k":"\"one"}` | `{"code":"INVALID_QUOTE","line":1}`, `{"code":"UNRECOGNIZED_LINE","line":2}` |
+| `"k: \"one\n  two\" three\n"` | Strict | Error `{"code":"INVALID_QUOTE","line":1}` | |
+| | Non-strict | `{"k":"\"one"}` | `{"code":"INVALID_QUOTE","line":1}`, `{"code":"INVALID_INDENTATION","line":2}` |
+| `"k: \"one\n  \\e two\"\n"` | Strict | Error `{"code":"INVALID_QUOTE","line":1}` | |
+| | Non-strict | `{"k":"one \\e two"}` | `{"code":"INVALID_QUOTE","line":1}`, `{"code":"INVALID_ESCAPE","line":2}` |
+| `"k: [\"one\n  two\"]\n"` | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | Non-strict | `{"k":"[\"one"}` | `{"code":"INVALID_FLOW_SYNTAX","line":1}`, `{"code":"INVALID_INDENTATION","line":2}` |
+
+<!-- /examples -->
 
 ## 6. Scalar conversion
 
@@ -626,7 +670,7 @@ Inspect data properties without calling accessors. For a host mapping use its ow
 
 ### 9.1 Token activity
 
-1. During syntactic reading, associate each string with its origin. Successfully quoted values, all keys, comments and partials supply no active tokens. Scan the surviving source characters of unquoted inline strings, block scalars and strings retained by non-strict recovery. These include whole-string fallbacks, the text kept after an invalid object-item key (§5.2), and the entire item or member value kept after trailing text in a flow collection (§4.2 step 6). Treat each such recovery as one plain string, even if it starts with a quote or bracket. Never infer activity by searching arbitrary decoded output.
+1. During syntactic reading, associate each string with its origin. Successfully quoted values, also one read over several lines (§5.5), all keys, comments and partials supply no active tokens. Scan the surviving source characters of unquoted inline strings, block scalars and strings retained by non-strict recovery. These include whole-string fallbacks, the text kept after an invalid object-item key (§5.2), and the entire item or member value kept after trailing text in a flow collection (§4.2 step 6). Treat each such recovery as one plain string, even if it starts with a quote or bracket. Never infer activity by searching arbitrary decoded output.
 2. Scan source spans:
    1. In each eligible span, scan left to right.
    2. A pair `$$` contributes one literal dollar, following the Docker Compose and GNU Make convention. Consume both characters together.
@@ -820,6 +864,7 @@ A diagnostic's `line` is the physical line of the occurrence identified in the t
 | Whitespace other than padding at a structural boundary | `UNSUPPORTED_YAML` | `line`, offending character identified by U+ number | **Warn** and read it as text (§1) | §§1, 3–5 |
 | Tab on an empty literal body line, or excess indentation on a leading empty body line | `INVALID_INDENTATION` | `line`, offending line | **Warn**, keep dedented text | §5.3 step 2 |
 | Keyed folded header (`>` or `>-`) | `UNSUPPORTED_YAML` | `line`, header | **Warn**, read the folded body, or the header as a string where YAML rejects the body | §4.1 step 1, §5.3 step 5 |
+| Quoted value of a block mapping entry or block sequence item that closes on a later line | `INVALID_QUOTE` | `line`, opening quote | **Warn**, read the scalar over its lines, or the opening line alone as an unclosed quote where YAML rejects the scalar | §4.1 step 1, §5.5 |
 
 For the other-line rows a malformed key candidate is a line beginning at the content offset with a quote, or containing a block separator before a comment without a valid key. A remaining unrecognised line at a non-root **sequence** base is a wrong-kind/other line (invalid indentation), since no mapping key is expected there. A block awaiting its first member can accept a key. At a wrong indentation the indentation row applies first.
 
@@ -857,6 +902,7 @@ Implementations SHOULD include the applicable hint in errors and warnings for th
 | Implicit mapping in flow sequence | Quote the item or write an explicit flow mapping in braces. | §4.2 |
 | Typed unquoted key | Quote the key to keep its spelling. | §3 step 3 |
 | Malformed reference opener | Use `$$` for a literal dollar. | §9.1 step 2 |
+| Quoted value over several lines that non-strict mode reads | Write the value on one line, or under a mapping key with `\|` or `\|-`. | §5.5 |
 
 ## 11. Versions and the YAML boundary
 
@@ -870,7 +916,7 @@ Lima reads your YAML front matter the way YAML does — or tells you why not. Re
 
 For strict Core reading, the baseline is the YAML 1.2 core schema with the YAML 1.1 timestamp type. A new form must see use in real front matter, add no second spelling of something Lima already provides, and introduce no new concept. Authors use `|-` in real front matter to strip the final line break. With `|` keeping one break, the two headers express distinct values using the same literal body. Lima takes clip and strip from YAML 1.2.2 §8.1.1.2. The keep indicator (`|+`), explicit indentation indicators, folded headers, block scalar items in sequences, explicit keys, implicit mappings in flow sequences, surrogate-pair `\u` escapes and a space separator in ISO date-time remain excluded from strict mode. Diagnostics for excluded forms are specified in §10.
 
-Non-strict mode reads front matter that already exists: a site moving from YAML, or a tool that reports instead of stopping. Every recovery warns (§10), so a call that reports no warning returns exactly what strict mode returns. Non-strict mode reads three forms that strict mode refuses, and warns at each. A keyed folded block scalar has the extent and the value that YAML 1.2.2 gives it, and where YAML rejects its body the header stays a string (§5.3 step 5). A `loose-date-time` with valid components is an instant in whole seconds (§6 step 5). An implicit pair in a flow sequence, which needs Lima's separator, a colon followed by padding, is a mapping with that one member: its key and value keep Lima's conversion and recovery, so `[a: True]` holds the string `"True"` and warns twice (§4.2 step 5). Wide whitespace is text, as in YAML (§1). That is a lexical guarantee: such a character ends no key, value or item and starts no comment. It is no guarantee about block structure. After a dash it begins no item, and before a key it belongs to a candidate that §3 may refuse. §5 then skips the line where YAML continues a plain scalar or reads a key. Every other recovery keeps Lima's reading, which may differ from YAML's, and warns.
+Non-strict mode reads front matter that already exists: a site moving from YAML, or a tool that reports instead of stopping. Every recovery warns (§10), so a call that reports no warning returns exactly what strict mode returns. Non-strict mode reads four forms that strict mode refuses, and warns at each. A keyed folded block scalar has the extent and the value that YAML 1.2.2 gives it, and where YAML rejects its body the header stays a string (§5.3 step 5). A `loose-date-time` with valid components is an instant in whole seconds (§6 step 5). An implicit pair in a flow sequence, which needs Lima's separator, a colon followed by padding, is a mapping with that one member: its key and value keep Lima's conversion and recovery, so `[a: True]` holds the string `"True"` and warns twice (§4.2 step 5). A quoted value of a block entry or item that closes on a later line has the extent and the line folding that YAML 1.2.2 gives it, and where YAML rejects the scalar the opening line is read alone. Its escapes stay those of §3.1, so `\e` keeps its spelling and warns (§5.5). Wide whitespace is text, as in YAML (§1). That is a lexical guarantee: such a character ends no key, value or item and starts no comment. It is no guarantee about block structure. After a dash it begins no item, and before a key it belongs to a candidate that §3 may refuse. §5 then skips the line where YAML continues a plain scalar or reads a key. Every other recovery keeps Lima's reading, which may differ from YAML's, and warns.
 
 | Difference from the baseline | What an author or consumer gains |
 | --- | --- |
@@ -880,6 +926,7 @@ Non-strict mode reads front matter that already exists: a site moving from YAML,
 | Space and tab delimit inline text. Other whitespace at these boundaries and tabs on whitespace-only literal body lines give a diagnostic | Invisible characters cannot silently change a field name, scalar type or body indentation |
 | Clip supplies a final LF for a nonempty `\|` body at end of input, without a diagnostic. YAML 1.2.2 supplies none where the input has none | The value is independent of whether the caller retained the last physical line break |
 | In non-strict mode a `loose-date-time` loses its fraction, and an offset may omit its colon (`+0100`), which the YAML 1.1 timestamp type reads as text | An instant has whole seconds in every binding. Jekyll's date spelling gives the instant Jekyll publishes |
+| In non-strict mode a quoted value over several lines keeps the escapes of §3.1. YAML's further escapes, such as `\a`, `\e` and an escaped space, keep their spelling and warn | A quoted value decodes alike on one line and on several, so writing it on one line keeps its value |
 | Mapping entries use a key and separator. In strict mode a flow sequence item that holds a mapping requires braces. Strict mode excludes explicit YAML keys and implicit flow mappings. Non-strict mode reads an implicit pair as a mapping and warns (§4.2 step 5) | Braces distinguish a mapping item from text containing a colon |
 | Keys are text. Names such as `2024`, `true` and `null` keep their spelling. Quote a float, an instant, a spelling changed by scalar conversion, or one refused by the scalar rules (§3). | Portable member names and exact lookup by their spelling |
 | No tags, anchors, merge keys, sequence spreading or general expression evaluation | Values can be read without constructing host objects, executing code or retaining aliases |
@@ -1162,6 +1209,16 @@ Canonical writing keeps its bytes. §13 freezes the canonical bytes of an accept
 2.2 wrote the key `Autor/in` as `"Autor/in"`. §13 step 5.8 therefore still quotes a key that contains `/`. Strict
 Core reads both spellings as the same key.
 
+Non-strict mode reads a fourth form of YAML (§11): a quoted value of a block mapping entry or a block sequence item
+that closes on a later line (§5.5). Lima 2.2 kept the opening line as a string with its quote and skipped the lines
+after it. The value now has the extent and the line folding of YAML 1.2.2, with one `INVALID_QUOTE` warning at the
+opening line. Strict mode refuses the form with the same error as before, so no strict outcome changes, and the
+change is to a recovery value outside the frozen value contract (§11). Three things follow from the new reading. The
+value is quoted text, so a token in it is no longer active. Its escapes are those of §3.1, each refused one with its
+own warning. Its length is bounded as a whole, so a value over the string length is a `RESOURCE_LIMIT` of both modes
+where Lima 2.2 returned the opening line. A quote inside a flow collection, the quote of a key, and a scalar that
+YAML rejects keep the reading of Lima 2.2.
+
 <!-- examples -->
 
 | Changed reading and rule | Document (JSON string) | Options | Strictness | Lima 2.2 | Lima 2.3 | Lima 2.3 warnings |
@@ -1186,6 +1243,12 @@ Core reads both spellings as the same key.
 | | | | Non-strict | `{}` | `{"a/b":2}` | `{"code":"DUPLICATE_KEY","line":2,"key":"a/b"}` |
 | An error of both modes takes the place of a recovery (§9.3) | `"\"a/b\": {}\nx: see ${a/b}"` | | Strict | Error `{"code":"INVALID_REFERENCE_SYNTAX","line":2,"column":8,"token":"${"}` | Error `{"code":"INVALID_INTERPOLATION","line":2,"column":8,"token":"${a/b}"}` | |
 | | | | Non-strict | `{"a/b":{},"x":"see ${a/b}"}` | Error `{"code":"INVALID_INTERPOLATION","line":2,"column":8,"token":"${a/b}"}` | |
+| A quoted value that closes on a later line is the string YAML reads, in non-strict mode (§5.5) | `"intro: 'A sentence that its author\n  wrapped by hand.'\n"` | | Strict | Error `{"code":"INVALID_QUOTE","line":1}` | Error `{"code":"INVALID_QUOTE","line":1}` | |
+| | | | Non-strict | `{"intro":"'A sentence that its author"}` | `{"intro":"A sentence that its author wrapped by hand."}` | `{"code":"INVALID_QUOTE","line":1}` |
+| Its escapes are those of §3.1, and one that §3.1 refuses keeps its spelling (§5.5 step 8) | `"k: \"one\n  \\e two\"\n"` | | Strict | Error `{"code":"INVALID_QUOTE","line":1}` | Error `{"code":"INVALID_QUOTE","line":1}` | |
+| | | | Non-strict | `{"k":"\"one"}` | `{"k":"one \\e two"}` | `{"code":"INVALID_QUOTE","line":1}`, `{"code":"INVALID_ESCAPE","line":2}` |
+| Such a value is quoted text and supplies no active token (§9.1 step 1) | `"x: 1\nk: \"a ${x}\n  b\"\n"` | | Strict | Error `{"code":"INVALID_QUOTE","line":2}` | Error `{"code":"INVALID_QUOTE","line":2}` | |
+| | | | Non-strict | `{"x":1,"k":"\"a 1"}` | `{"x":1,"k":"a ${x} b"}` | `{"code":"INVALID_QUOTE","line":2}` |
 
 <!-- /examples -->
 

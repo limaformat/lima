@@ -1,0 +1,8 @@
+{
+  "id": "quoted-lines-wide-space-before-the-break",
+  "specVersion": "2.3",
+  "rules": ["5.5/step-3/its-input-is-the"],
+  "notes": "U+00A0 is no white space of YAML, so it is content and the line break after it folds to a space. Strict mode reports it at the edge of the opening line, as before.",
+  "input": "k: \"a \n  b\"\n",
+  "expect": {"strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}}, "nonStrict": {"result": {"k": "a  b"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}]}}
+}

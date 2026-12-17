@@ -39,9 +39,9 @@ Options:
   -h, --help                 Show this help
   --version                  Show the version
 
-Use --fix when moving to a Lima reader: a YAML reader reads the ^^ that a
-folded fix writes as text. Skill files (SKILL.md, or every file with
---profile skills) are never edited. --diff ignores --format and
+Use --fix when moving to a Lima reader: a YAML reader reads the ^^ that a fix
+writes in a literal block scalar as text. Skill files (SKILL.md, or every
+file with --profile skills) are never edited. --diff ignores --format and
 --fail-on-warnings.
 
 Exit status:
@@ -60,24 +60,32 @@ lima check --fix docs
 ```
 
 `--diff` shows the fixes as a unified diff and writes nothing. `--fix` writes them and then reports what remains.
-Three YAML forms that Lima reads as YAML does have a fix:
+Four YAML forms that Lima reads as YAML does have a fix:
 
 | Form | Fix |
 | --- | --- |
 | A folded block scalar, `>` or `>-` | A literal `\|` or `\|-`, with `^^` at the start of each joined line |
 | A date-time with a space and a zone, `2024-01-01 10:00:00 +0100` | `2024-01-01T10:00:00+01:00` |
 | A pair in a flow sequence, `[part: one]` | `[{part: one}]` |
+| A quoted value of an entry or a sequence item that closes on a later line | The value on one line in its own quotes. Where the value has a line break, a literal `\|-` or `\|` under its key, with `^^` at the start of each joined line |
 
-Use `--fix` when moving to a Lima reader. A YAML reader reads `^^` as text, so the folded fix changes the value for
-it. The date and pair fixes keep the value for YAML too (the YAML 1.2 core schema with the YAML 1.1 timestamp type),
-except for a compact offset such as `+0800`: YAML reads it as text, and as a date once it is written `+08:00`. Lima
-reads both as the same instant.
+A quoted value whose lines YAML folds into one has no line break, and its fix joins the lines as they are written,
+so the quotes and the escapes stay the author's. An empty line inside the quotes is a line break of the value. The
+literal block scalar then keeps the author's lines. Where no block scalar can stand, in a sequence item or before a
+comment, such a value goes on one line in double quotes with `\n` for each line break.
+
+Use `--fix` when moving to a Lima reader. A YAML reader reads `^^` as text, so a fix that writes a literal block
+scalar with joined lines changes the value for it. The date and pair fixes and a quoted value on one line keep the
+value for YAML too (the YAML 1.2 core schema with the YAML 1.1 timestamp type), except for a compact offset such as
+`+0800`: YAML reads it as text, and as a date once it is written `+08:00`. Lima reads both as the same instant.
 
 **Every fix keeps the value.** Before a fix is shown or written, the checker reads the edited front matter again and
 requires the same value: key order, scalar kinds and exact values, and the value with references evaluated where the
 document uses them. Only the edited spans change; comments, fences, the byte order mark and the Markdown body keep
 their bytes. A form without such a fix keeps its finding: a date-time without a zone or with fractional seconds, a
-pair whose key or value has a warning of its own, a folded body that no literal body reproduces, a form under an
+pair whose key or value has a warning of its own, a folded body that no literal body reproduces, a quoted value
+with a line break that the literal block scalar of its key cannot hold (such as a value that begins with a space,
+or one with a `${…}` token, which the block would make a reference), a form under an
 earlier occurrence of a repeated key, and a form whose check a References error blocks. The checker names that error
 and its line on standard error.
 

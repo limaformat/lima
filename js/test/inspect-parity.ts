@@ -58,6 +58,13 @@ function bodyEnd(lines: string[], header: number, k: number, folded: boolean): n
 	return next
 }
 
+// §5.5. What joins the text of a line of a quoted value to the text before it, read from the source between the two
+// texts: each empty line is a line break, and without one a backslash before the line break joins with nothing.
+function separatorOf(gap: string): string {
+	const breaks = gap.match(/\r\n|\r|\n/g)?.length ?? 0
+	return breaks > 1 ? '\n'.repeat(breaks - 1) : gap.startsWith('\\') ? '' : ' '
+}
+
 const kindOf = (value: unknown, spelling: string): string[] =>
 	value === null ? ['null'] : value instanceof Date ? ['instant'] : typeof value === 'boolean' ? ['bool']
 		: typeof value === 'string' ? ['string'] : /^-?[0-9]+$/.test(spelling) ? ['int'] : ['float']
@@ -126,7 +133,7 @@ export function checkedInspection(input: string, inspection: CoreInspection = in
 		expectedLeaves.map(([path]) => JSON.stringify(path)).sort())
 	const byPath = new Map(expectedLeaves.map(([path, leaf]) => [JSON.stringify(path), leaf]))
 	let end = 0
-	for (const { path, kind, spelling, span } of inspection.scalars) {
+	for (const { path, kind, spelling, span, lines: quoted } of inspection.scalars) {
 		located(span.start)
 		located(span.end)
 		// In the order of the input, none inside another.
@@ -148,8 +155,28 @@ export function checkedInspection(input: string, inspection: CoreInspection = in
 		// body, the marker is the scalar.
 		if (next !== undefined)
 			assert.equal(spelling, input.slice(span.start.offset, offsets[next]?.[0] ?? input.length), 'the span of a block scalar')
-		// What spells a typed scalar or a block scalar reads as its value when it stands alone.
-		if (kind !== 'string' && spelling !== '' || next !== undefined)
+		// A quoted value over several lines is the one scalar besides a block scalar that ends on a later line. Its lines
+		// are told from the source alone: their texts stand in order between the quotes, one on each of its lines, and
+		// what stands between two texts says what joins them. Joined, they are the value.
+		assert.equal(quoted !== undefined, marker === undefined && span.end.line > span.start.line, 'the lines of a quoted value')
+		let textEnd = span.start.offset + 1
+		for (const [i, line] of (quoted ?? []).entries()) {
+			located(line.span.start)
+			located(line.span.end)
+			assert.ok(line.span.end.offset >= line.span.start.offset && line.span.end.line === line.span.start.line, 'the text of a line')
+			const gap = input.slice(textEnd, line.span.start.offset)
+			assert.equal(line.separator, i === 0 ? gap : separatorOf(gap), 'the separator of a line')
+			const source = input.slice(line.span.start.offset, line.span.end.offset)
+			if (spelling[0] === "'") assert.equal(line.text, source.replaceAll("''", "'"), 'the text of a line')
+			textEnd = line.span.end.offset
+		}
+		if (quoted) {
+			assert.equal(textEnd, span.end.offset - 1, 'the text of the last line')
+			assert.deepStrictEqual([kind, quoted.map(line => line.separator + line.text).join('')], ['string', leaf], 'the lines of a quoted value')
+		}
+		// What spells a typed scalar, a block scalar or a quoted value over several lines reads as its value when it
+		// stands alone.
+		if (kind !== 'string' && spelling !== '' || next !== undefined || quoted)
 			assert.deepStrictEqual(parseCore(`x: ${spelling}`, { strict: false }).x, leaf, spelling)
 	}
 	return inspection

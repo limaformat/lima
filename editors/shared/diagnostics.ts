@@ -90,17 +90,24 @@ function locateYamlFindings(text: string, inspection: CoreInspection, findings: 
   // A syntax diagnostic has a line. Locate the YAML forms at their inspected occurrence so two pairs on one
   // line have separate actions. Identical messages occur in delivery order, including in strict mode's prefix.
   const spans = new Map(inspection.keys.map(({ span }) => [span.start.offset, span]));
-  for (const { span } of inspection.scalars) spans.set(span.start.offset, span);
+  // A quoted value over several lines is marked on its opening line, from the quote to the end of its text there.
+  for (const { span, lines } of inspection.scalars) {
+    spans.set(span.start.offset, lines ? { start: span.start, end: lines[0].span.end } : span);
+  }
   const sites = new Map<string, InspectedDiagnostic[]>();
+  // Strict mode reads the opening line of a quoted value over several lines by itself, so its error is not the
+  // inspection's warning. An error that the inspection does not have belongs to the value that opens on its line.
+  const quoted = new Map<number, InspectedDiagnostic>();
   for (let i = inspection.diagnostics.length - 1; i >= 0; i--) {
     const d = inspection.diagnostics[i];
     if (!yamlForm(d) || d.position === "document") continue;
+    if (yamlForm(d) === "quoted") quoted.set(d.line, d);
     const queue = sites.get(d.message);
     if (queue) queue.push(d);
     else sites.set(d.message, [d]);
   }
   for (const finding of findings) {
-    const diagnostic = sites.get(finding.message)?.pop();
+    const diagnostic = sites.get(finding.message)?.pop() ?? (finding.severity === "error" ? quoted.get(finding.line) : undefined);
     const site = diagnostic?.position;
     if (site && site !== "document") {
       const span = spans.get(site.offset);

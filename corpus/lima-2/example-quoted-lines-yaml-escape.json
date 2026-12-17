@@ -1,0 +1,16 @@
+{
+  "id": "example-quoted-lines-yaml-escape",
+  "specVersion": "2.3",
+  "rules": ["5.5/step-7/warn-invalid-quote-once", "5.5/step-8/3-1-decodes-the"],
+  "notes": "YAML reads the escape as U+001B. §3.1 has no such escape, on one line or on several.",
+  "examples": [
+    {"at": "5.5/example-9"},
+    {
+      "at": "12.4/example-12",
+      "change": "Its escapes are those of §3.1, and one that §3.1 refuses keeps its spelling (§5.5 step 8)",
+      "earlier": {"strict": "Error `{\"code\":\"INVALID_QUOTE\",\"line\":1}`", "nonStrict": "`{\"k\":\"\\\"one\"}`"}
+    }
+  ],
+  "input": "k: \"one\n  \\e two\"\n",
+  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"k": "one \\e two"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}, {"code": "INVALID_ESCAPE", "line": "2"}]}}
+}

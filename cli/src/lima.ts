@@ -128,7 +128,7 @@ async function check(command: CheckCommand, program: Program, complain: (message
 		if (split?.kind === 'present') {
 			const verification = new FixVerification()
 			const edit = fixFrontMatter(split, verification)
-			let document = split.document
+			let written = false
 			let failure: string | undefined
 			if (edit) {
 				const updated = source.slice(0, edit.start) + edit.document + source.slice(edit.end)
@@ -141,14 +141,14 @@ async function check(command: CheckCommand, program: Program, complain: (message
 					try {
 						await replaceFile(file.path, updated, source, program.openForWrite)
 						source = updated
-						document = edit.document
+						written = true
 					} catch (error) {
 						failure = reasonOf(error)
 					}
 				}
 			}
 			if (verification.blockedByReferences) notices.push(onOneLine(referencesNotice(file.name,
-				verification.blockedByReferences, document, split.documentStartLine)))
+				verification.blockedByReferences, split, edit, written)))
 			const n = verification.unchecked
 			if (n) notices.push(onOneLine(`${file.name}: verification budget spent, ${n} ${n === 1 ? 'form' : 'forms'} not checked`))
 			if (failure !== undefined) {
