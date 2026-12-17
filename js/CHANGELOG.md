@@ -5,7 +5,7 @@ All notable changes to `@limaformat/lima` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
-## [Unreleased]
+## [2.3.0] — 2026-12-17
 
 - The package implements Lima 2.2, which adds canonical Core writing. Reading is unchanged.
 - `stringifyCore` writes an ordered mapping as canonical strict Core. `CoreNumber` preserves an explicit

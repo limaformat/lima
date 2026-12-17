@@ -1,6 +1,6 @@
 [package]
 name = "lima"
-version = "2.2.1"
+version = "2.3.0"
 edition = "2021"
 description = "Lima frontmatter parser — LIMA Is Metadata Annotation"
 license = "ISC AND Unicode-3.0"

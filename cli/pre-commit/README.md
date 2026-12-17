@@ -8,7 +8,7 @@ differently from what the author likely meant.
 ```yaml
 repos:
   - repo: https://github.com/limaformat/lima-pre-commit
-    rev: v2.2.1
+    rev: v2.3.0
     hooks:
       - id: lima-check
 ```

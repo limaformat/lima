@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.3.0 — 2026-12-17
 
 - The bundled parser reads Lima 2.2. It reads front matter faster, most under Node. Values, diagnostics and their order are unchanged.
 - `lint/float-spelling` warns where a float loses digits when read, and a preferred quick fix quotes the value to keep its spelling.
