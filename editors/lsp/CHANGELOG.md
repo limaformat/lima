@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Quick fixes for folded block scalars, date-times with a space and a zone, and pairs in flow sequences, checked as
+  `lima check --fix` checks them.
+- These three warnings now mark the form itself instead of the start of its line.
+
 ## 2.3.0 — 2026-12-17
 
 - The bundled parser reads Lima 2.2. It reads front matter faster, most under Node. Values, diagnostics and their order are unchanged.

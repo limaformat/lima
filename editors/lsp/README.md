@@ -19,6 +19,18 @@ the inspected value still receive warnings. If Core cannot read the document
 even in non-strict mode, it returns no value and there are no float warnings,
 as with `lima check`.
 
+## YAML migration quick fixes
+
+For a file moving to a Lima reader, three quick fixes make the same edits as `lima check --fix`:
+
+- **Use a literal block scalar** turns a folded `>` or `>-` into `|` or `|-`, with `^^` on joined lines. A YAML
+  reader reads those carets as text.
+- **Use the ISO date-time** writes `2024-01-01 10:00:00 +0100` as `2024-01-01T10:00:00+01:00`.
+- **Write the item as a flow mapping** writes `[part: one]` as `[{part: one}]`.
+
+A quick fix is offered only when the edited document reads to the same value. Each request has a fixed
+budget of verification reads; a form it does not reach gets no quick fix.
+
 ## License
 
 ISC — see [LICENSE](https://github.com/limaformat/lima/blob/main/editors/lsp/LICENSE). The bundle in `dist/` also

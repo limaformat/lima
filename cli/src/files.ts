@@ -6,6 +6,7 @@ import { lstat, readdir, realpath, stat } from 'node:fs/promises'
 import systemPath, { basename, dirname, join, resolve, sep, type PlatformPath } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { UsageError } from './arguments.ts'
+import { SKILL_FILE } from './skills.ts'
 
 export interface SelectedFile {
 	/**
@@ -297,7 +298,7 @@ export async function excludedPaths(exclude: readonly string[], realPath: RealPa
  * reported as a problem.
  */
 export async function selectFiles(paths: readonly string[], excluded: ReadonlySet<string>, problem: ReportProblem,
-	list: ListEntries = listEntries, realPath: RealPath = realPathOf): Promise<SelectedFile[]> {
+	list: ListEntries = listEntries, realPath: RealPath = realPathOf): Promise<(SelectedFile & { hasSkillName: boolean })[]> {
 	const nothing = (argument: string) => new UsageError(`${JSON.stringify(argument)} names no file or directory. ` +
 		'A path is a file or a directory, and a directory is walked recursively: no pattern is expanded')
 	// Every path is found before a directory is read, so that a usage error is all that such a run says.
@@ -314,13 +315,18 @@ export async function selectFiles(paths: readonly string[], excluded: ReadonlySe
 	}
 
 	const selection = eachFileOnce()
-	const select = (path: string, reached: string) => selection.add({ path, reached, name: fromWorkingDirectory(reached) })
+	// The reporting path can win over a different name that identifies the file as a skill.
+	const skillPaths = new Set<string>()
+	const select = (path: string, reached: string) => {
+		if (SKILL_FILE.test(basename(reached)) || SKILL_FILE.test(basename(path))) skillPaths.add(path)
+		selection.add({ path, reached, name: fromWorkingDirectory(reached) })
+	}
 	for (const { real, entry, reached } of found) {
 		if (entry.isDirectory()) await walk(real, reached, select, problem, list, excluded)
 		else if (entry.isFile()) select(real, reached)
 		else problem(fromWorkingDirectory(reached), 'is neither a file nor a directory')
 	}
-	return selection.files()
+	return selection.files().map(file => ({ ...file, hasSkillName: skillPaths.has(file.path) }))
 }
 
 /**

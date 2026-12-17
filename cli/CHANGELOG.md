@@ -5,6 +5,12 @@ All notable changes to `@limaformat/cli` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
+## [Unreleased]
+
+- `lima check --fix` fixes three YAML forms that Lima reads as YAML does: folded block scalars, date-times with a
+  space and a zone, and pairs in flow sequences. `--diff` shows the fixes without writing. Every fix is read back
+  and must keep the value. Skill files are never edited.
+
 ## [2.3.0] — 2026-12-17
 
 - The bundled parser reads Lima 2.2. It reads front matter faster, most under Node. Values, diagnostics and their order are unchanged.

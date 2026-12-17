@@ -17,7 +17,7 @@ import { DEBOUNCE_MS } from "../../shared/constants.js";
 import { check, type CheckOptions, type LimaFinding } from "../../shared/diagnostics.js";
 import { limaDocumentText } from "../../shared/document-text.js";
 import { findingRanges, type RangeLike } from "../../shared/finding-range.js";
-import { floatSpellingFixes, QUOTE_FLOAT_TITLE } from "../../shared/float-spelling.js";
+import { quickFixes } from "../../shared/quick-fixes.js";
 import { ReferenceResolver } from "../../shared/references.js";
 import {
   SEMANTIC_TOKEN_TYPES,
@@ -117,15 +117,15 @@ export function createLimaLanguageServer(
     const document = documents.documents.get(textDocument.uri);
     if (!document || (context.only && !context.only.includes(CodeActionKind.QuickFix))) return [];
 
-    const fixes = floatSpellingFixes(document.languageId, document.getText(), range, (line) =>
-      lspLineText(document, line),
+    const fixes = quickFixes(
+      document.languageId, document.getText(), range, (line) => lspLineText(document, line), config,
     );
-    return fixes.map(({ finding, range }) => ({
-      title: QUOTE_FLOAT_TITLE,
+    return fixes.map(({ finding, range, title, editRange, replacement }) => ({
+      title,
       kind: CodeActionKind.QuickFix,
       isPreferred: true,
       diagnostics: [toDiagnostic(finding, range)],
-      edit: { changes: { [document.uri]: [TextEdit.replace(range, finding.replacement)] } },
+      edit: { changes: { [document.uri]: [TextEdit.replace(editRange, replacement)] } },
     }));
   });
 

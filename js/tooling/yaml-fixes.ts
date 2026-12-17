@@ -1,0 +1,253 @@
+// Source edits for the three YAML forms that non-strict Core reads. All offsets are in the original document.
+import { isDeepStrictEqual } from 'node:util'
+import { parse } from '../src/api.ts'
+import { LimaError, type LimaDiagnostic } from '../src/errors.ts'
+import { DOCUMENT_BYTES } from '../src/limits.ts'
+import { inspectCore, type CoreInspection, type InspectedDiagnostic, type InspectedScalar, type SourceSpan } from '../src/inspect.ts'
+import { floatSpellingFinding } from './float-spelling.ts'
+
+export interface TextEdit {
+	readonly start: number
+	readonly end: number
+	readonly replacement: string
+}
+
+export interface YamlFix {
+	readonly diagnostic: InspectedDiagnostic
+	readonly span: SourceSpan
+	readonly edits: readonly TextEdit[]
+	readonly title: string
+}
+
+/** Copy the gaps between edits verbatim, over the document or just one editor replacement range. */
+export function applyEdits(text: string, edits: readonly TextEdit[], start = 0, end = text.length): string {
+	const parts: string[] = []
+	let copied = start
+	for (const edit of edits) {
+		if (edit.start < copied) throw new Error('Overlapping YAML fixes')
+		parts.push(text.slice(copied, edit.start), edit.replacement)
+		copied = edit.end
+	}
+	return parts.join('') + text.slice(copied, end)
+}
+
+export function applyFixes(text: string, fixes: readonly YamlFix[]): string {
+	return applyEdits(text, fixes.flatMap(fix => fix.edits))
+}
+
+// Follow the folded value between successive pieces of source text. The only body edits are a join before
+// content and the removal of blank lines where the literal needs fewer physical breaks.
+function literalEdits(text: string, scalar: InspectedScalar, value: string): TextEdit[] | undefined {
+	const { spelling, span } = scalar
+	// A less-indented whitespace line containing a tab can stand just outside the folded span. A literal would
+	// take it into the body and warn. Spaces-only lines are already part of the folded span.
+	if (/^ *\t[ \t]*(?:[\r\n]|$)/.test(text.slice(span.end.offset))) return
+	const lines = spelling.split(/(\r\n|\r|\n)/)
+	const first = lines.find((line, i) => i >= 2 && i % 2 === 0 && /[^ ]/.test(line))
+	const start = span.start.offset
+	if (first === undefined) return [{ start, end: start + 1, replacement: '|' }]
+	const strip = spelling.startsWith('>-')
+	const marker = value.endsWith('\n') ? '|' : '|-'
+	const edits = [{ start, end: start + (strip ? 2 : 1), replacement: marker }]
+	const indent = first.search(/[^ ]/)
+	let offset = start + lines[0].length + lines[1].length
+	let blanks: number[] = []
+	let at = 0
+	for (let i = 2; i < lines.length; i += 2) {
+		const line = lines[i]
+		const lineStart = offset
+		offset += line.length + (lines[i + 1]?.length ?? 0)
+		const content = line.slice(indent)
+		if (content === '') {
+			blanks.push(lineStart)
+			continue
+		}
+		if (/[ \t]$/.test(content) || content.startsWith('^^')) return
+		const from = at
+		while (value[at] === '\n') at++
+		const breaks = at - from
+		const join = from > 0 && breaks === 0
+		if (join) {
+			if (value[at] !== ' ') return
+			at++
+		}
+		if (!value.startsWith(content, at)) return
+		at += content.length
+		// After the first piece, the preceding physical line already supplies one break.
+		const blankLines = from === 0 ? breaks : Math.max(0, breaks - 1)
+		if (blankLines < blanks.length) edits.push({ start: blanks[blankLines], end: lineStart, replacement: '' })
+		if (join) edits.push({ start: lineStart + indent, end: lineStart + indent, replacement: '^^' })
+		blanks = []
+	}
+	return edits
+}
+
+/** The three recovery diagnostics, including occurrences for which there is no safe edit. */
+export function yamlForm({ code, detail }: InspectedDiagnostic) {
+	if (code === 'INVALID_DATE' && detail.startsWith('timestamp outside')) return 'date'
+	if (code === 'INVALID_FLOW_SYNTAX' && detail === 'implicit mapping in flow sequence') return 'pair'
+	if (code === 'UNSUPPORTED_YAML' && detail.startsWith('folded block scalar:')) return 'folded'
+}
+
+function candidates(text: string, inspection: CoreInspection): YamlFix[] {
+	const { diagnostics, keys, scalars, value } = inspection
+	if (!value || !diagnostics.some(yamlForm)) return []
+	const atStart = new Map(scalars.map(s => [s.span.start.offset, s]))
+	const keyAt = new Map(keys.map(k => [k.span.start.offset, k]))
+	const byPath = new Map(scalars.map(s => [JSON.stringify(s.path), s]))
+	const ordered = diagnostics.flatMap(diagnostic => diagnostic.position === 'document' ? [] : [{ diagnostic, position: diagnostic.position }])
+		.sort((a, b) => a.position.offset - b.position.offset)
+	const fixes: YamlFix[] = []
+	for (const [i, { diagnostic, position }] of ordered.entries()) {
+		const form = yamlForm(diagnostic)
+		const scalar = atStart.get(position.offset)
+		if (form === 'date' && scalar?.kind === 'instant' && !scalar.spelling.includes('.')) {
+			// The reader already checked the calendar and the zone. Keep the author's clock and offset.
+			const replacement = scalar.spelling.slice(0, 10) + 'T' + scalar.spelling.slice(11).replace(' ', '')
+				.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')
+			const edits = [{ start: position.offset, end: scalar.span.end.offset, replacement }]
+			fixes.push({ diagnostic, span: scalar.span, edits, title: 'Use the ISO date-time' })
+		} else if (form === 'folded' && scalar?.kind === 'string') {
+			const folded = scalar.path.reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], value)
+			const edits = literalEdits(text, scalar, folded as string)
+			if (edits) fixes.push({ diagnostic, span: scalar.span, edits, title: 'Use a literal block scalar' })
+		} else if (form === 'pair') {
+			// A recovered pair has one key and a scalar at that same path. A whole-item string fallback has no key.
+			const key = keyAt.get(position.offset)
+			const member = key && byPath.get(JSON.stringify(key.path))
+			if (!member || floatSpellingFinding(member)) continue
+			const span = { start: position, end: member.span.end }
+			// A second finding anywhere in this item belongs to its key or value. Include one at the key's start.
+			const previous = ordered[i - 1]?.position
+			const next = ordered[i + 1]?.position
+			if (previous?.offset === position.offset || next && next.offset < span.end.offset) continue
+			const edits = [
+				{ start: position.offset, end: position.offset, replacement: '{' },
+				{ start: span.end.offset, end: span.end.offset, replacement: member.spelling === '' ? ' null}' : '}' },
+			]
+			fixes.push({ diagnostic, span, edits, title: 'Write the item as a flow mapping' })
+		}
+	}
+	return fixes
+}
+
+// Native numbers alone lose int versus float, and JS enumerates integer keys before other keys. The inspection
+// supplies the missing kinds and the paths of the keys in source order. Native equality compares instants by time.
+export function sameCoreValue(a: CoreInspection, b: CoreInspection): boolean {
+	return a.value !== undefined && b.value !== undefined && isDeepStrictEqual(a.value, b.value) &&
+		isDeepStrictEqual(a.keys.map(k => k.path), b.keys.map(k => k.path)) &&
+		isDeepStrictEqual(a.scalars.map(s => [s.path, s.kind]), b.scalars.map(s => [s.path, s.kind]))
+}
+
+// A missing partial in non-strict mode warns and leaves its token as text. It cannot tell us how a caller's
+// supplied value would interpolate a date. A hard evaluation error supplies no comparison value at all.
+function referenceValue(text: string, evaluate: typeof parse) {
+	let missingPartial: LimaDiagnostic | undefined
+	try {
+		const value = evaluate(text, { strict: false, onWarning(d) {
+			if (d.code === 'UNRESOLVED_REFERENCE' && d.token?.startsWith('$(')) missingPartial ??= d
+		} })
+		return { value, missingPartial }
+	} catch (error) {
+		if (!(error instanceof LimaError)) throw error
+		return { error }
+	}
+}
+
+/** Shared by every fix pass for one file, or by all quick fixes in one editor request. */
+export const MAX_FIX_READS = 32
+
+export class FixVerification {
+	remaining = MAX_FIX_READS
+	/** Number of candidate forms left when a required read could not run. */
+	unfixed = 0
+	blockedByReferences?: { diagnostic: LimaDiagnostic; document: string }
+
+	read<T>(reader: () => T): T | undefined {
+		if (!this.remaining) return
+		this.remaining--
+		return reader()
+	}
+}
+
+interface FixOptions {
+	select?: (fix: YamlFix) => boolean
+	inspection?: CoreInspection
+	verification?: FixVerification
+	inspect?: (text: string) => CoreInspection
+	evaluate?: typeof parse
+}
+
+/** Verify selected edits together. When a batch fails, try its halves in source order while reads remain. */
+export function yamlFixes(text: string, { select, inspection, verification = new FixVerification(),
+	inspect = inspectCore, evaluate = parse }: FixOptions = {}): YamlFix[] {
+	const before = inspection ?? verification.read(() => inspect(text))
+	if (!before) return []
+	let proposed = candidates(text, before)
+	if (select) {
+		// Each action can be applied on its own, even if another selected edit would shrink the document.
+		const size = Buffer.byteLength(text)
+		proposed = proposed.filter(fix => select(fix) && size + fix.edits.reduce((delta, edit) =>
+			delta + Buffer.byteLength(edit.replacement) - Buffer.byteLength(text.slice(edit.start, edit.end)), 0) <= DOCUMENT_BYTES)
+	}
+	if (!proposed.length) return []
+	const hasReferences = text.includes('${') || text.includes('$(')
+	const references = hasReferences ? verification.read(() => referenceValue(text, evaluate)) : undefined
+	if (hasReferences && !references) {
+		verification.unfixed = proposed.length
+		return []
+	}
+	if (references?.error) {
+		verification.blockedByReferences ??= { diagnostic: references.error, document: text }
+		return []
+	}
+	const allowed = (fix: YamlFix) => !references?.missingPartial || yamlForm(fix.diagnostic) !== 'date'
+	if (references?.missingPartial && proposed.some(fix => !allowed(fix))) {
+		verification.blockedByReferences ??= { diagnostic: references.missingPartial, document: text }
+		proposed = proposed.filter(allowed)
+	}
+
+	const accepted: YamlFix[] = []
+	// Return the inspected result on success, false for a refusal, or undefined for an unfinished read-back.
+	const verify = (batch: YamlFix[]) => {
+		const fixes = accepted.concat(batch)
+		const edited = applyFixes(text, fixes)
+		const after = verification.read(() => inspect(edited))
+		if (!after) return
+		if (after.diagnostics.length !== before.diagnostics.length - fixes.length || !sameCoreValue(before, after)) return false
+		if (references) {
+			const result = verification.read(() => referenceValue(edited, evaluate))
+			if (!result) return
+			if (result.error && batch.length === 1)
+				verification.blockedByReferences ??= { diagnostic: result.error, document: edited }
+			if (!result.value || Boolean(result.missingPartial) !== Boolean(references.missingPartial) ||
+				!isDeepStrictEqual(references.value, result.value)) return false
+		}
+		return { edited, after }
+	}
+	let lastVerified
+	let refused = 0
+	const batches = proposed.length ? [proposed] : []
+	while (batches.length) {
+		const batch = batches.pop()!
+		const result = verify(batch)
+		if (result === undefined) break
+		if (result) {
+			accepted.push(...batch)
+			lastVerified = result
+			refused = 0 // Earlier refusals were checked against different text.
+		} else if (batch.length > 1) {
+			const middle = Math.floor(batch.length / 2)
+			batches.push(batch.slice(middle), batch.slice(0, middle))
+		} else {
+			refused++
+		}
+	}
+	// The CLI can expose another candidate on its next pass. Count it from the last successful read-back
+	// when no read remains for that pass, including when a date edit has just made its enclosing pair eligible.
+	if (!select && !verification.remaining) {
+		const left = lastVerified ? candidates(lastVerified.edited, lastVerified.after).filter(allowed).length : proposed.length
+		if (left > refused) verification.unfixed = left
+	}
+	return accepted
+}

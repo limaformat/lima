@@ -1,7 +1,8 @@
 // The check of one file: its front matter as `splitFrontMatter` finds it and as `inspectCore` reads it, and what the
 // rules of the checker say of that reading.
-import { inspectCore, splitFrontMatter, type SourcePosition } from '../../js/src/index.ts'
+import { inspectCore, splitFrontMatter, type FrontMatterSplit, type SourcePosition } from '../../js/src/index.ts'
 import { floatSpellingFinding } from '../../js/tooling/float-spelling.ts'
+import { applyEdits, type FixVerification, yamlFixes, type TextEdit } from '../../js/tooling/yaml-fixes.ts'
 import type { FileFinding } from './finding.ts'
 import { skillFindings } from './skills.ts'
 
@@ -46,4 +47,49 @@ export function checkText(source: string, skillDirectory: string | undefined): F
 			findings.push({ ...(position === 'opening fence' ? openingFence : inFile(position)), ...finding })
 	}
 	return findings
+}
+
+export interface FrontMatterEdit {
+	document: string
+	start: number
+	end: number
+	/** Edits in each pass use offsets in the front matter as the previous pass left it. */
+	passes: TextEdit[][]
+}
+
+/** The edited document and its original offsets in the file. A pass removes at least one diagnostic. For example,
+ * once a loose date-time in an implicit pair is fixed, the pair's member is clean and its braces can be added.
+ */
+export function fixFrontMatter(split: Extract<FrontMatterSplit, { kind: 'present' }>,
+	verification: FixVerification): FrontMatterEdit | undefined {
+	const passes: TextEdit[][] = []
+	let document = split.document
+	for (;;) {
+		const fixes = yamlFixes(document, { verification })
+		if (fixes.length === 0) break
+		const edits = fixes.flatMap(fix => fix.edits)
+		passes.push(edits)
+		document = applyEdits(document, edits)
+	}
+	if (passes.length) return { document, passes, start: split.documentStart, end: split.documentEnd }
+}
+
+// Edits can delete blank lines, but every nonblank line survives in order. Locate the References token in
+// the file the author sees: the original for a preview, or the written file after a successful fix.
+export function referencesNotice(file: string, blocker: NonNullable<FixVerification['blockedByReferences']>,
+	document: string, startLine: number): string {
+	const { line, code, message } = blocker.diagnostic
+	let location = file
+	if (line !== undefined) {
+		let index = line - 1
+		if (document !== blocker.document) {
+			const nonblankLines = (text: string) => text.split(/\r\n|\r|\n/).flatMap((s, i) => /[^ \t]/.test(s) ? [i] : [])
+			const ordinal = nonblankLines(blocker.document).indexOf(index)
+			index = nonblankLines(document)[ordinal]
+			if (index === undefined) throw new Error('Expected the References diagnostic line to survive YAML fixes')
+		}
+		location += ':' + (startLine + index)
+	}
+	const detail = message.replace(/^Lima: /, '').replace(/ at line \d+$/, '')
+	return `${location}: fixes blocked by References ${code}: ${detail}`
 }

@@ -70,13 +70,34 @@ mode. It reads three YAML forms that strict mode refuses, each with a warning th
 | A date-time with a space for `T`, fractional seconds, a space before the zone or an offset without a colon, such as Jekyll's `2024-01-01 10:00:00 +0100` | That instant, in whole seconds | `2024-01-01T10:00:00+01:00` |
 | A pair in an inline list, `[part: one]` | The mapping `{part: one}` as that item | `[{part: one}]` |
 
-js-yaml's timestamp type reads an offset without a colon as text. Lima reads it as Jekyll does. The other
-rows of the table above recover differently from YAML or not at all, and each warns. A folded body that YAML
+Other unsupported forms can give a different value in non-strict mode or stop the read. A folded body that YAML
 rejects, where an empty line before the first line of text has more spaces than that line, is not read: the header
 keeps its spelling, `>` or `>-`, as text, and each line of text under it is skipped with its own warning. A date-time without a
 zone stays text. So does a pair whose key is outside Lima's key grammar, such as `[two words: 1]`, or whose colon
 has no space or tab after it. The pair supplies the mapping, and Lima still reads its key and value: `[a: True]` holds the
 text `True` and `[0x10: 1]` the key `0x10`, each with a second warning. [YAML boundary](lima-spec.md#11-versions-and-the-yaml-boundary)
+
+## Converting a site
+
+```sh
+lima check --diff content
+lima check --fix content
+```
+
+The first command shows the fixes as a unified diff, the second writes them and reports what remains. Run `--fix`
+when you switch to a Lima reader: the folded fix writes `^^`, which a YAML reader reads as text. Skill files are
+never edited.
+
+Each fix is read back before it is shown or written and must give the same value, including key order, scalar kinds
+and, where the document uses references, the value with references evaluated. Only the edited spans change. A
+date-time with a compact offset such as `+0800` becomes `+08:00`: Lima reads both as the same instant, while YAML
+reads the first as text and the second as a date.
+
+What has no fix keeps its warning: a date-time without a zone or with fractional seconds, a folded body that no
+literal body reproduces, a pair whose key or value has a warning of its own, and every other form in the table
+above, such as `True`, a number YAML reads differently, a duplicate key or a multiline quoted string. Choose the
+meaning of each yourself. `lima check --fail-on-warnings` then shows whether anything remains.
+[CLI usage](../cli/README.md#preview-and-apply-fixes)
 
 ## Measured front matter
 

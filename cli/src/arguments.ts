@@ -19,15 +19,23 @@ Options:
   --format text|github|json  How the findings are written (default: text)
   --profile skills|none      Check every file as an Agent Skills SKILL.md, or
                              none (default: each file named SKILL.md)
+  --fix                      Write the fixes, then report what remains
+  --diff                     Show the fixes as a unified diff, write nothing
   --fail-on-warnings         Exit with status 1 on a warning too
   -h, --help                 Show this help
   --version                  Show the version
 
+Use --fix when moving to a Lima reader: a YAML reader reads the ^^ that a
+folded fix writes as text. Skill files (SKILL.md, or every file with
+--profile skills) are never edited. --diff ignores --format and
+--fail-on-warnings.
+
 Exit status:
-  0  Every file was checked, and none has an error
-  1  A file has an error, or a warning with --fail-on-warnings
-  2  The check is incomplete: wrong usage, a file that could not be read, or
-     output that could not be written
+  0  Check or --fix: no remaining error (or warning with --fail-on-warnings)
+     --diff: no file would change
+  1  Check or --fix: a remaining error, or a warning with --fail-on-warnings
+     --diff: a file would change
+  2  Incomplete run, including wrong usage or a read or write failure
 `
 
 const FORMATS = ['text', 'github', 'json'] as const
@@ -40,6 +48,7 @@ export interface CheckCommand {
 	readonly format: Format
 	/** The profile for every file, or for none. Without one, the name of a file selects its profile. */
 	readonly profile: typeof PROFILES[number] | undefined
+	readonly mode: 'check' | 'fix' | 'diff'
 	readonly failOnWarnings: boolean
 	readonly paths: readonly string[]
 	/** The paths that the run leaves out, as they were typed: each is literal, as a path to check is. */
@@ -66,6 +75,8 @@ function parse(args: string[]) {
 				exclude: { type: 'string', multiple: true, default: [] },
 				format: { type: 'string', default: 'text' },
 				profile: { type: 'string' },
+				fix: { type: 'boolean' },
+				diff: { type: 'boolean' },
 				'fail-on-warnings': { type: 'boolean', default: false },
 				help: { type: 'boolean', short: 'h', default: false },
 				version: { type: 'boolean', default: false },
@@ -84,6 +95,7 @@ export function parseCommand(args: string[]): Command {
 	if (values.help) return { kind: 'help' }
 	if (values.version) return { kind: 'version' }
 	if (command !== 'check') throw new UsageError(command === undefined ? 'expected the command check' : `unknown command ${JSON.stringify(command)}`)
+	if (values.fix && values.diff) throw new UsageError('--diff and --fix cannot be used together')
 	if (paths.includes('')) throw new UsageError('a path must not be empty')
 	// An empty path would be the working directory, and the run would leave out everything.
 	if (values.exclude.includes('')) throw new UsageError('an excluded path must not be empty')
@@ -91,6 +103,7 @@ export function parseCommand(args: string[]): Command {
 		kind: 'check',
 		format: choice('format', FORMATS, values.format),
 		profile: values.profile === undefined ? undefined : choice('profile', PROFILES, values.profile),
+		mode: values.fix ? 'fix' : values.diff ? 'diff' : 'check',
 		failOnWarnings: values['fail-on-warnings'],
 		paths: paths.length ? paths : ['.'],
 		exclude: values.exclude,

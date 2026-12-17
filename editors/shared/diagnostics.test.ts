@@ -1,6 +1,10 @@
 /** Tests the shared diagnostic layer against the real Lima parser. */
 
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
+import * as core from "../../js/src/inspect.ts";
+import * as api from "../../js/src/api.ts";
+import { MAX_FIX_READS } from "../../js/tooling/yaml-fixes.ts";
+import { quickFixes } from "./quick-fixes.js";
 import { check } from "./diagnostics.js";
 
 test("a clean document produces no findings", () => {
@@ -86,4 +90,22 @@ test("Comments, separators and flow collections follow Lima 2.0", () => {
   expect(check("tags: [a, #x]\n")).toMatchObject([
     { code: "INVALID_FLOW_SYNTAX", line: 1, message: expect.stringContaining("unclosed or mismatched flow collection") },
   ]);
+});
+
+test("one quick-fix request counts its diagnostic and verification reads together", () => {
+  const dates = Array(500).fill("2024-01-01 10:00:00Z").join(", ");
+  const lines = ["x: [a: b]", `dates: [${dates}]`, "s: on ${dates}", "tail: [p: q]"];
+  const inspect = spyOn(core, "inspectCore"), parse = spyOn(api, "parse");
+  try {
+    const actions = quickFixes("lima", lines.join("\n"), {
+      start: { line: 0, character: 0 }, end: { line: lines.length, character: 0 },
+    }, line => lines[line], { strict: false });
+    expect(actions.map(action => action.replacement)).toEqual(["{a: b}"]);
+    expect(inspect.mock.calls.length).toBeGreaterThan(1);
+    expect(parse.mock.calls.length).toBeGreaterThan(1);
+    expect(inspect.mock.calls.length + parse.mock.calls.length).toBeLessThanOrEqual(MAX_FIX_READS);
+  } finally {
+    inspect.mockRestore();
+    parse.mockRestore();
+  }
 });

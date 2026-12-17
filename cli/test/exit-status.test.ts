@@ -1,8 +1,9 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { accessSync, chmodSync, closeSync, constants, openSync, readFileSync, truncateSync } from 'node:fs'
-import { join } from 'node:path'
+import { accessSync, chmodSync, closeSync, constants, openSync, readFileSync, truncateSync, writeFileSync } from 'node:fs'
+import { open } from 'node:fs/promises'
+import { join, relative } from 'node:path'
 import { Writable } from 'node:stream'
 import { HELP } from '../src/arguments.ts'
 import { problemLines, run } from '../src/lima.ts'
@@ -205,6 +206,27 @@ describe('what a run cannot write, and what it does not expect', () => {
 		return { stream: new Writable({ write(chunk, _encoding, callback) { chunks.push(String(chunk)); callback() } }), text: () => chunks.join('') }
 	}
 	const program = { version: '1.2.3', reporters }
+
+	test('invalid UTF-8 during the content check leaves the next file available for fixing', async () => {
+		const text = page('k: [a: b]')
+		await inTree({ 'a.md': text, 'b.md': text }, async root => {
+			const first = join(root, 'a.md'), second = join(root, 'b.md')
+			const [stdout, stderr] = [collected(), collected()]
+			const invalid = Buffer.from([0x80])
+			const status = await run(['check', '--fix', root], {
+				...program, stdout: stdout.stream, stderr: stderr.stream,
+				openForWrite(path, flags) {
+					if (path === first) writeFileSync(first, invalid)
+					return open(path, flags)
+				},
+			})
+			assert.equal(status, 2)
+			assert.equal(stdout.text(), '')
+			assert.equal(stderr.text(), `lima: ${relative(process.cwd(), first)}: is not valid UTF-8\n`)
+			assert.deepEqual(readFileSync(first), invalid)
+			assert.equal(readFileSync(second, 'utf8'), page('k: [{a: b}]'))
+		})
+	})
 
 	test('2 where standard output fails, for the report, the usage and the version, with the reason on standard error', async () => {
 		await inTree({ 'a.md': warned }, async root => {

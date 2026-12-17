@@ -13,7 +13,7 @@ export interface RangeLike {
  * columns are converted in ascending order.
  */
 export function findingRanges(
-  findings: readonly LimaFinding[],
+  findings: readonly Pick<LimaFinding, "line" | "column" | "length">[],
   lineOffset: number,
   lineText: (line: number) => string,
 ): RangeLike[] {

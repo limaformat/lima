@@ -2,8 +2,7 @@
 
 `lima check` reads the front matter of Markdown files as [Lima](https://github.com/limaformat/lima#readme) reads it
 and reports, with the file, the line, the column and a hint, what Lima rejects and what Lima reads differently from
-what the author likely meant. The files stay as they are and the site keeps its reader: nobody switches parsers to
-learn what a stricter one says.
+what the author likely meant. Run it without options to check a site that still uses a YAML reader. Use `--fix` when moving to Lima.
 
 ```sh
 npx @limaformat/cli check docs
@@ -34,16 +33,67 @@ Options:
   --format text|github|json  How the findings are written (default: text)
   --profile skills|none      Check every file as an Agent Skills SKILL.md, or
                              none (default: each file named SKILL.md)
+  --fix                      Write the fixes, then report what remains
+  --diff                     Show the fixes as a unified diff, write nothing
   --fail-on-warnings         Exit with status 1 on a warning too
   -h, --help                 Show this help
   --version                  Show the version
 
+Use --fix when moving to a Lima reader: a YAML reader reads the ^^ that a
+folded fix writes as text. Skill files (SKILL.md, or every file with
+--profile skills) are never edited. --diff ignores --format and
+--fail-on-warnings.
+
 Exit status:
-  0  Every file was checked, and none has an error
-  1  A file has an error, or a warning with --fail-on-warnings
-  2  The check is incomplete: wrong usage, a file that could not be read, or
-     output that could not be written
+  0  Check or --fix: no remaining error (or warning with --fail-on-warnings)
+     --diff: no file would change
+  1  Check or --fix: a remaining error, or a warning with --fail-on-warnings
+     --diff: a file would change
+  2  Incomplete run, including wrong usage or a read or write failure
 ```
+
+## Preview and apply fixes
+
+```sh
+lima check --diff docs
+lima check --fix docs
+```
+
+`--diff` shows the fixes as a unified diff and writes nothing. `--fix` writes them and then reports what remains.
+Three YAML forms that Lima reads as YAML does have a fix:
+
+| Form | Fix |
+| --- | --- |
+| A folded block scalar, `>` or `>-` | A literal `\|` or `\|-`, with `^^` at the start of each joined line |
+| A date-time with a space and a zone, `2024-01-01 10:00:00 +0100` | `2024-01-01T10:00:00+01:00` |
+| A pair in a flow sequence, `[part: one]` | `[{part: one}]` |
+
+Use `--fix` when moving to a Lima reader. A YAML reader reads `^^` as text, so the folded fix changes the value for
+it. The date and pair fixes keep the value for YAML too (the YAML 1.2 core schema with the YAML 1.1 timestamp type),
+except for a compact offset such as `+0800`: YAML reads it as text, and as a date once it is written `+08:00`. Lima
+reads both as the same instant.
+
+**Every fix keeps the value.** Before a fix is shown or written, the checker reads the edited front matter again and
+requires the same value: key order, scalar kinds and exact values, and the value with references evaluated where the
+document uses them. Only the edited spans change; comments, fences, the byte order mark and the Markdown body keep
+their bytes. A form without such a fix keeps its finding: a date-time without a zone or with fractional seconds, a
+pair whose key or value has a warning of its own, a folded body that no literal body reproduces, a form under an
+earlier occurrence of a repeated key, and a form whose check a References error blocks. The checker names that error
+and its line on standard error.
+
+**A budget bounds the checking.** Each document has a fixed number of verification reads. If a document with very
+many fixable forms uses them up, the remaining forms stay unfixed and the checker says how many on standard error.
+
+**Skills are never edited.** Agents read skills as YAML. A file whose real or selected name is `SKILL.md`, in any
+letter case, gets no edit, and with `--profile skills` no file does; `--profile none` allows edits. The checker
+cannot see a `SKILL.md` name the run neither selects nor resolves, such as a hard link elsewhere or a symbolic link
+that a directory walk passes over.
+
+**`--fix` writes into the file itself,** so hard links see the change. Before writing, it reads the file again
+through the open handle and writes only if nothing changed. A write that fails midway can leave the file partly
+written; the run says so and is incomplete.
+
+Use one of `--diff` and `--fix` per run. With `--diff`, the exit status says whether a file would change.
 
 ## Which files are checked
 
@@ -114,8 +164,8 @@ It cannot hold for a path of the command line as it is typed. Node.js decodes th
 them, so an argument that is not text arrives as other text, which names nothing or names another file. The same
 goes for a name on Windows wherever the runtime gives the program other text for a lone surrogate.
 
-A file is read as UTF-8, and a byte order mark at its start counts as the first character of the first line. It is
-opened once and read to its end, or to one byte beyond 128 MiB. The run is incomplete for a file that is not UTF-8,
+A file is read as UTF-8, and a byte order mark at its start counts as the first character of the first line. The initial check
+reads to the end of the file or to one byte beyond 128 MiB. The run is incomplete for a file that is not UTF-8,
 that is larger than 128 MiB or that cannot be read, and for a directory that cannot be read. What could not be
 checked is written to standard error once the files are selected, in the order of the paths. A path has one line
 there. More than one step can fail for it, and which do depends on the system: of its reasons, the line has the
@@ -261,9 +311,9 @@ Lines end with LF on every system.
 
 | Status | Meaning |
 | --- | --- |
-| `0` | Every file was checked, and none has an error. Warnings are written. |
-| `1` | Every file was checked, and one has an error, or a warning with `--fail-on-warnings`. |
-| `2` | The check is incomplete: a wrong command line, a path that names nothing, a file that could not be read or decoded, or output that could not be written, to a full disk or to a pipe that its reader has closed. It takes precedence over `1`. |
+| `0` | Check or `--fix` completed without a remaining error (or warning with `--fail-on-warnings`). With `--diff`, no file would change. |
+| `1` | Check or `--fix` found a remaining error, or a warning with `--fail-on-warnings`. With `--diff`, at least one file would change, regardless of remaining findings. |
+| `2` | The check is incomplete: a wrong command line, a path that names nothing, a file that could not be read, decoded or replaced, or output that could not be written, to a full disk or to a pipe that its reader has closed. It takes precedence over `1`. |
 
 An excluded path that names nothing and a run that checks no file each have a line on standard error and no status
 of their own ([Which files are checked](#which-files-are-checked)).

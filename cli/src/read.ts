@@ -1,6 +1,6 @@
 // The text of a file. A Markdown file is read whole. The bound is on the file: the reader bounds the front matter
 // itself (Lima §7).
-import { createReadStream } from 'node:fs'
+import { open, type FileHandle } from 'node:fs/promises'
 
 export const MAXIMUM_FILE_BYTES = 128 * 1024 * 1024
 
@@ -10,19 +10,27 @@ export const MAXIMUM_FILE_BYTES = 128 * 1024 * 1024
  * read.
  *
  * The file is opened once, and what is read decides: the size that the file system gives for a file says nothing of
- * one that grows, or of one that has no size. `end` is the offset of the last byte that the stream reads, so one byte
- * beyond the maximum is the most that is ever read, and a file that has that byte is too large.
+ * one that grows, or of one that has no size. Read at most one byte beyond the maximum.
+ * A caller supplying a handle owns it and keeps its current position.
  */
-export async function readText(path: string): Promise<string> {
-	const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
-	let text = ''
-	let size = 0
-	for await (const chunk of createReadStream(path, { end: MAXIMUM_FILE_BYTES })) {
-		size += chunk.length
-		if (size > MAXIMUM_FILE_BYTES) throw new Error('is larger than 128 MiB')
-		text += decoded(decoder, chunk)
+export async function readText(source: string | FileHandle): Promise<string> {
+	const ownsHandle = typeof source === 'string'
+	const file = ownsHandle ? await open(source, 'r') : source
+	try {
+		const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+		const buffer = Buffer.allocUnsafe(64 * 1024)
+		let text = '', size = 0
+		for (;;) {
+			const length = Math.min(buffer.length, MAXIMUM_FILE_BYTES + 1 - size)
+			const { bytesRead } = await file.read(buffer, 0, length, ownsHandle ? null : size)
+			if (!bytesRead) return text + decoded(decoder)
+			size += bytesRead
+			if (size > MAXIMUM_FILE_BYTES) throw new Error('is larger than 128 MiB')
+			text += decoded(decoder, buffer.subarray(0, bytesRead))
+		}
+	} finally {
+		if (ownsHandle) await file.close()
 	}
-	return text + decoded(decoder)
 }
 
 // Without bytes, the decoder ends the text: a character that the last bytes began is not UTF-8.

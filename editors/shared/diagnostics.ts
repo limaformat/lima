@@ -6,7 +6,8 @@
  * so the checker and the published package never drift.
  */
 
-import { parse, LimaError, type LimaDiagnostic } from "../../js/src/index.ts";
+import { inspectCore, parse, LimaError, type LimaDiagnostic, type InspectedDiagnostic, type CoreInspection } from "../../js/src/index.ts";
+import { yamlForm } from "../../js/tooling/yaml-fixes.ts";
 import { floatSpellingFindings } from "./float-spelling.js";
 
 export type Severity = "error" | "warning";
@@ -19,6 +20,8 @@ export interface LimaFinding {
   column: number;
   /** Length of the offending token in UTF-16 code units, when known. */
   length?: number;
+  replacement?: string;
+  yamlDiagnostic?: InspectedDiagnostic;
   code: string;
   message: string;
 }
@@ -39,7 +42,7 @@ const REFERENCE_CODES = new Set(["UNRESOLVED_REFERENCE", "INVALID_PARTIAL"]);
 /**
  * Check Lima syntax, references and float spellings. Never throws.
  */
-export function check(text: string, options: CheckOptions = {}): LimaFinding[] {
+export function check(text: string, options: CheckOptions = {}, inspection?: CoreInspection): LimaFinding[] {
   const ignoreRefs = options.ignoreUnresolvedReferences ?? true;
   const findings: LimaFinding[] = [];
 
@@ -53,7 +56,9 @@ export function check(text: string, options: CheckOptions = {}): LimaFinding[] {
       if (!(e instanceof LimaError)) throw e;
       findings.push(toFinding("error", e));
     }
-    for (const finding of floatSpellingFindings(text)) findings.push(finding);
+    inspection ??= inspectCore(text);
+    if (inspection.diagnostics.some(yamlForm)) locateYamlFindings(text, inspection, findings);
+    for (const finding of floatSpellingFindings(inspection)) findings.push(finding);
   } catch (e) {
     findings.push({
       severity: "error",
@@ -79,4 +84,30 @@ function toFinding(
     code: d.code,
     message: d.message,
   };
+}
+
+function locateYamlFindings(text: string, inspection: CoreInspection, findings: LimaFinding[]) {
+  // A syntax diagnostic has a line. Locate the YAML forms at their inspected occurrence so two pairs on one
+  // line have separate actions. Identical messages occur in delivery order, including in strict mode's prefix.
+  const spans = new Map(inspection.keys.map(({ span }) => [span.start.offset, span]));
+  for (const { span } of inspection.scalars) spans.set(span.start.offset, span);
+  const sites = new Map<string, InspectedDiagnostic[]>();
+  for (let i = inspection.diagnostics.length - 1; i >= 0; i--) {
+    const d = inspection.diagnostics[i];
+    if (!yamlForm(d) || d.position === "document") continue;
+    const queue = sites.get(d.message);
+    if (queue) queue.push(d);
+    else sites.set(d.message, [d]);
+  }
+  for (const finding of findings) {
+    const diagnostic = sites.get(finding.message)?.pop();
+    const site = diagnostic?.position;
+    if (site && site !== "document") {
+      const span = spans.get(site.offset);
+      finding.yamlDiagnostic = diagnostic;
+      finding.column = site.column;
+      finding.length = span && span.end.line === site.line ? span.end.offset - site.offset
+        : text.startsWith(">-", site.offset) ? 2 : 1;
+    }
+  }
 }

@@ -7,6 +7,7 @@ import {
   FLOAT_SPELLING_CODE,
   wholeDocument,
 } from "../../shared/test-fixtures/float-spelling.js";
+import { yamlPage, yamlEdits } from "../../shared/test-fixtures/yaml-fixes.js";
 
 type Provider = Record<string, (...args: unknown[]) => unknown>;
 
@@ -313,6 +314,24 @@ test.each([true, false])("VS Code float diagnostics and quick fixes with strict 
   } finally {
     enabled = true;
   }
+});
+
+test("VS Code associates each YAML fix with its published diagnostic and edits its full span", async () => {
+  strict = false;
+  const { activate } = await import("../src/extension.js");
+  activate({ subscriptions: [] } as never);
+  const uri = "file:///convert.md";
+  const document = textDocument(uri, "markdown", yamlPage);
+  openDocument!(document);
+  const diagnostics = published.get(uri) as { code: string; range: Range }[];
+  const result = codeActionsProvider!.provideCodeActions(document, wholeDocument(yamlPage), { diagnostics });
+  expect(result).toEqual(yamlEdits.map(e => {
+    const diagnostic = diagnostics.find(d => d.code === e.code &&
+      d.range.startLine === e.line && d.range.startCharacter === e.character);
+    expect(diagnostic?.range).toEqual(new Range(e.line, e.character, e.line, e.diagnosticEnd));
+    return { title: e.title, kind: CodeActionKind.QuickFix, isPreferred: true, diagnostics: [diagnostic],
+      edit: { replacements: [{ uri, range: new Range(e.line, e.character, e.endLine, e.endCharacter), newText: e.replacement }] } };
+  }));
 });
 
 test("semantic tokens mark keys, comments and dollar escapes in front matter at the document's lines", async () => {

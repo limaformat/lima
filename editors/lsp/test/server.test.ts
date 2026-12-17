@@ -24,6 +24,7 @@ import {
   FLOAT_SPELLING_CODE,
   wholeDocument,
 } from "../../shared/test-fixtures/float-spelling.js";
+import { yamlPage, yamlEdits } from "../../shared/test-fixtures/yaml-fixes.js";
 import { createLimaLanguageServer } from "../src/server.js";
 
 function duplexPair(): [Duplex, Duplex] {
@@ -290,7 +291,7 @@ test("diagnostics and references survive the LSP round trip", async () => {
           code: "UNSUPPORTED_YAML",
           severity: 1,
           message: expect.stringContaining("| or |- for multiline text and ^^"),
-          range: { start: { line: 1, character: 0 } },
+          range: { start: { line: 1, character: 6 } },
         },
       ],
     });
@@ -446,7 +447,7 @@ test("findings on one line keep their order and ranges, empty front matter has n
   }
 });
 
-test.each([true, false])("float diagnostics and quick fixes over LSP with strict = %s", async (strict) => {
+test.each([true, false])("diagnostics and quick fixes over LSP with strict = %s", async (strict) => {
   const [clientStream, serverStream] = duplexPair();
   const server = createLimaLanguageServer(serverStream, serverStream, { debounceMs: 0 });
   const client = createProtocolConnection(clientStream, clientStream);
@@ -514,6 +515,33 @@ test.each([true, false])("float diagnostics and quick fixes over LSP with strict
         expect(await actions()).toEqual([]); // The client still sent the old diagnostics.
       }
     }
+
+    const uri = "file:///convert.mdx";
+    const opened = nextDiagnostics();
+    await client.sendNotification(DidOpenTextDocumentNotification.type, {
+      textDocument: { uri, languageId: "mdx", text: yamlPage, version: 1 },
+    });
+    const { diagnostics } = await opened;
+    const actions = (range = wholeDocument(yamlPage)) => client.sendRequest(CodeActionRequest.type, {
+      textDocument: { uri }, range, context: { diagnostics },
+    });
+    const expected = (strict ? yamlEdits.slice(0, 1) : yamlEdits).map(edit => {
+      const start = { line: edit.line, character: edit.character };
+      const end = { line: edit.endLine, character: edit.endCharacter };
+      const diagnostic = diagnostics.find(d => d.code === edit.code &&
+        d.range.start.line === start.line && d.range.start.character === start.character);
+      expect(diagnostic?.range.end).toEqual({ line: edit.line, character: edit.diagnosticEnd });
+      return { title: edit.title, kind: "quickfix", isPreferred: true, diagnostics: [diagnostic!],
+        edit: { changes: { [uri]: [{ range: { start, end }, newText: edit.replacement }] } } };
+    });
+    expect(await actions()).toEqual(expected);
+    for (const action of expected) expect(await actions(action.diagnostics[0].range)).toEqual([action]);
+    const changed = nextDiagnostics();
+    await client.sendNotification(DidChangeTextDocumentNotification.type, {
+      textDocument: { uri, version: 2 }, contentChanges: [{ text: "---\r\nsummary: ok\r\n---" }],
+    });
+    await changed;
+    expect(await actions()).toEqual([]);
 
     await client.sendRequest(ShutdownRequest.type);
   } finally {

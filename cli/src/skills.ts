@@ -6,6 +6,9 @@
 // it reports a field that the specification does not name as a warning.
 import type { CoreInspection, SourcePosition } from '../../js/src/index.ts'
 
+// Without the u flag, i folds the ASCII letters only.
+export const SKILL_FILE = /^skill\.md$/i
+
 export interface SkillFinding {
 	readonly ruleId: string
 	readonly severity: 'error' | 'warning'

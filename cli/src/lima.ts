@@ -1,10 +1,17 @@
-// A run of the command `lima`. Findings go to standard output, and everything else to standard error.
+// A run of the command `lima`. Standard output carries the report or diff, and standard error the problems.
+import type { BigIntStats } from 'node:fs'
+import { stat, type open } from 'node:fs/promises'
 import systemPath, { type PlatformPath } from 'node:path'
+import { splitFrontMatter } from '../../js/src/index.ts'
+import { FixVerification } from '../../js/tooling/yaml-fixes.ts'
+import { SKILL_FILE } from './skills.ts'
 import { HELP, parseCommand, UsageError, type CheckCommand, type Format } from './arguments.ts'
-import { checkText } from './check.ts'
+import { checkText, fixFrontMatter, referencesNotice } from './check.ts'
+import { unifiedDiff } from './diff.ts'
 import { byCodeUnits, excludedPaths, inOutputOrder, reasonOf, selectFiles, type ReportProblem, type SelectedFile, type SystemName } from './files.ts'
 import type { Finding } from './finding.ts'
-import { readText } from './read.ts'
+import { MAXIMUM_FILE_BYTES, readText } from './read.ts'
+import { replaceFile } from './write.ts'
 import { onOneLine } from './report.ts'
 
 /** What a run works with. The command gives it the process's own (main.ts). */
@@ -13,10 +20,8 @@ export interface Program {
 	readonly reporters: Readonly<Record<Format, (findings: readonly Finding[]) => string>>
 	readonly stdout: NodeJS.WritableStream
 	readonly stderr: NodeJS.WritableStream
+	readonly openForWrite?: typeof open
 }
-
-// The file of a skill, in any case of its letters. Without the u flag, i folds the ASCII letters only.
-const SKILL_FILE = /^skill\.md$/i
 
 /** Output that could not be written. Its message says why. */
 class OutputError extends Error {}
@@ -81,23 +86,78 @@ export function problemLines(problems: readonly Problem[]): string[] {
 	return [...lines]
 }
 
+const fileIdentity = ({ dev, ino }: BigIntStats): string => `${dev}:${ino}`
+
 /** Check the files and write what was found. The result is the exit status. */
 async function check(command: CheckCommand, program: Program, complain: (message: string) => Promise<void>): Promise<number> {
 	const problems: Problem[] = []
 	const problem: ReportProblem = (path, reason, name) => { problems.push({ path, reason, name }) }
 	const findings: Finding[] = []
+	const notices: string[] = []
 	const excluded = await excludedPaths(command.exclude)
+	let changed = false
 	let checked = 0
-	for (const file of await selectFiles(command.paths, excluded.paths, problem)) {
+	const files = (await selectFiles(command.paths, excluded.paths, problem))
+		.map(file => ({ ...file, skill: skillDirectory(file, command.profile),
+			protectedSkill: command.profile === 'skills' || command.profile === undefined && file.hasSkillName }))
+	// Writing in place also changes hard links. An ordinary name can reach a skill later in output order.
+	const linkedSkills = new Set<string>()
+	if (command.mode !== 'check' && files.some(file => !file.protectedSkill)) {
+		for (const file of files) {
+			if (!file.protectedSkill) continue
+			try {
+				const info = await stat(file.path, { bigint: true })
+				if (info.nlink > 1n) linkedSkills.add(fileIdentity(info))
+			} catch (error) {
+				problem(file.name, reasonOf(error))
+			}
+		}
+	}
+	for (const file of files) {
+		let editable = command.mode !== 'check' && !file.protectedSkill
 		let source
 		try {
+			if (editable && linkedSkills.size) editable = !linkedSkills.has(fileIdentity(await stat(file.path, { bigint: true })))
 			source = await readText(file.path)
 		} catch (error) {
 			problem(file.name, reasonOf(error))
 			continue
 		}
 		checked++
-		for (const finding of checkText(source, skillDirectory(file, command.profile))) findings.push({ file: file.name, ...finding })
+		const split = editable ? splitFrontMatter(source) : undefined
+		if (split?.kind === 'present') {
+			const verification = new FixVerification()
+			const edit = fixFrontMatter(split, verification)
+			let document = split.document
+			let failure: string | undefined
+			if (edit) {
+				const updated = source.slice(0, edit.start) + edit.document + source.slice(edit.end)
+				if (Buffer.byteLength(updated) > MAXIMUM_FILE_BYTES) {
+					failure = 'the fixed file would exceed 128 MiB'
+				} else if (command.mode === 'diff') {
+					await output(program, unifiedDiff(file.name, source, edit))
+					changed = true
+				} else {
+					try {
+						await replaceFile(file.path, updated, source, program.openForWrite)
+						source = updated
+						document = edit.document
+					} catch (error) {
+						failure = reasonOf(error)
+					}
+				}
+			}
+			if (verification.blockedByReferences) notices.push(onOneLine(referencesNotice(file.name,
+				verification.blockedByReferences, document, split.documentStartLine)))
+			const n = verification.unfixed
+			if (n) notices.push(onOneLine(`${file.name}: verification budget spent, ${n} ${n === 1 ? 'form stays' : 'forms stay'} unfixed`))
+			if (failure !== undefined) {
+				problem(file.name, failure)
+				continue
+			}
+		}
+		if (command.mode === 'diff') continue
+		for (const finding of checkText(source, file.skill)) findings.push({ file: file.name, ...finding })
 	}
 	// What a run says beside its findings is said once the files are known, so that a usage error is all that its run
 	// says. Two of it leave the exit status as it is, an excluded path that names nothing and a run without a file: a
@@ -106,8 +166,10 @@ async function check(command: CheckCommand, program: Program, complain: (message
 		await complain(onOneLine(`--exclude ${JSON.stringify(path)} names no file or directory, and nothing is left out for it. ` +
 			'An excluded path is literal: no pattern is expanded'))
 	}
+	for (const notice of notices) await complain(notice)
 	for (const line of problemLines(problems)) await complain(line)
 	if (checked === 0) await complain('no file was checked')
+	if (command.mode === 'diff') return problems.length ? 2 : Number(changed)
 	const report = program.reporters[command.format](findings)
 	// A report without findings can be empty. Then nothing is written, and nothing can fail.
 	if (report !== '') await output(program, report)
