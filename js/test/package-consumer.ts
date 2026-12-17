@@ -1,4 +1,4 @@
-import { inspectCore, LimaError, outline, parse, parseCore, parseReferences, splitFrontMatter } from '@limaformat/lima'
+import { CoreWriteError, inspectCore, LimaError, outline, parse, parseCore, parseReferences, splitFrontMatter } from '@limaformat/lima'
 import type { CoreInspection, CoreOptions, Diagnostic, FrontMatterFinding, FrontMatterSplit, InspectedDiagnostic, InspectedKey, InspectedScalar, LimaOutline, ParseOptions, ReferencesOptions, SourcePosition, SourceSpan } from '@limaformat/lima'
 
 const document = 'title: Hello'
@@ -14,6 +14,19 @@ export const parsed: Record<string, unknown>[] = [
 ]
 export const positions: LimaOutline = outline(document)
 export const error: Error = new LimaError({ code: 'DUPLICATE_KEY', message: 'Duplicate key' })
+
+export class ReaderError extends LimaError {
+	static override [Symbol.hasInstance](value: unknown): boolean {
+		return super[Symbol.hasInstance](value)
+	}
+}
+
+export class WriterError extends CoreWriteError {
+	static override [Symbol.hasInstance](value: unknown): boolean {
+		return super[Symbol.hasInstance](value)
+	}
+}
+
 export const split: FrontMatterSplit = splitFrontMatter('---\n' + document + '\n---\n')
 export const finding: FrontMatterFinding | undefined = split.kind === 'malformed' ? split.finding : undefined
 export const inspection: CoreInspection<{ title: string }> = inspectCore<{ title: string }>(document)

@@ -5,6 +5,11 @@ All notable changes to `@limaformat/lima` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
+## [Unreleased]
+
+- `instanceof LimaError` and `instanceof CoreWriteError` recognize errors from other loaded copies of the same
+  package version, including Bun imports that resolve through both short and long Windows paths.
+
 ## [2.3.0] — 2026-12-17
 
 - The package implements Lima 2.2, which adds canonical Core writing. Reading is unchanged.

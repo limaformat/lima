@@ -1,5 +1,6 @@
 import { argumentError } from './api.ts'
 import { white } from './chars.ts'
+import { brandError, hasErrorBrand } from './error-brand.ts'
 import { isKeyInitialCodePoint, isValidUnquotedKey } from './key-grammar.ts'
 import { DEPTH, DOCUMENT_BYTES, KEY_LENGTH, STRING_LENGTH, TOP_ENTRIES, tooLong } from './limits.ts'
 import { enumerableKeys, hasMappingPrototype, instantMilliseconds } from './partials.ts'
@@ -21,15 +22,24 @@ export class CoreNumber {
 
 type Path = readonly (string | number)[]
 
+const coreWriteErrorBrand = Symbol.for('@limaformat/lima/CoreWriteError')
+
 export class CoreWriteError extends Error {
 	readonly code: 'INVALID_VALUE' | 'RESOURCE_LIMIT'
 	readonly path: Path
+
+	static [Symbol.hasInstance](value: unknown): boolean {
+		// Only CoreWriteError accepts the brand across copies of this version. Subclasses check their own prototype.
+		return this === CoreWriteError && hasErrorBrand(value, coreWriteErrorBrand) ||
+			Function.prototype[Symbol.hasInstance].call(this, value)
+	}
 
 	constructor(code: CoreWriteError['code'], message: string, path: Path) {
 		super(message)
 		this.name = 'CoreWriteError'
 		this.code = code
 		this.path = path
+		brandError(this, coreWriteErrorBrand)
 	}
 }
 

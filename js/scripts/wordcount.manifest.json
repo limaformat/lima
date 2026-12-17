@@ -13,6 +13,7 @@
         { "file": "js/src/bun/read.ts" },
         { "file": "js/src/chars.ts" },
         { "file": "js/src/document.ts" },
+        { "file": "js/src/error-brand.ts" },
         { "file": "js/src/errors.ts" },
         { "file": "js/src/evaluate.ts" },
         { "file": "js/src/flow.ts" },
@@ -29,6 +30,7 @@
         { "file": "js/src/scalars.ts" },
         { "file": "js/src/tokens.ts" },
         { "file": "js/src/value.ts" },
+        { "file": "js/src/version.ts" },
         { "file": "js/src/writer.ts" }
       ]
     },
@@ -40,6 +42,7 @@
         { "file": "js/src/block-scalar.ts", "exclude": ["scanTokens"] },
         { "file": "js/src/chars.ts" },
         { "file": "js/src/document.ts" },
+        { "file": "js/src/error-brand.ts" },
         { "file": "js/src/errors.ts", "exclude": ["DiagnosticEvents"] },
         { "file": "js/src/flow.ts" },
         { "file": "js/src/index.ts", "include": ["parseCore", "LimaError"] },
@@ -49,7 +52,8 @@
         { "file": "js/src/partials.ts", "include": ["hasMappingPrototype", "instantMilliseconds", "partialInstantMilliseconds", "plainObject"] },
         { "file": "js/src/reader.ts", "exclude": ["Key", "scanTokens", "EditorEvents", "InspectionEvents"] },
         { "file": "js/src/scalars.ts", "exclude": ["scalarText", "floatText"] },
-        { "file": "js/src/value.ts", "exclude": ["Token"] }
+        { "file": "js/src/value.ts", "exclude": ["Token"] },
+        { "file": "js/src/version.ts" }
       ]
     },
     "js-yaml-load": {
@@ -96,11 +100,13 @@
       "entries": [
         { "file": "js/src/api.ts", "include": ["argumentError", "argumentErrors"] },
         { "file": "js/src/chars.ts", "include": ["white", "nextCodePoint"] },
+        { "file": "js/src/error-brand.ts" },
         { "file": "js/src/index.ts", "include": ["stringifyCore"] },
         { "file": "js/src/key-grammar.ts" },
         { "file": "js/src/limits.ts", "include": ["DEPTH", "DOCUMENT_BYTES", "KEY_LENGTH", "STRING_LENGTH", "TOP_ENTRIES", "tooLong", "codePointCount"] },
         { "file": "js/src/partials.ts", "include": ["enumerableKeys", "hasMappingPrototype", "instantMilliseconds"] },
         { "file": "js/src/scalars.ts", "include": ["floatText"] },
+        { "file": "js/src/version.ts" },
         { "file": "js/src/writer.ts" }
       ]
     },

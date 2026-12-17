@@ -153,7 +153,8 @@ Set the version in the package's manifest and date the release in the package's 
 
 | Package | The version is |
 | --- | --- |
-| The npm packages | `version` in the package's `package.json`. For `@limaformat/cli`, `cli/README.md` names the tag of that version where it shows the action, and the template of the pre-commit hook, `cli/pre-commit/`, names the version in its hook and, as `cli/README.md` does, in the `rev` that its README shows. The gate compares each. |
+| `@limaformat/lima` | `version` in `js/package.json` and `js/src/version.ts`. The gate compares them. |
+| The other npm packages | `version` in the package's `package.json`. For `@limaformat/cli`, `cli/README.md` names the tag of that version where it shows the action, and the template of the pre-commit hook, `cli/pre-commit/`, names the version in its hook and, as `cli/README.md` does, in the `rev` that its README shows. The gate compares each. |
 | `limaformat` | `version` under `[project]` in `python/pyproject.toml`. A pre-release is `a<n>`, `b<n>` or `rc<n>` right after the patch number, as in `2.2.0rc1`. |
 | `lima` | `version` under `[package]` in `rust/Cargo.toml`. Then run `cargo update --workspace` in `rust/`, so that `rust/Cargo.lock` names it too. |
 | The Go module | The tag alone: `go/go.mod` states the module path, which ends in `/v<major>` from major version 2 on. The dated heading of `go/CHANGELOG.md` names the version. |

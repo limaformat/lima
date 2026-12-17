@@ -10,6 +10,13 @@ describe('LimaError', () => {
 		assert.ok(err instanceof LimaError)
 	})
 
+	it('falls back to the prototype when a proxy refuses the brand read', () => {
+		const handler = { getOwnPropertyDescriptor() { throw new Error('descriptor read refused') } }
+		assert.ok(!(new Proxy({}, handler) instanceof LimaError))
+		const error = new LimaError({ code: 'INVALID_DATE', message: 'invalid date', line: 1 })
+		assert.ok(new Proxy(error, handler) instanceof LimaError)
+	})
+
 	it('carries the diagnostic message as .message, unchanged', () => {
 		const message = 'Lima: invalid date "x" at line 1'
 		const err = new LimaError({ code: 'INVALID_DATE', message, line: 1 })

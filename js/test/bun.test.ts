@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -54,6 +54,17 @@ test('bun run imports Lima files with the configured preload', () => {
 
 test('bun test imports Lima files with the configured test preload', () => {
 	run(bun, ['test', '--timeout', '120000', './verify.ts'], fixtures)
+})
+
+test('bun run recognizes the cause from a preload in another package copy', { skip: !process.versions.bun }, t => {
+	const directory = tempDirectory(t)
+	cpSync(fixtures, directory, { recursive: true })
+	for (const copy of [join(directory, 'node_modules', '@limaformat', 'lima'), join(directory, 'preload')]) {
+		cpSync(join(root, 'dist'), join(copy, 'dist'), { recursive: true })
+		copyFileSync(join(root, 'package.json'), join(copy, 'package.json'))
+	}
+	writeFileSync(join(directory, 'bunfig.toml'), 'preload = ["./preload/dist/bun/preload.js"]\n')
+	run(bun, ['run', './verify.ts', '--run'], directory)
 })
 
 test('the Bun preload registers the plugin once', () => {
