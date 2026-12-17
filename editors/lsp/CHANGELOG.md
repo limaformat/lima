@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.4.0 — 2026-12-17
 
 - Quick fixes for folded block scalars, date-times with a space and a zone, and pairs in flow sequences, checked as
   `lima check --fix` checks them.
