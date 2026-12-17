@@ -104,9 +104,12 @@ function candidates(text: string, inspection: CoreInspection): YamlFix[] {
 	for (const [i, { diagnostic, position }] of ordered.entries()) {
 		const form = yamlForm(diagnostic)
 		const scalar = atStart.get(position.offset)
-		if (form === 'date' && scalar?.kind === 'instant' && !scalar.spelling.includes('.')) {
+		// A fraction of zeros names the same instant for YAML as for Lima, which reads whole seconds. Any other
+		// fraction would change the value for a YAML reader, so it keeps its warning.
+		const spelling = scalar?.spelling.replace(/\.0*(?!\d)/, '')
+		if (form === 'date' && scalar?.kind === 'instant' && spelling !== undefined && !spelling.includes('.')) {
 			// The reader already checked the calendar and the zone. Keep the author's clock and offset.
-			const replacement = scalar.spelling.slice(0, 10) + 'T' + scalar.spelling.slice(11).replace(' ', '')
+			const replacement = spelling.slice(0, 10) + 'T' + spelling.slice(11).replace(' ', '')
 				.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')
 			const edits = [{ start: position.offset, end: scalar.span.end.offset, replacement }]
 			fixes.push({ diagnostic, span: scalar.span, edits, title: 'Use the ISO date-time' })

@@ -4,6 +4,17 @@ import { parseCore } from '../../js/src/index.ts'
 import { applyFixes, yamlFixes } from '../../js/tooling/yaml-fixes.ts'
 import { comparisonValue, readReferenceYaml } from '../src/reference-yaml.ts'
 
+test('a date fix drops only a fraction of zeros, which YAML reads as the same instant', () => {
+	for (const date of ['2023-03-10T17:00:00.000Z', '2024-01-01 10:00:00.0 +01:00', '2024-01-01 10:00:00.00 Z']) {
+		const source = `d: ${date}\n`
+		const edited = applyFixes(source, yamlFixes(source))
+		assert.notEqual(edited, source)
+		assert.deepEqual(comparisonValue(parseCore(edited)), readReferenceYaml(source), source)
+	}
+	for (const date of ['2023-03-10T17:00:00.250Z', '2024-01-01 10:00:00.001 +01:00'])
+		assert.deepEqual(yamlFixes(`d: ${date}\n`), [], date)
+})
+
 test('literal fixes preserve trailing padding in the YAML value', () => {
 	for (const eol of ['\n', '\r\n']) for (const header of ['>', '>-']) {
 		for (const [body, literalBody] of [

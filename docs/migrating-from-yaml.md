@@ -93,10 +93,10 @@ and, where the document uses references, the value with references evaluated. On
 date-time with a compact offset such as `+0800` becomes `+08:00`: Lima reads both as the same instant, while YAML
 reads the first as text and the second as a date.
 
-What has no fix keeps its warning: a date-time without a zone or with fractional seconds, a folded body that no
-literal body reproduces, a pair whose key or value has a warning of its own, and every other form in the table
-above, such as `True`, a number YAML reads differently, a duplicate key or a multiline quoted string. Choose the
-meaning of each yourself. `lima check --fail-on-warnings` then shows whether anything remains.
+What has no fix keeps its warning: a date-time without a zone or with a fraction of a second other than zeros, a
+folded body that no literal body reproduces, a pair whose key or value has a warning of its own, and every other form
+in the table above, such as `True`, a number YAML reads differently, a duplicate key or a multiline quoted string.
+Choose the meaning of each yourself. `lima check --fail-on-warnings` then shows whether anything remains.
 [CLI usage](../cli/README.md#preview-and-apply-fixes)
 
 ## Measured front matter
