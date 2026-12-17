@@ -65,6 +65,24 @@ test('a References failure on a candidate records the document that owns its dia
 	assert.equal(blocker.document, fixed.replace('+0100', '+01:00'))
 })
 
+test('a References error in a batch cannot name a blocked fix until the failing candidate is isolated', () => {
+	const compact = '2024-01-01T10:00:00+0100'
+	const source = ['d: ' + compact, 'k: [a: b]', 's: ' + 'x'.repeat(16384 - compact.length) + '${d}'].join('\n')
+	const verification = new FixVerification()
+	verification.remaining = 4 // Read both values for the original and the batch, stopping before either half.
+	assert.deepEqual(yamlFixes(source, { verification }), [])
+	assert.equal(verification.blockedByReferences, undefined)
+	assert.equal(verification.unchecked, 2)
+})
+
+test('an original References error stops verification before any candidate reads', () => {
+	const source = 'x: [a: b]\nm: {x: 1}\ns: on ${m}'
+	const verification = new FixVerification()
+	assert.deepEqual(yamlFixes(source, { verification }), [])
+	assert.equal(verification.blockedByReferences?.diagnostic.code, 'INVALID_INTERPOLATION')
+	assert.equal(verification.remaining, MAX_FIX_READS - 2)
+})
+
 test('a pair takes braces only around its item, and only for a recovered member without another warning', () => {
 	assert.deepEqual(yamlFixes('x: [\u00a0a: 1]'), [])
 	const source = 'x: [ "😀": "a, b" , a: True, 0x10: 1, wide: x\u00a0, two keys: 1, ' +
@@ -209,14 +227,14 @@ test('a budget notice requires a missing read, including a References read on ei
 		const complete = reads === 4
 		assert.equal(yamlFixes(source, { verification }).length, complete ? 1 : 0)
 		assert.equal(verification.remaining, 0)
-		assert.equal(verification.unfixed, complete ? 0 : 1)
+		assert.equal(verification.unchecked, complete ? 0 : 1)
 	}
 	// The last read can also finish a refusal, leaving no unverified candidates.
 	const verification = new FixVerification()
 	verification.remaining = 4
 	assert.deepEqual(yamlFixes('d: 2024-01-01 10:00:00Z\ns: on ${d}', { verification }), [])
 	assert.equal(verification.remaining, 0)
-	assert.equal(verification.unfixed, 0)
+	assert.equal(verification.unchecked, 0)
 })
 
 test('exact exhaustion after a fix and a final verified refusal needs no budget notice', () => {
@@ -225,7 +243,29 @@ test('exact exhaustion after a fix and a final verified refusal needs no budget 
 	verification.remaining = 8 // original, whole batch and both halves, with references evaluated each time
 	assert.equal(applyFixes(source, yamlFixes(source, { verification })), source.replace('a: b', '{a: b}'))
 	assert.equal(verification.remaining, 0)
-	assert.equal(verification.unfixed, 0)
+	assert.equal(verification.unchecked, 0)
+})
+
+test('a date blocked by a missing partial is excluded from the unchecked count after a pair is fixed', () => {
+	const source = 'd: 2024-01-01 10:00:00Z\nx: [a: b]\ns: $(missing)'
+	const verification = new FixVerification()
+	verification.remaining = 4
+	assert.equal(applyFixes(source, yamlFixes(source, { verification })), source.replace('a: b', '{a: b}'))
+	assert.equal(verification.remaining, 0)
+	assert.equal(verification.unchecked, 0)
+	assert.equal(verification.blockedByReferences?.diagnostic.code, 'UNRESOLVED_REFERENCE')
+})
+
+test('a refusal before an accepted edit is unchecked against the new text', () => {
+	const source = ['x: [a: b]', 'k: >', '  a', ' ', '  b', 'd: 2024-01-01 10:00:00Z', 's: on ${d}', '#'].join('\n').padEnd(65536, ' ')
+	const verification = new FixVerification()
+	verification.remaining = 11
+	const folded = applyFixes(source, yamlFixes(source, { verification }))
+	assert.equal(folded, source.replace('>', '|').replace('\n \n', '\n'))
+	// The pair was refused at the byte limit. The fold has now made room for it. The date was refused afterward.
+	assert.equal(verification.remaining, 0)
+	assert.equal(verification.unchecked, 1)
+	assert.equal(applyFixes(folded, yamlFixes(folded)), folded.replace('a: b', '{a: b}'))
 })
 
 test('generated folded bodies preserve their non-strict value on a strict read after each offered fix', () => {

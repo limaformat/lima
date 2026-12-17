@@ -10,8 +10,9 @@ export async function replaceFile(path: string, text: string, original: string, 
 		try {
 			if (await readText(file) !== original) throw new Error('file changed while fixing it')
 			const bytes = Buffer.from(text)
+			// The content check leaves the new handle at byte zero. A short write advances it by bytesWritten.
 			while (written < bytes.length) {
-				const { bytesWritten } = await file.write(bytes, written, bytes.length - written, written)
+				const { bytesWritten } = await file.write(bytes, written, bytes.length - written)
 				if (!bytesWritten) throw new Error('file write made no progress')
 				written += bytesWritten
 			}

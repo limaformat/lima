@@ -162,22 +162,29 @@ test('later fix passes use what remains of the same verification budget', () => 
 	const edit = fixFrontMatter(split, verification)
 	assert.equal(edit?.document, 'x: [day: 2024-01-01T09:00:00Z]\n')
 	assert.equal(verification.remaining, 0)
-	assert.equal(verification.unfixed, 1)
+	assert.equal(verification.unchecked, 1)
 })
 
-test('a spent verification budget reports the unfixed forms once, including a pair behind refused dates', () => {
+test('a spent verification budget reports only forms unchecked in the final document', () => {
 	const dates = Array.from({ length: 8 }, (_, i) => `d${i}: 2024-01-01 10:00:00Z\ns${i}: on \${d${i}}`)
-	const text = page(...dates, 'last: [p: q]')
-	inTree({ 'page.md': text }, root => {
-		for (const mode of ['--diff', '--fix']) {
-			const run = lima(root, 'check', mode, '--format', 'json')
-			assert.equal(run.status, 0)
-			assert.equal(run.stderr, 'lima: page.md: verification budget spent, 9 forms stay unfixed\n')
-			if (mode === '--diff') assert.equal(run.stdout, '')
-			else assert.equal(findingsOf(run).length, 9)
-			assert.equal(readFileSync(join(root, 'page.md'), 'utf8'), text)
-		}
-	})
+	const pair = 'item: [p: q]'
+	const plural = page(...dates, pair) // Seven dates are individually refused before reads run out.
+	const singular = page(dates[0], pair, ...dates.slice(1, 7)) // Only the first date was checked before the pair changed.
+	for (const [source, fixed, count, findings] of [
+		[plural, plural, '2 forms', 9],
+		[singular, singular.replace('p: q', '{p: q}'), '1 form', 7],
+	] as const) {
+		inTree({ 'page.md': source }, root => {
+			for (const mode of ['--diff', '--fix']) {
+				const run = lima(root, 'check', mode, '--format', 'json')
+				assert.equal(run.status, mode === '--diff' && source !== fixed ? 1 : 0)
+				assert.equal(run.stderr, `lima: page.md: verification budget spent, ${count} not checked\n`)
+				if (mode === '--diff') assert.equal(run.stdout === '', source === fixed)
+				else assert.equal(findingsOf(run).length, findings)
+				assert.equal(readFileSync(join(root, 'page.md'), 'utf8'), mode === '--diff' ? source : fixed)
+			}
+		})
+	}
 })
 
 test('each document receives its own budget for previewing and writing', () => {
@@ -279,9 +286,9 @@ test('only a failure after writing bytes advises restoring the file', async () =
 				const file = await open(path, 'r+')
 				const write = file.write.bind(file)
 				return Object.assign(file, {
-					write(bytes: Buffer, offset: number, length: number, position: number) {
+					write(bytes: Buffer, offset: number, length: number) {
 						if (failure === 'first write' || failure === 'second write' && offset > 0) throw new Error(failure)
-						return write(bytes, offset, Math.min(1, length), position)
+						return write(bytes, offset, Math.min(1, length))
 					},
 					truncate() { throw new Error(failure) },
 				})
@@ -290,6 +297,23 @@ test('only a failure after writing bytes advises restoring the file', async () =
 			assert.equal(readFileSync(path, 'utf8'), contents)
 		})
 	}
+})
+
+test('a zero-byte write stops with its reason before retrying or truncating the file', async () => {
+	await inTree({ 'page.md': 'original' }, async root => {
+		const path = join(root, 'page.md')
+		await assert.rejects(replaceFile(path, 'new', 'original', async () => {
+			const file = await open(path, 'r+')
+			let attempts = 0
+			return Object.assign(file, {
+				async write(buffer: Buffer) {
+					assert.equal(++attempts, 1, 'retried a zero-byte write')
+					return { buffer, bytesWritten: 0 }
+				},
+			})
+		}), { message: 'file write made no progress' })
+		assert.equal(readFileSync(path, 'utf8'), 'original')
+	})
 })
 
 test('migration protects the real skill name and every reached name before choosing the reporting path',
@@ -310,20 +334,20 @@ test('References blockers name the physical file line for folded, pair and date 
 	inTree({
 		'bad.md': page(date, 'm: {x: 1}', 's: on ${m}'),
 		'folded.md': page('k: >', '  a', '  b', 'm: {x: 1}', 's: on ${m}'),
-		'missing.md': page(date, 'k: >', '  one', '', '  two', 's: $(unknown)', 'k2: [a: b]'),
+		'missing.md': page(date, 'k: >', '  one', '  ', '  two', 's: $(unknown)', 'k2: [a: b]'),
 		'pair.md': page('k: [a: b]', 'm: {x: 1}', 's: on ${m}'),
 		'partial.md': page('s: $(unknown)', 'k: [a: b]'),
 	}, root => {
-		const invalid = 'fixes blocked by References INVALID_INTERPOLATION: cannot interpolate this collection: "${m}"'
+		const invalid = 'blocked by References INVALID_INTERPOLATION: cannot interpolate this collection: "${m}"'
 		for (const mode of ['--diff', '--fix']) {
 			const run = lima(root, 'check', mode)
 			assert.equal(run.status, mode === '--diff' ? 1 : 0)
 			const line = mode === '--diff' ? 7 : 6 // The literal edit removes the blank line above the token.
 			assert.deepEqual(run.stderr.trimEnd().split('\n'), [
-				'lima: bad.md:4: ' + invalid,
-				'lima: folded.md:6: ' + invalid,
-				`lima: missing.md:${line}: fixes blocked by References UNRESOLVED_REFERENCE: unresolved reference: "$(unknown)"`,
-				'lima: pair.md:4: ' + invalid,
+				'lima: bad.md:4: date fix ' + invalid,
+				'lima: folded.md:6: fixes ' + invalid,
+				`lima: missing.md:${line}: date fix blocked by References UNRESOLVED_REFERENCE: unresolved reference: "$(unknown)"`,
+				'lima: pair.md:4: fixes ' + invalid,
 			])
 		}
 		assert.equal(readFileSync(join(root, 'missing.md'), 'utf8'), page(date, 'k: |', '  one', '  two', 's: $(unknown)', 'k2: [{a: b}]'))
@@ -338,7 +362,7 @@ test('a References error on the proposed date spelling also explains its refusal
 		for (const mode of ['--diff', '--fix']) {
 			const run = lima(root, 'check', mode)
 			assert.equal(run.status, 0)
-			assert.match(run.stderr, /^lima: limit\.md:3: fixes blocked by References RESOURCE_LIMIT: [^\n]+\n$/)
+			assert.match(run.stderr, /^lima: limit\.md:3: date fix blocked by References RESOURCE_LIMIT: [^\n]+\n$/)
 			assert.equal(readFileSync(join(root, 'limit.md'), 'utf8'), text)
 		}
 	})

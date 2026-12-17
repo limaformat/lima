@@ -82,7 +82,8 @@ earlier occurrence of a repeated key, and a form whose check a References error 
 and its line on standard error.
 
 **A budget bounds the checking.** Each document has a fixed number of verification reads. If a document with very
-many fixable forms uses them up, the remaining forms stay unfixed and the checker says how many on standard error.
+many fixable forms uses them up, the forms not yet checked stay unfixed and the checker says how many on standard
+error.
 
 **Skills are never edited.** Agents read skills as YAML. A file whose real or selected name is `SKILL.md`, in any
 letter case, gets no edit, and with `--profile skills` no file does; `--profile none` allows edits. The checker

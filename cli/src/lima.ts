@@ -149,8 +149,8 @@ async function check(command: CheckCommand, program: Program, complain: (message
 			}
 			if (verification.blockedByReferences) notices.push(onOneLine(referencesNotice(file.name,
 				verification.blockedByReferences, document, split.documentStartLine)))
-			const n = verification.unfixed
-			if (n) notices.push(onOneLine(`${file.name}: verification budget spent, ${n} ${n === 1 ? 'form stays' : 'forms stay'} unfixed`))
+			const n = verification.unchecked
+			if (n) notices.push(onOneLine(`${file.name}: verification budget spent, ${n} ${n === 1 ? 'form' : 'forms'} not checked`))
 			if (failure !== undefined) {
 				problem(file.name, failure)
 				continue

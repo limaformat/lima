@@ -1,6 +1,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, truncateSync } from 'node:fs'
+import { open } from 'node:fs/promises'
 import { join } from 'node:path'
 import { MAXIMUM_FILE_BYTES, readText } from '../src/read.ts'
 import { inTree } from './run.ts'
@@ -36,14 +37,29 @@ describe('the text of a file', () => {
 		})
 	})
 
-	test('is all of a file of 128 MiB, and a file with one byte more is too large', async () => {
+	test('reads all of a 128 MiB file and at most one more byte if it grows', async () => {
 		assert.strictEqual(MAXIMUM_FILE_BYTES, 128 * 1024 * 1024)
-		await inTree({ 'most.md': 'a', 'more.md': 'a' }, async root => {
-			// A file that is extended has no bytes written: the two cost a moment, and on most systems no space.
-			truncateSync(join(root, 'most.md'), MAXIMUM_FILE_BYTES)
-			truncateSync(join(root, 'more.md'), MAXIMUM_FILE_BYTES + 1)
-			assert.strictEqual((await readText(join(root, 'most.md'))).length, MAXIMUM_FILE_BYTES)
-			await assert.rejects(readText(join(root, 'more.md')), { message: 'is larger than 128 MiB' })
+		await inTree({ 'most.md': 'a' }, async root => {
+			const path = join(root, 'most.md')
+			truncateSync(path, MAXIMUM_FILE_BYTES)
+			assert.strictEqual((await readText(path)).length, MAXIMUM_FILE_BYTES)
+			const file = await open(path, 'r+')
+			try {
+				const read = file.read.bind(file)
+				let consumed = 0
+				const growing = Object.assign(file, {
+					async read(buffer: Buffer, offset: number, length: number, position: number) {
+						if (position === MAXIMUM_FILE_BYTES) await file.truncate(position + 2)
+						const chunk = await read(buffer, offset, length, position)
+						consumed += chunk.bytesRead
+						return chunk
+					},
+				})
+				await assert.rejects(readText(growing), { message: 'is larger than 128 MiB' })
+				assert.equal(consumed, MAXIMUM_FILE_BYTES + 1)
+			} finally {
+				await file.close()
+			}
 		})
 	})
 

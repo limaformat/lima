@@ -91,5 +91,6 @@ export function referencesNotice(file: string, blocker: NonNullable<FixVerificat
 		location += ':' + (startLine + index)
 	}
 	const detail = message.replace(/^Lima: /, '').replace(/ at line \d+$/, '')
-	return `${location}: fixes blocked by References ${code}: ${detail}`
+	const subject = blocker.dateOnly ? 'date fix' : 'fixes'
+	return `${location}: ${subject} blocked by References ${code}: ${detail}`
 }

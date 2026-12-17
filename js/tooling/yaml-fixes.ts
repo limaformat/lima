@@ -159,9 +159,9 @@ export const MAX_FIX_READS = 32
 
 export class FixVerification {
 	remaining = MAX_FIX_READS
-	/** Number of candidate forms left when a required read could not run. */
-	unfixed = 0
-	blockedByReferences?: { diagnostic: LimaDiagnostic; document: string }
+	/** Candidates still awaiting a decision against the last verified text when reads ran out. */
+	unchecked = 0
+	blockedByReferences?: { diagnostic: LimaDiagnostic; document: string; dateOnly: boolean }
 
 	read<T>(reader: () => T): T | undefined {
 		if (!this.remaining) return
@@ -194,16 +194,17 @@ export function yamlFixes(text: string, { select, inspection, verification = new
 	const hasReferences = text.includes('${') || text.includes('$(')
 	const references = hasReferences ? verification.read(() => referenceValue(text, evaluate)) : undefined
 	if (hasReferences && !references) {
-		verification.unfixed = proposed.length
+		verification.unchecked = proposed.length
 		return []
 	}
+	const isDate = (fix: YamlFix) => yamlForm(fix.diagnostic) === 'date'
 	if (references?.error) {
-		verification.blockedByReferences ??= { diagnostic: references.error, document: text }
+		verification.blockedByReferences ??= { diagnostic: references.error, document: text, dateOnly: proposed.every(isDate) }
 		return []
 	}
-	const allowed = (fix: YamlFix) => !references?.missingPartial || yamlForm(fix.diagnostic) !== 'date'
-	if (references?.missingPartial && proposed.some(fix => !allowed(fix))) {
-		verification.blockedByReferences ??= { diagnostic: references.missingPartial, document: text }
+	const allowed = (fix: YamlFix) => !references?.missingPartial || !isDate(fix)
+	if (references?.missingPartial && proposed.some(isDate)) {
+		verification.blockedByReferences ??= { diagnostic: references.missingPartial, document: text, dateOnly: true }
 		proposed = proposed.filter(allowed)
 	}
 
@@ -219,7 +220,7 @@ export function yamlFixes(text: string, { select, inspection, verification = new
 			const result = verification.read(() => referenceValue(edited, evaluate))
 			if (!result) return
 			if (result.error && batch.length === 1)
-				verification.blockedByReferences ??= { diagnostic: result.error, document: edited }
+				verification.blockedByReferences ??= { diagnostic: result.error, document: edited, dateOnly: isDate(batch[0]) }
 			if (!result.value || Boolean(result.missingPartial) !== Boolean(references.missingPartial) ||
 				!isDeepStrictEqual(references.value, result.value)) return false
 		}
@@ -247,7 +248,7 @@ export function yamlFixes(text: string, { select, inspection, verification = new
 	// when no read remains for that pass, including when a date edit has just made its enclosing pair eligible.
 	if (!select && !verification.remaining) {
 		const left = lastVerified ? candidates(lastVerified.edited, lastVerified.after).filter(allowed).length : proposed.length
-		if (left > refused) verification.unfixed = left
+		verification.unchecked = left - refused
 	}
 	return accepted
 }
