@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
 import { Duplex } from "node:stream";
 import {
+  CodeActionRequest,
   DidChangeConfigurationNotification,
   DidChangeTextDocumentNotification,
   DidCloseTextDocumentNotification,
   DidOpenTextDocumentNotification,
   DefinitionRequest,
+  DiagnosticSeverity,
   HoverRequest,
   InitializeRequest,
   InitializedNotification,
@@ -15,6 +17,13 @@ import {
   type PublishDiagnosticsParams,
   createProtocolConnection,
 } from "vscode-languageserver/node.js";
+import {
+  assertQuotedFloats,
+  cliFloatWarnings,
+  floatDocuments,
+  FLOAT_SPELLING_CODE,
+  wholeDocument,
+} from "../../shared/test-fixtures/float-spelling.js";
 import { createLimaLanguageServer } from "../src/server.js";
 
 function duplexPair(): [Duplex, Duplex] {
@@ -429,6 +438,82 @@ test("findings on one line keep their order and ranges, empty front matter has n
     expect(unclosed.diagnostics.map(({ code, severity, range }) => [code, severity, range.start, range.end])).toEqual([
       ["frontmatter/unclosed", 1, { line: 0, character: 1 }, { line: 0, character: 4 }],
     ]);
+
+    await client.sendRequest(ShutdownRequest.type);
+  } finally {
+    client.dispose();
+    server.dispose();
+  }
+});
+
+test.each([true, false])("float diagnostics and quick fixes over LSP with strict = %s", async (strict) => {
+  const [clientStream, serverStream] = duplexPair();
+  const server = createLimaLanguageServer(serverStream, serverStream, { debounceMs: 0 });
+  const client = createProtocolConnection(clientStream, clientStream);
+  const pending: Array<(params: PublishDiagnosticsParams) => void> = [];
+  client.onNotification(PublishDiagnosticsNotification.type, (params) => pending.shift()?.(params));
+  client.listen();
+  const nextDiagnostics = () =>
+    new Promise<PublishDiagnosticsParams>((resolve) => pending.push(resolve));
+
+  try {
+    const initialized = await client.sendRequest(InitializeRequest.type, {
+      processId: null,
+      rootUri: null,
+      capabilities: {
+        textDocument: { codeAction: { codeActionLiteralSupport: { codeActionKind: { valueSet: ["quickfix"] } } } },
+      },
+      initializationOptions: { lima: { diagnostics: { strict } } },
+    });
+    expect(initialized.capabilities.codeActionProvider).toEqual({ codeActionKinds: ["quickfix"] });
+    await client.sendNotification(InitializedNotification.type, {});
+
+    for (const document of floatDocuments) {
+      const { uri, languageId, text, coreCode } = document;
+      const opened = nextDiagnostics();
+      await client.sendNotification(DidOpenTextDocumentNotification.type, {
+        textDocument: { uri, languageId, text, version: 1 },
+      });
+      const { diagnostics } = await opened;
+      const expected = cliFloatWarnings(document).map(({ range, code, message, spelling }) => ({
+        diagnostic: { range, code, message, source: "lima", severity: DiagnosticSeverity.Warning },
+        edit: { range, newText: `"${spelling}"` },
+      }));
+      expect(diagnostics.filter(({ code }) => code === FLOAT_SPELLING_CODE)).toEqual(
+        expected.map(({ diagnostic }) => diagnostic),
+      );
+      if (coreCode) {
+        expect(diagnostics.find(({ code }) => code === coreCode)?.severity).toBe(
+          coreCode === "DUPLICATE_KEY" && !strict ? 2 : 1,
+        );
+      }
+
+      const range = wholeDocument(text);
+      const actions = (at = range, only = ["quickfix"]) => client.sendRequest(CodeActionRequest.type, {
+        textDocument: { uri }, range: at, context: { diagnostics, only },
+      });
+      const result = await actions();
+      expect(result).toEqual(expected.map(({ diagnostic, edit }) => ({
+        title: "Quote the value", kind: "quickfix", isPreferred: true, diagnostics: [diagnostic],
+        edit: { changes: { [uri]: [edit] } },
+      })));
+      const edits = result!.flatMap((action) => "edit" in action ? action.edit!.changes![uri] : []);
+      const quoted = assertQuotedFloats(document, edits);
+
+      if (expected.length > 0) {
+        const { start, end } = expected[0].diagnostic.range;
+        expect(await actions({ start, end: start })).toEqual(result!.slice(0, 1));
+        expect(await actions({ start: end, end })).toEqual([]);
+        expect(await actions(range, ["refactor"])).toEqual([]);
+
+        const changed = nextDiagnostics();
+        await client.sendNotification(DidChangeTextDocumentNotification.type, {
+          textDocument: { uri, version: 2 }, contentChanges: [{ text: quoted }],
+        });
+        await changed;
+        expect(await actions()).toEqual([]); // The client still sent the old diagnostics.
+      }
+    }
 
     await client.sendRequest(ShutdownRequest.type);
   } finally {

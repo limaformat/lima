@@ -32,6 +32,16 @@ unterminated strings, bad flow syntax, resource-limit violations, and the
 rest, each with its diagnostic code. Front matter that opens with `---` and
 never closes is reported as `frontmatter/unclosed` at its opening fence.
 
+The `lint/float-spelling` warning matches `lima check`. For example,
+`version: 1.10` reads as the number 1.1. The preferred quick fix **Quote the
+value** replaces `1.10` with `"1.10"` to keep its spelling as a string.
+
+The warning uses the non-strict Core inspection in both editor modes. A
+recoverable condition can be an editor error in strict mode while floats in
+the inspected value still receive warnings. If Core cannot read the document
+even in non-strict mode, it returns no value and there are no float warnings,
+as with `lima check`.
+
 Checking is **strict by default** (an editor is where you want that
 feedback). Settings:
 

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import {
+  CodeActionKind,
   createConnection,
   DiagnosticSeverity,
   type Diagnostic,
@@ -9,12 +10,14 @@ import {
   MarkupKind,
   SemanticTokensBuilder,
   TextDocumentSyncKind,
+  TextEdit,
 } from "vscode-languageserver/node.js";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import { DEBOUNCE_MS } from "../../shared/constants.js";
-import { check, type CheckOptions } from "../../shared/diagnostics.js";
+import { check, type CheckOptions, type LimaFinding } from "../../shared/diagnostics.js";
 import { limaDocumentText } from "../../shared/document-text.js";
-import { findingRanges } from "../../shared/finding-range.js";
+import { findingRanges, type RangeLike } from "../../shared/finding-range.js";
+import { floatSpellingFixes, QUOTE_FLOAT_TITLE } from "../../shared/float-spelling.js";
 import { ReferenceResolver } from "../../shared/references.js";
 import {
   SEMANTIC_TOKEN_TYPES,
@@ -82,6 +85,7 @@ export function createLimaLanguageServer(
           textDocumentSync: TextDocumentSyncKind.Incremental,
           hoverProvider: true,
           definitionProvider: true,
+          codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix] },
           semanticTokensProvider: {
             legend: {
               tokenTypes: [...SEMANTIC_TOKEN_TYPES],
@@ -107,6 +111,22 @@ export function createLimaLanguageServer(
       config = next;
       documents.refreshAll();
     }
+  });
+
+  connection.onCodeAction(({ textDocument, range, context }) => {
+    const document = documents.documents.get(textDocument.uri);
+    if (!document || (context.only && !context.only.includes(CodeActionKind.QuickFix))) return [];
+
+    const fixes = floatSpellingFixes(document.languageId, document.getText(), range, (line) =>
+      lspLineText(document, line),
+    );
+    return fixes.map(({ finding, range }) => ({
+      title: QUOTE_FLOAT_TITLE,
+      kind: CodeActionKind.QuickFix,
+      isPreferred: true,
+      diagnostics: [toDiagnostic(finding, range)],
+      edit: { changes: { [document.uri]: [TextEdit.replace(range, finding.replacement)] } },
+    }));
   });
 
   connection.onHover(({ textDocument, position }) => {
@@ -192,8 +212,12 @@ function diagnosticsOf(
   const ranges = findingRanges(findings, target.lineOffset, (line) =>
     lspLineText(document, line),
   );
-  return findings.map((finding, index) => ({
-    range: ranges[index],
+  return findings.map((finding, index) => toDiagnostic(finding, ranges[index]));
+}
+
+function toDiagnostic(finding: LimaFinding, range: RangeLike): Diagnostic {
+  return {
+    range,
     severity:
       finding.severity === "error"
         ? DiagnosticSeverity.Error
@@ -201,7 +225,7 @@ function diagnosticsOf(
     source: "lima",
     code: finding.code,
     message: finding.message,
-  }));
+  };
 }
 
 function lspLineText(document: TextDocument, line: number): string {

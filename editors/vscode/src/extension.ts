@@ -16,6 +16,7 @@ import { KeyedDebouncer } from "../../shared/debounce.js";
 import { check, type LimaFinding } from "../../shared/diagnostics.js";
 import { limaDocumentText } from "../../shared/document-text.js";
 import { findingRanges, type RangeLike } from "../../shared/finding-range.js";
+import { floatSpellingFixes, QUOTE_FLOAT_TITLE } from "../../shared/float-spelling.js";
 import { ReferenceResolver } from "../../shared/references.js";
 import {
   SEMANTIC_TOKEN_TYPES,
@@ -61,6 +62,27 @@ export function activate(context: vscode.ExtensionContext): void {
     ...[...MARKDOWN_LANGS].map((language) => ({ language })),
   ];
   context.subscriptions.push(
+    vscode.languages.registerCodeActionsProvider(documentSelector, {
+      provideCodeActions(document, range, context) {
+        const quickFix = vscode.CodeActionKind.QuickFix;
+        if (context.only && !context.only.contains(quickFix)) return [];
+        const cfg = vscode.workspace.getConfiguration("lima", document);
+        if (!cfg.get<boolean>("diagnostics.enable", true)) return [];
+
+        const fixes = floatSpellingFixes(document.languageId, document.getText(), range, (line) =>
+          safeLineText(document, line),
+        );
+        return fixes.map(({ finding, range }) => {
+          const diagnostic = toVscode(finding, range);
+          const action = new vscode.CodeAction(QUOTE_FLOAT_TITLE, quickFix);
+          action.isPreferred = true;
+          action.diagnostics = [diagnostic];
+          action.edit = new vscode.WorkspaceEdit();
+          action.edit.replace(document.uri, diagnostic.range, finding.replacement);
+          return action;
+        });
+      },
+    }, { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }),
     vscode.languages.registerHoverProvider(documentSelector, {
       provideHover(document, position) {
         const reference = references.referenceAt(

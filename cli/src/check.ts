@@ -1,8 +1,8 @@
 // The check of one file: its front matter as `splitFrontMatter` finds it and as `inspectCore` reads it, and what the
 // rules of the checker say of that reading.
 import { inspectCore, splitFrontMatter, type SourcePosition } from '../../js/src/index.ts'
+import { floatSpellingFinding } from '../../js/tooling/float-spelling.ts'
 import type { FileFinding } from './finding.ts'
-import { floatSpellingFinding } from './float-spelling.ts'
 import { skillFindings } from './skills.ts'
 
 /**
@@ -36,8 +36,8 @@ export function checkText(source: string, skillDirectory: string | undefined): F
 	}))
 	// The scalars of the inspection are those of the value: no quoted string, key, comment or block text is a float.
 	for (const scalar of inspection.scalars) {
-		const spelling = scalar.kind === 'float' ? floatSpellingFinding(scalar.spelling) : undefined
-		if (spelling) findings.push({ ...inFile(scalar.span.start), severity: 'warning', ruleId: 'lint/float-spelling', ...spelling })
+		const warning = floatSpellingFinding(scalar)
+		if (warning) findings.push({ ...inFile(scalar.span.start), ...warning })
 	}
 	if (skillDirectory !== undefined && inspection.value) {
 		// The opening fence is the first line, after a byte order mark if the file starts with one.

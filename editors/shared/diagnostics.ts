@@ -7,6 +7,7 @@
  */
 
 import { parse, LimaError, type LimaDiagnostic } from "../../js/src/index.ts";
+import { floatSpellingFindings } from "./float-spelling.js";
 
 export type Severity = "error" | "warning";
 
@@ -36,31 +37,31 @@ export interface CheckOptions {
 const REFERENCE_CODES = new Set(["UNRESOLVED_REFERENCE", "INVALID_PARTIAL"]);
 
 /**
- * Parse `text` as Lima and return every finding. Never throws.
+ * Check Lima syntax, references and float spellings. Never throws.
  */
 export function check(text: string, options: CheckOptions = {}): LimaFinding[] {
   const ignoreRefs = options.ignoreUnresolvedReferences ?? true;
   const findings: LimaFinding[] = [];
 
   try {
-    parse(text, {
-      strict: options.strict ?? true,
-      onWarning: (d) => findings.push(toFinding("warning", d)),
-    });
-  } catch (e) {
-    if (e instanceof LimaError) {
-      findings.push(toFinding("error", e));
-    } else {
-      // A non-Lima error (e.g. a TypeError from a bad option) — surface it
-      // rather than swallow it, but without a position.
-      findings.push({
-        severity: "error",
-        line: 1,
-        column: 1,
-        code: "INTERNAL",
-        message: e instanceof Error ? e.message : String(e),
+    try {
+      parse(text, {
+        strict: options.strict ?? true,
+        onWarning: (d) => findings.push(toFinding("warning", d)),
       });
+    } catch (e) {
+      if (!(e instanceof LimaError)) throw e;
+      findings.push(toFinding("error", e));
     }
+    for (const finding of floatSpellingFindings(text)) findings.push(finding);
+  } catch (e) {
+    findings.push({
+      severity: "error",
+      line: 1,
+      column: 1,
+      code: "INTERNAL",
+      message: e instanceof Error ? e.message : String(e),
+    });
   }
 
   return findings.filter((f) => !(ignoreRefs && REFERENCE_CODES.has(f.code)));
