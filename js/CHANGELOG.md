@@ -11,9 +11,9 @@ The package's major version follows the Lima language's major version.
   reference name: `Autor/in: x` reads as YAML reads it, and `${Autor/in}` reaches it. `/a: 1` stays refused. Every
   document that Lima 2.2 read without a diagnostic keeps its value.
 - `stringifyCore` still writes a key containing `/` in quotes, so canonical text is unchanged.
-- `@limaformat/lima/gray-matter` exports `limaEngine(options?)`, an engine for gray-matter: `matter()` reads front
-  matter with `parse` and these options, and `matter.stringify` writes it with `stringifyCore`. It reads Core unless
-  `mode: 'references'` is given. [gray-matter](https://github.com/limaformat/lima/blob/main/js/README.md#read-and-write-front-matter-with-gray-matter)
+- `@limaformat/lima/gray-matter` exports `limaEngine(options?)`, an engine for gray-matter: with `language: 'lima'`
+  in gray-matter's options, `matter()` reads front matter with `parse` and these options, and `matter.stringify`
+  writes it with `stringifyCore`. It reads Core unless `mode: 'references'` is given. [gray-matter](https://github.com/limaformat/lima/blob/main/js/README.md#read-and-write-front-matter-with-gray-matter)
 
 ## [2.3.1] — 2026-12-17
 

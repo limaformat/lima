@@ -208,8 +208,9 @@ const text = matter.stringify(file, { draft: false }, options)
 ```
 
 `limaEngine(options?)` takes the options of `parse` (`mode`, `partials`, `strict`, `onWarning`), and a wrong option
-throws when the engine is made. Without `language` in gray-matter's options, a file whose opening fence reads
-`---lima` uses the engine, and any other file gray-matter's YAML engine.
+throws when the engine is made. gray-matter also selects an engine by a tag after the opening fence, but Lima's
+[fences](https://github.com/limaformat/lima/blob/main/docs/front-matter-fences.md) have no such tag, so the language
+belongs in gray-matter's options, as `language: 'lima'` above.
 
 - **Core by default.** Strict Core reads the canonical text that `matter.stringify` writes back to the value written
   (§13), so a read and a stringify keep each value as it was read, its `${…}`, `$(…)` and `$$` spellings included.
@@ -234,8 +235,6 @@ gray-matter decides more, which the engine does not see:
   rest of the file as front matter and returns empty content: a Markdown heading there reads as a Lima comment, and
   a paragraph is refused. [`lima check`](https://github.com/limaformat/lima/blob/main/cli/README.md) reports such a
   file as `frontmatter/unclosed`.
-- **The name of the language.** `matter.stringify` writes the opening fence as `---`, so gray-matter reads a file
-  written from one that opened with `---lima` as YAML, unless its options name the language.
 - **The cache.** gray-matter caches a reading by its text only for a call without options (`matter.cache`), and such
   a call reads YAML. A call with the engine passes options, so gray-matter reads the file each time and never returns
   a cached YAML reading.

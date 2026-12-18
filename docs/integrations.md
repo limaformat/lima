@@ -9,8 +9,7 @@ uses. Adapters for other site generators are prospective.
 ## Eleventy
 
 Eleventy passes `setFrontMatterParsingOptions` to gray-matter, so the engine of the TypeScript package
-reads front matter as Lima there. With `language: 'lima'` it reads every file. Without it, a file reads as
-Lima when its opening fence is `---lima`, and as YAML otherwise. [Eleventy front matter parsing](https://www.11ty.dev/docs/data-frontmatter-customize/) · [The gray-matter engine](../js/README.md#read-and-write-front-matter-with-gray-matter)
+reads front matter as Lima there, with `language: 'lima'` in those options. [Eleventy front matter parsing](https://www.11ty.dev/docs/data-frontmatter-customize/) · [The gray-matter engine](../js/README.md#read-and-write-front-matter-with-gray-matter)
 
 ```js
 import { limaEngine } from '@limaformat/lima/gray-matter'

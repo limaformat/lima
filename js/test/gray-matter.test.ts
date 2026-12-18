@@ -23,17 +23,6 @@ test('matter reads the front matter as Core with the language in the options', (
 	}
 })
 
-test('a file that names lima after its opening fence is read as Lima with only the engines given', () => {
-	const options = { engines: { lima: limaEngine() } }
-	const file = matter('---lima\ntitle: Field notes\nbyline: ${title}\n---\nBody\n', options)
-	assert.deepEqual(file.data, { __proto__: null, title: 'Field notes', byline: '${title}' })
-	assert.deepEqual([file.content, file.language], ['Body\n', 'lima'])
-	// matter.stringify writes the opening fence without the name, and gray-matter reads such a file as YAML.
-	const text = matter.stringify(file, { draft: false }, options)
-	assert.equal(text, '---\ntitle: Field notes\nbyline: ${title}\ndraft: false\n---\nBody\n')
-	assert.equal(matter(text, options).language, 'yaml')
-})
-
 test('a read and a stringify keep ${…}, $(…) and $$ in Core, byte for byte', () => {
 	const options = lima()
 	assert.equal(matter.stringify(fieldNotes, {}, options), fieldNotes)
@@ -73,7 +62,7 @@ test('a wrong option throws when the engine is made, as parse throws it', () => 
 })
 
 test('a refused document throws LimaError with its code, at its line after the opening fence', () => {
-	for (const lineBreak of ['\n', '\r\n']) for (const fence of ['---', '--- \t', '---lima']) {
+	for (const lineBreak of ['\n', '\r\n']) for (const fence of ['---', '--- \t']) {
 		const text = [fence, 'title: Field notes', 'title: Notes', '---', 'Body', ''].join(lineBreak)
 		assert.throws(() => matter(text, lima()), error => error instanceof LimaError &&
 			error.code === 'DUPLICATE_KEY' && error.line === 2 && error.key === 'title', JSON.stringify(text))
