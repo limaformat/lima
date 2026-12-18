@@ -15,6 +15,10 @@ Lima reads your YAML front matter the way YAML does — or tells you why not.
   checking that each fix keeps the value. Adapters for
   [gray-matter](js/README.md#read-and-write-front-matter-with-gray-matter) and
   [python-frontmatter](python/README.md#python-frontmatter) let existing code read Lima with a line of configuration.
+- **Frozen values.** In Lima 2, the value of every document that strict mode accepts is frozen: no minor version
+  changes it, whatever happens to YAML. A new minor version may accept what was an error and add warnings, but no
+  accepted value changes.
+  [Versions and the YAML boundary](docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
 References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions
 on top. Not every difference from YAML has a diagnostic: for `"x: |\n  a"`, a `|` body that ends the input without
