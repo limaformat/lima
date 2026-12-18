@@ -13,12 +13,11 @@ The package's major version follows the Lima language's major version.
 - `stringify_core` still writes a key containing `/` in quotes, so canonical text is unchanged.
 - `LimaHandler` is a handler for python-frontmatter: `frontmatter.load`, `loads` and `dumps` with
   `handler=LimaHandler()` read front matter with `parse` and the options given to the handler, Core by default, and
-  write it with `stringify_core`, at the fences of `split_front_matter`. Canonical front matter comes back byte for
-  byte from a load and a dump, its `${…}`, `$(…)` and `$$` spellings included. `LimaHandler(mode='references')`
-  resolves references and partials, and `dumps` then writes the resolved values. An opening fence that no line closes
-  raises `FrontMatterError` with the finding `frontmatter/unclosed`, where python-frontmatter's YAML handler returns
-  the file as content, or closes on a line of four hyphens. The handler does not import python-frontmatter, so the
-  package keeps no runtime dependency.
+  write it with `stringify_core`, at the fences of `split_front_matter`. A load and a dump keep each value as it was
+  read, its `${…}`, `$(…)` and `$$` spellings included. `LimaHandler(mode='references')` resolves references and
+  partials, and `dumps` then writes the resolved values. An opening fence that no line closes raises `FrontMatterError`
+  with the finding `frontmatter/unclosed`. The handler does not import python-frontmatter, so the package keeps no
+  runtime dependency.
 
 ## [2.3.0] — 2026-12-17
 

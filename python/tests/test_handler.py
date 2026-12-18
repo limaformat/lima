@@ -155,10 +155,10 @@ def test_the_handler_of_a_pickled_post_and_a_deep_copy_of_the_handler_read_as_it
         assert frontmatter.loads(REFERENCES, handler=handler).metadata == post.metadata
 
 
-@pytest.mark.parametrize('key', ['content', 'handler'])
+@pytest.mark.parametrize('key', ['content', 'handler', 'self'])
 def test_a_key_that_python_frontmatters_post_takes_as_an_argument_is_read_by_parse(key):
     text = f'---\n{key}: x\n---\nBody\n'
-    # loads and load build Post(content, handler, **metadata).
+    # loads and load build Post(content, handler, **metadata), and Post.__init__ takes self.
     with pytest.raises(TypeError):
         frontmatter.loads(text, handler=LimaHandler())
     assert frontmatter.parse(text, handler=LimaHandler()) == ({key: 'x'}, 'Body')
