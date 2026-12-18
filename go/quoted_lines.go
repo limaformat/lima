@@ -45,6 +45,11 @@ func quotedLines(cursor *cursor, p int, opening *line, start int, ctx *reader) *
 		} else if backslashes%2 == 1 {
 			end++
 		}
+		// A later line has a character of text before its next break (YAML production 115). One that holds only the
+		// backslash of an escaped break has none.
+		if line.number > opening.number && end == before+1 {
+			return nil
+		}
 		pieces = append(pieces, quotedPiece{line, before, end, separator})
 		// An empty line is a line break of the value. YAML's has the spaces of a text line, or nothing but spaces.
 		emptyLines := 0
@@ -77,7 +82,7 @@ func quotedLines(cursor *cursor, p int, opening *line, start int, ctx *reader) *
 	pieces = append(pieces, quotedPiece{line, before, closing, separator})
 	refuseOrWarn(ctx, InvalidQuote, opening.number,
 		"quoted value over several lines: "+quotePreview(trim(opening.text[start:])),
-		"Write the value on one line, or under a mapping key with | or |-")
+		"Write the value on one line, a line break of the value as \\n in double quotes")
 	var out strings.Builder
 	for _, piece := range pieces {
 		out.WriteString(piece.separator)

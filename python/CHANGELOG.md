@@ -27,10 +27,11 @@ The package's major version follows the Lima language's major version.
   instead of `Quote a key containing "/"`.
 - The package's description and its README open with the claim "YAML front matter, without surprises."
 - In non-strict mode the package reads a quoted value of a mapping entry or of a sequence item that closes on a later
-  line as YAML 1.2.2 defines it, and warns `INVALID_QUOTE` once at its opening line (§5.5). Before, the opening line
-  was a string with its quote and the lines after it were skipped. Strict mode refuses the value as before. The
-  value holds no active reference, its escapes are Lima's, and the string bound applies to it as a whole. A quote in
-  a flow collection, a quoted key and a value that YAML rejects are read as before.
+  line, with the extent and the line folding of YAML 1.2.2, and warns `INVALID_QUOTE` once at its opening line
+  (§5.5). Before, the opening line was a string with its quote and the lines after it were skipped. Strict mode
+  refuses the value as before. The value holds no active reference, its escapes are Lima's and decide no extent, and
+  the string bound applies to it as a whole. A quote in a flow collection, a quoted key and a value that YAML rejects
+  are read as before.
 
 ## [2.3.0] — 2026-12-17
 

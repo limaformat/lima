@@ -8,9 +8,9 @@ The package's major version follows the Lima language's major version.
 ## [Unreleased]
 
 - `lima check --fix` and `--diff` fix a fourth YAML form, a quoted value of an entry or a sequence item that closes
-  on a later line. The value goes on one line in its own quotes. Where it has a line break, it becomes a literal
-  block scalar under its key, or one line in double quotes with `\n` where no block scalar can stand. The bundled
-  parser reads the form in non-strict mode as YAML 1.2.2 does and reports it once, at its opening quote.
+  on a later line. The value goes on one line in its own quotes, or, where it has a line break, on one line in double
+  quotes with `\n`. It stays quoted, so a `${…}`, `$(…)` or `$$` in it stays text. The bundled parser reads the form
+  in non-strict mode with the extent and the line folding of YAML 1.2.2 and reports it once, at its opening quote.
 - `lima check --fix` and `--diff` now include fixes for folded block scalars whose lines end in spaces or tabs.
 - The bundled parser reads Lima 2.3, which admits `/` after the first character of an unquoted key and of every
   reference name: `Autor/in: x` reads as YAML reads it, and `${Autor/in}` reaches it.

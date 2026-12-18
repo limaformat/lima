@@ -1,7 +1,7 @@
 {
   "id": "example-quoted-lines-not-indented-enough",
   "specVersion": "2.3",
-  "rules": ["4.1/step-1.7/strict-mode-every-other", "5.5/step-2/the-scalar-is-a", "5.5/step-6/where-yaml-1-2", "10/core-42/quoted-value-of-a"],
+  "rules": ["4.1/step-1.7/strict-mode-every-other", "5.5/step-2/the-scalar-is-a", "5.5/step-5/where-yaml-1-2", "10/core-42/quoted-value-of-a"],
   "notes": "The entry stands at offset 0, so its value continues only on a line with a leading space.",
   "examples": [{"at": "5.5/example-7"}],
   "input": "k: \"one\ntwo\"\n",

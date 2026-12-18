@@ -53,8 +53,8 @@ const count = Number(process.env.LIMA_SHARED_DOCUMENTS_PER_SEED ?? 2500)
 assert.ok(Number.isSafeInteger(count) && count >= 100, 'LIMA_SHARED_DOCUMENTS_PER_SEED must be a safe integer of at least 100')
 for (const seed of [13, 37, 61, 97]) compareShared(seed, count)
 
-// Where non-strict Lima and js-yaml still part. Each difference comes with a Lima warning. All but the last three are
-// Lima's intent, and a change on either side of such a row is a change to §11 of the specification. In the last three
+// Where non-strict Lima and js-yaml still part. Each difference comes with a Lima warning. All but the last four are
+// Lima's intent, and a change on either side of such a row is a change to §11 of the specification. In the last four
 // rows Lima follows YAML 1.2.2 and js-yaml does not.
 const instant = (text: string) => new Date(text)
 const differences: [label: string, source: string, lima: unknown, warnings: string[], yaml: unknown][] = [
@@ -100,6 +100,8 @@ const differences: [label: string, source: string, lima: unknown, warnings: stri
 		{ k: 'a\nb' }, ['INVALID_QUOTE'], { k: 'ab' }],
 	['js-yaml takes a tab on an empty line with too few spaces, where YAML 1.2.2 rejects the scalar', 'a:\n  b: "one\n \t\n   two"',
 		{ a: { b: '"one' } }, ['INVALID_QUOTE', 'INVALID_INDENTATION'], { a: { b: 'one\ntwo' } }],
+	['js-yaml takes a later line that holds only an escaped line break, where YAML 1.2.2 rejects the scalar', 'k: "a\n  \\\n  b"',
+		{ k: '"a' }, ['INVALID_QUOTE', 'INVALID_INDENTATION', 'INVALID_INDENTATION'], { k: 'a b' }],
 ]
 
 for (const [label, source, lima, warnings, yaml] of differences) {

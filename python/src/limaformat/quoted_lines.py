@@ -42,6 +42,10 @@ def quoted_lines(cursor: Cursor, p: int, opening: Line, start: int, ctx: Reader)
             end -= 1
         elif backslashes % 2 == 1:
             end += 1
+        # A later line has a character of text before its next break (YAML production 115). One that holds only the
+        # backslash of an escaped break has none.
+        if line.number > opening.number and end == before + 1:
+            return None
         pieces.append((line, before, end, separator))
         # An empty line is a line break of the value. YAML's has the spaces of a text line, or nothing but spaces.
         empty_lines = 0
@@ -65,7 +69,7 @@ def quoted_lines(cursor: Cursor, p: int, opening: Line, start: int, ctx: Reader)
     pieces.append((line, before, close, separator))
     recover(ctx, 'INVALID_QUOTE', opening.number,
             f'quoted value over several lines: {quote_preview(trim(opening.text[start:]))}',
-            hint='Write the value on one line, or under a mapping key with | or |-')
+            hint='Write the value on one line, a line break of the value as \\n in double quotes')
     value = ''.join(separator + decode(line.text, before, end, ctx, line.number, delimiter)
                     for line, before, end, separator in pieces)
     if len(value) > STRING_LENGTH:

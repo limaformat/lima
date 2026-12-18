@@ -75,7 +75,7 @@ def test_a_quoted_value_over_several_lines_warns_in_its_own_words_and_strict_mod
     assert parse(source, strict=False, on_warning=warnings.append) == {'a': 'half more'}
     assert [(w.code, w.line, w.message) for w in warnings] == [(
         'INVALID_QUOTE', 1, 'quoted value over several lines: "\\"half" at line 1. '
-        'Write the value on one line, or under a mapping key with | or |-')]
+        'Write the value on one line, a line break of the value as \\n in double quotes')]
     with pytest.raises(LimaError) as raised:
         parse(source)
     assert (raised.value.code, raised.value.line) == ('INVALID_QUOTE', 1)

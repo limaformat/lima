@@ -51,6 +51,11 @@ pub(crate) fn quoted_lines<'a>(
         } else if backslashes % 2 == 1 {
             end += 1;
         }
+        // A later line has a character of text before its next break (YAML production 115). One that holds only the
+        // backslash of an escaped break has none.
+        if line.number > opening.number && end == before + 1 {
+            return Ok(None);
+        }
         pieces.push((line, before, end, separator));
         // An empty line is a line break of the value. YAML's has the spaces of a text line, or nothing but spaces.
         let mut empty_lines = 0;
@@ -83,7 +88,7 @@ pub(crate) fn quoted_lines<'a>(
     }
     pieces.push((line, before, close, separator));
     let detail = format!("quoted value over several lines: {}", quote_preview(trim(&opening.text[start..])));
-    let hint = Extra::hint("Write the value on one line, or under a mapping key with | or |-");
+    let hint = Extra::hint("Write the value on one line, a line break of the value as \\n in double quotes");
     recover(ctx, LimaDiagnosticCode::InvalidQuote, opening.number, &detail, hint)?;
     let mut value = String::new();
     for (line, before, end, separator) in pieces {

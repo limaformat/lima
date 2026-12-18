@@ -35,6 +35,9 @@ export function quotedLines(cursor: Cursor, p: number, opening: Line, start: num
 		const escapedBreak = backslashes % 2 === 1 && end === text.length
 		if (escapedBreak) end--
 		else if (backslashes % 2 === 1) end++
+		// A later line has a character of text before its next break (YAML production 115). One that holds only the
+		// backslash of an escaped break has none.
+		if (line.number > opening.number && end === before + 1) return
 		pieces.push({ line, before, end, separator })
 		// An empty line is a line break of the value. YAML's has the spaces of a text line, or nothing but spaces.
 		let emptyLines = 0
@@ -51,7 +54,7 @@ export function quotedLines(cursor: Cursor, p: number, opening: Line, start: num
 	if (after < line.text.length && (line.text[after] !== '#' || after === close + 1)) return
 	pieces.push({ line, before, end: close, separator })
 	recover(ctx, 'INVALID_QUOTE', opening.number, start, `quoted value over several lines: ${quotePreview(opening.text.slice(start).trim())}`,
-		{ hint: 'Write the value on one line, or under a mapping key with | or |-' })
+		{ hint: 'Write the value on one line, a line break of the value as \\n in double quotes' })
 	const read: QuotedLine[] = pieces.map(piece => ({ line: piece.line, start: piece.before + 1, end: piece.end, separator: piece.separator,
 		text: decode(piece.line.text, piece.before, piece.end, ctx, piece.line.number, delimiter) }))
 	const value = read.map(piece => piece.separator + piece.text).join('')

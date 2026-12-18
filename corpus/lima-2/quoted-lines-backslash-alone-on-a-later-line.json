@@ -1,0 +1,8 @@
+{
+  "id": "quoted-lines-backslash-alone-on-a-later-line",
+  "specVersion": "2.3",
+  "rules": ["5.5/step-4/an-escape-decides-no", "5.5/step-5/where-yaml-1-2"],
+  "notes": "The backslash of the second line escapes its line break and is no character of text. YAML 1.2.2 production 115 has a later line hold a non-space character before its next break, so YAML rejects the scalar. js-yaml 5.2.3 accepts it and reads \"a b\".",
+  "input": "k: \"a\n  \\\n  b\"\n",
+  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"k": "\"a"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}, {"code": "INVALID_INDENTATION", "line": "2"}, {"code": "INVALID_INDENTATION", "line": "3"}]}}
+}

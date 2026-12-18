@@ -9,7 +9,8 @@
 // a join marker in a literal body, and in a quoted value over several lines an escape that §3.1 refuses. Also left
 // out is where js-yaml parts from YAML 1.2.2, which Lima follows: a folded `>` body whose last line ends the input
 // without a line break, where js-yaml supplies a final break, and in a quoted value over several lines an empty line
-// after an escaped line break, which js-yaml drops, and a tab on an empty line with too few spaces, which it accepts.
+// after an escaped line break, which js-yaml drops, a tab on an empty line with too few spaces, which it accepts, and
+// a later line that holds only an escaped line break, which it accepts too.
 import { seededRng } from '../../corpus/runner/src/seeded-rng.ts'
 
 export interface SharedDocument {

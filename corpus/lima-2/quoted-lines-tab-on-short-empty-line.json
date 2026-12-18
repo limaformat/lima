@@ -1,7 +1,7 @@
 {
   "id": "quoted-lines-tab-on-short-empty-line",
   "specVersion": "2.3",
-  "rules": ["5.5/step-6/where-yaml-1-2"],
+  "rules": ["5.5/step-5/where-yaml-1-2"],
   "notes": "YAML 1.2.2 production 70 takes an empty line as the indentation of the text and white space, or as fewer spaces alone. js-yaml 5.2.3 accepts this line and reads \"one\\ntwo\".",
   "input": "a:\n  b: \"one\n \t\n   two\"\n",
   "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "2"}}, "nonStrict": {"result": {"a": {"b": "\"one"}}, "warnings": [{"code": "INVALID_QUOTE", "line": "2"}, {"code": "INVALID_INDENTATION", "line": "4"}]}}

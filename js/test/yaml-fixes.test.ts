@@ -336,43 +336,26 @@ test('a quoted value over several lines moves onto its opening line in its own q
 	}
 })
 
-test('a line break in a quoted value takes a literal block scalar that keeps the lines of the author', () => {
+test('a quoted value with a line break goes on one line in double quotes, under a key as in a sequence item', () => {
 	for (const [source, expected] of [
 		// Folding joined two lines by a space, and each empty line was one line break.
 		['d: "First line\n  second line.\n\n  Second paragraph.\n\n\n  Third."\nn: 1\n',
-			'd: |-\n  First line\n  ^^second line.\n  Second paragraph.\n\n  Third.\nn: 1\n'],
-		// An escaped line break continues the line, and the escapes are written as their characters.
-		['k: "it\\"s \\\n    one\\tline\n\n  \\u00e9"  \r\nn: 1', 'k: |-\n  it"s one\tline\n  é\r\nn: 1'],
-		["k: 'it''s\r\n\r\n  here'\r\n", 'k: |-\r\n  it\'s\r\n  here\r\n'],
-		// The body stands two spaces deeper than its key, also the first key of an object item.
-		['a:\n  - b: "one\n\n         two"\n    c: 1\n', 'a:\n  - b: |-\n      one\n      two\n    c: 1\n'],
-		// A value that ends in one line break is clipped, and one that begins with a line break keeps its empty line.
-		["k: '\n\n  one\n\n\n  two\n\n  '", 'k: |\n\n  one\n\n  two'],
-		['k: "one\\ntwo\n  three"\n', 'k: |-\n  one\n  two\n  ^^three\n'],
-	]) {
-		assert.throws(() => parseCore(source), { code: 'INVALID_QUOTE' }, source)
-		assert.equal(fixed(source), expected)
-		assert.deepEqual(parseCore(expected), parseCore(source, { strict: false }), source)
-	}
-})
-
-test('the value and its place decide between one line and a literal block scalar, and name the fix', () => {
-	const title = (source: string) => yamlFixes(source).map(fix => fix.title)
-	assert.deepEqual(title('k: "one\n  two"'), ['Write the value on one line'])
-	assert.deepEqual(title('k: "one\n\n  two"'), ['Use a literal block scalar'])
-	assert.deepEqual(title('list:\n  - "one\n\n    two"'), ['Write the value on one line'])
-	// An escape for another character leaves the value on one line as it is written.
-	assert.equal(fixed('k: "one\\t\\r\n  two"'), 'k: "one\\t\\r two"')
-})
-
-test('a value with a line break goes on one line in double quotes where no literal block scalar can stand', () => {
-	for (const [source, expected] of [
-		// A sequence item takes no block scalar, and a header no comment.
-		['list:\n  - "one\n\n    two"\n', 'list:\n  - "one\\ntwo"\n'],
+			'd: "First line second line.\\nSecond paragraph.\\n\\nThird."\nn: 1\n'],
+		// An escaped line break continues the line. What follows the closing quote stays: padding, a comment.
+		['k: "it\\"s \\\n    one\\tline\n\n  \\u00e9"  \r\nn: 1', 'k: "it\\"s one\\tline\\né"  \r\nn: 1'],
 		['k: "one\n\n  two" # note\n', 'k: "one\\ntwo" # note\n'],
+		['a:\n  - b: "one\n\n         two"\n    c: 1\n', 'a:\n  - b: "one\\ntwo"\n    c: 1\n'],
+		['list:\n  - "one\n\n    two"\n', 'list:\n  - "one\\ntwo"\n'],
 		// Single quotes have no escape, so the value changes its quotes, and a quote and a backslash their spelling.
+		["k: 'it''s\r\n\r\n  here'\r\n", 'k: "it\'s\\nhere"\r\n'],
 		["list:\n  - 'it''s \"one\"\\\n\n\n    two'\n", 'list:\n  - "it\'s \\"one\\"\\\\\\n\\ntwo"\n'],
 		['list:\n  - "\\u00e9\\/\\x41\\n\n    two\\\n    three"\t# note\n', 'list:\n  - "é/A\\n twothree"\t# note\n'],
+		// The value begins or ends with line breaks, has a space after one, a carriage return, or carets at a line start.
+		["k: '\n\n  one\n\n\n  two\n\n  '", 'k: "\\none\\n\\ntwo\\n"'],
+		["k: 'one\n\n\n  '\n", 'k: "one\\n\\n"\n'],
+		['k: "one\\n\n  two"\n', 'k: "one\\n two"\n'],
+		['k: "one\\r\n\n  two"\n', 'k: "one\\r\\ntwo"\n'],
+		['k: "one\n\n  ^^two"\n', 'k: "one\\n^^two"\n'],
 	]) {
 		assert.throws(() => parseCore(source), { code: 'INVALID_QUOTE' }, source)
 		assert.equal(fixed(source), expected)
@@ -380,34 +363,43 @@ test('a value with a line break goes on one line in double quotes where no liter
 	}
 })
 
-test('a quoted value has no fix where the literal block scalar of its key cannot hold its value', () => {
-	for (const source of [
-		// A body line cannot begin with a space after a join, end the value in two line breaks, or hold a carriage return.
-		'k: "one\\n\n  two"\n',
-		"k: 'one\n\n\n  '\n",
-		'k: "one\\r\n\n  two"\n',
-		// The join marker of a literal body would take the carets of the value.
-		'k: "one\n\n  ^^two"\n',
-	]) {
-		assert.ok(inspectCore(source).diagnostics.some(d => QUOTED.test(d.detail)), source)
-		assert.deepEqual(yamlFixes(source), [], source)
-	}
+test('a line break of the value decides between the quotes of the author and double quotes, and one title names both', () => {
+	assert.equal(fixed("k: 'one\n  two'"), "k: 'one two'")
+	assert.equal(fixed("k: 'one\n\n  two'"), 'k: "one\\ntwo"')
+	// An escape for another character leaves the value on one line as it is written.
+	assert.equal(fixed('k: "one\\t\\r\n  two"'), 'k: "one\\t\\r two"')
+	for (const source of ['k: "one\n  two"', 'k: "one\n\n  two"', 'list:\n  - "one\n\n    two"'])
+		assert.deepEqual(yamlFixes(source).map(fix => fix.title), ['Write the value on one line'])
 })
 
-test('a literal block scalar would make a token of a quoted value active, so References refuses the fix', () => {
-	const source = 'x: 1\nk: "a ${x}\n\n  b"\n'
-	const literal = 'x: 1\nk: |-\n  a ${x}\n  b\n'
-	assert.deepEqual(parseCore(literal), parseCore(source, { strict: false }))
-	assert.notDeepEqual(parse(literal), parse(source, { strict: false }))
-	assert.deepEqual(yamlFixes(source), [])
-	assert.equal(fixed('x: 1\nk: "a ${x}\n  b"\n'), 'x: 1\nk: "a ${x} b"\n')
+// Quoted text holds no reference (§9.1 step 1), and a block scalar does. Under a literal block scalar the first two
+// values would take the 7, the third lose a dollar, the fourth stop strict mode, and the last take the partial.
+test('a quoted value over several lines stays quoted, so what References reads in it stays text', () => {
+	const supplied = { p: 'changed', absent: 'here' }
+	for (const [source, expected] of [
+		['x: 7\nk: "${x}\n\n  b"\n', 'x: 7\nk: "${x}\\nb"\n'],
+		// The opener comes from an escape, so the text shows no token.
+		['x: 7\nk: "\\u0024{x}\n\n  b"\n', 'x: 7\nk: "${x}\\nb"\n'],
+		['k: "a $$\n\n  b"\n', 'k: "a $$\\nb"\n'],
+		['k: "a ${missing}\n\n  b"\n', 'k: "a ${missing}\\nb"\n'],
+		['other: $(absent)\nk: "a $(p)\n\n  b"\n', 'other: $(absent)\nk: "a $(p)\\nb"\n'],
+	]) {
+		assert.equal(fixed(source), expected)
+		assert.deepEqual(parseCore(expected, { strict: false }), parseCore(source, { strict: false }), source)
+		for (const partials of [undefined, { p: 'changed' }, supplied])
+			assert.deepEqual(parse(expected, { strict: false, partials }), parse(source, { strict: false, partials }), source)
+		// Strict mode reads the fixed document to that value, once the caller supplies what the other member names.
+		assert.deepEqual(parse(expected, { partials: supplied }), parse(source, { strict: false, partials: supplied }), source)
+		assert.equal((parse(expected, { partials: supplied }) as { k: string }).k, parseCore(source, { strict: false }).k, source)
+	}
 })
 
 test('an escape that Lima refuses stays reported after the value is on one line', () => {
 	const edited = fixed('k: "one\n  \\e two"\n')
 	assert.equal(edited, 'k: "one \\e two"\n')
 	assert.deepEqual(inspectCore(edited).diagnostics.map(d => d.code), ['INVALID_ESCAPE'])
-	// The literal block scalar would end both warnings at once, which no single fix does.
+	// With a line break the value is written anew, which would spell the backslash as an escape and end both warnings
+	// at once. No single fix does that.
 	assert.deepEqual(yamlFixes('k: "one\n\n  \\e two"\n'), [])
 })
 
@@ -433,14 +425,6 @@ test('a selection of three thousand quoted values has one read-back for all the 
 	assert.equal(fixes.length, 3000)
 	assert.equal(reads, 2)
 	assert.deepEqual(parseCore(applyFixes(source, fixes)), parseCore(source, { strict: false }))
-})
-
-test('the span of a fix covers its edits, also the padding that a literal block scalar removes', () => {
-	const text = 'k: "one\n\n  two"  \nn: 1\n'
-	const [{ span, edits }] = yamlFixes(text)
-	assert.deepEqual(edits, [{ start: 3, end: 17, replacement: '|-\n  one\n  two' }])
-	assert.deepEqual(span, { start: { line: 1, column: 4, offset: 3 }, end: { line: 3, column: 9, offset: 17 } })
-	assert.equal(applyEdits(text, edits, span.start.offset, span.end.offset), edits[0].replacement)
 })
 
 test('an offset is followed through the edits of a text, and back', () => {
