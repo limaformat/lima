@@ -9,7 +9,7 @@ import { EXAMPLES_BEGIN, EXAMPLES_END } from '../corpus/runner/src/lima-2/spec.t
 import { loadSuite } from '../corpus/runner/src/lima-2/suite.ts'
 import { parseCore } from '../js/src/api'
 import { DOCUMENT_BYTES, EDGES } from '../js/src/limits'
-import { countSpecificationWords, formatFacts, packageFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes, type FactTree, type TarballByteCounts } from './facts-lib'
+import { countSpecificationWords, formatFacts, FRONT_MATTER_SURVEY_PATH, frontMatterSurveyFacts, packageFacts, reachFixedPoint, replaceFactMarkers, selectTarballBytes, type FactTree, type TarballByteCounts } from './facts-lib'
 import { readPackageSources } from './facts-sources'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -229,6 +229,7 @@ interface Measurements {
 	tarballBytes: TarballByteCounts
 	jsYamlVersion: string
 	compatibility: Awaited<ReturnType<typeof compatibilityFacts>>
+	frontMatterSurvey: ReturnType<typeof frontMatterSurveyFacts>
 	editors: ReturnType<typeof editorFacts>
 	languageDesign: ReturnType<typeof languageDesignFacts>
 }
@@ -271,6 +272,7 @@ const measure = async (): Promise<Measurements> => {
 		tarballBytes,
 		jsYamlVersion: jsYamlVersion(),
 		compatibility,
+		frontMatterSurvey: frontMatterSurveyFacts(read(FRONT_MATTER_SURVEY_PATH)),
 		editors: editorFacts(),
 		languageDesign: languageDesignFacts(),
 	}
@@ -331,6 +333,7 @@ const toFacts = (m: Measurements): FactTree => ({
 		matching: release.compatibility.matching,
 		diverging: release.compatibility.diverging,
 	},
+	front_matter_survey: m.frontMatterSurvey,
 	typescript_2: {
 		corpus: m.suite,
 		limits: { document_bytes: DOCUMENT_BYTES, reference_edges: EDGES },

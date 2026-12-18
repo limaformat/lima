@@ -201,6 +201,71 @@ export const replaceFactMarkers = (
 	return { text, differences, keys }
 }
 
+/** The file whose section "Measured front matter" is the dated record of the front matter survey. */
+export const FRONT_MATTER_SURVEY_PATH = 'docs/migrating-from-yaml.md'
+
+/** A count as the record types it and a marker renders it: digits in groups of three, separated by commas. */
+const surveyCount = /^(?:0|[1-9][0-9]{0,2}(?:,[0-9]{3})*)$/
+
+/**
+ * The facts of the front matter survey, read from its dated record: the date and the total of blocks, each the only
+ * one in bold in the section, and the blocks of the outcomes "Same value" and "Different value" of its table, whose
+ * rows must add up to the total. `different_value_in_words` is the count of different values as a sentence says it,
+ * "no value" for none. A section in another form is an error that says what it lacks.
+ */
+export const frontMatterSurveyFacts = (markdown: string) => {
+	const title = 'Measured front matter'
+	const fail = (reason: string) => new Error(`${FRONT_MATTER_SURVEY_PATH}, section "${title}": ${reason}`)
+	const lines = markdown.split(/\r?\n/)
+	const start = lines.indexOf(`## ${title}`)
+	if (start === -1) throw new Error(`${FRONT_MATTER_SURVEY_PATH} has no heading "## ${title}"`)
+	const end = lines.findIndex((line, index) => index > start && /^#{1,2} /.test(line))
+	const section = lines.slice(start + 1, end === -1 ? lines.length : end)
+
+	const only = (pattern: RegExp, what: string): string => {
+		const found = [...section.join('\n').matchAll(pattern)]
+		if (found.length !== 1) throw fail(`expected one ${what}, found ${found.length}`)
+		return found[0][1]
+	}
+	const count = (text: string, what: string): number => {
+		if (!surveyCount.test(text)) throw fail(`${what} is ${JSON.stringify(text)}, not a count such as 1,234`)
+		return Number(text.replaceAll(',', ''))
+	}
+	const date = only(/\*\*([0-9]{4}-[0-9]{2}-[0-9]{2})\*\*/g, 'date in bold, such as **2026-12-07**')
+	const blocks = count(only(/\*\*([0-9,]+)\*\*\s+front\s+matter\s+blocks/g, 'total in bold before "front matter blocks"'), 'the total')
+
+	const header = section.indexOf('| Outcome | Blocks |')
+	if (header === -1 || section[header + 1] !== '| --- | ---: |') {
+		throw fail('expected a table with the header "| Outcome | Blocks |" and the line "| --- | ---: |" below it')
+	}
+	const outcomes = new Map<string, number>()
+	for (const row of section.slice(header + 2)) {
+		if (!row.startsWith('|')) break
+		const cells = /^\| ([^|]+) \| ([^|]+) \|$/.exec(row)
+		if (!cells) throw fail(`the row ${JSON.stringify(row)} is not an outcome and its blocks`)
+		if (outcomes.has(cells[1])) throw fail(`the outcome "${cells[1]}" has two rows`)
+		outcomes.set(cells[1], count(cells[2], `the count of "${cells[1]}"`))
+	}
+	const outcome = (name: string): number => {
+		const outcomeBlocks = outcomes.get(name)
+		if (outcomeBlocks === undefined) throw fail(`the table has no row "${name}"`)
+		return outcomeBlocks
+	}
+	const sameValue = outcome('Same value')
+	const differentValue = outcome('Different value')
+	const sum = [...outcomes.values()].reduce((total, outcomeBlocks) => total + outcomeBlocks, 0)
+	if (sum !== blocks) {
+		throw fail(`the rows of the table add up to ${renderMarkerValue(sum)} blocks, but the section counts ${renderMarkerValue(blocks)}`)
+	}
+	return {
+		date,
+		blocks,
+		same_value: sameValue,
+		different_value: differentValue,
+		different_value_in_words: differentValue === 0 ? 'no value' : `${renderMarkerValue(differentValue)} value${differentValue === 1 ? '' : 's'}`,
+	}
+}
+
 const quote = (value: string): string => JSON.stringify(value)
 
 const formatNode = (node: FactTree, indent: number): string[] => {

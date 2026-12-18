@@ -95,6 +95,12 @@ compatibility_samples:
   total: 16
   matching: 14
   diverging: 2
+front_matter_survey:
+  date: "2026-12-07"
+  blocks: 33711
+  same_value: 29967
+  different_value: 0
+  different_value_in_words: "no value"
 typescript_2:
   corpus:
     cases: 1157
