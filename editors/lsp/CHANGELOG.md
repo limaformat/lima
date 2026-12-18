@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.5.0 — 2026-12-18
 
 - The literal block scalar quick fix now handles folded block scalars whose lines end in spaces or tabs.
 - The bundled parser reads Lima 2.3, which admits `/` after the first character of an unquoted key and of every

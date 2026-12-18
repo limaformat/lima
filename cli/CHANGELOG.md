@@ -5,7 +5,7 @@ All notable changes to `@limaformat/cli` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
-## [Unreleased]
+## [2.5.0] — 2026-12-18
 
 - `lima check --fix` and `--diff` fix a fourth YAML form, a quoted value of an entry or a sequence item that closes
   on a later line. The value goes on one line in its own quotes, or, where it has a line break, on one line in double

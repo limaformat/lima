@@ -1,6 +1,6 @@
 {
   "name": "@limaformat/lima",
-  "version": "2.3.1",
+  "version": "2.5.0",
   "description": "YAML front matter, without surprises: a reader and writer that reads YAML front matter as YAML does or tells you why not",
   "keywords": ["frontmatter", "parser", "yaml", "markdown", "metadata"],
   "homepage": "https://limaformat.dev",

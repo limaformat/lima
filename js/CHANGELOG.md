@@ -5,7 +5,7 @@ All notable changes to `@limaformat/lima` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
-## [Unreleased]
+## [2.5.0] — 2026-12-18
 
 - The package implements Lima 2.3, which admits `/` after the first character of an unquoted key and of every
   reference name: `Autor/in: x` reads as YAML reads it, and `${Autor/in}` reaches it. `/a: 1` stays refused. Every

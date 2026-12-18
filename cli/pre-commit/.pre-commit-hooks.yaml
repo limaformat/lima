@@ -11,7 +11,7 @@
   entry: lima check
   language: node
   language_version: '24.18.0'
-  additional_dependencies: ['@limaformat/cli@2.4.0']
+  additional_dependencies: ['@limaformat/cli@2.5.0']
   args: ['--']
   # The files that the command takes where it walks a directory: a name that ends in one of these extensions, in any
   # case of their ASCII letters. Python reads the pattern. Without `a`, its `i` takes the Kelvin sign for a k, and its

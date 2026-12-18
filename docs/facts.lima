@@ -3,11 +3,11 @@
 
 packages:
   versions:
-    typescript: "2.3.1"
-    python: "2.3.0"
-    rust: "2.3.0"
-    go: "2.3.0"
-    cli: "2.4.0"
+    typescript: "2.5.0"
+    python: "2.5.0"
+    rust: "2.5.0"
+    go: "2.5.0"
+    cli: "2.5.0"
   node_minimum_version: "24.18.0"
   cli_node_minimum_version: "24.18.0"
   python_minimum_version: "3.11"
@@ -127,7 +127,7 @@ typescript_2:
       code: 8621
       comments: 3657
   package_sizes:
-    lima_npm_tarball_bytes: 72990
+    lima_npm_tarball_bytes: 72987
     lima_npm_tarball_kilobytes_decimal: 73
     js_yaml_npm_tarball_bytes: 338050
     js_yaml_npm_tarball_kilobytes_decimal: 338
