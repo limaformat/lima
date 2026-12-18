@@ -18,8 +18,8 @@ The front matter survey records agreement with the reference reader and counts e
 | --- | ---: | ---: |
 | Reader code words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->7,539<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
 | Writer code words | Core <!-- facts:typescript_2.writer_words.lima_core.code -->1,701<!-- /facts --> | js-yaml `dump` path <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
-| Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->13,799<!-- /facts --> | |
-| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->69.5<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
+| Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->13,804<!-- /facts --> | |
+| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->70.3<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
 | Specification words | <!-- facts:word_counts.specifications.lima_2 -->23,659<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 The full TypeScript implementation includes References, the canonical Core writer, the editor outline, the front matter splitter, the Core inspection, the Bun loader and the gray-matter engine. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
@@ -213,10 +213,11 @@ throws when the engine is made. gray-matter also selects an engine by a tag afte
 belongs in gray-matter's options, as `language: 'lima'` above.
 
 - **Core by default.** Strict Core reads the canonical text that `matter.stringify` writes back to the value written
-  (§13), so a read and a stringify keep each value as it was read, its `${…}`, `$(…)` and `$$` spellings included.
-  `limaEngine({ mode: 'references', partials })` resolves references and partials, and `matter.stringify` then writes
-  the resolved values: `${title}` is gone from the file, and `$$$$10`, read as `$$10`, is written `$$10` and reads
-  `$10` next time.
+  (§13). With the default options and fences that gray-matter and Lima both take, `matter(text, options)` and
+  `matter.stringify(file, {}, options)` keep each value as it was read, its `${…}`, `$(…)` and `$$` spellings
+  included, but for a key `__proto__` (below). `limaEngine({ mode: 'references', partials })` resolves references
+  and partials, and `matter.stringify` then writes the resolved values: `${title}` is gone from the file, and
+  `$$$$10`, read as `$$10`, is written `$$10` and reads `$10` next time.
 - **Values read as Lima reads them.** `file.data` is what `parse` returns, mappings with a null prototype.
   gray-matter's YAML engine, js-yaml 3, reads `country: no`, `scale: 1.0` and `published: 2026-12-07` as Lima does,
   and `draft: True` and `color: 0x1F` as `true` and `31`, which strict Lima refuses. A refused document throws
@@ -226,18 +227,36 @@ belongs in gray-matter's options, as `language: 'lima'` above.
   `published: 2026-12-07` where js-yaml writes `2026-12-07T00:00:00.000Z`. A value that Core cannot hold throws
   `CoreWriteError`. Empty data writes the content without front matter, as for YAML. gray-matter trims the text that
   an engine writes, which would drop wide whitespace such as U+3000 at the end of a `|` body on the last line: the
-  engine throws an `Error` for it, and before another key the value keeps its whitespace.
+  engine throws an `Error` that names it, and before another key the value keeps its whitespace.
 
-gray-matter decides more, which the engine does not see:
+gray-matter, not Lima, finds the front matter and handles the file around it, and the engine does not repair that.
+Where a caller needs Lima's fences exactly, `splitFrontMatter` finds them and `parse` or `parseCore` reads its
+`document`. [`lima check`](https://github.com/limaformat/lima/blob/main/cli/README.md) reads the fences that way and
+reports one that no line closes as `frontmatter/unclosed`.
 
-- **The fences.** The engine reads the lines between the fences that gray-matter finds, with the line break before
-  the closing fence, as `splitFrontMatter` gives them. For an opening `---` that no line closes, gray-matter reads the
-  rest of the file as front matter and returns empty content: a Markdown heading there reads as a Lima comment, and
-  a paragraph is refused. [`lima check`](https://github.com/limaformat/lima/blob/main/cli/README.md) reports such a
-  file as `frontmatter/unclosed`.
+- **The fences.** gray-matter closes at the first line that starts with `---`, also `---oops` or `----`, and keeps
+  the rest of that line in the content, as it keeps the spaces and tabs after a closing `---`. With other
+  `delimiters`, a line of the front matter can close it, such as `end: 1` for `end`. Its fences need LF or CRLF: with
+  CR line breaks alone, gray-matter calls no engine and returns `{}` and empty content. It takes the text after `---`
+  in a file of one line for front matter, and Lima refuses the `a` of `---a` at line 1.
+- **An unclosed fence.** For an opening `---` that no line closes, gray-matter reads the rest of the file as front
+  matter and returns empty content. It passes the engine the same text as for a closed block, so the engine reads it
+  with a final LF too: one byte more, which a document at the byte limit exceeds, and with `strict: false` a folded
+  value at the end keeps its line break. A Markdown heading there reads as a Lima comment, and a paragraph is refused.
+- **Empty front matter.** A block of only whitespace and `#` comments gives gray-matter's own `{}`, a plain object,
+  without the engine, so Lima's checks do not run on it: an ill-formed character, wide whitespace or a document over
+  the byte limit there is no error. A line of `#` alone reaches the engine where lines end with LF, and not with
+  CRLF.
+- **Writing.** `matter.stringify(file, data, options)` merges `data` over `file.data` into a plain object,
+  `Object.assign({}, file.data, data)`, before the engine sees it. A key of `data` replaces that of `file.data`
+  whole, a key `__proto__` is dropped, a `Map` gives no entries, and a getter runs, which `stringifyCore` refuses.
+  `stringifyCore(file.data)` keeps every key. Without options, gray-matter has no `lima` engine and throws.
+  `file.stringify({}, options)` writes what `matter.stringify(file, {}, options)` writes, though gray-matter's types
+  declare it with a language name alone.
 - **The cache.** gray-matter caches a reading by its text only for a call without options (`matter.cache`), and such
-  a call reads YAML. A call with the engine passes options, so gray-matter reads the file each time and never returns
-  a cached YAML reading.
+  a call reads with gray-matter's own engines: YAML, or one that a tag after the opening fence names, such as
+  `---json`. A call with the engine passes options, so gray-matter reads the file each time and never returns a cached
+  reading.
 
 ### Core inspection
 

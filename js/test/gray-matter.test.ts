@@ -3,13 +3,26 @@ import { test } from 'node:test'
 import matter from 'gray-matter'
 import { isCallError } from '../src/api.ts'
 import { limaEngine } from '../src/gray-matter/index.ts'
-import { CoreWriteError, LimaError, parse, splitFrontMatter, stringifyCore, type Diagnostic, type ParseOptions } from '../src/index.ts'
+import { CoreWriteError, LimaError, parse, parseCore, splitFrontMatter, stringifyCore, type Diagnostic, type FrontMatterSplit,
+	type ParseOptions } from '../src/index.ts'
+import { DOCUMENT_BYTES } from '../src/limits.ts'
 
 // gray-matter 4.0.3 itself reads and writes each file here with the engine, and with its default YAML engine where a
 // test compares the two.
 
 function lima(options?: ParseOptions | null) {
 	return { engines: { lima: limaEngine(options) }, language: 'lima' }
+}
+
+// gray-matter's options for Lima, with an engine that records each text gray-matter passes to it.
+function recorded(options?: ParseOptions) {
+	const engine = limaEngine(options)
+	const blocks: string[] = []
+	const parse = (block: string) => {
+		blocks.push(block)
+		return engine.parse(block)
+	}
+	return { blocks, options: { engines: { lima: { parse, stringify: engine.stringify } }, language: 'lima' } }
 }
 
 // A file whose front matter holds a reference, a partial and an escaped dollar sign.
@@ -23,10 +36,21 @@ test('matter reads the front matter as Core with the language in the options', (
 	}
 })
 
+test('the engine reads its options as parse does, and passes over what parse passes over', () => {
+	let run = false
+	const hidden = Object.defineProperty({}, 'mode', { value: 'references' })
+	const getter = Object.defineProperty({}, 'mode', { get() { run = true; return 'references' } })
+	for (const options of [hidden, getter])
+		assert.equal(matter(fieldNotes, lima(options)).data.byline, '${title} by $(author)')
+	assert.equal(run, false)
+})
+
 test('a read and a stringify keep ${…}, $(…) and $$ in Core, byte for byte', () => {
 	const options = lima()
+	const file = matter(fieldNotes, options)
+	assert.equal(matter.stringify(file, {}, options), fieldNotes)
 	assert.equal(matter.stringify(fieldNotes, {}, options), fieldNotes)
-	assert.equal(matter.stringify(matter(fieldNotes, options), { draft: false }, options),
+	assert.equal(matter.stringify(file, { draft: false }, options),
 		'---\ntitle: Field notes\nbyline: ${title} by $(author)\nprice: $$$$10\ndraft: false\n---\n# Field notes\n')
 })
 
@@ -157,6 +181,9 @@ test('a stringify throws for wide whitespace at the end of the front matter, whi
 	// Before another key, the value keeps its whitespace.
 	const text = matter.stringify('Body', { summary, title: 'Field notes' }, lima())
 	assert.equal(matter(text, lima()).data.summary, summary)
+	// Trimming a last line of wide whitespace alone takes the line break before it too.
+	assert.throws(() => matter.stringify('Body', { summary: 'Two lines\n\u3000' }, lima()),
+		{ name: 'Error', message: 'Lima: gray-matter would trim U+3000 at the end of the front matter' })
 })
 
 test('gray-matter caches a reading only for a call without options, and reads with the engine each time', () => {
@@ -170,7 +197,67 @@ test('gray-matter caches a reading only for a call without options, and reads wi
 	assert.equal(matter(text).data.byline, '${title}')
 	assert.deepEqual(Object.keys(cached.cache), [text])
 	assert.equal(matter(text, options).data.byline, 'Field notes')
+	// Without options, a tag after the opening fence selects another engine of gray-matter's own.
+	assert.deepEqual(matter('---json\n{"title": "Field notes"}\n---\nBody\n').data, { title: 'Field notes' })
 	cached.clearCache()
+})
+
+test('gray-matter, not Lima, finds the fences', () => {
+	const bodyOf = (split: FrontMatterSplit) => split.kind === 'present' ? split.body : split.kind
+	// gray-matter closes at a line that starts with ---, and keeps the rest of it as content.
+	for (const [closer, content, limaBody] of [['---oops', 'oops\nBody\n', 'malformed'], ['----', '-\nBody\n', 'malformed'],
+		['--- \t', ' \t\nBody\n', 'Body\n']]) {
+		const text = `---\ntitle: Field notes\n${closer}\nBody\n`
+		const file = matter(text, lima())
+		assert.deepEqual([file.data, file.content], [{ __proto__: null, title: 'Field notes' }, content])
+		assert.equal(bodyOf(splitFrontMatter(text)), limaBody)
+	}
+	// With other delimiters, a line of the front matter can close it.
+	const delimiters: [string, string] = ['---', 'end']
+	const file = matter('---\ntitle: Field notes\nend: 1\nend\nBody\n', { ...lima(), delimiters })
+	assert.deepEqual([file.data, file.content], [{ __proto__: null, title: 'Field notes' }, ': 1\nend\nBody\n'])
+	// With CR line breaks alone, gray-matter calls no engine.
+	const cr = '---\rtitle: Field notes\r---\rBody\r'
+	const { blocks, options } = recorded()
+	const crFile = matter(cr, options)
+	assert.deepEqual([crFile.data, crFile.content, blocks], [{}, '', []])
+	assert.equal(bodyOf(splitFrontMatter(cr)), 'Body\r')
+	// It takes the text after --- on a file of one line for front matter, which Lima refuses at line 1.
+	assert.throws(() => matter('---a', lima()), { name: 'LimaError', code: 'UNRECOGNIZED_LINE', line: 1 })
+	assert.equal(bodyOf(splitFrontMatter('---a')), 'none')
+})
+
+test('a block of whitespace and comments gives gray-matter\'s own {} without the engine, and no check of Lima', () => {
+	const refused = ['# \ud800', '\u3000', `# ${'x'.repeat(DOCUMENT_BYTES)}`]
+	for (const document of refused) assert.throws(() => parseCore(document), LimaError)
+	const { blocks, options } = recorded()
+	for (const lineBreak of ['\n', '\r\n']) for (const document of ['# A comment', ...refused])
+		assert.deepEqual(matter(['---', document, '', '---', 'Body', ''].join(lineBreak), options).data, {})
+	// A line of # alone reaches the engine where lines end with LF, and not with CRLF.
+	assert.deepEqual(matter('---\r\n#\r\n---\r\nBody\r\n', options).data, {})
+	assert.deepEqual(blocks, [])
+	assert.deepEqual(matter('---\n#\n---\nBody\n', options).data, { __proto__: null })
+	assert.deepEqual(blocks, ['\n#'])
+})
+
+test('matter.stringify merges the data into a plain object before the engine writes it', () => {
+	const options = lima()
+	const file = matter('---\n__proto__: x\nauthor:\n  name: Ada\n  country: "NO"\n---\nBody\n', options)
+	assert.deepEqual(Object.keys(file.data), ['__proto__', 'author'])
+	// The merge drops the __proto__ key, which stringifyCore keeps.
+	assert.equal(matter.stringify(file, {}, options), '---\nauthor:\n  name: Ada\n  country: "NO"\n---\nBody\n')
+	assert.equal(stringifyCore(file.data), '__proto__: x\nauthor:\n  name: Ada\n  country: "NO"\n')
+	// Data replaces a key of file.data whole.
+	assert.equal(matter.stringify(file, { author: { name: 'Lee' } }, options), '---\nauthor:\n  name: Lee\n---\nBody\n')
+	// A Map gives no entries, and a getter runs, which stringifyCore refuses.
+	assert.equal(matter.stringify('Body', new Map([['title', 'Field notes']]), options), 'Body\n')
+	const getter = { get title() { return 'Field notes' } }
+	assert.equal(matter.stringify('Body', getter, options), '---\ntitle: Field notes\n---\nBody\n')
+	assert.throws(() => stringifyCore(getter), { name: 'CoreWriteError', code: 'INVALID_VALUE' })
+	// Without options gray-matter has no lima engine. file.stringify writes as matter.stringify does.
+	assert.throws(() => matter.stringify(file, {}), { message: 'gray-matter engine "lima" is not registered' })
+	// @ts-expect-error gray-matter's types declare file.stringify with a language name alone.
+	assert.equal(file.stringify({}, options), matter.stringify(file, {}, options))
 })
 
 test('gray-matter reads to the end of a file whose front matter is not closed, which splitFrontMatter reports', () => {
@@ -184,4 +271,14 @@ test('gray-matter reads to the end of a file whose front matter is not closed, w
 	const split = splitFrontMatter(heading)
 	assert.ok(split.kind === 'malformed')
 	assert.deepEqual([split.finding.id, split.finding.line, split.finding.column], ['frontmatter/unclosed', 1, 1])
+	// gray-matter passes the same text as for a closed block, and the engine reads it with a final LF too.
+	const { blocks, options } = recorded({ strict: false })
+	for (const text of ['---\nnote: >\n  folded\n---\n', '---\nnote: >\n  folded'])
+		assert.deepEqual(matter(text, options).data, { __proto__: null, note: 'folded\n' })
+	assert.deepEqual(blocks, ['\nnote: >\n  folded', '\nnote: >\n  folded'])
+	// So the rest of a file at the byte limit, without a final LF, is one byte over it. ASCII: a byte per character.
+	const document = ['a', 'b', 'c', 'd'].map(key => `${key}: ${'x'.repeat(16380)}`).join('\n') + 'x'
+	assert.equal(document.length, DOCUMENT_BYTES)
+	assert.equal(Object.keys(parseCore(document)).length, 4)
+	assert.throws(() => matter(`---\n${document}`, lima()), { name: 'LimaError', code: 'RESOURCE_LIMIT' })
 })

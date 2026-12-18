@@ -17,8 +17,10 @@ export type LimaEngine = {
 export function limaEngine(options?: ParseOptions | null): LimaEngine {
 	// parse checks the options as given, and an empty document reads as {}: a wrong option throws here, before a file.
 	parse('', options)
-	// With the engine's mode filled in, parse refuses partials for Core.
-	const parseOptions: ParseOptions = { ...options, mode: options?.mode ?? 'core' }
+	// The options as parse reads them, its own enumerable data properties, with the engine's mode filled in. parse then
+	// refuses partials for Core.
+	const given: ParseOptions = { ...options }
+	const parseOptions: ParseOptions = { ...given, mode: given.mode ?? 'core' }
 	parse('', parseOptions)
 	return {
 		// gray-matter passes its own options as a second argument, which Lima does not read.
@@ -29,10 +31,9 @@ export function limaEngine(options?: ParseOptions | null): LimaEngine {
 			// gray-matter writes no front matter for '{}', which js-yaml writes for empty data (lib/stringify.js).
 			if (text === '') return '{}'
 			// gray-matter trims the text it writes (lib/stringify.js). Canonical Core starts with a key and ends with LF,
-			// and the last line of a | body can end with wide whitespace, such as U+3000, which trimming would drop.
-			const kept = text.trimEnd()
-			if (kept.length < text.length - 1) {
-				const cp = text.charCodeAt(kept.length).toString(16).toUpperCase().padStart(4, '0')
+			// and only the last line of a | body can end with whitespace before it, wide whitespace such as U+3000.
+			if (text.trimEnd().length < text.length - 1) {
+				const cp = text.charCodeAt(text.length - 2).toString(16).toUpperCase().padStart(4, '0')
 				throw new Error(`Lima: gray-matter would trim U+${cp} at the end of the front matter`)
 			}
 			return text
