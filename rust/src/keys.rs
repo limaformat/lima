@@ -5,7 +5,7 @@ use crate::chars::{
     CommentScan,
 };
 use crate::errors::{check_padding, quote_preview, quote_text, recover, Extra, LimaDiagnosticCode, LimaError};
-use crate::key_grammar::{is_key_character, is_valid_unquoted_key};
+use crate::key_grammar::{is_key_character, is_key_initial, is_valid_unquoted_key};
 use crate::limits::{limit, too_long, KEY_LENGTH};
 use crate::reader::Reader;
 use crate::scalars::{key_requires_quotes, typed_prefix};
@@ -17,8 +17,13 @@ pub(crate) fn quote(c: Option<u8>) -> bool {
 
 /// §3.1. Return the closing character, or end for an unclosed region.
 pub(crate) fn quote_end(text: &str, start: usize, end: usize) -> usize {
+    closing_quote(text, start, end, text.as_bytes()[start])
+}
+
+/// The closing character of the region whose text starts after `start`, where its opening delimiter stands. A later
+/// line of a quoted value (§5.5) has none and names the delimiter.
+pub(crate) fn closing_quote(text: &str, start: usize, end: usize, delimiter: u8) -> usize {
     let bytes = text.as_bytes();
-    let delimiter = bytes[start];
     let mut next = index_of(text, delimiter, start + 1);
     while let Some(mut i) = next.filter(|&i| i < end) {
         if delimiter == b'\'' {
@@ -60,8 +65,20 @@ pub(crate) fn decode(
     ctx: &mut Reader<'_>,
     line: usize,
 ) -> Result<String, LimaError> {
+    decode_region(text, start, close, text.as_bytes()[start], ctx, line)
+}
+
+/// The text of a region in the quotes of `delimiter`: what stands after `start` and before `close`.
+pub(crate) fn decode_region(
+    text: &str,
+    start: usize,
+    close: usize,
+    delimiter: u8,
+    ctx: &mut Reader<'_>,
+    line: usize,
+) -> Result<String, LimaError> {
     let body = &text[start + 1..close];
-    if look_ahead(text, start) == Some(b'\'') {
+    if delimiter == b'\'' {
         return Ok(body.replace("''", "'"));
     }
     let mut out = String::with_capacity(body.len());
@@ -159,7 +176,7 @@ pub(crate) fn key_at(text: &str, start: usize, colon: usize, raw_start: usize) -
     let valid = if quoted {
         quote_end(text, start, end) + 1 == end && (start > raw_start || end == last)
     } else {
-        typed || is_valid_unquoted_key(candidate, false) || (start == end && raw_start < start)
+        typed || is_valid_unquoted_key(candidate) || (start == end && raw_start < start)
     };
     Key {
         start: raw_start,
@@ -253,7 +270,7 @@ pub(crate) fn key_hint(candidate: &str, has_separator: bool) -> Option<String> {
         return Some("YAML document marker. Strip surrounding front matter delimiters".to_owned());
     }
     if let Some(wide) = candidate.find('：').filter(|&wide| wide > 0) {
-        if is_valid_unquoted_key(&candidate[..wide], false) {
+        if is_valid_unquoted_key(&candidate[..wide]) {
             return Some("Use U+003A followed by a space, tab or line end".to_owned());
         }
     }
@@ -264,7 +281,7 @@ pub(crate) fn key_hint(candidate: &str, has_separator: bool) -> Option<String> {
         return Some("YAML merge keys are unsupported".to_owned());
     }
     let parts: Vec<&str> = candidate.split('.').collect();
-    if parts.len() > 1 && parts.iter().all(|part| is_valid_unquoted_key(part, false)) {
+    if parts.len() > 1 && parts.iter().all(|part| is_valid_unquoted_key(part)) {
         let outer = quote_preview(&format!("{}:", parts[0]));
         let inner = quote_preview(&format!("{}:", parts[1]));
         return Some(format!("Write {outer} with {inner} indented below it"));
@@ -276,8 +293,9 @@ pub(crate) fn key_hint(candidate: &str, has_separator: bool) -> Option<String> {
     if quote(first) || matches!(first, Some(b'[' | b'{')) {
         return None;
     }
-    candidate
-        .chars()
-        .find(|&c| !is_key_character(c))
-        .map(|c| format!("Quote a key containing {}", quote_text(c.encode_utf8(&mut [0; 4]))))
+    if let Some(c) = candidate.chars().find(|&c| !is_key_character(c)) {
+        return Some(format!("Quote a key containing {}", quote_text(c.encode_utf8(&mut [0; 4]))));
+    }
+    let initial = candidate.chars().next().filter(|&c| !is_key_initial(c))?;
+    Some(format!("Quote a key starting with {}", quote_text(initial.encode_utf8(&mut [0; 4]))))
 }

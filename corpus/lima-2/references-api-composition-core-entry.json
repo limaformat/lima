@@ -1,6 +1,6 @@
 {
   "id": "references-api-composition-core-entry",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["2/step-6/for-a-core-call"],
   "from": ["references-2.api.composition.core-entry"],
   "api": "parseCore",

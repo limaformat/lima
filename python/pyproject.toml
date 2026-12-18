@@ -6,7 +6,7 @@ build-backend = "flit_core.buildapi"
 [project]
 name = "limaformat"
 version = "2.3.0"
-description = "Lima front matter reader: LIMA Is Metadata Annotation"
+description = "YAML front matter, without surprises: a reader and writer that reads YAML front matter as YAML does or tells you why not"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "ISC AND Unicode-3.0"
@@ -28,7 +28,7 @@ Issues = "https://github.com/limaformat/lima/issues"
 Changelog = "https://github.com/limaformat/lima/blob/main/python/CHANGELOG.md"
 
 [dependency-groups]
-test = ["pytest>=8"]
+test = ["pytest>=8", "python-frontmatter==1.3.0"]
 # The frontend that builds the sdist and the wheel, in CI and in a release, at one release as the backend is.
 build = ["build==1.3.0"]
 

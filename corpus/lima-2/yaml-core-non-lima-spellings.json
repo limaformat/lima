@@ -1,6 +1,6 @@
 {
   "id": "yaml-core-non-lima-spellings",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": [
     "6/step-6/for-a-remaining-spelling"
   ],

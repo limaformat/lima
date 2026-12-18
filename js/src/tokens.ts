@@ -27,8 +27,7 @@ export function scanTokens(text: string, line: Line, physical: number, offset = 
 		while (kind !== 'escape' && j < text.length && isKeyInitialCodePoint(text.codePointAt(j)!)) {
 			const start = j
 			j = nextCodePoint(text, j)
-			while (j < text.length && (isKeyCharacterCodePoint(text.codePointAt(j)!)
-				|| partial && path.length === 0 && text[j] === '/')) j = nextCodePoint(text, j)
+			while (j < text.length && isKeyCharacterCodePoint(text.codePointAt(j)!)) j = nextCodePoint(text, j)
 			path.push(text.slice(start, j))
 			const delimiter = lookAhead(text, j)
 			if (delimiter !== '.') {

@@ -67,11 +67,33 @@ def test_a_warning_carries_the_message_its_error_would():
         assert warnings[0].message == str(raised.value) and warnings[0].message.strip()
 
 
+def test_a_quoted_value_over_several_lines_warns_in_its_own_words_and_strict_mode_keeps_its_error():
+    """§5.5: only non-strict mode reads the value, so its warning is not the error of strict mode, which reads the
+    opening line alone. Both have the code and the line, and each names its cure."""
+    source = 'a: "half\n  more"'
+    warnings = []
+    assert parse(source, strict=False, on_warning=warnings.append) == {'a': 'half more'}
+    assert [(w.code, w.line, w.message) for w in warnings] == [(
+        'INVALID_QUOTE', 1, 'quoted value over several lines: "\\"half" at line 1. '
+        'Write the value on one line, a line break of the value as \\n in double quotes')]
+    with pytest.raises(LimaError) as raised:
+        parse(source)
+    assert (raised.value.code, raised.value.line) == ('INVALID_QUOTE', 1)
+    assert 'unclosed quoted value: "\\"half" at line 1. Close quoted values on the same line' in str(raised.value)
+
+
 @pytest.mark.parametrize('source, hint', [
-    ('Autor/in: x', 'Quote a key containing "/"'),
     ('Autor+in: x', 'Quote a key containing "+"'),
     ('Autor🌱/in: x', 'Quote a key containing "🌱"'),
     ('a?: /', 'Quote a key containing "?"'),
+    ('+a: 1', 'Quote a key containing "+"'),
+    ('/a+b: 1', 'Quote a key containing "+"'),
+    ('/a: 1', 'Quote a key starting with "/"'),
+    ('-a: 1', 'Quote a key starting with "-"'),
+    (':a: 1', 'Quote a key starting with ":"'),
+    ('*a: 1', 'Quote a key starting with "*"'),
+    ('·a: 1', 'Quote a key starting with "·"'),
+    ('\u0301a: 1', 'Quote a key starting with "\u0301"'),
     (':bad /key: value', 'Quote a key containing whitespace'),
     ('a.b: x', 'Write "a:" with "b:" indented below it'),
     ('<<: x', 'YAML merge keys are unsupported'),
@@ -79,7 +101,6 @@ def test_a_warning_carries_the_message_its_error_would():
     ('...: x', 'YAML document marker. Strip surrounding front matter delimiters'),
     ('a：b: x', 'Use U+003A followed by a space, tab or line end'),
     ('Autor/in', ''),
-    ('·key: x', ''),
     ('"a/b"junk: x', ''),
     ('{a: 1}', ''),
     ('{a/b: 1}', ''),

@@ -3,13 +3,21 @@
 A site's Markdown pipeline decides where front matter starts and ends. Give the enclosed string to
 `parseCore` for YAML-style fields, or to `parse` for document references and caller-supplied partials.
 Both entry points are strict by default. Keep the Markdown body for the renderer. The repository
-ships the parser, VS Code extension and language server. Site generator adapters are prospective.
+ships the parser, VS Code extension and language server, and an engine for gray-matter, which Eleventy
+uses. Adapters for other site generators are prospective.
 
 ## Eleventy
 
-Eleventy passes `setFrontMatterParsingOptions` to gray-matter. An integration can register a custom
-engine that takes the extracted text and returns Lima's mapping. Choosing that engine for the site, or
-selecting it with a tagged opening fence, is a host configuration decision. [Eleventy front matter parsing](https://www.11ty.dev/docs/data-frontmatter-customize/)
+Eleventy passes `setFrontMatterParsingOptions` to gray-matter, so the engine of the TypeScript package
+reads front matter as Lima there, with `language: 'lima'` in those options. [Eleventy front matter parsing](https://www.11ty.dev/docs/data-frontmatter-customize/) · [The gray-matter engine](../js/README.md#read-and-write-front-matter-with-gray-matter)
+
+```js
+import { limaEngine } from '@limaformat/lima/gray-matter'
+
+export default function (eleventyConfig) {
+  eleventyConfig.setFrontMatterParsingOptions({ engines: { lima: limaEngine() }, language: 'lima' })
+}
+```
 
 ## Astro
 
@@ -22,7 +30,7 @@ step. [Astro Content Loader API](https://docs.astro.build/en/reference/content-l
 
 Hugo recognises JSON, TOML and YAML front matter. A preprocessor can read Lima and emit a format Hugo
 accepts before the build. The TypeScript package and the Go module
-`github.com/limaformat/lima/go/v2` implement Lima 2.2.
+`github.com/limaformat/lima/go/v2` implement Lima 2.3.
 [Hugo front matter](https://gohugo.io/content-management/front-matter/)
 
 ## Jekyll

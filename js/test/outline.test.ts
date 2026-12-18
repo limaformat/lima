@@ -42,6 +42,13 @@ describe('outline', () => {
 		const result = outline(source)
 		assert.deepStrictEqual(result.comments.map((s) => source.slice(s.start.offset, s.end.offset)), ['# comment'])
 	})
+	test('a quoted value over several lines has the comment after its closing quote, and none inside it', () => {
+		const source = 'a: "one # text\n  two" # note\nb: \'three\n  # four\'\nc: 1 # last\n'
+		const result = outline(source)
+		assert.deepStrictEqual(paths(source), [['a'], ['b'], ['c']])
+		assert.deepStrictEqual(result.comments.map((s) => source.slice(s.start.offset, s.end.offset)), ['# note', '# last'])
+		assert.deepStrictEqual(result.diagnostics.map(d => [d.code, d.line]), [['INVALID_QUOTE', 1], ['INVALID_QUOTE', 3]])
+	})
 	test('comments use the value reader, including quoted and escaped hashes', () => {
 		const source = 'a: value # comment  \nb: "# quoted"\nc: escaped\\#hash #tail\nd: text#hash\n# whole line\n'
 		assert.deepStrictEqual(outline(source).comments.map((s) => source.slice(s.start.offset, s.end.offset)), ['# comment  ', '#tail', '# whole line'])

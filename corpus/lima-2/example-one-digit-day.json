@@ -1,6 +1,6 @@
 {
   "id": "example-one-digit-day",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": [
     "6/step-5.1/for-a-value-matching",
     "6/step-5.2/in-non-strict-mode",

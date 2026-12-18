@@ -178,6 +178,19 @@ func TestWriterKeyValidationPrecedesChildren(t *testing.T) {
 	writingError(t, badKey, lima.CoreWriteResourceLimit, nil, "top-level entries exceeds 128")
 }
 
+// §13 step 5.8. A key that holds a slash is a name and is written plain; one that starts with a slash is quoted.
+func TestWriterWritesAKeyThatHoldsASlashPlain(t *testing.T) {
+	value := map[string]any{"Autor/in": "x", "path": "/a", "/b": "z"}
+	text := "\"/b\": z\nAutor/in: x\npath: \"/a\"\n"
+	written(t, value, text)
+	for _, document := range []string{text, "\"Autor/in\": x\npath: \"/a\"\n\"/b\": z"} {
+		read, err := lima.ParseCore(document, lima.CoreOptions{})
+		if err != nil || !reflect.DeepEqual(read, value) {
+			t.Fatalf("strict Core read %v, %v from %q", read, err, document)
+		}
+	}
+}
+
 func TestWriterLimitMessages(t *testing.T) {
 	writingError(t, map[string]string{"v": strings.Repeat("a", 16_385)}, lima.CoreWriteResourceLimit, []any{"v"}, "string length exceeds 16384")
 	writingError(t, map[string]any{strings.Repeat("é", 129): nil}, lima.CoreWriteResourceLimit, nil, "mapping key length exceeds 128")

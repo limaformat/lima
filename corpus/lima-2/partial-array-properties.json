@@ -1,6 +1,6 @@
 {
   "id": "partial-array-properties",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": [
     "8.1/step-4.2/accept-an-ordered-dense",
     "8.1/step-4.3/in-an-array-each",

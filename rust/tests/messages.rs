@@ -188,6 +188,8 @@ fn a_message_carries_the_hint_of_its_form() {
         ("a.b: 1", "UNRECOGNIZED_LINE", "\"a.b: 1\" at line 1. Write \"a:\" with \"b:\" indented below it"),
         ("<<: *base", "UNRECOGNIZED_LINE", "\"<<: *base\" at line 1. YAML merge keys are unsupported"),
         ("l:\n  - bad key: x", "UNRECOGNIZED_LINE", "\"- bad key: x\" at line 2. Quote a key containing whitespace"),
+        // A key starting with a combining mark. The malformed-key table quotes with Debug, which escapes the mark.
+        ("\u{301}a: 1", "UNRECOGNIZED_LINE", "\"\u{301}a: 1\" at line 1. Quote a key starting with \"\u{301}\""),
         // Directive or document marker.
         ("%YAML 1.2", "UNRECOGNIZED_LINE", "\"%YAML 1.2\" at line 1. Remove the YAML directive and strip"),
         ("---\t", "UNRECOGNIZED_LINE", "\"---\" at line 1. YAML document marker. Strip surrounding front matter"),
@@ -250,10 +252,16 @@ fn an_eight_digit_escape_hint_is_only_for_surrogate_values() {
 #[test]
 fn a_malformed_key_gets_the_applicable_hint() {
     let cases = [
-        ("Autor/in: x", "Quote a key containing \"/\""),
         ("Autor+in: x", "Quote a key containing \"+\""),
         ("Autor🌱/in: x", "Quote a key containing \"🌱\""),
         ("a?: /", "Quote a key containing \"?\""),
+        ("+a: 1", "Quote a key containing \"+\""),
+        ("/a+b: 1", "Quote a key containing \"+\""),
+        ("/a: 1", "Quote a key starting with \"/\""),
+        ("-a: 1", "Quote a key starting with \"-\""),
+        (":a: 1", "Quote a key starting with \":\""),
+        ("*a: 1", "Quote a key starting with \"*\""),
+        ("·a: 1", "Quote a key starting with \"·\""),
         (":bad /key: value", "Quote a key containing whitespace"),
         ("a.b: x", "Write \"a:\" with \"b:\" indented below it"),
         ("<<: x", "YAML merge keys are unsupported"),
@@ -261,7 +269,6 @@ fn a_malformed_key_gets_the_applicable_hint() {
         ("...: x", "YAML document marker. Strip surrounding front matter delimiters"),
         ("a：b: x", "Use U+003A followed by a space, tab or line end"),
         ("Autor/in", ""),
-        ("·key: x", ""),
         ("\"a/b\"junk: x", ""),
         ("{a: 1}", ""),
         ("{a/b: 1}", ""),
@@ -315,6 +322,22 @@ fn a_warning_has_the_offending_source_and_its_hint_after_the_line_number() {
         "INVALID_DATE",
         &["\"2024-02-29 12:00\" at line 6. Use T and a zone", "Add seconds (:00) if omitted, or quote the value"],
     );
+}
+
+// §5.5 and §10.1. Only non-strict mode reads a quoted value over several lines, so its warning is not the error of
+// strict mode, which reads the opening line alone. Both have the code and the line, and each names its cure.
+#[test]
+fn a_quoted_value_over_several_lines_warns_in_its_own_words_and_strict_mode_keeps_its_error() {
+    let document = "a: \"half\n  more\"";
+    let (value, warnings) = warnings(document);
+    assert_eq!(value.get("a"), Some(&Value::from("half more")));
+    assert_eq!(warnings.len(), 1);
+    let hint = "Write the value on one line, a line break of the value as \\n in double quotes";
+    assert_message(&warnings[0], "INVALID_QUOTE", &[]);
+    assert_eq!(warnings[0].message, format!("quoted value over several lines: \"\\\"half\" at line 1. {hint}"));
+    let error = strict_error(document);
+    assert_message(&error, "INVALID_QUOTE", &["unclosed quoted value: \"\\\"half\" at line 1. Close quoted values"]);
+    assert_eq!((error.line, warnings[0].line), (Some(1), Some(1)));
 }
 
 // §6 step 5 and §10.1. A loose date-time names Lima's spelling of the same instant, in both modes, and says when

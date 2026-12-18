@@ -276,8 +276,9 @@ impl Writer {
         if too_long(key, KEY_LENGTH) {
             return Err(limit(self.path.clone(), "mapping key length", KEY_LENGTH));
         }
+        // §13 step 5.8.
         let spelling =
-            if plain(key) && is_valid_unquoted_key(key, false) { Cow::Borrowed(key) } else { Cow::Owned(quote(key)) };
+            if plain(key) && is_valid_unquoted_key(key) { Cow::Borrowed(key) } else { Cow::Owned(quote(key)) };
         self.path.push(CorePathPart::Key(key.into()));
         write_value(self, &format!("{start}{spelling}:"))?;
         self.path.pop();

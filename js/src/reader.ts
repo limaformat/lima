@@ -16,6 +16,17 @@ export interface EditorEvents {
 	rewind(mark: readonly [number, number]): void
 }
 
+/** One line of a quoted value over several lines (§5.5): its text stands from start to end in line. */
+export interface QuotedLine {
+	line: Line
+	start: number
+	end: number
+	/** What joins the text to that of the line before in the value: a space, line breaks or nothing. */
+	separator: string
+	/** The text as the value has it, decoded by §3.1. */
+	text: string
+}
+
 /** What the Core inspection hears of a reading beyond its value (inspect.ts). parseCore passes no such listener. */
 export interface InspectionEvents extends DiagnosticEvents {
 	/** The lines of the document, once the reader has split it. */
@@ -24,6 +35,8 @@ export interface InspectionEvents extends DiagnosticEvents {
 	scalar(scalar: Scalar, line: Line, start: number, end: number): void
 	/** A block scalar once its body is read: its marker stands at start in line, and the line of index next follows it. */
 	blockScalar(scalar: Scalar, line: Line, start: number, next: number): void
+	/** A quoted value over several lines once it is read: it stands from start in line to end in last. */
+	quotedLines(scalar: Scalar, line: Line, start: number, last: Line, end: number, lines: QuotedLine[]): void
 	/** A member of a mapping once its value is read: its key stands from key.start to key.end in line. */
 	member(value: Value, line: Line, key: Key): void
 }

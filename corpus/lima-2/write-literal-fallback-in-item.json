@@ -1,6 +1,6 @@
 {
   "id": "write-literal-fallback-in-item",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["13/step-5.9/write-a-string-value","13/step-5.10/enclose-quoted-text-in","13/step-6.1/admit-a-literal-only"],
   "writer": {
     "args": [{"v":["a\nb\n"]}],

@@ -1,6 +1,6 @@
 {
   "id": "unknown-escape-paragraph-separator",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": [
     "3.1/step-2/decode-only-a-complete"
   ],

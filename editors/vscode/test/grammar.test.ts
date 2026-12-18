@@ -149,12 +149,12 @@ test("keys, comments, and the key/value colon", async () => {
 
 test("Unicode and gendered keys use the key scope", async () => {
   const t = await scopesFor(
-    "größe: German\n題名: Japanese\nautor*in: star\nautor·in: middle\n\u0308mark: no\n*star: no\n·middle: no\n",
+    "größe: German\n題名: Japanese\nautor*in: star\nautor·in: middle\nAutor/in: slash\n\u0308mark: no\n*star: no\n·middle: no\n/slash: no\n",
   );
-  for (const key of ["größe", "題名", "autor*in", "autor·in"]) {
+  for (const key of ["größe", "題名", "autor*in", "autor·in", "Autor/in"]) {
     expect(has(t, key, "entity.name.tag.lima"), key).toBe(true);
   }
-  for (const key of ["\u0308mark", "*star", "·middle"]) {
+  for (const key of ["\u0308mark", "*star", "·middle", "/slash"]) {
     expect(has(t, key, "entity.name.tag.lima"), key).toBe(false);
   }
 });
@@ -343,7 +343,7 @@ test("scalars: bool, null, number, date", async () => {
 
 test("Unicode ${document} and $(partial) tokens are references", async () => {
   const t = await scopesFor(
-    "a: ${title}\nb: Hello ${first.name}!\nc: $(author.name)\nd: $(persons/alice.city)\ne: ${größe}\nf: ${autor*in}\ng: $(personen/zoë.name)\n",
+    "a: ${title}\nb: Hello ${first.name}!\nc: $(author.name)\nd: $(persons/alice.city)\ne: ${größe}\nf: ${autor*in}\ng: $(personen/zoë.name)\nh: ${Autor/in}\n",
   );
   expect(has(t, "${title}", "variable.other.reference.document.lima")).toBe(true);
   expect(has(t, "${first.name}", "variable.other.reference.document.lima")).toBe(true);
@@ -352,6 +352,7 @@ test("Unicode ${document} and $(partial) tokens are references", async () => {
   expect(has(t, "${größe}", "variable.other.reference.document.lima")).toBe(true);
   expect(has(t, "${autor*in}", "variable.other.reference.document.lima")).toBe(true);
   expect(has(t, "$(personen/zoë.name)", "variable.other.reference.partial.lima")).toBe(true);
+  expect(has(t, "${Autor/in}", "variable.other.reference.document.lima")).toBe(true);
 });
 
 test("References 1.0 ($key)/(%key) are NOT highlighted as references", async () => {

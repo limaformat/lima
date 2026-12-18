@@ -174,6 +174,7 @@ class Writer {
 		for (const key of keys) {
 			checkText(key, path, 'mapping key length', KEY_LENGTH)
 			path.push(key)
+			// §13 step 5.8.
 			const spelling = plain(key) && isValidUnquotedKey(key) ? key : quote(key)
 			const child = map ? Map.prototype.get.call(value, key) : dataValue(value, key, path)
 			this.value(child, padding, `${first || padding}${spelling}:`, false)

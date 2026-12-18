@@ -48,7 +48,7 @@ func scanTokens(text string, line *line, physical, offset int) []*token {
 			j += size
 			for j < len(text) {
 				c, size = utf8.DecodeRuneInString(text[j:])
-				if !isKeyCharacterCodePoint(c) && !(partial && len(path) == 0 && c == '/') {
+				if !isKeyCharacterCodePoint(c) {
 					break
 				}
 				j += size

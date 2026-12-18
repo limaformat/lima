@@ -1,6 +1,6 @@
 {
   "id": "references-pure-number",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["9.2/step-4/a-successful-pure-reference"],
   "from": ["references-2.pure.document-number.backward"],
   "input": "total: 42\ncount: ${total}\n",

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from .chars import WHITESPACE_CHARACTERS, CommentScan, comment_start, look_ahead, padding, trim_end, trim_padding, white
 from .errors import Context, check_padding, quote_preview, quote_text, recover
-from .key_grammar import is_key_character, is_valid_unquoted_key
+from .key_grammar import is_key_character, is_key_initial, is_valid_unquoted_key
 from .limits import KEY_LENGTH, limit
 from .scalars import TYPED_PREFIX, key_requires_quotes
 from .value import Value
@@ -14,9 +14,11 @@ def quote(c: str) -> bool:
     return c == '"' or c == "'"
 
 
-# §3.1. Return the closing character, or end for an unclosed region.
-def quote_end(text: str, start: int, end: int) -> int:
-    delimiter = text[start]
+# §3.1. Return the closing character, or end for an unclosed region. The region's text starts after start, where its
+# opening delimiter stands. A later line of a quoted value (§5.5) has none and names the delimiter.
+def quote_end(text: str, start: int, end: int, delimiter: str | None = None) -> int:
+    if delimiter is None:
+        delimiter = text[start]
     i = text.find(delimiter, start + 1, end)
     while i >= 0:
         if delimiter == "'":
@@ -37,9 +39,9 @@ _ESCAPES = {'"': '"', '\\': '\\', '/': '/', 'n': '\n', 'r': '\r', 't': '\t', 'b'
 _HEX_DIGITS = frozenset('0123456789ABCDEFabcdef')
 
 
-def decode(text: str, start: int, close: int, ctx: Context, line: int) -> str:
+def decode(text: str, start: int, close: int, ctx: Context, line: int, delimiter: str | None = None) -> str:
     body = text[start + 1:close]
-    if text[start] == "'":
+    if (text[start] if delimiter is None else delimiter) == "'":
         return body.replace("''", "'")
     out: list[str] = []
     copied = 0
@@ -193,4 +195,6 @@ def key_hint(candidate: str, has_separator: bool = True) -> str | None:
     for c in candidate:
         if not is_key_character(c):
             return f'Quote a key containing {quote_text(c)}'
+    if candidate and not is_key_initial(candidate[0]):
+        return f'Quote a key starting with {quote_text(candidate[0])}'
     return None

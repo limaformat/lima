@@ -1,7 +1,7 @@
 {
   "name": "@limaformat/lima",
   "version": "2.3.1",
-  "description": "Lima frontmatter parser — LIMA Is Metadata Annotation",
+  "description": "YAML front matter, without surprises: a reader and writer that reads YAML front matter as YAML does or tells you why not",
   "keywords": ["frontmatter", "parser", "yaml", "markdown", "metadata"],
   "homepage": "https://limaformat.dev",
   "author": "Michael Kortstiege",
@@ -25,6 +25,10 @@
     "./bun/preload": {
       "types": "./dist/bun/preload.d.ts",
       "import": "./dist/bun/preload.js"
+    },
+    "./gray-matter": {
+      "types": "./dist/gray-matter/index.d.ts",
+      "import": "./dist/gray-matter/index.js"
     }
   },
   "files": ["dist", "README.md", "LICENSE", "LICENSE-UNICODE", "CHANGELOG.md"],
@@ -49,6 +53,7 @@
   "devDependencies": {
     "@types/bun": "^1.3.14",
     "@types/js-yaml": "^4.0.9",
+    "gray-matter": "4.0.3",
     "js-yaml": "^5.2.3",
     "typescript": "^7.0.2",
     "typescript-classic": "npm:typescript@^5.9.3"

@@ -1,6 +1,6 @@
 {
   "id": "non-enumerable-option",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["2/step-1.6/non-enumerable-and-inherited"],
   "examples": [
     {

@@ -7,7 +7,18 @@ The package's major version follows the Lima language's major version.
 
 ## [Unreleased]
 
+- `lima check --fix` and `--diff` fix a fourth YAML form, a quoted value of an entry or a sequence item that closes
+  on a later line. The value goes on one line in its own quotes, or, where it has a line break, on one line in double
+  quotes with `\n`. It stays quoted, so a `${…}`, `$(…)` or `$$` in it stays text. The bundled parser reads the form
+  in non-strict mode with the extent and the line folding of YAML 1.2.2 and reports it once, at its opening quote.
 - `lima check --fix` and `--diff` now include fixes for folded block scalars whose lines end in spaces or tabs.
+- The bundled parser reads Lima 2.3, which admits `/` after the first character of an unquoted key and of every
+  reference name: `Autor/in: x` reads as YAML reads it, and `${Autor/in}` reaches it.
+- An unquoted key starting with a character that a key admits only after its first, such as `-a` or `·a`, has a hint
+  to quote the key, naming that character. `/a` is such a key now, and its hint says `Quote a key starting with "/"`
+  instead of `Quote a key containing "/"`.
+- The date-time fix also drops a fraction of a second made of zeros, such as `.000` in `2023-03-10T17:00:00.000Z`,
+  which names the same instant for YAML and Lima.
 
 ## [2.4.0] — 2026-12-17
 

@@ -1,6 +1,6 @@
 {
   "id": "write-ambiguous-strings",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["13/step-5.2/start-a-plain-spelling","13/step-5.9/write-a-string-value","13/step-5.7/exclude-the-whole-words"],
   "writer": {
     "args": [{"v":["","y","Y","n","N","yes","Yes","YES","no","No","NO","on","On","ON","off","Off","OFF","true","True","TRUE","false","False","FALSE","null","Null","NULL","~","1","-0.0",".5","1e21","1e9999","007","+3","0o10",".NaN","2024-01-01","2024-02-30","2024-01-01 1:00","1:20","0b10","1_000","3D"]}],

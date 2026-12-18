@@ -1,0 +1,8 @@
+{
+  "id": "quoted-lines-doubled-single-quote",
+  "specVersion": "2.3",
+  "rules": ["5.5/step-1/yaml-1-2-2", "5.5/step-7/the-text-of-the"],
+  "notes": "A doubled quote is one apostrophe on every line, so the last quote of the second line closes the value.",
+  "input": "k: 'it''s\n  ''here'''\n",
+  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"k": "it's 'here'"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}]}}
+}

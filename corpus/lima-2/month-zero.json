@@ -1,6 +1,6 @@
 {
   "id": "month-zero",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": [
     "6/step-4.1/for-date-validate-the",
     "6/step-4.7/an-invalid-component-or"

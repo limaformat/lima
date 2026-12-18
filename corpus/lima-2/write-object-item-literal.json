@@ -1,6 +1,6 @@
 {
   "id": "write-object-item-literal",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["13/step-3.5/write-each-sequence-element","13/step-6.1/admit-a-literal-only","13/step-6.11/indent-each-nonempty-body","13/step-6.9/use-the-strip-header","13/step-6.10/put-one-space-between","13/step-6.12/write-an-empty-body","13/step-6.13/preserve-the-contents-after"],
   "writer": {
     "args": [{"v":[{"text":"\nfirst\n\n  ^^data\n# last","k":true}]}],

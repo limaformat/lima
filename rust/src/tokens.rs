@@ -59,7 +59,7 @@ pub(crate) fn scan_tokens<'a>(text: &'a str, line: usize, physical: usize, offse
             let start = j;
             j += initial.len_utf8();
             while let Some(c) = char_at(text, j) {
-                if !(is_key_character(c) || partial && path.is_empty() && c == '/') {
+                if !is_key_character(c) {
                     break;
                 }
                 j += c.len_utf8();

@@ -1,0 +1,18 @@
+{
+  "id": "example-slash-in-later-reference-component",
+  "specVersion": "2.3",
+  "rules": ["8/reference", "8/partial-name", "9.2/step-1/select-the-first-component"],
+  "examples": [
+    {
+      "at": "12.4/example-7",
+      "change": "A slash in a component after the partial name (§8)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"INVALID_REFERENCE_SYNTAX\",\"line\":1,\"column\":4,\"token\":\"$(\"}`",
+        "nonStrict": "`{\"y\":\"$(p/q.a/b)\"}`"
+      }
+    }
+  ],
+  "input": "y: $(p/q.a/b)",
+  "options": {"partials": {"p/q": {"a/b": "x"}}},
+  "expect": {"both": {"result": {"y": "x"}}}
+}

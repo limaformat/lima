@@ -1,6 +1,6 @@
 {
   "id": "core-quoted-unchanged",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["3/step-2.3/a-key-starting-with"],
   "from": ["core.keys.quoted-unchanged"],
   "api": "parseCore",

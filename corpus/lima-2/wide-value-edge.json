@@ -1,6 +1,6 @@
 {
   "id": "wide-value-edge",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["10/core-39/whitespace-other-than-padding"],
   "examples": [
     {

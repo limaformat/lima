@@ -129,6 +129,17 @@ describe('diagnostic messages', () => {
 			() => throwsWithMessage(input, code, snippet))
 	}
 
+	// §5.5: only non-strict mode reads the value, so its warning is not the error of strict mode, which reads the
+	// opening line alone. Both have the code and the line, and each names its cure.
+	it('words the warning of a quoted value over several lines for itself, and strict mode keeps its error', () => {
+		const input = 'a: "half\n  more"'
+		const warnings: LimaDiagnostic[] = []
+		assert.equal(parse(input, { strict: false, onWarning: warning => warnings.push(warning) }).a, 'half more')
+		assert.deepEqual(warnings, [{ code: 'INVALID_QUOTE', line: 1, message: 'Lima: quoted value over several lines: ' +
+			'"\\"half" at line 1. Write the value on one line, a line break of the value as \\n in double quotes' }])
+		throwsWithMessage(input, 'INVALID_QUOTE', 'unclosed quoted value: "\\"half" at line 1. Close quoted values on the same line')
+	})
+
 	it('names the quantity and the maximum of the partial node limit', () => {
 		throwsWithMessage('', 'INVALID_PARTIAL', 'partial nodes exceed 4096', { partials: { p: Array(4096).fill(0) } })
 	})
@@ -141,10 +152,17 @@ describe('diagnostic messages', () => {
 	})
 
 	const keyHints = [
-		['Autor/in: x', 'Quote a key containing "/"'],
 		['Autor+in: x', 'Quote a key containing "+"'],
 		['Autor🌱/in: x', 'Quote a key containing "🌱"'],
 		['a?: /', 'Quote a key containing "?"'],
+		['+a: 1', 'Quote a key containing "+"'],
+		['/a+b: 1', 'Quote a key containing "+"'],
+		['/a: 1', 'Quote a key starting with "/"'],
+		['-a: 1', 'Quote a key starting with "-"'],
+		[':a: 1', 'Quote a key starting with ":"'],
+		['*a: 1', 'Quote a key starting with "*"'],
+		['·a: 1', 'Quote a key starting with "·"'],
+		['\u0301a: 1', 'Quote a key starting with "\u0301"'],
 		[':bad /key: value', 'Quote a key containing whitespace'],
 		['a.b: x', 'Write "a:" with "b:" indented below it'],
 		['a.bad key: x', 'Quote a key containing whitespace'],
@@ -153,7 +171,6 @@ describe('diagnostic messages', () => {
 		['...: x', 'YAML document marker. Strip surrounding front matter delimiters'],
 		['a：b: x', 'Use U+003A followed by a space, tab or line end'],
 		['Autor/in', ''],
-		['·key: x', ''],
 		['"a/b"junk: x', ''],
 		['{a: 1}', ''],
 		['{a/b: 1}', ''],

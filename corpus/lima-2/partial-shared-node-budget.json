@@ -1,6 +1,6 @@
 {
   "id": "partial-shared-node-budget",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": [
     "8.1/step-5/copy-every-accepted-value"
   ],

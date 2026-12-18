@@ -5,6 +5,7 @@ import { checkPadding, LimaError, lineMessage, quotePreview, recover } from './e
 import { readInline, scanInline } from './flow.ts'
 import { blockKey, checkKey, explicitKey, keyHint, memberName, quote, type Key } from './keys.ts'
 import { DEPTH, codePointCount, documentLimit } from './limits.ts'
+import { quotedLines } from './quoted-lines.ts'
 import { absent, plain, type Reader } from './reader.ts'
 import { compareSites, withColumns } from './result.ts'
 import { mapping, sequence, type Mapping, type Scalar, type Sequence, type Value } from './value.ts'
@@ -80,6 +81,29 @@ function withBody(state: BlockReader, line: Line, start: number, scalar: Scalar 
 	return scalar
 }
 
+// §4.1. The value of an entry whose text starts at start in line and whose key stands at the offset column: its
+// inline value, the block scalar under its header, or the block under a bare key, if there is one.
+function entryValue(state: BlockReader, line: Line, start: number, column: number): Value | undefined {
+	const { ctx } = state
+	const text = line.text
+	const scan = scanInline(line, start, ctx)
+	const spelling = text.slice(start, scan.end)
+	if (isLiteralHeader(spelling)) {
+		if (!scan.hasComment) return withBody(state, line, start, literalScalar(state, column, line, ctx, spelling))
+		recover(ctx, 'UNSUPPORTED_YAML', line.number, start, 'comment after block scalar header',
+			{ hint: blockScalarHint })
+		return plain(ctx, line, start, scan.end, spelling)
+	}
+	// §4.1 step 1. YAML defines the folded body. Where YAML rejects it, the header is the scalar of §6 step 1.
+	if (isFoldedHeader(spelling) && !scan.hasComment)
+		return withBody(state, line, start, foldedScalar(state, column, line, start, ctx, spelling))
+			?? readInline(ctx, line, scan)
+	if (scan.start < scan.end) return readInline(ctx, line, scan)
+	const next = peek(state)
+	if (next && next.indent > column) return block(state, next.indent)
+	if (next && next.indent === column && dash(next.text, column)) return block(state, column, sequence(ctx), true)
+}
+
 function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column = line.indent) {
 	const { ctx } = state
 	const text = line.text
@@ -87,28 +111,9 @@ function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column
 	const recordDefinition = ctx.editor?.key(line, key, name)
 	ctx.editor?.path.push(name)
 	const start = skipPadding(text, key.colon + 1, text.length)
-	const scan = scanInline(line, start, ctx)
-	const spelling = text.slice(start, scan.end)
-	let value: Value | undefined
-	if (isLiteralHeader(spelling)) {
-		if (scan.hasComment) {
-			recover(ctx, 'UNSUPPORTED_YAML', line.number, start, 'comment after block scalar header',
-				{ hint: blockScalarHint })
-			value = plain(ctx, line, start, scan.end, spelling)
-		} else value = withBody(state, line, start, literalScalar(state, column, line, ctx, spelling))
-	} else if (isFoldedHeader(spelling) && !scan.hasComment) {
-		// §4.1 step 1. YAML defines the folded body. Where YAML rejects it, the header is the scalar of §6 step 1.
-		value = withBody(state, line, start, foldedScalar(state, column, line, start, ctx, spelling))
-			?? readInline(ctx, line, scan)
-	} else if (scan.start < scan.end) value = readInline(ctx, line, scan)
-	else {
-		const next = peek(state)
-		if (next && next.indent > column) value = block(state, next.indent)
-		else if (next && next.indent === column && dash(next.text, column))
-			value = block(state, column, sequence(ctx), true)
-	}
 	// An entry without a value of its own is null where its text would start.
-	parent.entries[name] = value ?? absent(ctx, line, start)
+	parent.entries[name] = quotedLines(state, column, line, start, ctx) ?? entryValue(state, line, start, column)
+		?? absent(ctx, line, start)
 	recordDefinition?.(parent.entries[name])
 	ctx.inspection?.member(parent.entries[name], line, key)
 	ctx.editor?.path.pop()
@@ -190,6 +195,9 @@ function item(state: BlockReader, line: Line): Value | undefined {
 		const scan = scanInline(line, start, ctx, keyStart)
 		return plain(ctx, line, scan.start, scan.end)
 	}
+	// §4.1 step 1. The members of the item's sequence stand at the offset of its dash.
+	const quoted = quotedLines(state, line.indent, line, start, ctx)
+	if (quoted) return quoted
 	const scan = scanInline(line, start, ctx)
 	if (isLiteralHeader(text.slice(start, scan.end)))
 		recover(ctx, 'UNSUPPORTED_YAML', line.number, line.indent, `bare block scalar in sequence item: ${quotePreview(text.slice(line.indent, scan.end))}`,

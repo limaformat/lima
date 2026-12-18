@@ -1,6 +1,6 @@
 {
   "id": "references-error-position-leading-tab-before-reference",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["9.1/step-1/during-syntactic-reading-associate"],
   "from": ["references-2.error-position.leading-tab-before-reference"],
   "rewritten": true,

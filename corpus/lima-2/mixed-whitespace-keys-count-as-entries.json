@@ -1,6 +1,6 @@
 {
   "id": "mixed-whitespace-keys-count-as-entries",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["2/step-4/count-all-lexically-recognised", "3/step-2.4/count-recognised-candidates-in", "10/core-3/top-level-entry-limit"],
   "notes": "Counting uses the same recognition as member reading and precedes the whitespace diagnostics.",
   "api": "parseCore",

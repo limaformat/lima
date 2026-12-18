@@ -1,6 +1,6 @@
 {
   "id": "example-header-before-comment-test",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["4.1/step-1.2/if-only-removing-a", "4.1/step-3/outside-a-quoted-region"],
   "examples": [{"at": "4.1/example-2"}],
   "input": "k: | # note",

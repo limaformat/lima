@@ -1,6 +1,6 @@
 {
   "id": "core-duplicate-key",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["3/step-3.4/a-second-or-later"],
   "from": ["core.keys.duplicate.non-strict"],
   "api": "parseCore",

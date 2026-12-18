@@ -1,0 +1,22 @@
+{
+  "id": "example-slash-in-implicit-pair-key",
+  "specVersion": "2.3",
+  "rules": [
+    "3/key-char",
+    "4.2/step-5.1/for-each-nonempty-sequence",
+    "4.2/step-5.3/the-item-is-an",
+    "10/core-35/implicit-mapping-in-flow"
+  ],
+  "examples": [
+    {
+      "at": "12.4/example-5",
+      "change": "In the key of an implicit pair, which strict mode refuses (§4.2)",
+      "earlier": {"strict": "Error `{\"code\":\"INVALID_FLOW_SYNTAX\",\"line\":1}`", "nonStrict": "`{\"x\":[\"a/b: 1\"]}`"}
+    }
+  ],
+  "input": "x: [a/b: 1]",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {"result": {"x": [{"a/b": {"$type": "int", "value": "1"}}]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
+  }
+}

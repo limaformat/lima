@@ -1,6 +1,6 @@
 {
   "id": "single-caret-at-end",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.3/step-3.1/start-an-empty-list"],
   "input": "a: |\n  ^",
   "expect": {"both": {"result": {"a": "^\n"}}}

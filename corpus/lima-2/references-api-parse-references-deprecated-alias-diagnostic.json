@@ -1,6 +1,6 @@
 {
   "id": "references-api-parse-references-deprecated-alias-diagnostic",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["2/step-6/for-a-core-call"],
   "from": ["references-2.api.parse-references.deprecated-alias-diagnostic"],
   "api": "parseReferences",

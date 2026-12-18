@@ -1,0 +1,29 @@
+{
+  "id": "slash-in-member-selects-nothing",
+  "specVersion": "2.3",
+  "rules": [
+    "8/reference",
+    "9.1/step-2.3/at-or-take-a",
+    "9.2/step-1/select-the-first-component",
+    "10/references-4/missing-path-or-component"
+  ],
+  "notes": "Lima 2.2 refused both openers, since a slash was available only in the partial name. It is a name character in every component, so both spellings are references, and neither selects a value.",
+  "examples": [
+    {
+      "at": "12.4/example-8",
+      "change": "A reference with a slash that selects nothing is unresolved (§9.2)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"INVALID_REFERENCE_SYNTAX\",\"line\":1,\"column\":4,\"token\":\"$(\"}`",
+        "nonStrict": "`{\"x\":\"$(p.a/b) ${a/b}\"}`"
+      }
+    }
+  ],
+  "input": "x: $(p.a/b) ${a/b}",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "4", "token": "$(p.a/b)"}},
+    "nonStrict": {
+      "result": {"x": "$(p.a/b) ${a/b}"},
+      "warnings": [{"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "4", "token": "$(p.a/b)"}, {"code": "UNRESOLVED_REFERENCE", "line": "1", "column": "13", "token": "${a/b}"}]
+    }
+  }
+}

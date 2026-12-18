@@ -39,7 +39,7 @@ def scan_tokens(text: str, line: Line, physical: int, offset: int = 0) -> list[T
         while kind != 'escape' and j < len(text) and is_key_initial(text[j]):
             start = j
             j += 1
-            while j < len(text) and (is_key_character(text[j]) or partial and not path and text[j] == '/'):
+            while j < len(text) and is_key_character(text[j]):
                 j += 1
             path.append(text[start:j])
             delimiter = look_ahead(text, j)

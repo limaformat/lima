@@ -1,6 +1,6 @@
 {
   "id": "core-number-kind-zero-normalization",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["6/step-3.1/for-number-without-fraction", "6/step-3.2/with-a-fraction-or", "6/step-3.3/normalise-either-numeric-kind"],
   "from": ["core.number-kind.zero-normalization"],
   "api": "parseCore",

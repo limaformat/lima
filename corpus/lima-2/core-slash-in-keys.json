@@ -1,0 +1,12 @@
+{
+  "id": "core-slash-in-keys",
+  "specVersion": "2.3",
+  "rules": ["3/key-char", "3/name", "4.2/step-5.11/process-a-valid-key", "5.2/step-3.2/if-there-is-a"],
+  "api": "parseCore",
+  "input": "Autor/in: x\np:\n  a/b: 1\ns:\n  - a/b: 1\nx: {a/b: 1}",
+  "expect": {
+    "both": {
+      "result": {"Autor/in": "x", "p": {"a/b": {"$type": "int", "value": "1"}}, "s": [{"a/b": {"$type": "int", "value": "1"}}], "x": {"a/b": {"$type": "int", "value": "1"}}}
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "id": "example-trailing-flow-text-stays-active",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["9.1/step-1/during-syntactic-reading-associate"],
   "examples": [{"at": "9.1/example-2"}],
   "input": "tag: x\nv: {title: [${tag}] my post}\n",

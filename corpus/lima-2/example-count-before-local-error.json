@@ -1,6 +1,6 @@
 {
   "id": "example-count-before-local-error",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["2/step-4/count-all-lexically-recognised"],
   "examples": [
     {

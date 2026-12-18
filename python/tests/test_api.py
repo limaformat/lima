@@ -1,5 +1,6 @@
 """The Python binding's choices where §2 leaves them to the binding: signatures, call errors, results and
 diagnostics."""
+import ast
 import inspect
 import pickle
 import re
@@ -417,9 +418,20 @@ def test_the_comment_scan_reads_the_whitespace_after_a_closer_once(monkeypatch):
         assert advances <= n
 
 
-def test_the_readme_examples_run():
-    readme = (Path(__file__).resolve().parents[1] / 'README.md').read_text(encoding='utf-8')
-    blocks = re.findall(r'```python\n(.*?)```', readme, re.S)
-    assert len(blocks) == 4
-    for block in blocks:
-        exec(compile(block, 'README.md', 'exec'), {})
+README_EXAMPLES = re.findall(r'```python\n(.*?)```',
+                             (Path(__file__).resolve().parents[1] / 'README.md').read_text(encoding='utf-8'), re.S)
+
+
+def test_the_readme_has_its_examples():
+    assert len(README_EXAMPLES) == 5
+
+
+@pytest.mark.parametrize('block', README_EXAMPLES)
+def test_the_readme_examples_run(block, tmp_path, monkeypatch):
+    if 'import frontmatter' in block:
+        pytest.importorskip('frontmatter', reason='python-frontmatter is not installed')
+    # An example that reads a file says in a comment what the file holds.
+    for name, text in re.findall(r"^# (\S+) holds ('.*')\.$", block, re.M):
+        (tmp_path / name).write_bytes(ast.literal_eval(text).encode('utf-8'))
+    monkeypatch.chdir(tmp_path)
+    exec(compile(block, 'README.md', 'exec'), {})

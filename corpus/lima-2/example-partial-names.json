@@ -1,6 +1,6 @@
 {
   "id": "example-partial-names",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["8/reference", "8/partial-name"],
   "examples": [{"at": "8/example-1"}],
   "input": "x: [$(_author), $(people/zoë)]",

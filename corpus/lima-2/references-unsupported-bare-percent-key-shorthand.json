@@ -1,6 +1,6 @@
 {
   "id": "references-unsupported-bare-percent-key-shorthand",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["9.1/step-2.7/all-other-characters-are"],
   "from": ["references-2.unsupported.bare-percent-key-shorthand"],
   "input": "author: %persons/alice",

@@ -1,6 +1,6 @@
 {
   "id": "references-error-position-continuation-key-unicode-space",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["9.1/step-2.3/at-or-take-a"],
   "from": ["references-2.error-position.continuation-key-unicode-space"],
   "input": "items:\n  - a: 1\n    b: ${missing}\n",

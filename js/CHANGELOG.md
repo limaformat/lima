@@ -5,6 +5,33 @@ All notable changes to `@limaformat/lima` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
+## [Unreleased]
+
+- The package implements Lima 2.3, which admits `/` after the first character of an unquoted key and of every
+  reference name: `Autor/in: x` reads as YAML reads it, and `${Autor/in}` reaches it. `/a: 1` stays refused. Every
+  document that Lima 2.2 read without a diagnostic keeps its value.
+- `stringifyCore` writes a key containing `/` without quotes, as YAML reads it: `Autor/in: x`, where 2.2 wrote `"Autor/in": x`. A key
+  starting with `/` stays quoted.
+- Lima 2 is not yet declared stable, and the specification no longer freezes values within 2.x (§11). Until it is
+  declared stable, a minor version may change the value of a document, and §12 lists every such change with an
+  example. No value that strict mode accepts changes in Lima 2.3.
+- An unquoted key starting with a character that a key admits only after its first, such as `-a` or `·a`, has a hint
+  to quote the key, naming that character. `/a` is such a key now, and its hint says `Quote a key starting with "/"`
+  instead of `Quote a key containing "/"`.
+- `@limaformat/lima/gray-matter` exports `limaEngine(options?)`, an engine for gray-matter: with `language: 'lima'`
+  in gray-matter's options, `matter()` reads front matter with `parse` and these options, and `matter.stringify`
+  writes it with `stringifyCore`. It reads Core unless `mode: 'references'` is given. gray-matter, not Lima, finds
+  the front matter and handles the file around it, and the README says what follows. [gray-matter](https://github.com/limaformat/lima/blob/main/js/README.md#read-and-write-front-matter-with-gray-matter)
+- The package's description and its README open with the claim "YAML front matter, without surprises."
+- In non-strict mode the package reads a quoted value of a mapping entry or of a sequence item that closes on a later
+  line, with the extent and the line folding of YAML 1.2.2, and warns `INVALID_QUOTE` once at its opening line
+  (§5.5). Before, the opening line was a string with its quote and the lines after it were skipped. Strict mode
+  refuses the value as before. The value holds no active reference, its escapes are Lima's and decide no extent, and
+  the string bound applies to it as a whole. A quote in a flow collection, a quoted key and a value that YAML rejects
+  are read as before.
+- `inspectCore` gives such a scalar its `lines`: the span of each line's text, what joins it to the line before, and
+  its decoded text.
+
 ## [2.3.1] — 2026-12-17
 
 - `instanceof LimaError` and `instanceof CoreWriteError` recognize errors from other loaded copies of the same

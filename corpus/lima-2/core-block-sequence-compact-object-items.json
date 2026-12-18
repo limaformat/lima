@@ -1,6 +1,6 @@
 {
   "id": "core-block-sequence-compact-object-items",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.1/step-2/after-an-entry-whose"],
   "from": ["core.block-sequence.compact.object-items.strict", "core.block-sequence.compact.object-items"],
   "api": "parseCore",

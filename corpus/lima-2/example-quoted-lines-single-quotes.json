@@ -1,0 +1,15 @@
+{
+  "id": "example-quoted-lines-single-quotes",
+  "specVersion": "2.3",
+  "rules": ["4.1/step-1.6/a-quoted-value-over", "5.5/step-1/yaml-1-2-2", "5.5/step-6/warn-invalid-quote-once", "10/core-42/quoted-value-of-a", "10.1/source-17/quoted-value-over-several"],
+  "examples": [
+    {"at": "5.5/example-1"},
+    {
+      "at": "12.4/example-11",
+      "change": "A quoted value that closes on a later line is the string YAML reads, in non-strict mode (§5.5)",
+      "earlier": {"strict": "Error `{\"code\":\"INVALID_QUOTE\",\"line\":1}`", "nonStrict": "`{\"intro\":\"'A sentence that its author\"}`"}
+    }
+  ],
+  "input": "intro: 'A sentence that its author\n  wrapped by hand.'\n",
+  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"intro": "A sentence that its author wrapped by hand."}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}]}}
+}

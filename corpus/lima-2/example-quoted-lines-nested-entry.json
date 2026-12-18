@@ -1,0 +1,9 @@
+{
+  "id": "example-quoted-lines-nested-entry",
+  "specVersion": "2.3",
+  "rules": ["4.1/step-1.6/a-quoted-value-over", "5.5/step-2/the-scalar-is-a", "5.5/step-9/5-1-reads-the"],
+  "notes": "The key stands at offset 2, so three leading spaces continue its value.",
+  "examples": [{"at": "5.5/example-5"}],
+  "input": "a:\n  b: \"one\n   two\"\n  c: 1\n",
+  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "2"}}, "nonStrict": {"result": {"a": {"b": "one two", "c": {"$type": "int", "value": "1"}}}, "warnings": [{"code": "INVALID_QUOTE", "line": "2"}]}}
+}

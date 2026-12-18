@@ -1,6 +1,6 @@
 {
   "id": "write-literal-strip-with-sibling",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["13/step-6.1/admit-a-literal-only","13/step-6.11/indent-each-nonempty-body","13/step-6.9/use-the-strip-header","13/step-6.10/put-one-space-between"],
   "writer": {
     "args": [{"v":"one\ntwo","z":true}],

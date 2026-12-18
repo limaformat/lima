@@ -14,8 +14,9 @@ function label(path: string): string {
 		c === '"' || c === '\\' ? '\\' + c : '\\' + c.charCodeAt(0).toString(8).padStart(3, '0')) + '"'
 }
 
-// A marker replacement, a line join, a date spelling and braces all stay on one line. The one edit that
-// spans lines deletes blank lines. Track the original line ends through each pass using those edit offsets.
+// A marker replacement, a line join, a date spelling and braces all stay on one line. An edit that spans lines
+// removes line ends and adds none: it deletes blank lines, or moves a quoted value onto its opening line. Track the
+// original line ends through each pass using those edit offsets.
 function survivingLines(before: string[], start: number, passes: TextEdit[][]) {
 	let offset = -start // Edits are relative to the front matter, lines start at the opening fence.
 	let lines = before.map((text, index) => {

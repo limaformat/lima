@@ -1,6 +1,6 @@
 {
   "id": "core-value-top-level-spaces-string",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["4.1/step-4.1/trim-the-surviving-whole", "4.1/step-4.5/a-leading-or-selects"],
   "from": ["core.value.top-level-spaces.string.strict", "core.value.top-level-spaces.string"],
   "api": "parseCore",

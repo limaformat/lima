@@ -1,6 +1,6 @@
 {
   "id": "core-key-nested-deeper-dot",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.1/step-5.2/an-other-line-or"],
   "from": ["core.keys.nested.deeper-dot.strict"],
   "api": "parseCore",

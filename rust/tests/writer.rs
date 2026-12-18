@@ -93,6 +93,21 @@ fn native_subtrees_enforce_the_same_bounds_and_layout() {
     assert_eq!(error.path, [CorePathPart::Key("v".into())]);
 }
 
+/// §13 step 5.8. A key that holds a slash is a name and is written plain; one that starts with a slash is quoted.
+#[test]
+fn a_key_that_holds_a_slash_is_written_plain_and_read_from_either_spelling() {
+    let root = BTreeMap::from([
+        ("Autor/in".into(), Value::from("x")),
+        ("path".into(), Value::from("/a")),
+        ("/b".into(), Value::from("z")),
+    ]);
+    let text = stringify_core(CoreMapping::Native(&root)).unwrap();
+    assert_eq!(text, "\"/b\": z\nAutor/in: x\npath: \"/a\"\n");
+    let quoted = parse_core("\"Autor/in\": x\npath: \"/a\"\n\"/b\": z", CoreOptions::default()).unwrap();
+    assert_eq!(parse_core(&text, CoreOptions::default()).unwrap(), quoted);
+    assert_eq!(quoted, Value::Mapping(root));
+}
+
 #[test]
 fn writer_limit_errors_name_the_quantity_and_maximum() {
     let wrap = |value| ordered([("v", value)]);

@@ -228,8 +228,9 @@ func (w *coreWriter) entry(key, padding, start string, value func() reflect.Valu
 	if err := w.checkText(key, "mapping key length", maxKeyLength); err != nil {
 		return err
 	}
+	// §13 step 5.8.
 	spelling := key
-	if !writePlain(key) || !isValidUnquotedKey(key, false) {
+	if !writePlain(key) || !isValidUnquotedKey(key) {
 		spelling = writeQuote(key)
 	}
 	w.path = append(w.path, key)

@@ -2,7 +2,7 @@
 // rules of the checker say of that reading.
 import { inspectCore, splitFrontMatter, type FrontMatterSplit, type SourcePosition } from '../../js/src/index.ts'
 import { floatSpellingFinding } from '../../js/tooling/float-spelling.ts'
-import { applyEdits, type FixVerification, yamlFixes, type TextEdit } from '../../js/tooling/yaml-fixes.ts'
+import { applyEdits, type FixVerification, throughEdits, yamlFixes, type TextEdit } from '../../js/tooling/yaml-fixes.ts'
 import type { FileFinding } from './finding.ts'
 import { skillFindings } from './skills.ts'
 
@@ -55,6 +55,8 @@ export interface FrontMatterEdit {
 	end: number
 	/** Edits in each pass use offsets in the front matter as the previous pass left it. */
 	passes: TextEdit[][]
+	/** The number of passes made before the one in which References first withheld a fix. */
+	blockedAfter?: number
 }
 
 /** The edited document and its original offsets in the file. A pass removes at least one diagnostic. For example,
@@ -64,31 +66,38 @@ export function fixFrontMatter(split: Extract<FrontMatterSplit, { kind: 'present
 	verification: FixVerification): FrontMatterEdit | undefined {
 	const passes: TextEdit[][] = []
 	let document = split.document
+	let blockedAfter: number | undefined
 	for (;;) {
 		const fixes = yamlFixes(document, { verification })
+		if (verification.blockedByReferences) blockedAfter ??= passes.length
 		if (fixes.length === 0) break
 		const edits = fixes.flatMap(fix => fix.edits)
 		passes.push(edits)
 		document = applyEdits(document, edits)
 	}
-	if (passes.length) return { document, passes, start: split.documentStart, end: split.documentEnd }
+	if (passes.length) return { document, passes, start: split.documentStart, end: split.documentEnd, blockedAfter }
 }
 
-// Edits can delete blank lines, but every nonblank line survives in order. Locate the References token in
-// the file the author sees: the original for a preview, or the written file after a successful fix.
+// The offset at which each line of a text starts.
+const lineStarts = (text: string) => [0, ...Array.from(text.matchAll(/\r\n|\r|\n/g), ({ 0: lineBreak, index }) => index + lineBreak.length)]
+
+// A fix can remove blank lines and move the lines of a quoted value onto one. The References diagnostic names a line of
+// the document it was read in, so the start of that line is followed through the edits: back to the original front
+// matter, and from there through every pass if the file now holds them. That locates the line in the file the author
+// sees: the original for a preview, or the written file after a successful fix.
 export function referencesNotice(file: string, blocker: NonNullable<FixVerification['blockedByReferences']>,
-	document: string, startLine: number): string {
+	split: Extract<FrontMatterSplit, { kind: 'present' }>, edit: FrontMatterEdit | undefined, written: boolean): string {
 	const { line, code, message } = blocker.diagnostic
 	let location = file
 	if (line !== undefined) {
-		let index = line - 1
-		if (document !== blocker.document) {
-			const nonblankLines = (text: string) => text.split(/\r\n|\r|\n/).flatMap((s, i) => /[^ \t]/.test(s) ? [i] : [])
-			const ordinal = nonblankLines(blocker.document).indexOf(index)
-			index = nonblankLines(document)[ordinal]
-			if (index === undefined) throw new Error('Expected the References diagnostic line to survive YAML fixes')
+		let offset = throughEdits(lineStarts(blocker.document)[line - 1], blocker.edits, true)
+		for (const edits of (edit?.passes ?? []).slice(0, edit?.blockedAfter).reverse()) offset = throughEdits(offset, edits, true)
+		let visible = split.document
+		if (edit && written) {
+			for (const edits of edit.passes) offset = throughEdits(offset, edits)
+			visible = edit.document
 		}
-		location += ':' + (startLine + index)
+		location += ':' + (split.documentStartLine + lineStarts(visible).findLastIndex(start => start <= offset))
 	}
 	const detail = message.replace(/^Lima: /, '').replace(/ at line \d+$/, '')
 	const subject = blocker.dateOnly ? 'date fix' : 'fixes'

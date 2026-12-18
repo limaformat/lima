@@ -1,6 +1,6 @@
 {
   "id": "example-array-options",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["2/step-1.2/in-javascript-an-omitted", "2/step-1.15/call-errors-are-host"],
   "examples": [
     {

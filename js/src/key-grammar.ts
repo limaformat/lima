@@ -20,19 +20,19 @@ export const isKeyInitialCodePoint = (c: number): boolean => {
 }
 
 export const isKeyCharacterCodePoint = (c: number): boolean => {
-	if (c <= 0x7f) return isKeyInitialCodePoint(c) || c === 58 || c === 45 || c === 42
+	if (c <= 0x7f) return isKeyInitialCodePoint(c) || c === 58 || c === 45 || c === 42 || c === 47
 	return c === 0xb7 || unicodeKeyCategory(c) !== 0 // L, M or N
 }
 
 // Each ASCII letter, digit or underscore is valid at every key position.
 export const asciiWordKey = /^[A-Za-z0-9_]+$/
 
-export function isValidUnquotedKey(name: string, allowSlash = false): boolean {
+export function isValidUnquotedKey(name: string): boolean {
 	if (asciiWordKey.test(name)) return true
 	if (name.length === 0) return false
 	for (let offset = 0; offset < name.length;) {
 		const cp = name.codePointAt(offset)!
-		if (offset === 0 ? !isKeyInitialCodePoint(cp) : !isKeyCharacterCodePoint(cp) && !(allowSlash && cp === 47)) return false
+		if (offset === 0 ? !isKeyInitialCodePoint(cp) : !isKeyCharacterCodePoint(cp)) return false
 		offset = nextCodePoint(name, offset)
 	}
 	return true

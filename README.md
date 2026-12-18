@@ -1,34 +1,38 @@
 # Lima
 
-**Lima reads your YAML front matter the way YAML does — or tells you why not.**
-References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
-Not every difference from YAML has a diagnostic: for `"x: |\n  a"`, a `|` body that ends the input without a line
-break, Lima returns `"a\n"` where YAML 1.2.2 gives `"a"`. [Differences from the YAML baseline](docs/lima-spec.md#11-versions-and-the-yaml-boundary)
+**YAML front matter, without surprises.**
+Lima reads your YAML front matter the way YAML does — or tells you why not.
 
-## Why Lima?
+- **No value changes silently.** A document reads to the value YAML gives it, or it is refused with an error code,
+  a line, a column and a hint. On <!-- facts:front_matter_survey.blocks -->33,711<!-- /facts --> front matter blocks
+  from public documentation, <!-- facts:front_matter_survey.different_value_in_words -->no value<!-- /facts --> differed.
+  [Measured front matter](docs/migrating-from-yaml.md#measured-front-matter)
+- **The same answer in every language.** TypeScript, Python, Go and Rust read the same value and report the same
+  error at the same position, even which error wins when a document has several. One conformance corpus checks it
+  in <!-- facts:typescript_2.corpus.cases -->1,198<!-- /facts --> cases. [Lima conformance corpus](corpus/lima-2/)
+- **Check before you switch.** [`lima check`](cli/README.md) reads the front matter you have as Lima would, as a
+  command, a GitHub Action, a pre-commit hook or in your editor, and `--fix` rewrites what Lima reads differently,
+  checking that each fix keeps the value. Adapters for
+  [gray-matter](js/README.md#read-and-write-front-matter-with-gray-matter) and
+  [python-frontmatter](python/README.md#python-frontmatter) let existing code read Lima with a line of configuration.
 
-A country code should survive a round trip through your publishing tools. Older YAML readers can turn
-`country: NO` into a boolean (the “Norway problem”). In Lima it reads as the string `"NO"`.
-Strict Core reports an unsupported YAML scalar for `draft: True`. Its hint says “Quote the value or use
-Lima's spelling”. Write `draft: true` for the boolean or `draft: "True"` for text.
-The baseline is the YAML 1.2 core schema with the YAML 1.1 timestamp type. [YAML boundary](docs/lima-spec.md#11-versions-and-the-yaml-boundary)
+References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions
+on top. Not every difference from YAML has a diagnostic: for `"x: |\n  a"`, a `|` body that ends the input without
+a line break, Lima returns `"a\n"` where YAML 1.2.2 gives `"a"`. [Differences from the YAML baseline](docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
-Lima bounds the input, nesting, strings and reference expansion. It reads a mapping of data with no
-aliases or tags. When a document has several faults, conforming readers select the same error at the
-same source position. One conformance corpus checks values and structured diagnostics across <!-- facts:typescript_2.corpus.cases -->1,134<!-- /facts --> cases. [Lima conformance corpus](corpus/lima-2/)
-
-The [differential test](compat/test/frontmatter.test.ts) compares strict Core with the reference YAML.
-The dated front matter survey records which documents both readers accepted and why others were refused. [Method, refusals and migration examples](docs/migrating-from-yaml.md#measured-front-matter)
+Lima 2 is young and still changes where a reading proves wrong. Until the language is declared stable, a minor
+version may change the value of a document, and it lists every such change with an example.
+[Versions and the YAML boundary](docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
 ## How large are the reader and writer?
 
 | Measurement | Lima | YAML comparison |
 | --- | ---: | ---: |
-| Reader code, in words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->7,544<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
-| Writer code, in words | Core <!-- facts:typescript_2.writer_words.lima_core.code -->1,704<!-- /facts --> | js-yaml `dump` path <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
-| Complete implementation, in code words | <!-- facts:typescript_2.implementation_words.code -->13,698<!-- /facts --> including References, canonical Core writer, editor outline, front matter splitter, Core inspection and the Bun loader | |
-| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->67<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
-| Specification, in words | Lima <!-- facts:word_counts.specifications.lima_2 -->22,863<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
+| Reader code, in words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->8,018<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
+| Writer code, in words | Core <!-- facts:typescript_2.writer_words.lima_core.code -->1,699<!-- /facts --> | js-yaml `dump` path <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
+| Complete implementation, in code words | <!-- facts:typescript_2.implementation_words.code -->14,368<!-- /facts --> including References, canonical Core writer, editor outline, front matter splitter, Core inspection, the Bun loader and the gray-matter engine | |
+| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->73<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
+| Specification, in words | Lima <!-- facts:word_counts.specifications.lima_2 -->25,125<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 The reader and writer comparisons count source code separately from comments and exclude generated Unicode data.
 The tarballs include everything shipped. [Counting method](js/scripts/wordcount.md) · [Generated facts](docs/facts.lima)
@@ -51,7 +55,7 @@ const page = parse('country: NO\npublished: 2026-12-07\ntitle: Notes from ${coun
 
 ## Implementations and editors
 
-The TypeScript package implements Lima <!-- facts:language.version -->2.2.0<!-- /facts -->. [Package](js/) · [Specification](docs/lima-spec.md)
+The TypeScript package implements Lima <!-- facts:language.version -->2.3.0<!-- /facts -->. [Package](js/) · [Specification](docs/lima-spec.md)
 The Python package `limaformat` implements it too. [Package](python/)
 So does the Go module `github.com/limaformat/lima/go/v2`. [Module](go/)
 The Rust crate `lima` implements it as well. [Crate](rust/)

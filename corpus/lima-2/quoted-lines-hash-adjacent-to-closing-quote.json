@@ -1,0 +1,8 @@
+{
+  "id": "quoted-lines-hash-adjacent-to-closing-quote",
+  "specVersion": "2.3",
+  "rules": ["5.5/step-5/where-yaml-1-2"],
+  "notes": "A hash opens a comment only after white space (YAML 1.2.2 §6.6), so this one is text after the closing quote.",
+  "input": "k: \"one\n  two\"#c\n",
+  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"k": "\"one"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}, {"code": "INVALID_INDENTATION", "line": "2"}]}}
+}

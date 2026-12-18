@@ -1,0 +1,8 @@
+{
+  "id": "quoted-lines-tab-starts-an-empty-line",
+  "specVersion": "2.3",
+  "rules": ["5.5/step-5/where-yaml-1-2"],
+  "notes": "The members stand at the offset zero, so the text needs one space, and the empty line has none before its tab: YAML 1.2.2 production 70 takes fewer spaces only alone. js-yaml 5.2.3 accepts this line and reads \"one\\ntwo\".",
+  "input": "k: \"one\n\t\n  two\"\n",
+  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"k": "\"one"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}, {"code": "INVALID_INDENTATION", "line": "3"}]}}
+}

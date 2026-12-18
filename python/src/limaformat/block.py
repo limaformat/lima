@@ -9,6 +9,7 @@ from .errors import Diagnostic, LimaError, check_padding, line_message, quote_pr
 from .flow import read_inline, scan_inline
 from .keys import Key, block_key, check_key, explicit_key, key_hint, member_name, quote
 from .limits import DEPTH, limit
+from .quoted_lines import quoted_lines
 from .reader import Reader, plain
 from .scalars import BLOCK_SCALAR_HINT
 from .tokens import Token
@@ -84,6 +85,10 @@ def _entry(state: _BlockReader, parent: Value, key: Key, line: Line, stack: list
     text = line.text
     name = member_name(text, key, parent, ctx, line.number)
     start = skip_padding(text, key.colon + 1, len(text))
+    quoted = quoted_lines(state, column, line, start, ctx)
+    if quoted is not None:
+        parent.entries[name] = quoted
+        return
     scan = scan_inline(line, start, ctx)
     spelling = text[start:scan.end]
     value = None
@@ -187,6 +192,10 @@ def _item(state: _BlockReader, line: Line, stack: list[_Frame]) -> Value:
                     hint=key_hint(key.spelling))
         scan = scan_inline(line, start, ctx, key_start)
         return plain(ctx, line, scan.start, scan.end)
+    # §4.1 step 1. The members of the item's sequence stand at the offset of its dash.
+    quoted = quoted_lines(state, line.indent, line, start, ctx)
+    if quoted is not None:
+        return quoted
     scan = scan_inline(line, start, ctx)
     if _is_literal_header(text[start:scan.end]):
         recover(ctx, 'UNSUPPORTED_YAML', line.number,

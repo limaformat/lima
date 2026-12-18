@@ -1,6 +1,6 @@
 {
   "id": "write-plain-keys",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["13/step-5.2/start-a-plain-spelling","13/step-5.8/write-a-key-plain","13/step-5.14/preserve-code-points-without"],
   "writer": {
     "args": [{"$type":"mapping","value":[["a:b",null],["é",null],["é",null],["Ⅷ",null],["__proto__",null],["a·b",null],["a*b",null]]}],

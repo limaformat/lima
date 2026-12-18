@@ -1,6 +1,6 @@
 {
   "id": "continuation-supplementary-token-position",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.3/step-4/remove-trailing-zero-length", "9.1/step-2.3/at-or-take-a"],
   "input": "s: |\r\n   intro\r   ^^😀\t${absent}",
   "expect": {

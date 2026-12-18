@@ -172,7 +172,7 @@ func copyPartials(ids *nodes, partials map[string]any) *value {
 	}
 	sort.Strings(ordered)
 	for _, name := range ordered {
-		if !validText(name, maxKeyLength) || !isValidUnquotedKey(name, true) {
+		if !validText(name, maxKeyLength) || !isValidUnquotedKey(name) {
 			invalidName(fmt.Sprintf("invalid partial name (maximum %d characters)", maxKeyLength), name)
 		}
 	}

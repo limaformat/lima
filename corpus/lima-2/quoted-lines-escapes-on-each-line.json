@@ -1,0 +1,8 @@
+{
+  "id": "quoted-lines-escapes-on-each-line",
+  "specVersion": "2.3",
+  "rules": ["5.5/step-4/an-escape-decides-no", "5.5/step-7/the-text-of-the"],
+  "notes": "The two backslashes that end the first line are one escaped backslash, so the line break folds to a space. The escaped quote of the second line does not close the value.",
+  "input": "k: \"a\\tb\\\\\n  \\u0041\\\"c\"\n",
+  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"k": "a\tb\\ A\"c"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}]}}
+}

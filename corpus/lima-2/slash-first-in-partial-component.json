@@ -1,0 +1,19 @@
+{
+  "id": "slash-first-in-partial-component",
+  "specVersion": "2.3",
+  "rules": [
+    "3/initial",
+    "8/reference",
+    "9.1/step-2.3/at-or-take-a",
+    "9.1/step-2.4/after-core-has-completed",
+    "9.1/step-2.6/strict-mode-reports-the",
+    "10/references-9/invalid-reference-opener-in"
+  ],
+  "notes": "A slash starts no component of a partial reference, in the partial name or after a dot.",
+  "input": "x: $(/a) $(a./b)",
+  "options": {"partials": {"a": {"b": "x"}}},
+  "expect": {
+    "strict": {"error": {"code": "INVALID_REFERENCE_SYNTAX", "line": "1", "column": "4", "token": "$("}},
+    "nonStrict": {"result": {"x": "$(/a) $(a./b)"}, "warnings": [{"code": "INVALID_REFERENCE_SYNTAX", "line": "1", "column": "4", "token": "$("}, {"code": "INVALID_REFERENCE_SYNTAX", "line": "1", "column": "10", "token": "$("}]}
+  }
+}

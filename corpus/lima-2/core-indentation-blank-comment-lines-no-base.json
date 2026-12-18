@@ -1,6 +1,6 @@
 {
   "id": "core-indentation-blank-comment-lines-no-base",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.1/step-1/an-open-block-scalar"],
   "from": ["core.indentation.blank-comment-lines-no-base"],
   "api": "parseCore",

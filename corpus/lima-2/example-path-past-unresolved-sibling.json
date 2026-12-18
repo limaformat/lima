@@ -1,6 +1,6 @@
 {
   "id": "example-path-past-unresolved-sibling",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["9.2/step-1/select-the-first-component"],
   "examples": [
     {

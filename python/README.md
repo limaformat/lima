@@ -1,13 +1,14 @@
 # limaformat
 
-**Lima reads your YAML front matter the way YAML does — or tells you why not.**
+**YAML front matter, without surprises.**
+Lima reads your YAML front matter the way YAML does — or tells you why not.
 References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
 Not every difference from YAML has a diagnostic: for `"x: |\n  a"`, a `|` body that ends the input without a line
 break, Lima returns `"a\n"` where YAML 1.2.2 gives `"a"`. [Differences from the YAML baseline](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
-`limaformat` implements Lima 2.2, Core and References, in pure Python 3.11 or later with no runtime
+`limaformat` implements Lima 2.3, Core and References, in pure Python 3.11 or later with no runtime
 dependencies. It is a port of the TypeScript reference, module by module, and passes every case of the
-Lima 2.2 conformance corpus that Python can express. [Specification](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md) ·
+Lima 2.3 conformance corpus that Python can express. [Specification](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md) ·
 [Corpus](https://github.com/limaformat/lima/tree/main/corpus/lima-2) ·
 [TypeScript package](https://github.com/limaformat/lima/tree/main/js)
 
@@ -68,7 +69,8 @@ kinds normalize signed zero. Instants must be timezone-aware and land on a whole
 cycles, direct sequences inside sequences and values outside the Core limits.
 
 An empty root writes `''`. Other documents end with LF and are ready to place between front matter fences. The same
-ordered, typed value produces the same canonical bytes across patch and minor versions. A wrong call raises `TypeError`.
+ordered, typed value produces the same canonical bytes across patch versions; until the language is declared stable,
+a minor version may change them. A wrong call raises `TypeError`.
 `CoreWriteError` carries `code` (`INVALID_VALUE` or `RESOURCE_LIMIT`), `message` and a `path` of string keys and integer
 indices. The root path is `[]`. [Canonical Core writing](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#13-canonical-core-writing)
 
@@ -140,6 +142,65 @@ plain `str` of its characters, without its own methods, and the results hold pla
 companion requires and `utf-8-sig` would drop, and `newline=''` keeps the line breaks that Python would otherwise turn
 into LF, so that the body and the offsets are those of the file.
 
+## python-frontmatter
+
+A project that reads front matter with [python-frontmatter](https://pypi.org/project/python-frontmatter/) reads and
+writes Lima through the same calls with `handler=LimaHandler()`. Install both, `pip install limaformat
+python-frontmatter`: the handler does not import python-frontmatter, and `limaformat` keeps no runtime dependency. The
+tests run it through python-frontmatter 1.3.0.
+
+```python
+import frontmatter
+from limaformat import LimaHandler
+
+# notes.md holds '---\ntitle: Field notes\ncountry: NO\nbyline: ${title} by Ada\n---\n\n# Field notes'.
+post = frontmatter.load('notes.md', handler=LimaHandler())
+assert post['country'] == 'NO'  # python-frontmatter's YAML handler reads False
+assert post['byline'] == '${title} by Ada'  # Core keeps the reference as written
+
+post['draft'] = False
+# The post keeps its handler. Canonical Core quotes "NO", which YAML then reads as a string too.
+assert frontmatter.dumps(post) == (
+    '---\ntitle: Field notes\ncountry: "NO"\nbyline: ${title} by Ada\ndraft: false\n---\n\n# Field notes')
+```
+
+`LimaHandler(*, mode="core", partials=<omitted>, strict=True, on_warning=None)` reads each front matter with `parse`
+and these options. A wrong option raises when the handler is made. Three decisions show:
+
+- **Core by default.** python-frontmatter loads, changes and dumps a post, and strict Core reads the canonical text that
+  `dumps` writes back to the value written (§13). A load and a dump keep each value as it was read, its `${…}`, `$(…)`
+  and `$$` spellings included. `LimaHandler(mode="references", partials=…)` resolves references and partials, and
+  `dumps` then writes the resolved values: `${title}` is gone from the file, and `$$$$10`, read as `$$10`, is written
+  `$$10` and reads `$10` next time.
+- **Values read as Lima reads them.** `country: NO` is the string `'NO'`, where python-frontmatter's YAML handler
+  reads `False`, and `published: 2026-12-07` is a UTC `datetime`, where it reads a `date`. A refused document raises
+  `LimaError`. Its line 1 is the first line after the opening fence.
+- **An unclosed fence raises.** An opening `---` that no line closes raises `FrontMatterError`, whose `finding` is the
+  `FrontMatterFinding` `frontmatter/unclosed`. The error is no `ValueError`, which python-frontmatter takes from a
+  handler for a file without front matter. The YAML handler returns a file without a closing line as content, and it
+  takes more lines as fences, such as four hyphens; a fence of Lima is `---` with optional spaces or tabs. A file whose
+  first line is no fence is content with the caller's defaults.
+
+The fences are those of `split_front_matter`, in the text python-frontmatter passes on: it turns CRLF into LF and strips
+the whitespace around the file first. So `'\n---\nx: 1\n---'` has front matter through `frontmatter.loads`, where
+`split_front_matter` finds none in the text as it is. `frontmatter.dumps` and `dump` write the metadata with
+`stringify_core` between the fences, in python-frontmatter's layout, which strips the whitespace around the text.
+`start_delimiter` and `end_delimiter` replace the fences, and any other keyword that python-frontmatter passes on to the
+handler raises `TypeError`. A value that Core cannot hold, such as the `date` the YAML handler reads, raises
+`CoreWriteError`.
+
+python-frontmatter's `load` and `loads` pass the metadata to its `Post` as keyword arguments, so a key that names a
+parameter of `Post` (`content`, `handler`, `self`) raises `TypeError` there, with any handler. `frontmatter.parse(text,
+handler=LimaHandler())` returns the metadata and the content of such a file.
+
+python-frontmatter types its `handler` parameter as its `BaseHandler`, which `LimaHandler` does not subclass, so a
+type checker reports `handler=LimaHandler()`. python-frontmatter only calls the handler's methods: ignore the report
+at the call.
+
+`lima check` reports what Lima refuses or reads differently in the front matter of Markdown files. In a Python
+project its [pre-commit hook](https://github.com/limaformat/lima/blob/main/cli/README.md#pre-commit) runs it without
+installing Node.js by hand: pre-commit installs the command and its Node.js into an environment of its own.
+
 ## Where Python decides
 
 The specification leaves these to the binding (§2).
@@ -160,7 +221,7 @@ far beyond the depth limit approach Python's recursion limit, which the package 
 
 ## Conformance and tests
 
-The corpus runner executes every Lima 2.2 case through a probe of this package, as text and as UTF-8 bytes, in both
+The corpus runner executes every Lima 2.3 case through a probe of this package, as text and as UTF-8 bytes, in both
 strict settings and as called, and compares values, selected errors and warnings. Calls that only JavaScript can
 express, such as option accessors or array holes, are listed with the reason Python cannot express them. A
 differential run compares the package with the TypeScript reference on generated documents. The same probe splits

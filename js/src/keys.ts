@@ -1,15 +1,15 @@
 import { commentStart, lookAhead, nextCodePoint, padding, trimEnd, trimPadding, white, type CommentScan } from './chars.ts'
 import { checkPadding, quotePreview, quoteText, recover, type Context } from './errors.ts'
-import { asciiWordKey, isKeyCharacterCodePoint, isValidUnquotedKey } from './key-grammar.ts'
+import { asciiWordKey, isKeyCharacterCodePoint, isKeyInitialCodePoint, isValidUnquotedKey } from './key-grammar.ts'
 import { keyRequiresQuotes } from './scalars.ts'
 import { KEY_LENGTH, tooLong, limit } from './limits.ts'
 import type { Mapping } from './value.ts'
 
 export const quote = (c: string): boolean => c === '"' || c === "'"
 
-// §3.1. Return the closing character, or end for an unclosed region.
-export function quoteEnd(text: string, start: number, end: number): number {
-	const delimiter = text[start]
+// §3.1. Return the closing character, or end for an unclosed region. The region's text starts after start, where its
+// opening delimiter stands. A later line of a quoted value (§5.5) has none and names the delimiter.
+export function quoteEnd(text: string, start: number, end: number, delimiter = text[start]): number {
 	for (let i = text.indexOf(delimiter, start + 1); i >= 0 && i < end; i = text.indexOf(delimiter, i + 1)) {
 		if (delimiter === "'") {
 			if (i + 1 === end || text[i + 1] !== "'") return i
@@ -27,9 +27,9 @@ const escapes = new Map(Object.entries({ '"': '"', '\\': '\\', '/': '/', n: '\n'
 
 const hexDigit = /^[0-9A-Fa-f]$/
 
-export function decode(text: string, start: number, close: number, ctx: Context, line: number): string {
+export function decode(text: string, start: number, close: number, ctx: Context, line: number, delimiter = text[start]): string {
 	const body = text.slice(start + 1, close)
-	if (text[start] === "'") return body.replaceAll("''", "'")
+	if (delimiter === "'") return body.replaceAll("''", "'")
 	const out: string[] = []
 	let copied = 0
 	for (let escape = body.indexOf('\\'); escape >= 0; escape = body.indexOf('\\', copied)) {
@@ -173,4 +173,7 @@ export function keyHint(candidate: string, hasSeparator = true): string | undefi
 	if (quote(first) || first === '[' || first === '{') return
 	for (const c of candidate)
 		if (!isKeyCharacterCodePoint(c.codePointAt(0)!)) return `Quote a key containing ${quoteText(c)}`
+	const initial = candidate.codePointAt(0)
+	if (initial !== undefined && !isKeyInitialCodePoint(initial))
+		return `Quote a key starting with ${quoteText(String.fromCodePoint(initial))}`
 }

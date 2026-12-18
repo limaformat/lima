@@ -1,6 +1,6 @@
 {
   "id": "example-quoted-comma-in-flow-map",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["4.2/step-1/when-a-value-begins", "4.1/step-2.1/scan-left-to-right", "4.1/step-2.3/pass-over-the-entire", "4.1/step-2.5/use-4-2-to"],
   "examples": [{"at": "4.2/example-20"}],
   "input": "x: {a: \"x, y\"}",

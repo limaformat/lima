@@ -1,6 +1,6 @@
 {
   "id": "example-ill-formed-partial-string",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["8.1/step-3/accept-null-booleans-finite"],
   "examples": [
     {

@@ -1,6 +1,6 @@
 {
   "id": "core-block-scalar-continuation-first-line-strips-marker",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.3/step-3.1/start-an-empty-list", "5.3/step-3.2/otherwise-remove-the-two", "5.3/step-3.4/for-a-positive-length"],
   "from": ["core.block-scalar.continuation.first-line-strips-marker"],
   "api": "parseCore",

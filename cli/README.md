@@ -60,26 +60,32 @@ lima check --fix docs
 ```
 
 `--diff` shows the fixes as a unified diff and writes nothing. `--fix` writes them and then reports what remains.
-Three YAML forms that Lima reads as YAML does have a fix:
+Four YAML forms that Lima reads as YAML does have a fix:
 
 | Form | Fix |
 | --- | --- |
 | A folded block scalar, `>` or `>-` | A literal `\|` or `\|-`, with `^^` at the start of each joined line |
 | A date-time with a space and a zone, `2024-01-01 10:00:00 +0100` | `2024-01-01T10:00:00+01:00` |
 | A pair in a flow sequence, `[part: one]` | `[{part: one}]` |
+| A quoted value of an entry or a sequence item that closes on a later line | The value on one line in its own quotes. Where the value has a line break, one line in double quotes, each line break as `\n` |
+
+A quoted value stays quoted: quoted text holds no reference, and a block scalar would make its `${…}`, `$(…)` and
+`$$` active. A value whose lines YAML folds into one has no line break, and its fix joins the lines as they are
+written, so the quotes and the escapes stay the author's. An empty line inside the quotes is a line break of the
+value. Such a value is written anew on one line in double quotes, with `\n` for each line break.
 
 Use `--fix` when moving to a Lima reader. A YAML reader reads `^^` as text, so the folded fix changes the value for
-it. The date and pair fixes keep the value for YAML too (the YAML 1.2 core schema with the YAML 1.1 timestamp type),
-except for a compact offset such as `+0800`: YAML reads it as text, and as a date once it is written `+08:00`. Lima
-reads both as the same instant.
+it. The date and pair fixes and a quoted value on one line keep the value for YAML too (the YAML 1.2 core schema with
+the YAML 1.1 timestamp type), except for a compact offset such as `+0800`: YAML reads it as text, and as a date once
+it is written `+08:00`. Lima reads both as the same instant.
 
 **Every fix keeps the value.** Before a fix is shown or written, the checker reads the edited front matter again and
 requires the same value: key order, scalar kinds and exact values, and the value with references evaluated where the
 document uses them. Only the edited spans change; comments, fences, the byte order mark and the Markdown body keep
-their bytes. A form without such a fix keeps its finding: a date-time without a zone or with fractional seconds, a
-pair whose key or value has a warning of its own, a folded body that no literal body reproduces, a form under an
-earlier occurrence of a repeated key, and a form whose check a References error blocks. The checker names that error
-and its line on standard error.
+their bytes. A form without such a fix keeps its finding: a date-time without a zone or with a fraction of a second
+other than zeros, a pair whose key or value has a warning of its own, a folded body that no literal body reproduces, a
+quoted value with a line break and an escape that Lima refuses, a form under an earlier occurrence of a repeated key,
+and a form whose check a References error blocks. The checker names that error and its line on standard error.
 
 **A budget bounds the checking.** Each document has a fixed number of verification reads. If a document with very
 many fixable forms uses them up, the forms not yet checked stay unfixed and the checker says how many on standard

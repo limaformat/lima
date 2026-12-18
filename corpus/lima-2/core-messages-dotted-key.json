@@ -1,6 +1,6 @@
 {
   "id": "core-messages-dotted-key",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.1/step-5.2/an-other-line-or", "10.1/source-3/spaced-key-dotted-key"],
   "from": ["core.messages.dotted-key.strict"],
   "api": "parseCore",

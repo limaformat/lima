@@ -1,0 +1,9 @@
+{
+  "id": "slash-first-in-partial-name",
+  "specVersion": "2.3",
+  "rules": ["3/initial", "8/partial-name", "8.1/step-1/after-2-has-checked"],
+  "notes": "A partial name is a name, and a slash is no initial.",
+  "input": "",
+  "options": {"partials": {"/a": "x"}},
+  "expect": {"both": {"error": {"code": "INVALID_PARTIAL", "partial": "/a"}}}
+}

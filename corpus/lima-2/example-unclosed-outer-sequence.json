@@ -1,6 +1,6 @@
 {
   "id": "example-unclosed-outer-sequence",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": [
     "4.2/step-3.1/a-closer-must-match",
     "10/core-21/mismatched-or-missing-flow",

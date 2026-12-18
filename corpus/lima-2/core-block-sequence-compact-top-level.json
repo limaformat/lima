@@ -1,6 +1,6 @@
 {
   "id": "core-block-sequence-compact-top-level",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.1/step-2/after-an-entry-whose", "5.4/compact"],
   "from": ["core.block-sequence.compact.top-level.strict", "core.block-sequence.compact.top-level"],
   "api": "parseCore",

@@ -1,6 +1,6 @@
 {
   "id": "core-multi-document-markers-unrecognized",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.1/step-5.2/an-other-line-or"],
   "from": ["core.appendix-a.multi-document-markers-unrecognized"],
   "api": "parseCore",

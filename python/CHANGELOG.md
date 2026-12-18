@@ -5,6 +5,34 @@ All notable changes to `limaformat` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
+## [Unreleased]
+
+- The package implements Lima 2.3, which admits `/` after the first character of an unquoted key and of every
+  reference name: `Autor/in: x` reads as YAML reads it, and `${Autor/in}` reaches it. `/a: 1` stays refused. Every
+  document that Lima 2.2 read without a diagnostic keeps its value.
+- `stringify_core` writes a key containing `/` without quotes, as YAML reads it: `Autor/in: x`, where 2.2 wrote `"Autor/in": x`. A key
+  starting with `/` stays quoted.
+- Lima 2 is not yet declared stable, and the specification no longer freezes values within 2.x (§11). Until it is
+  declared stable, a minor version may change the value of a document, and §12 lists every such change with an
+  example. No value that strict mode accepts changes in Lima 2.3.
+- `LimaHandler` is a handler for python-frontmatter: `frontmatter.load`, `loads` and `dumps` with
+  `handler=LimaHandler()` read front matter with `parse` and the options given to the handler, Core by default, and
+  write it with `stringify_core`, at the fences of `split_front_matter`. A load and a dump keep each value as it was
+  read, its `${…}`, `$(…)` and `$$` spellings included. `LimaHandler(mode='references')` resolves references and
+  partials, and `dumps` then writes the resolved values. An opening fence that no line closes raises `FrontMatterError`
+  with the finding `frontmatter/unclosed`. The handler does not import python-frontmatter, so the package keeps no
+  runtime dependency.
+- An unquoted key starting with a character that a key admits only after its first, such as `-a` or `·a`, has a hint
+  to quote the key, naming that character. `/a` is such a key now, and its hint says `Quote a key starting with "/"`
+  instead of `Quote a key containing "/"`.
+- The package's description and its README open with the claim "YAML front matter, without surprises."
+- In non-strict mode the package reads a quoted value of a mapping entry or of a sequence item that closes on a later
+  line, with the extent and the line folding of YAML 1.2.2, and warns `INVALID_QUOTE` once at its opening line
+  (§5.5). Before, the opening line was a string with its quote and the lines after it were skipped. Strict mode
+  refuses the value as before. The value holds no active reference, its escapes are Lima's and decide no extent, and
+  the string bound applies to it as a whole. A quote in a flow collection, a quoted key and a value that YAML rejects
+  are read as before.
+
 ## [2.3.0] — 2026-12-17
 
 - The package implements Lima 2.2, which adds canonical Core writing. Reading is unchanged.

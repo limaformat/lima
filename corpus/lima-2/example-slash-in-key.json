@@ -1,0 +1,15 @@
+{
+  "id": "example-slash-in-key",
+  "specVersion": "2.3",
+  "rules": ["3/key-char", "3/name", "3/step-2.2/the-remaining-candidate-must"],
+  "examples": [
+    {"at": "3/example-3"},
+    {
+      "at": "12.4/example-1",
+      "change": "A slash in a block key (§3)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{}`"}
+    }
+  ],
+  "input": "Autor/in: x\nAutor/-in: y",
+  "expect": {"both": {"result": {"Autor/in": "x", "Autor/-in": "y"}}}
+}

@@ -1,6 +1,6 @@
 {
   "id": "core-block-scalar-chomping-indicator-unsupported",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["6/step-1/if-the-first-character"],
   "from": [
     "core.block-scalar.chomping-indicator-unsupported.non-strict",

@@ -1,6 +1,6 @@
 {
   "id": "write-empty-root",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["13/step-1.1/require-one-mapping-argument","13/step-1.3/return-the-empty-string","13/step-7.1/return-the-physical-lines"],
   "writer": {
     "args": [{"$type":"mapping","value":[]}],

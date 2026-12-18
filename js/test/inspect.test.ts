@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isCallError } from '../src/api.ts'
-import { inspectCore, LimaError, outline, parse, parseCore, type CoreInspection, type InspectedDiagnostic, type LimaDiagnosticCode, type SourcePosition } from '../src/index.ts'
+import { inspectCore, LimaError, outline, parse, parseCore, type CoreInspection, type InspectedDiagnostic, type InspectedQuotedLine,
+	type LimaDiagnosticCode, type SourcePosition } from '../src/index.ts'
 import { loadSuite } from '../../corpus/runner/src/lima-2/suite.ts'
 import { checkedInspection } from './inspect-parity.ts'
 
@@ -35,6 +36,7 @@ const columns: Record<string, Pinned[]> = {
 	'String length of an inline value': [
 		[`a: [x, ${'y'.repeat(16385)}]`, 'RESOURCE_LIMIT', 'error', [1, 8, 7]],
 		[`a: "${'y'.repeat(16385)}"`, 'RESOURCE_LIMIT', 'error', [1, 4, 3]],
+		[`a:\n  b: "${'y'.repeat(8192)}\n   ${'y'.repeat(8192)}"`, 'RESOURCE_LIMIT', 'error', [2, 6, 8]],
 	],
 	'Block scalar length': [
 		[`a:\n  - k: |\n      ${'x'.repeat(16385)}`, 'RESOURCE_LIMIT', 'error', [2, 5, 7]],
@@ -62,6 +64,10 @@ const columns: Record<string, Pinned[]> = {
 	'Unclosed quote, or text after a closing quote': [
 		['a: "x', 'INVALID_QUOTE', 'warning', [1, 4, 3]],
 		["a: [x, 'y' z]", 'INVALID_QUOTE', 'warning', [1, 8, 7]],
+	],
+	'Quoted value over several lines': [
+		['a: "x\n  y"', 'INVALID_QUOTE', 'warning', [1, 4, 3]],
+		["𐐀:\n  -  'x\n\n    y' # c\n  - k: \"x\\\n       y\"", 'INVALID_QUOTE', 'warning', [2, 6, 9], [5, 8, 31]],
 	],
 	'Invalid escape': [
 		['a: "x\\q"', 'INVALID_ESCAPE', 'warning', [1, 6, 5]],
@@ -369,6 +375,7 @@ describe('the hint of a diagnostic', () => {
 		['a: | # c', 'UNSUPPORTED_YAML', blockScalar],
 		['a:\n  - |', 'UNSUPPORTED_YAML', 'Put multiline text under a mapping key with | or |-, or quote a one-line string'],
 		['a: "x', 'INVALID_QUOTE', `Close quoted values on the same line. ${multiline}`],
+		['a: "x\n  y"', 'INVALID_QUOTE', 'Write the value on one line, a line break of the value as \\n in double quotes'],
 		['a: [|]', 'UNSUPPORTED_YAML', blockScalar],
 		['a: [x', 'INVALID_FLOW_SYNTAX', 'Close the collection on the same line. For multiple lines, use dash items or indented mapping entries'],
 		['a: [x] y', 'INVALID_FLOW_SYNTAX', 'Quote the entire value to keep the trailing text'],
@@ -381,7 +388,6 @@ describe('the hint of a diagnostic', () => {
 		['<<: x', 'UNRECOGNIZED_LINE', 'YAML merge keys are unsupported'],
 		['a.b: 1', 'UNRECOGNIZED_LINE', 'Write "a:" with "b:" indented below it'],
 		['a b: 1', 'UNRECOGNIZED_LINE', 'Quote a key containing whitespace'],
-		['Autor/in: x', 'UNRECOGNIZED_LINE', 'Quote a key containing "/"'],
 		['Autor+in: x', 'UNRECOGNIZED_LINE', 'Quote a key containing "+"'],
 		['Autor🌱/in: x', 'UNRECOGNIZED_LINE', 'Quote a key containing "🌱"'],
 		['a: 1\n  ...', 'INVALID_INDENTATION', 'YAML document marker. Strip surrounding front matter delimiters'],
@@ -484,6 +490,44 @@ describe('the parity check', () => {
 	})
 })
 
+describe('the parity check of a quoted value over several lines', () => {
+	const input = 'a: "one \\\n  two\n\n  \\u00e9" # c\nb: \'it\'\'s\n   here\''
+	// The inspection of the input with the lines of its first scalar changed.
+	function relined(change: (lines: InspectedQuotedLine[]) => InspectedQuotedLine[] | undefined): CoreInspection {
+		const inspection = inspectCore(input)
+		const [{ lines, ...scalar }, ...others] = inspection.scalars
+		const changed = change([...lines!])
+		return { ...inspection, scalars: [changed ? { ...scalar, lines: changed } : scalar, ...others] }
+	}
+
+	test('accepts the lines that the reader gives', () => {
+		assert.deepStrictEqual(checkedInspection(input).value, { __proto__: null, a: 'one two\né', b: "it's here" })
+	})
+
+	const refusals: [name: string, message: RegExp, change: Parameters<typeof relined>[0]][] = [
+		['a value without its lines', /^the lines of a quoted value/, () => undefined],
+		['a missing line', /^the separator of a line/, lines => [lines[0], lines[2]]],
+		['a separator that the source does not give', /^the separator of a line/, lines => [lines[0], { ...lines[1], separator: ' ' }, lines[2]]],
+		['a text that ends before the padding that an escaped line break keeps', /^the separator of a line/, ([first, ...rest]) =>
+			[{ ...first, span: { start: first.span.start, end: { line: 1, column: 8, offset: 7 } } }, ...rest]],
+		['a text that does not end at the closing quote', /^the text of the last line/, lines =>
+			[lines[0], lines[1], { ...lines[2], span: { start: lines[2].span.start, end: lines[2].span.start } }]],
+		['a text that is not the value of its line', /^the lines of a quoted value/, lines => [lines[0], lines[1], { ...lines[2], text: '\\u00e9' }]],
+	]
+	for (const [name, message, change] of refusals)
+		test(`refuses ${name}`, () => { assert.throws(() => checkedInspection(input, relined(change)), { message }) })
+
+	test('refuses lines for a scalar that stands on one line, and a text in single quotes that is not its source', () => {
+		const inspection = inspectCore(input)
+		const [first, second] = inspection.scalars
+		assert.throws(() => checkedInspection('k: "x"', { ...inspectCore('k: "x"'), scalars: [{ ...inspectCore('k: "x"').scalars[0], lines: [] }] }),
+			{ message: /^the lines of a quoted value/ })
+		const [opening, last] = second.lines!
+		assert.throws(() => checkedInspection(input, { ...inspection, scalars: [first, { ...second, lines: [{ ...opening, text: "it''s" }, last] }] }),
+			{ message: /^the text of a line/ })
+	})
+})
+
 describe('the scalars of an inspection', () => {
 	const span = (line: number, column: number, offset: number, length: number) =>
 		({ start: { line, column, offset }, end: { line, column: column + length, offset: offset + length } })
@@ -562,6 +606,28 @@ describe('the scalars of an inspection', () => {
 		assert.deepStrictEqual(spans('a: |-  '), [['a', '|-  ', 1, 8]])
 		// A folded header that YAML rejects stays text, with its own span.
 		assert.deepStrictEqual(spans('a: >\n   \n  x'), [['a', '>', 1, 5]])
+	})
+
+	test('a quoted value over several lines runs from its opening quote to its closing one, and has its lines', () => {
+		const input = 'a:\r\n  - k: "one \\\r\n      𐐀 two\t\r\n\r\n      \\"three\\""\t# c\r\n  - \'x\r\n\r\n\r\n    \'\r\nb: 1'
+		const { value, scalars } = checkedInspection(input)
+		assert.deepStrictEqual(value, { __proto__: null, a: [{ __proto__: null, k: 'one 𐐀 two\n"three"' }, 'x\n\n'], b: 1 })
+		const [first, second, third] = scalars
+		assert.equal(first.spelling, '"one \\\r\n      𐐀 two\t\r\n\r\n      \\"three\\""')
+		assert.deepStrictEqual(first.span, { start: { line: 2, column: 8, offset: 11 }, end: { line: 5, column: 17, offset: 52 } })
+		assert.deepStrictEqual(first.lines, [
+			{ span: span(2, 9, 12, 4), separator: '', text: 'one ' },
+			{ span: { start: { line: 3, column: 7, offset: 25 }, end: { line: 3, column: 12, offset: 31 } }, separator: '', text: '𐐀 two' },
+			{ span: span(5, 7, 42, 9), separator: '\n', text: '"three"' },
+		])
+		assert.deepStrictEqual([second.spelling, second.lines], ["'x\r\n\r\n\r\n    '", [
+			{ span: span(6, 6, 63, 1), separator: '', text: 'x' },
+			{ span: span(9, 5, 74, 0), separator: '\n\n', text: '' },
+		]])
+		assert.deepStrictEqual([third.spelling, 'lines' in third], ['1', false])
+		// A scalar on one line, a block scalar and an open quote that YAML rejects have no lines.
+		for (const other of ['a: "x"', 'a: |\n  x\n  y', 'a: "x\ny"', 'a: ["x\n  y"]'])
+			assert.deepStrictEqual(checkedInspection(other).scalars.map(s => 'lines' in s), [false], other)
 	})
 
 	test('a null that no text spells has an empty span where its text would start', () => {

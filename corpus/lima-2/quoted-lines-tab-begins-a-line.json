@@ -1,0 +1,8 @@
+{
+  "id": "quoted-lines-tab-begins-a-line",
+  "specVersion": "2.3",
+  "rules": ["5.5/step-5/where-yaml-1-2", "5.5/step-2/the-scalar-is-a"],
+  "notes": "A tab is no indentation, so the second line has no leading space.",
+  "input": "k: \"one\n\ttwo\"\n",
+  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"k": "\"one"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}, {"code": "INVALID_INDENTATION", "line": "2"}]}}
+}

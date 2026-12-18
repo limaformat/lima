@@ -1,0 +1,17 @@
+{
+  "id": "example-duplicate-slash-key",
+  "specVersion": "2.3",
+  "rules": ["3/key-char", "3/step-3.4/a-second-or-later", "10/core-8/duplicate-in-any-mapping"],
+  "examples": [
+    {
+      "at": "12.4/example-9",
+      "change": "A second occurrence of such a key is a duplicate (§3)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{}`"}
+    }
+  ],
+  "input": "a/b: 1\na/b: 2",
+  "expect": {
+    "strict": {"error": {"code": "DUPLICATE_KEY", "line": "2", "key": "a/b"}},
+    "nonStrict": {"result": {"a/b": {"$type": "int", "value": "2"}}, "warnings": [{"code": "DUPLICATE_KEY", "line": "2", "key": "a/b"}]}
+  }
+}

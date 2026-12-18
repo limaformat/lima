@@ -1,6 +1,6 @@
 {
   "id": "first-separator-in-flow-member",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": [
     "3/step-1/at-the-key-s"
   ],

@@ -1,0 +1,14 @@
+{
+  "id": "example-slash-in-nested-key",
+  "specVersion": "2.3",
+  "rules": ["3/key-char", "5.1/step-2/after-an-entry-whose"],
+  "examples": [
+    {
+      "at": "12.4/example-2",
+      "change": "In a nested block key (§5.1)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":2}`", "nonStrict": "`{\"p\":null}`"}
+    }
+  ],
+  "input": "p:\n  a/b: 1",
+  "expect": {"both": {"result": {"p": {"a/b": {"$type": "int", "value": "1"}}}}}
+}

@@ -1,6 +1,6 @@
 {
   "id": "write-mapping-accessor",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["13/step-2.10/refuse-represented-accessors-without","13/step-2.30/validate-the-current-key"],
   "writer": {
     "host": "partial-root-accessor",

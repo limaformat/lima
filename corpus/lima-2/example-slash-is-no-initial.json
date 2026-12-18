@@ -1,0 +1,17 @@
+{
+  "id": "example-slash-is-no-initial",
+  "specVersion": "2.3",
+  "rules": [
+    "3/initial",
+    "3/name",
+    "3/step-2.2/the-remaining-candidate-must",
+    "3/step-2.8/on-recovery-a-malformed",
+    "10/core-12/at-root-offset-zero"
+  ],
+  "examples": [{"at": "3/example-4"}],
+  "input": "/a: 1",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
+    "nonStrict": {"result": {}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "1"}]}
+  }
+}

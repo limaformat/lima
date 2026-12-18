@@ -1,6 +1,6 @@
 {
   "id": "core-flow-sequence-unclosed",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["4.2/step-3.1/a-closer-must-match", "4.2/step-3.4/these-conditions-give-invalid"],
   "from": ["core.flow-sequence.unclosed.non-strict"],
   "api": "parseCore",

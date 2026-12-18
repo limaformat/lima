@@ -1,6 +1,7 @@
 # @limaformat/lima
 
-**Lima reads your YAML front matter the way YAML does — or tells you why not.**
+**YAML front matter, without surprises.**
+Lima reads your YAML front matter the way YAML does — or tells you why not.
 References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
 Not every difference from YAML has a diagnostic: for `"x: |\n  a"`, a `|` body that ends the input without a line
 break, Lima returns `"a\n"` where YAML 1.2.2 gives `"a"`. [Differences from the YAML baseline](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#11-versions-and-the-yaml-boundary)
@@ -9,20 +10,20 @@ break, Lima returns `"a\n"` where YAML 1.2.2 gives `"a"`. [Differences from the 
 Strict Core uses the YAML 1.2 core schema plus the YAML 1.1 timestamp type as its baseline. For
 `draft: True`, strict Core reports an unsupported YAML scalar. Write `true` for a
 boolean or `"True"` for a string. Hard limits bound the document and its expansion. There are no aliases
-or tags. The TypeScript tests run the Lima 2.2 conformance corpus on Bun and Node, checking the selected
+or tags. The TypeScript tests run the Lima 2.3 conformance corpus on Bun and Node, checking the selected
 error and its source position. [Corpus](https://github.com/limaformat/lima/tree/main/corpus/lima-2) · [YAML differential test](https://github.com/limaformat/lima/blob/main/compat/test/frontmatter.test.ts)
 
 The front matter survey records agreement with the reference reader and counts each kind of refusal. [Measurement and migration table](https://github.com/limaformat/lima/blob/main/docs/migrating-from-yaml.md#measured-front-matter)
 
 | Measurement | Lima | Comparison |
 | --- | ---: | ---: |
-| Reader code words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->7,544<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
-| Writer code words | Core <!-- facts:typescript_2.writer_words.lima_core.code -->1,704<!-- /facts --> | js-yaml `dump` path <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
-| Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->13,698<!-- /facts --> | |
-| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->67<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
-| Specification words | <!-- facts:word_counts.specifications.lima_2 -->22,863<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
+| Reader code words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->8,018<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
+| Writer code words | Core <!-- facts:typescript_2.writer_words.lima_core.code -->1,699<!-- /facts --> | js-yaml `dump` path <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
+| Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->14,368<!-- /facts --> | |
+| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->73<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
+| Specification words | <!-- facts:word_counts.specifications.lima_2 -->25,125<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
-The full TypeScript implementation includes References, the canonical Core writer, the editor outline, the front matter splitter, the Core inspection and the Bun loader. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
+The full TypeScript implementation includes References, the canonical Core writer, the editor outline, the front matter splitter, the Core inspection, the Bun loader and the gray-matter engine. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
 
 ## Install and parse
 
@@ -80,7 +81,8 @@ such as `new CoreNumber('float', 1)` writes `1.0`. Both kinds normalize signed z
 the numeric kinds and order of all keys when writing a document back from its reading.
 
 An empty root writes `''`. Other documents end with LF and are ready to place between front matter fences. The same
-ordered, typed value produces the same canonical bytes across patch and minor versions. A wrong call throws `TypeError`.
+ordered, typed value produces the same canonical bytes across patch versions; until the language is declared stable,
+a minor version may change them. A wrong call throws `TypeError`.
 `CoreWriteError` carries `code` (`INVALID_VALUE` or `RESOURCE_LIMIT`), `message` and a `path` of string keys and numeric
 indices. The root path is `[]`. [Canonical Core writing](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#13-canonical-core-writing)
 
@@ -115,7 +117,8 @@ Each `LimaError` carries `code` and `message`. Additional fields depend on the f
 Set `strict: false` to use the recoveries in the diagnostics table. For example, a duplicate keeps the
 last value and warns. Every recovery warns, so a call that reports no warning returns what strict mode
 returns. It also reads a folded block scalar (`>`) as YAML 1.2.2 defines it, a date-time such as Jekyll's
-`2024-01-01 10:00:00 +0100` as an instant and a `[key: value]` pair as a mapping, each with a warning. Some failures still throw. `onWarning` receives
+`2024-01-01 10:00:00 +0100` as an instant, a `[key: value]` pair as a mapping and a quoted value that closes on a
+later line as YAML 1.2.2 folds it, each with a warning. Some failures still throw. `onWarning` receives
 structured diagnostics as recovery happens, even if a later error ends the call. With no callback
 warnings are discarded. Exceptions thrown by the callback propagate. [Errors and recoveries](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#10-diagnostics)
 
@@ -190,6 +193,76 @@ The document keeps the line break before the closing fence, which a `|` or `>` b
 at `line` of the document is at line `documentStartLine + line - 1` of the file, in the same column. An input that
 is not a string is a call error.
 
+### Read and write front matter with gray-matter
+
+A project that reads front matter with [gray-matter](https://github.com/jonschlinkert/gray-matter) reads and writes
+Lima through the same calls with the engine of `@limaformat/lima/gray-matter`. The engine imports nothing from
+gray-matter, and the package keeps no runtime dependency. The tests run it through gray-matter 4.0.3.
+
+```ts
+import matter from 'gray-matter'
+import { limaEngine } from '@limaformat/lima/gray-matter'
+
+const options = { engines: { lima: limaEngine() }, language: 'lima' }
+const file = matter('---\ntitle: Field notes\nbyline: ${title} by $(author)\nprice: $$$$10\n---\n# Field notes\n', options)
+// file.data.byline is "${title} by $(author)": Core keeps it as written.
+const text = matter.stringify(file, { draft: false }, options)
+// ---\ntitle: Field notes\nbyline: ${title} by $(author)\nprice: $$$$10\ndraft: false\n---\n# Field notes\n
+```
+
+`limaEngine(options?)` takes the options of `parse` (`mode`, `partials`, `strict`, `onWarning`) and reads them once, as
+`parse` reads them: a wrong option throws when the engine is made. gray-matter reads text after the opening `---` as
+the name of an engine, a tag that Lima's [fences](https://github.com/limaformat/lima/blob/main/docs/front-matter-fences.md)
+do not have, so the language belongs in gray-matter's options, as `language: 'lima'` above. Text after `---` on the
+first line, and CR-only line breaks, are therefore gray-matter's to decide, not Lima's, and may select another engine
+or throw.
+
+- **Core by default.** Strict Core reads the canonical text that `matter.stringify` writes back to the value written
+  (§13). With the default options and fences that gray-matter and Lima both take, a successful
+  `matter.stringify(file, {}, options)` of a `file` that `matter(text, options)` read keeps each value as it was read,
+  its `${…}`, `$(…)` and `$$` spellings included, but for a top-level `__proto__` key (below). Writing can refuse what
+  was read, such as a document that canonical quoting takes over the byte limit, or whitespace that gray-matter would
+  trim. `limaEngine({ mode: 'references', partials })` resolves references and partials, and `matter.stringify` then
+  writes the resolved values: `${title}` is gone from the file, and `$$$$10`, read as `$$10`, is written `$$10` and
+  reads `$10` next time.
+- **Values read as Lima reads them.** `file.data` is what `parse` returns, mappings with a null prototype.
+  gray-matter's YAML engine, js-yaml 3, reads `country: no`, `scale: 1.0` and `published: 2026-12-07` as Lima does,
+  and `draft: True` and `color: 0x1F` as `true` and `31`, which strict Lima refuses. A refused document throws
+  `LimaError`, whose line 1 is the first line after the opening fence. gray-matter passes its own options to the
+  engine as well, and they do not reach Lima.
+- **Canonical Core written.** `matter.stringify` writes the data with `stringifyCore` between the fences, such as
+  `published: 2026-12-07` where js-yaml writes `2026-12-07T00:00:00.000Z`. A value that Core cannot hold throws
+  `CoreWriteError`. Empty data writes the content without front matter, as for YAML. gray-matter trims the text that
+  an engine writes, which would drop wide whitespace such as U+3000 at the end of a `|` body on the last line: the
+  engine throws an `Error` that names it, and before another key the value keeps its whitespace.
+
+gray-matter, not Lima, finds the front matter and handles the file around it, and the engine does not repair that.
+Where a caller needs Lima's fences exactly, `splitFrontMatter` finds them and `parse` or `parseCore` reads its
+`document`. [`lima check`](https://github.com/limaformat/lima/blob/main/cli/README.md) reads the fences that way and
+reports one that no line closes as `frontmatter/unclosed`.
+
+- **The fences.** gray-matter closes at the first line that starts with `---`, also `---oops` or `----`, and keeps
+  the rest of that line in the content, as it keeps the spaces and tabs after a closing `---`. With other
+  `delimiters`, a line of the front matter can close it, such as `end: 1` for `end`.
+- **An unclosed fence.** For an opening `---` that no line closes, gray-matter reads the rest of the file as front
+  matter and returns empty content. It passes the engine the same text as for a closed block, so the engine reads it
+  with a final LF too: one byte more, which a document at the byte limit exceeds, and with `strict: false` a folded
+  value at the end keeps its line break. A Markdown heading there reads as a Lima comment, and a paragraph is refused.
+- **Empty front matter.** An empty block, or one of only whitespace and `#` comments, gives gray-matter's own `{}`,
+  a plain object, without the engine, so Lima's checks do not run on it: an ill-formed character, wide whitespace or
+  a document over the byte limit there is no error. A line of `#` alone reaches the engine where lines end with LF,
+  and not with CRLF.
+- **Writing.** `matter.stringify(file, data, options)` merges explicit `data` shallowly over `file.data` into a plain
+  object, `Object.assign({}, file.data, data)`, before the engine sees it. A key of `data` replaces that of `file.data`
+  whole, a top-level `__proto__` key is lost in the merge or makes the write fail, a `Map` gives no entries, and a
+  getter runs in the merge, where `stringifyCore` alone would refuse it. A successful `stringifyCore(file.data)` keeps
+  every key. Without options, gray-matter has no `lima` engine and throws. `file.stringify({}, options)` writes what
+  `matter.stringify(file, {}, options)` writes, though gray-matter's types declare it with a language name alone.
+- **The cache.** gray-matter caches a reading by its text only for a call without options (`matter.cache`), and such
+  a call reads with gray-matter's own engines: YAML, or one that a tag after the opening fence names, such as
+  `---json`. A call with the engine passes options, so gray-matter reads the file each time and never returns a cached
+  reading.
+
 ### Core inspection
 
 ```ts
@@ -215,7 +288,7 @@ An input that is not a string is a call error.
 | `value` | The mapping that `parseCore` returns. Absent where `parseCore` throws. |
 | `diagnostics` | Every warning that `onWarning` receives, in that order, then the error that `parseCore` throws, if any. The inspection stops at that error and does not read on as `outline` does. Each diagnostic keeps its fields (`code`, `message`, `line`, `key`) and adds `severity` (`warning` or `error`), `position`, `detail`, and `hint` where its message ends with one. The `message` is `Lima: `, the `detail`, ` at line ` with the `line`, and after `. ` the `hint`: a tool that names the place itself reports the `detail` and the `hint`. |
 | `keys` | The key of every mapping member of `value` in the order of the input, also of a member whose value is a collection: its `path`, which ends with the key, and its `span` (`start` and exclusive `end`), which covers the key as written, a quoted key with its quotes. Of two duplicate keys it is the later one, whose value the member has. |
-| `scalars` | Every scalar of `value` in the order of the input: its `path` (an item of a sequence by its index), `kind` (`string`, `int`, `float`, `bool`, `null` or `instant`), `spelling` (the text in the input, a quoted string with its quotes) and `span`. |
+| `scalars` | Every scalar of `value` in the order of the input: its `path` (an item of a sequence by its index), `kind` (`string`, `int`, `float`, `bool`, `null` or `instant`), `spelling` (the text in the input, a quoted string with its quotes) and `span`. A quoted value that stands over several lines also has `lines`: for each of its lines the `span` of its text, that `text` as the value has it, and the `separator` that joins it to the text before, a space, line breaks or nothing. |
 
 A position is `{ line, column, offset }`, as `splitFrontMatter` gives its boundaries: a one-based line, a one-based
 column in Unicode code points and a zero-based offset in UTF-16 code units from the start of the input. For the place
@@ -223,7 +296,8 @@ in a Markdown file, add `documentStartLine - 1` to the line and `documentStart` 
 
 A float's spelling is the text that the reader converted: `1.10` for the value `1.1`. The span of a block scalar runs
 from its `|` or `>` to the end of the body that the reader took for it: to the start of the first line after the body,
-with the body's last line break, or to the end of the input. A null that no text spells, as in an entry without a
+with the body's last line break, or to the end of the input. The span of a quoted value over several lines runs from
+its opening quote to its closing one. A null that no text spells, as in an entry without a
 value or an empty flow item, has an empty span where its text would start.
 
 The `position` of a diagnostic points at one character. A condition of the whole document has the position
@@ -241,6 +315,7 @@ The `position` of a diagnostic points at one character. A condition of the whole
 | Skipped line | `INVALID_INDENTATION`, `UNRECOGNIZED_LINE` | The first character after the line's indentation |
 | Item with an invalid key, with a second dash, a flow sequence or a bare `\|` | `INVALID_FLOW_SYNTAX`, `INVALID_INDENTATION`, `UNRECOGNIZED_LINE`, `UNSUPPORTED_YAML` | The item's dash, the outer of two |
 | Unclosed quote, or text after a closing quote | `INVALID_QUOTE` | The opening quote |
+| Quoted value over several lines | `INVALID_QUOTE` | The opening quote |
 | Invalid escape | `INVALID_ESCAPE` | The backslash |
 | Unclosed or mismatched flow collection, or text after its closer | `INVALID_FLOW_SYNTAX` | The collection's opening bracket or brace |
 | Forbidden nested flow collection | `INVALID_FLOW_SYNTAX` | The nested collection's opening bracket or brace |

@@ -1,0 +1,15 @@
+{
+  "id": "example-quoted-lines-token-inactive",
+  "specVersion": "2.3",
+  "rules": ["5.5/step-8/the-value-is-a", "9.1/step-1/during-syntactic-reading-associate"],
+  "notes": "Lima 2.2 kept the opening line as a recovery string, whose token was active.",
+  "examples": [
+    {
+      "at": "12.4/example-13",
+      "change": "Such a value is quoted text and supplies no active token (§9.1 step 1)",
+      "earlier": {"strict": "Error `{\"code\":\"INVALID_QUOTE\",\"line\":2}`", "nonStrict": "`{\"x\":1,\"k\":\"\\\"a 1\"}`"}
+    }
+  ],
+  "input": "x: 1\nk: \"a ${x}\n  b\"\n",
+  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "2"}}, "nonStrict": {"result": {"x": {"$type": "int", "value": "1"}, "k": "a ${x} b"}, "warnings": [{"code": "INVALID_QUOTE", "line": "2"}]}}
+}

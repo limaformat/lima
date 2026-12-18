@@ -1,6 +1,6 @@
 {
   "id": "core-key-array-item-dot-invalid",
-  "specVersion": "2.2",
+  "specVersion": "2.3",
   "rules": ["5.2/step-3.4/if-the-candidate-key", "10/core-15/item-looking-like-an"],
   "from": ["core.keys.array-item.dot-invalid"],
   "rewritten": true,

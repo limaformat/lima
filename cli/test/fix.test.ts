@@ -237,11 +237,14 @@ test('Git applies a multi-file, multi-hunk preview to the exact bytes that --fix
 	assert.ok(split.kind === 'present')
 	assert.deepEqual(fixFrontMatter(split, new FixVerification())?.passes.map(edits => edits.length), [6, 5])
 	const files = { 'shifted.md': shifted, 'with space.md': spaced, 'nested/b.md': source, 'old.md': spaced.replaceAll('\n', '\r'),
-		'two-passes.md': page('k: >', '  one', '', '  two', 'x: [day: 2024-01-01 09:00:00 Z]') }
+		'two-passes.md': page('k: >', '  one', '', '  two', 'x: [day: 2024-01-01 09:00:00 Z]'),
+		// A quoted value that loses a line, one that loses three beside a second pass, and a fold that loses one.
+		'quoted.md': page("a: 'one", "  two'", ...Array<string>(8).fill('# unchanged'), 'b: "one', '', '  two\\nthree', '  four"',
+			'x: [day: 2024-01-01 09:00:00 Z]', ...Array<string>(8).fill('# unchanged'), 'c: >', '  one', '', '  two') }
 	inTree(files, root => {
 		const diff = lima(root, 'check', '--diff')
 		assert.equal(diff.status, 1)
-		assert.equal(diff.stdout.match(/^@@ /gm)?.length, 6)
+		assert.equal(diff.stdout.match(/^@@ /gm)?.length, 9)
 		inTree(files, target => {
 			// Git for Windows defaults to core.autocrlf=true and would write the patched lines with CRLF.
 			const patch = spawnSync('git', ['-c', 'core.autocrlf=false', 'apply', '--whitespace=nowarn', '-'], {
@@ -357,6 +360,67 @@ test('References blockers name the physical file line for folded, pair and date 
 		}
 		assert.equal(readFileSync(join(root, 'missing.md'), 'utf8'), page(date, 'k: |', '  one', '  two', 's: $(unknown)', 'k2: [{a: b}]'))
 		assert.equal(lima(root, 'check').stderr, '')
+	})
+})
+
+test('a quoted value over several lines goes onto one line, in the preview as in the file', () => {
+	const text = "---\r\nintro: 'A sentence that its author\r\n  wrapped by hand.' # note\r\nsteps:\r\n  - \"one \\\r\n    two\"\r\n" +
+		'about: "First line\r\n  second line.\r\n\r\n  Second paragraph."\r\n---\r\nBody\r\n'
+	const fixed = "---\r\nintro: 'A sentence that its author wrapped by hand.' # note\r\nsteps:\r\n  - \"one two\"\r\n" +
+		'about: "First line second line.\\nSecond paragraph."\r\n---\r\nBody\r\n'
+	inTree({ 'page.md': text }, root => {
+		const file = join(root, 'page.md')
+		assert.deepEqual(findingsOf(lima(root, 'check', '--format', 'json')).map(f => [f.ruleId, f.line, f.column]),
+			[['INVALID_QUOTE', 2, 8], ['INVALID_QUOTE', 5, 5], ['INVALID_QUOTE', 7, 8]])
+		const preview = lima(root, 'check', '--diff')
+		assert.deepEqual([preview.status, preview.stderr], [1, ''])
+		assert.equal(preview.stdout, '--- a/page.md\n+++ b/page.md\n@@ -1,11 +1,6 @@\n ---\r\n' +
+			"-intro: 'A sentence that its author\r\n-  wrapped by hand.' # note\r\n+intro: 'A sentence that its author wrapped by hand.' # note\r\n" +
+			' steps:\r\n-  - "one \\\r\n-    two"\r\n-about: "First line\r\n-  second line.\r\n-\r\n-  Second paragraph."\r\n' +
+			'+  - "one two"\r\n+about: "First line second line.\\nSecond paragraph."\r\n ---\r\n')
+		assert.equal(readFileSync(file, 'utf8'), text)
+		assert.deepEqual(lima(root, 'check', '--fix', '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })
+		assert.equal(readFileSync(file, 'utf8'), fixed)
+		assert.deepEqual(lima(root, 'check', '--diff'), { status: 0, stdout: '', stderr: '' })
+	})
+})
+
+// Quoted text holds no reference (§9.1 step 1). A fix that left the quotes would make the dollar signs of these values
+// tokens, a dollar escape or a strict error.
+test('a quoted value over several lines stays quoted when it is fixed, with its dollar signs', () => {
+	const fixes = {
+		'copy.md': [['x: 7', 'k: "${x}', '', '  b"'], ['x: 7', 'k: "${x}\\nb"']],
+		'escaped.md': [['x: 7', 'k: "\\u0024{x}', '', '  b"'], ['x: 7', 'k: "${x}\\nb"']],
+		'dollars.md': [['k: "a $$', '', '  b"'], ['k: "a $$\\nb"']],
+		'missing.md': [['k: "a ${missing}', '', '  b"'], ['k: "a ${missing}\\nb"']],
+		'partial.md': [['other: $(absent)', 'k: "a $(p)', '', '  b"'], ['other: $(absent)', 'k: "a $(p)\\nb"']],
+	}
+	inTree(Object.fromEntries(Object.entries(fixes).map(([name, [before]]) => [name, page(...before)])), root => {
+		assert.deepEqual(lima(root, 'check', '--fix', '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })
+		for (const [name, [, after]] of Object.entries(fixes)) assert.equal(readFileSync(join(root, name), 'utf8'), page(...after), name)
+		assert.deepEqual(lima(root, 'check', '--diff'), { status: 0, stdout: '', stderr: '' })
+	})
+})
+
+test('a References blocker keeps its line where a fix above it joins lines', () => {
+	const date = 'd: 2024-01-01 10:00:00 +0100'
+	const compact = '2024-01-01T10:00:00+0100'
+	const long = 's: ' + 'a'.repeat(16384 - compact.length) + '${d}'
+	inTree({
+		// The fix of the quoted value takes two lines away above the token.
+		'joined.md': page(date, 'k: "a', '  b', '  c"', 's: $(unknown)'),
+		// The date fix is read back, and refused, in a document that holds the joined value.
+		'limit.md': page('k: "a', '  b"', 'd: ' + compact, long),
+	}, root => {
+		for (const [mode, joined, limit] of [['--diff', 6, 5], ['--fix', 4, 4]] as const) {
+			const notices = lima(root, 'check', mode).stderr.trimEnd().split('\n')
+			assert.equal(notices.length, 2)
+			assert.equal(notices[0],
+				`lima: joined.md:${joined}: date fix blocked by References UNRESOLVED_REFERENCE: unresolved reference: "$(unknown)"`)
+			assert.ok(notices[1].startsWith(`lima: limit.md:${limit}: date fix blocked by References RESOURCE_LIMIT: `), notices[1])
+		}
+		assert.equal(readFileSync(join(root, 'joined.md'), 'utf8'), page(date, 'k: "a b c"', 's: $(unknown)'))
+		assert.equal(readFileSync(join(root, 'limit.md'), 'utf8'), page('k: "a b"', 'd: ' + compact, long))
 	})
 })
 
