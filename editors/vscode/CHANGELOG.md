@@ -6,6 +6,9 @@
 - The bundled parser reads Lima 2.3, which admits `/` after the first character of an unquoted key and of every
   reference name: `Autor/in: x` reads as YAML reads it, and `${Autor/in}` reaches it.
 - The grammar highlights such a key as a key and such a reference as one token.
+- An unquoted key starting with a character that a key admits only after its first, such as `-a` or `·a`, has a hint
+  to quote the key, naming that character. `/a` is such a key now, and its hint says `Quote a key starting with "/"`
+  instead of `Quote a key containing "/"`.
 - The date-time quick fix also drops a fraction of a second made of zeros, such as `.000`.
 
 ## [2.4.0] — 2026-12-17

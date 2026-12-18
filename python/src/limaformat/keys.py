@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from .chars import WHITESPACE_CHARACTERS, CommentScan, comment_start, look_ahead, padding, trim_end, trim_padding, white
 from .errors import Context, check_padding, quote_preview, quote_text, recover
-from .key_grammar import is_key_character, is_valid_unquoted_key
+from .key_grammar import is_key_character, is_key_initial, is_valid_unquoted_key
 from .limits import KEY_LENGTH, limit
 from .scalars import TYPED_PREFIX, key_requires_quotes
 from .value import Value
@@ -193,4 +193,6 @@ def key_hint(candidate: str, has_separator: bool = True) -> str | None:
     for c in candidate:
         if not is_key_character(c):
             return f'Quote a key containing {quote_text(c)}'
+    if candidate and not is_key_initial(candidate[0]):
+        return f'Quote a key starting with {quote_text(candidate[0])}'
     return None

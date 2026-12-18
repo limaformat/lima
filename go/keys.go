@@ -254,5 +254,8 @@ func keyHint(candidate string, hasSeparator bool) string {
 			return "Quote a key containing " + quoteText(string(c))
 		}
 	}
+	if initial, _ := utf8.DecodeRuneInString(candidate); candidate != "" && !isKeyInitialCodePoint(initial) {
+		return "Quote a key starting with " + quoteText(string(initial))
+	}
 	return ""
 }

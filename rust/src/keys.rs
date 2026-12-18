@@ -5,7 +5,7 @@ use crate::chars::{
     CommentScan,
 };
 use crate::errors::{check_padding, quote_preview, quote_text, recover, Extra, LimaDiagnosticCode, LimaError};
-use crate::key_grammar::{is_key_character, is_valid_unquoted_key};
+use crate::key_grammar::{is_key_character, is_key_initial, is_valid_unquoted_key};
 use crate::limits::{limit, too_long, KEY_LENGTH};
 use crate::reader::Reader;
 use crate::scalars::{key_requires_quotes, typed_prefix};
@@ -276,8 +276,9 @@ pub(crate) fn key_hint(candidate: &str, has_separator: bool) -> Option<String> {
     if quote(first) || matches!(first, Some(b'[' | b'{')) {
         return None;
     }
-    candidate
-        .chars()
-        .find(|&c| !is_key_character(c))
-        .map(|c| format!("Quote a key containing {}", quote_text(c.encode_utf8(&mut [0; 4]))))
+    if let Some(c) = candidate.chars().find(|&c| !is_key_character(c)) {
+        return Some(format!("Quote a key containing {}", quote_text(c.encode_utf8(&mut [0; 4]))));
+    }
+    let initial = candidate.chars().next().filter(|&c| !is_key_initial(c))?;
+    Some(format!("Quote a key starting with {}", quote_text(initial.encode_utf8(&mut [0; 4]))))
 }

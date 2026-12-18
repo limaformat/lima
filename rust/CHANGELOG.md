@@ -18,6 +18,9 @@ and [Lima References
   reference name: `Autor/in: x` reads as YAML reads it, and `${Autor/in}` reaches it. `/a: 1` stays refused. Every
   document that Lima 2.2 read without a diagnostic keeps its value.
 - `stringify_core` still writes a key containing `/` in quotes, so canonical text is unchanged.
+- An unquoted key starting with a character that a key admits only after its first, such as `-a` or `·a`, has a hint
+  to quote the key, naming that character. `/a` is such a key now, and its hint says `Quote a key starting with "/"`
+  instead of `Quote a key containing "/"`.
 
 ## [2.3.0] — 2026-12-17
 

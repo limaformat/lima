@@ -1,6 +1,6 @@
 import { commentStart, lookAhead, nextCodePoint, padding, trimEnd, trimPadding, white, type CommentScan } from './chars.ts'
 import { checkPadding, quotePreview, quoteText, recover, type Context } from './errors.ts'
-import { asciiWordKey, isKeyCharacterCodePoint, isValidUnquotedKey } from './key-grammar.ts'
+import { asciiWordKey, isKeyCharacterCodePoint, isKeyInitialCodePoint, isValidUnquotedKey } from './key-grammar.ts'
 import { keyRequiresQuotes } from './scalars.ts'
 import { KEY_LENGTH, tooLong, limit } from './limits.ts'
 import type { Mapping } from './value.ts'
@@ -173,4 +173,7 @@ export function keyHint(candidate: string, hasSeparator = true): string | undefi
 	if (quote(first) || first === '[' || first === '{') return
 	for (const c of candidate)
 		if (!isKeyCharacterCodePoint(c.codePointAt(0)!)) return `Quote a key containing ${quoteText(c)}`
+	const initial = candidate.codePointAt(0)
+	if (initial !== undefined && !isKeyInitialCodePoint(initial))
+		return `Quote a key starting with ${quoteText(String.fromCodePoint(initial))}`
 }

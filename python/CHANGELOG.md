@@ -18,6 +18,9 @@ The package's major version follows the Lima language's major version.
   partials, and `dumps` then writes the resolved values. An opening fence that no line closes raises `FrontMatterError`
   with the finding `frontmatter/unclosed`. The handler does not import python-frontmatter, so the package keeps no
   runtime dependency.
+- An unquoted key starting with a character that a key admits only after its first, such as `-a` or `·a`, has a hint
+  to quote the key, naming that character. `/a` is such a key now, and its hint says `Quote a key starting with "/"`
+  instead of `Quote a key containing "/"`.
 
 ## [2.3.0] — 2026-12-17
 
