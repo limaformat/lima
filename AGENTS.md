@@ -44,9 +44,15 @@
 - **A guarantee names its price.** Before a guarantee goes into the specification or the contract (a canonical form,
   an error instead of a fallback, linear work), say what it costs in speed, code and text, and measure it once it is
   built.
-- **Order, precedence and state are written as procedures,** and an independent reference (its own small
-  implementation, sharing no code with the one under test) checks each procedure against the implementation from the
-  first build on.
+- **Order, precedence and state are written as procedures, and each has an independent reference from the first
+  build on.** A rule is a procedure when it carries state across lines or tokens (containers, lazy continuation, block
+  scalars, insertion modes), chooses between competing readings (precedence, flanking, the first rule that matches),
+  or has steps whose order changes the output; a rule that one line or token decides alone is held by examples. For a
+  format someone else defines, the reference is its executable authority (the yaml-test-suite, a browser), never a
+  library or a rewrite by the same author. Otherwise it is a small implementation written from the specification
+  alone, by another provider than the implementation's, sharing no code with it. A reference proves itself first:
+  faults written by hand fail it, and its generator gives every distinction of the procedure a case that makes a
+  wrong decision observable.
 - **When fixes keep growing in one place, the design is wrong.** A second round of findings in the same place, or a fix
   that only works around a cause (a compatibility promise kept by a workaround is one), means stop, step back, and
   prefer the redesign that deletes code.
