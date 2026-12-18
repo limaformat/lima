@@ -28,9 +28,9 @@ version may change the value of a document, and it lists every such change with 
 
 | Measurement | Lima | YAML comparison |
 | --- | ---: | ---: |
-| Reader code, in words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->8,018<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
+| Reader code, in words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->8,015<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
 | Writer code, in words | Core <!-- facts:typescript_2.writer_words.lima_core.code -->1,699<!-- /facts --> | js-yaml `dump` path <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
-| Complete implementation, in code words | <!-- facts:typescript_2.implementation_words.code -->14,368<!-- /facts --> including References, canonical Core writer, editor outline, front matter splitter, Core inspection, the Bun loader and the gray-matter engine | |
+| Complete implementation, in code words | <!-- facts:typescript_2.implementation_words.code -->14,365<!-- /facts --> including References, canonical Core writer, editor outline, front matter splitter, Core inspection, the Bun loader and the gray-matter engine | |
 | Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->73<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
 | Specification, in words | Lima <!-- facts:word_counts.specifications.lima_2 -->25,125<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 

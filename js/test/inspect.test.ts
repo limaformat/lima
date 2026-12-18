@@ -404,7 +404,7 @@ describe('the hint of a diagnostic', () => {
 	}
 
 	test('a diagnostic without a hint has no such field', () => {
-		for (const input of ['a: 1\na: 2', 'a: 1e999', 'a: 2024-02-30', 'junk', 'a: [x, , y]', 'a: [[]]', 'a: "\\q"']) {
+		for (const input of ['a: 1\na: 2', 'a: 1e999', 'a: 2024-02-30', 'junk', 'a: [x, , y]', 'a: [[]]', 'a: "\\q"', 'x: {: 1}']) {
 			const [diagnostic] = checkedInspection(input).diagnostics
 			assert.equal('hint' in diagnostic, false, input)
 		}

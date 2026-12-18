@@ -9,12 +9,12 @@ The npm tarball measures what an application downloads.
 
 | Measurement | Lima | Comparison |
 | --- | ---: | ---: |
-| Reader code words | <!-- facts:typescript_2.reader_words.lima_core.code -->8,018<!-- /facts --> | js-yaml `load` <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
-| Reader comment words | <!-- facts:typescript_2.reader_words.lima_core.comments -->2,349<!-- /facts --> | js-yaml `load` <!-- facts:typescript_2.reader_words.js_yaml_load.comments -->2,144<!-- /facts --> |
+| Reader code words | <!-- facts:typescript_2.reader_words.lima_core.code -->8,015<!-- /facts --> | js-yaml `load` <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
+| Reader comment words | <!-- facts:typescript_2.reader_words.lima_core.comments -->2,368<!-- /facts --> | js-yaml `load` <!-- facts:typescript_2.reader_words.js_yaml_load.comments -->2,144<!-- /facts --> |
 | Writer code words | <!-- facts:typescript_2.writer_words.lima_core.code -->1,699<!-- /facts --> | js-yaml `dump` <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
 | Writer comment words | <!-- facts:typescript_2.writer_words.lima_core.comments -->134<!-- /facts --> | js-yaml `dump` <!-- facts:typescript_2.writer_words.js_yaml_dump.comments -->3,657<!-- /facts --> |
-| Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->14,368<!-- /facts --> | |
-| Whole npm tarball, bytes | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_bytes -->72,987<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_bytes -->338,050<!-- /facts --> |
+| Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->14,365<!-- /facts --> | |
+| Whole npm tarball, bytes | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_bytes -->73,014<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_bytes -->338,050<!-- /facts --> |
 | Specification words | <!-- facts:word_counts.specifications.lima_2 -->25,125<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 ## Counting source
