@@ -23,6 +23,7 @@ and [Lima References
 - An unquoted key starting with a character that a key admits only after its first, such as `-a` or `·a`, has a hint
   to quote the key, naming that character. `/a` is such a key now, and its hint says `Quote a key starting with "/"`
   instead of `Quote a key containing "/"`.
+- The README opens with the claim "YAML front matter, without surprises."
 
 ## [2.3.0] — 2026-12-17
 

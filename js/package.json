@@ -1,7 +1,7 @@
 {
   "name": "@limaformat/lima",
   "version": "2.3.1",
-  "description": "Lima frontmatter parser — LIMA Is Metadata Annotation",
+  "description": "YAML front matter, without surprises: a reader and writer that reads YAML front matter as YAML does or tells you why not",
   "keywords": ["frontmatter", "parser", "yaml", "markdown", "metadata"],
   "homepage": "https://limaformat.dev",
   "author": "Michael Kortstiege",

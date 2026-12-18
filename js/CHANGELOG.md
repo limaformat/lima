@@ -18,6 +18,7 @@ The package's major version follows the Lima language's major version.
   in gray-matter's options, `matter()` reads front matter with `parse` and these options, and `matter.stringify`
   writes it with `stringifyCore`. It reads Core unless `mode: 'references'` is given. gray-matter, not Lima, finds
   the front matter and handles the file around it, and the README says what follows. [gray-matter](https://github.com/limaformat/lima/blob/main/js/README.md#read-and-write-front-matter-with-gray-matter)
+- The package's description and its README open with the claim "YAML front matter, without surprises."
 
 ## [2.3.1] — 2026-12-17
 

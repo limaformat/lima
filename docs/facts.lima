@@ -127,7 +127,7 @@ typescript_2:
       code: 8621
       comments: 3657
   package_sizes:
-    lima_npm_tarball_bytes: 70563
+    lima_npm_tarball_bytes: 70605
     lima_npm_tarball_kilobytes_decimal: 70.6
     js_yaml_npm_tarball_bytes: 338050
     js_yaml_npm_tarball_kilobytes_decimal: 338
