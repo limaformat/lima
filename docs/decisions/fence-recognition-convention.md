@@ -2,6 +2,11 @@
 
 > Historical note on earlier implementations. For the current rules see the [Lima specification](../lima-spec.md).
 
+**Superseded (2026-12-18) by the [front matter fences](../front-matter-fences.md) companion.** A fence line is
+three hyphens with optional spaces or tabs, so a tagged opener such as `---lima` is no fence line and opens no front
+matter. A host selects Lima in its own configuration instead, as `language: 'lima'` does for gray-matter. The
+recommendation below is not followed.
+
 **Status: deferred (2026-09-04) — outside the scope of the current
 freeze/review work; revisit separately.** This is a host-integration
 signalling question, not a Core or References conformance issue: it does
