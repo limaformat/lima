@@ -15,7 +15,7 @@ The baseline is the YAML 1.2 core schema with the YAML 1.1 timestamp type. [YAML
 
 Lima bounds the input, nesting, strings and reference expansion. It reads a mapping of data with no
 aliases or tags. When a document has several faults, conforming readers select the same error at the
-same source position. One conformance corpus checks values and structured diagnostics across <!-- facts:typescript_2.corpus.cases -->1,194<!-- /facts --> cases. [Lima conformance corpus](corpus/lima-2/)
+same source position. One conformance corpus checks values and structured diagnostics across <!-- facts:typescript_2.corpus.cases -->1,196<!-- /facts --> cases. [Lima conformance corpus](corpus/lima-2/)
 
 The [differential test](compat/test/frontmatter.test.ts) compares strict Core with the reference YAML.
 The dated front matter survey records which documents both readers accepted and why others were refused. [Method, refusals and migration examples](docs/migrating-from-yaml.md#measured-front-matter)
@@ -24,11 +24,11 @@ The dated front matter survey records which documents both readers accepted and 
 
 | Measurement | Lima | YAML comparison |
 | --- | ---: | ---: |
-| Reader code, in words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->7,986<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
+| Reader code, in words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->7,999<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
 | Writer code, in words | Core <!-- facts:typescript_2.writer_words.lima_core.code -->1,701<!-- /facts --> | js-yaml `dump` path <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
-| Complete implementation, in code words | <!-- facts:typescript_2.implementation_words.code -->14,219<!-- /facts --> including References, canonical Core writer, editor outline, front matter splitter, Core inspection and the Bun loader | |
-| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->69.3<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
-| Specification, in words | Lima <!-- facts:word_counts.specifications.lima_2 -->25,090<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
+| Complete implementation, in code words | <!-- facts:typescript_2.implementation_words.code -->14,232<!-- /facts --> including References, canonical Core writer, editor outline, front matter splitter, Core inspection and the Bun loader | |
+| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->69.4<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
+| Specification, in words | Lima <!-- facts:word_counts.specifications.lima_2 -->25,123<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 The reader and writer comparisons count source code separately from comments and exclude generated Unicode data.
 The tarballs include everything shipped. [Counting method](js/scripts/wordcount.md) · [Generated facts](docs/facts.lima)

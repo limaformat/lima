@@ -15,10 +15,11 @@ document, and the values must agree. An instant has whole seconds, so the compar
 js-yaml's timestamp type reads an offset without its colon (`+0100`) as text, so the reference reads that document
 with the colon inserted. A folded `>` body whose last line ends the input without a line break is left out:
 js-yaml supplies a final break there, which YAML 1.2.2 and Lima do not, and the conformance corpus pins that
-spelling beside the cases of the YAML test suite. Two spellings of a quoted value over several lines are left out
+spelling beside the cases of the YAML test suite. Three spellings of a quoted value over several lines are left out
 for the same reason: js-yaml drops an empty line after an escaped line break, which YAML 1.2.2 reads as a line
-feed, and it accepts a tab on an empty line that has fewer spaces than the text needs, where YAML 1.2.2 rejects the
-scalar. Lima follows YAML 1.2.2 in both, and the conformance corpus pins them. The same file pins, value against value, the documents where the two readers part.
+feed, and it accepts a tab on an empty line that has fewer spaces than the text needs and a later line that holds
+only an escaped line break, where YAML 1.2.2 rejects the scalar. Lima follows YAML 1.2.2 in all three, and the
+conformance corpus pins them. The same file pins, value against value, the documents where the two readers part.
 Set `LIMA_SHARED_DOCUMENTS_PER_SEED` for a longer run. [Test](test/shared.test.ts) · [Generator](test/shared-generator.ts) · [YAML boundary](../docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
 A third test needs no YAML reader. Its documents come from the cross-reader differential, with references and

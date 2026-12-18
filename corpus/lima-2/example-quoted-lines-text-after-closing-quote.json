@@ -1,7 +1,7 @@
 {
   "id": "example-quoted-lines-text-after-closing-quote",
   "specVersion": "2.3",
-  "rules": ["4.1/step-1.7/strict-mode-every-other", "5.5/step-5/after-the-closing-quote", "5.5/step-6/where-yaml-1-2"],
+  "rules": ["4.1/step-1.7/strict-mode-every-other", "5.5/step-5/where-yaml-1-2"],
   "examples": [{"at": "5.5/example-8"}],
   "input": "k: \"one\n  two\" three\n",
   "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"k": "\"one"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}, {"code": "INVALID_INDENTATION", "line": "2"}]}}

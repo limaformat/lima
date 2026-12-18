@@ -81,10 +81,10 @@ export function fixFrontMatter(split: Extract<FrontMatterSplit, { kind: 'present
 // The offset at which each line of a text starts.
 const lineStarts = (text: string) => [0, ...Array.from(text.matchAll(/\r\n|\r|\n/g), ({ 0: lineBreak, index }) => index + lineBreak.length)]
 
-// A fix can join lines, add them and remove them. The References diagnostic names a line of the document it was read
-// in, so the start of that line is followed through the edits: back to the original front matter, and from there
-// through every pass if the file now holds them. That locates the line in the file the author sees: the original for
-// a preview, or the written file after a successful fix.
+// A fix can remove blank lines and move the lines of a quoted value onto one. The References diagnostic names a line of
+// the document it was read in, so the start of that line is followed through the edits: back to the original front
+// matter, and from there through every pass if the file now holds them. That locates the line in the file the author
+// sees: the original for a preview, or the written file after a successful fix.
 export function referencesNotice(file: string, blocker: NonNullable<FixVerification['blockedByReferences']>,
 	split: Extract<FrontMatterSplit, { kind: 'present' }>, edit: FrontMatterEdit | undefined, written: boolean): string {
 	const { line, code, message } = blocker.diagnostic

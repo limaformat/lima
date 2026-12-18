@@ -1,7 +1,7 @@
 {
   "id": "example-quoted-lines-single-quotes",
   "specVersion": "2.3",
-  "rules": ["4.1/step-1.6/a-quoted-value-over", "5.5/step-1/yaml-1-2-2", "5.5/step-7/warn-invalid-quote-once", "10/core-42/quoted-value-of-a", "10.1/source-17/quoted-value-over-several"],
+  "rules": ["4.1/step-1.6/a-quoted-value-over", "5.5/step-1/yaml-1-2-2", "5.5/step-6/warn-invalid-quote-once", "10/core-42/quoted-value-of-a", "10.1/source-17/quoted-value-over-several"],
   "examples": [
     {"at": "5.5/example-1"},
     {

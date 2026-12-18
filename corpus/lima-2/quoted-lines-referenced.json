@@ -1,7 +1,7 @@
 {
   "id": "quoted-lines-referenced",
   "specVersion": "2.3",
-  "rules": ["5.5/step-9/the-value-is-a"],
+  "rules": ["5.5/step-8/the-value-is-a"],
   "notes": "The value is a node as every string is: a lone reference copies it, and one in text interpolates it.",
   "input": "intro: \"one\n  two\"\nsummary: ${intro}!\ncopy: ${intro}\n",
   "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"intro": "one two", "summary": "one two!", "copy": "one two"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}]}}

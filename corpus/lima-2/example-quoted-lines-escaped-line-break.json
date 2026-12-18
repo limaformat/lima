@@ -1,7 +1,7 @@
 {
   "id": "example-quoted-lines-escaped-line-break",
   "specVersion": "2.3",
-  "rules": ["5.5/step-4/3-1-finds-the", "5.5/step-1/yaml-1-2-2"],
+  "rules": ["5.5/step-4/an-escape-decides-no", "5.5/step-1/yaml-1-2-2"],
   "notes": "An escaped line break joins the lines with nothing, and keeps the white space before the backslash (YAML 1.2.2 §7.3.1).",
   "examples": [{"at": "5.5/example-3"}],
   "input": "k: \"one \\\n  two\\\n  three\"\n",

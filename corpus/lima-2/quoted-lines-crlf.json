@@ -1,7 +1,7 @@
 {
   "id": "quoted-lines-crlf",
   "specVersion": "2.3",
-  "rules": ["5.5/step-3/its-input-is-the", "5.5/step-10/5-1-reads-the"],
+  "rules": ["5.5/step-3/its-input-is-the", "5.5/step-9/5-1-reads-the"],
   "input": "k: \"one\r\n  two\"\r\nn: 1\r\n",
   "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"k": "one two", "n": {"$type": "int", "value": "1"}}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}]}}
 }

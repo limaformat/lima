@@ -3,8 +3,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { parse } from '../src/api.ts'
 import { LimaError, type LimaDiagnostic } from '../src/errors.ts'
 import { DOCUMENT_BYTES } from '../src/limits.ts'
-import { inspectCore, type CoreInspection, type InspectedDiagnostic, type InspectedKey, type InspectedScalar, type SourceSpan }
-	from '../src/inspect.ts'
+import { inspectCore, type CoreInspection, type InspectedDiagnostic, type InspectedScalar, type SourceSpan } from '../src/inspect.ts'
 import { floatSpellingFinding } from './float-spelling.ts'
 
 export interface TextEdit {
@@ -15,7 +14,6 @@ export interface TextEdit {
 
 export interface YamlFix {
 	readonly diagnostic: InspectedDiagnostic
-	/** The text that the edits lie in. */
 	readonly span: SourceSpan
 	readonly edits: readonly TextEdit[]
 	readonly title: string
@@ -102,44 +100,17 @@ function literalEdits(text: string, scalar: InspectedScalar, value: string): Tex
 	return edits
 }
 
-// A quoted value over several lines whose value has no line break stays quoted: its lines move onto the opening line
-// as they are written, each joined by what folding put between them. That spelling reads alike in YAML and in Lima.
+// A quoted value over several lines stays quoted, so that it stays text that holds no reference (§9.1 step 1). Where
+// the value has no line break, its lines move onto the opening line as they are written, each joined by what folding
+// put between them. That spelling reads alike in YAML and in Lima.
 function oneLineEdit(text: string, { lines = [], span }: InspectedScalar): TextEdit {
 	const pieces = lines.map((line, i) => (i === 0 ? '' : line.separator) + text.slice(line.span.start.offset, line.span.end.offset))
 	const quote = text[span.start.offset]
 	return { start: span.start.offset, end: span.end.offset, replacement: quote + pieces.join('') + quote }
 }
 
-// A value with a line break reads best as a literal block scalar, which stands under a mapping key (§5.3). Each line
-// of the quoted value stays a line of the body, with its escapes decoded: a line that folding joined by a space
-// starts with the join marker, one after an escaped line break continues the line before it, and each empty line was
-// one line break. The body stands two spaces deeper than the key.
-function literalBlockEdit(text: string, { lines = [], span }: InspectedScalar, key: InspectedKey): TextEdit | undefined {
-	// Padding after the closing quote would become text of the last body line, and a header takes no comment.
-	let end = span.end.offset
-	while (text[end] === ' ' || text[end] === '\t') end++
-	if (end < text.length && text[end] !== '\r' && text[end] !== '\n') return
-	const body: string[] = []
-	for (const [i, { separator, text: decoded }] of lines.entries()) {
-		const [first, ...later] = decoded.split('\n')
-		if (i === 0) body.push(first)
-		else if (separator === '') body[body.length - 1] += first
-		else if (separator === ' ') body.push('^^' + first)
-		else body.push(...Array<string>(separator.length - 1).fill(''), first)
-		body.push(...later)
-	}
-	// Clip keeps one final line break and strip none (§5.3 step 4), so the empty lines that end the body say nothing.
-	const marker = body.at(-1) === '' ? '|' : '|-'
-	while (body.at(-1) === '') body.pop()
-	const lineBreak = /\r\n|\r|\n/g
-	lineBreak.lastIndex = lines[0].span.end.offset
-	const eol = lineBreak.exec(text)![0]
-	const indent = ' '.repeat(key.span.start.column + 1)
-	return { start: span.start.offset, end, replacement: [marker, ...body.map(line => line === '' ? '' : indent + line)].join(eol) }
-}
-
-// Where no literal block scalar can stand, in a sequence item or before a comment, a value with a line break goes on
-// one line in double quotes. A JSON string is such a spelling (§3.1), each line break of the value as \n.
+// A value with a line break goes on one line in double quotes, where an escape can spell the break: a JSON string is
+// such a spelling (§3.1), each line break of the value as \n.
 function escapedLineEdit({ lines = [], span }: InspectedScalar): TextEdit {
 	const value = lines.map(line => line.separator + line.text).join('')
 	return { start: span.start.offset, end: span.end.offset, replacement: JSON.stringify(value) }
@@ -158,7 +129,6 @@ function candidates(text: string, inspection: CoreInspection): YamlFix[] {
 	if (!value || !diagnostics.some(yamlForm)) return []
 	const atStart = new Map(scalars.map(s => [s.span.start.offset, s]))
 	const keyAt = new Map(keys.map(k => [k.span.start.offset, k]))
-	const keyOf = new Map(keys.map(k => [JSON.stringify(k.path), k]))
 	const byPath = new Map(scalars.map(s => [JSON.stringify(s.path), s]))
 	const ordered = diagnostics.flatMap(diagnostic => diagnostic.position === 'document' ? [] : [{ diagnostic, position: diagnostic.position }])
 		.sort((a, b) => a.position.offset - b.position.offset)
@@ -177,15 +147,9 @@ function candidates(text: string, inspection: CoreInspection): YamlFix[] {
 			const edits = literalEdits(text, scalar, folded as string)
 			if (edits) fixes.push({ diagnostic, span: scalar.span, edits, title: 'Use a literal block scalar' })
 		} else if (form === 'quoted' && scalar?.lines) {
-			// An item of a sequence has no key, and so no literal block scalar.
-			const key = keyOf.get(JSON.stringify(scalar.path))
 			const hasLineBreak = scalar.lines.some(line => line.separator.includes('\n') || line.text.includes('\n'))
-			const literal = hasLineBreak && key ? literalBlockEdit(text, scalar, key) : undefined
-			const edit = literal ?? (hasLineBreak ? escapedLineEdit(scalar) : oneLineEdit(text, scalar))
-			// An editor replaces the span of a fix: the literal's ends after the padding that it removes.
-			const { start, end } = scalar.span
-			const span = { start, end: { line: end.line, column: end.column + edit.end - end.offset, offset: edit.end } }
-			fixes.push({ diagnostic, span, edits: [edit], title: literal ? 'Use a literal block scalar' : 'Write the value on one line' })
+			const edit = hasLineBreak ? escapedLineEdit(scalar) : oneLineEdit(text, scalar)
+			fixes.push({ diagnostic, span: scalar.span, edits: [edit], title: 'Write the value on one line' })
 		} else if (form === 'pair') {
 			// A recovered pair has one key and a scalar at that same path. A whole-item string fallback has no key.
 			const key = keyAt.get(position.offset)
