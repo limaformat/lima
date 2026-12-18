@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { inspectCore, parse, parseCore, parseReferences, splitFrontMatter } from '@limaformat/lima'
+import { inspectCore, LimaError, parse, parseCore, parseReferences, splitFrontMatter } from '@limaformat/lima'
+import { limaEngine } from '@limaformat/lima/gray-matter'
 
 describe('package export', () => {
 	it('exports parseCore, parseReferences and parse as functions', () => {
@@ -24,6 +25,14 @@ describe('package export', () => {
 			kind: 'present', document: 'title: Hello\r\n', body: '# Hello\r\n',
 			documentStartLine: 2, documentStart: 5, documentEnd: 19, bodyStart: 24,
 		})
+	})
+
+	it('reads and writes front matter with the gray-matter engine, as gray-matter passes it', () => {
+		const engine = limaEngine()
+		assert.deepStrictEqual(engine.parse('\ntitle: Hello\ncopy: ${title}'), { __proto__: null, title: 'Hello', copy: '${title}' })
+		assert.strictEqual(engine.stringify({ title: 'Hello' }), 'title: Hello\n')
+		// The subpath reads with the module of the main entry point.
+		assert.throws(() => engine.parse('\ntitle: One\ntitle: Two'), error => error instanceof LimaError && error.line === 2)
 	})
 
 	it('inspects a document with the places of its diagnostics, keys and scalars', () => {

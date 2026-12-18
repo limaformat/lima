@@ -24,8 +24,9 @@ export function isCallError(error: unknown): boolean {
 	return error instanceof TypeError && argumentErrors.has(error)
 }
 
-// §2 step 1. Inspect descriptors once, including unknown enumerable keys.
-function readOptions(input: string, options: ParseOptions | null | undefined, references: boolean): ParseOptions {
+// §2 step 1. Inspect descriptors once, including unknown enumerable keys. The result is a snapshot without a prototype
+// of the own enumerable data properties, which the gray-matter engine also reads its options with.
+export function readOptions(input: string, options: ParseOptions | null | undefined, references: boolean): ParseOptions {
 	if (typeof input !== 'string') throw argumentError('input must be a string')
 	const result = Object.create(null)
 	if (options == null) return result

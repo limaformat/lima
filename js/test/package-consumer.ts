@@ -1,5 +1,6 @@
 import { CoreWriteError, inspectCore, LimaError, outline, parse, parseCore, parseReferences, splitFrontMatter } from '@limaformat/lima'
 import type { CoreInspection, CoreOptions, Diagnostic, FrontMatterFinding, FrontMatterSplit, InspectedDiagnostic, InspectedKey, InspectedScalar, LimaOutline, ParseOptions, ReferencesOptions, SourcePosition, SourceSpan } from '@limaformat/lima'
+import { limaEngine, type LimaEngine } from '@limaformat/lima/gray-matter'
 
 const document = 'title: Hello'
 const onWarning = (warning: Diagnostic) => console.warn(warning.message)
@@ -39,3 +40,5 @@ const scalar: InspectedScalar | undefined = inspection.scalars[0]
 export const span: SourceSpan | undefined = scalar?.span
 const key: InspectedKey | undefined = inspection.keys[0]
 export const keySpan: SourceSpan | undefined = key?.span
+export const engine: LimaEngine = limaEngine({ mode: 'references', partials: {}, strict: true, onWarning })
+export const frontMatter: string = engine.stringify(engine.parse('\n' + document))
