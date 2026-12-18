@@ -151,31 +151,44 @@ tests run it through python-frontmatter 1.3.0.
 import frontmatter
 from limaformat import LimaHandler
 
-# notes.md holds '---\ncountry: NO\npublished: 2026-12-07\n---\n# Field notes\n'.
+# notes.md holds '---\ntitle: Field notes\ncountry: NO\nbyline: ${title} by Ada\n---\n\n# Field notes'.
 post = frontmatter.load('notes.md', handler=LimaHandler())
 assert post['country'] == 'NO'  # python-frontmatter's YAML handler reads False
-# post['published'] == datetime(2026, 12, 7, tzinfo=timezone.utc), where the YAML handler reads a date.
+assert post['byline'] == '${title} by Ada'  # Core keeps the reference as written
 
-post = frontmatter.Post('# Field notes', title='Field notes', draft=False)
-assert frontmatter.dumps(post, handler=LimaHandler()) == '---\ntitle: Field notes\ndraft: false\n---\n\n# Field notes'
+post['draft'] = False
+# The post keeps its handler. Canonical Core quotes "NO", which YAML then reads as a string too.
+assert frontmatter.dumps(post) == (
+    '---\ntitle: Field notes\ncountry: "NO"\nbyline: ${title} by Ada\ndraft: false\n---\n\n# Field notes')
 ```
 
-`LimaHandler(*, mode="references", partials=<omitted>, strict=True, on_warning=None)` reads each front matter with
-`parse` and these options. A wrong option raises when the handler is made. Two decisions show:
+`LimaHandler(*, mode="core", partials=<omitted>, strict=True, on_warning=None)` reads each front matter with `parse`
+and these options. A wrong option raises when the handler is made. Three decisions show:
 
+- **Core by default.** python-frontmatter loads, changes and dumps a post, and strict Core reads the canonical text
+  that `dumps` writes back to the value written (§13). Front matter that is canonical Core, as `dumps` writes it,
+  comes back byte for byte from a load and a dump, its `${…}`, `$(…)` and `$$` spellings included.
+  `LimaHandler(mode="references", partials=…)` resolves references and partials, and `dumps` then writes the resolved
+  values: `${title}` is gone from the file, and `$$$$10`, read as `$$10`, is written `$$10` and reads `$10` next time.
 - **Values read as Lima reads them.** `country: NO` is the string `'NO'`, where python-frontmatter's YAML handler
   reads `False`, and `published: 2026-12-07` is a UTC `datetime`, where it reads a `date`. A refused document raises
-  `LimaError`, its line counted from the first line of the front matter, as with the YAML handler.
+  `LimaError`. Its line 1 is the first line after the opening fence.
 - **An unclosed fence raises.** An opening `---` that no line closes raises `FrontMatterError`, whose `finding` is
-  the `FrontMatterFinding` `frontmatter/unclosed`. The YAML handler returns such a file as content. The error is no
-  `ValueError`, which python-frontmatter takes from a handler for a file without front matter. A file whose first
-  line is no fence is content with the caller's defaults, as with YAML.
+  the `FrontMatterFinding` `frontmatter/unclosed`. The error is no `ValueError`, which python-frontmatter takes from a
+  handler for a file without front matter. The YAML handler returns a file without a closing line as content, and it
+  opens and closes on a line of four or more hyphens too, where a fence of Lima is `---` with optional spaces or
+  tabs. A file whose first line is no fence is content with the caller's defaults.
 
 The fences are those of `split_front_matter`, in the text python-frontmatter passes on: it turns CRLF into LF and
-strips the whitespace around the file first. `frontmatter.dumps` and `dump` write the metadata with `stringify_core`
-between the fences, in python-frontmatter's layout. `start_delimiter` and `end_delimiter` replace the fences, and any
-other option raises `TypeError`. A value that Core cannot hold, such as the `date` the YAML handler reads, raises
-`CoreWriteError`.
+strips the whitespace around the file first. So `'\n---\nx: 1\n---'` has front matter through `frontmatter.loads`,
+where `split_front_matter` finds none in the text as it is. `frontmatter.dumps` and `dump` write the metadata with
+`stringify_core` between the fences, in python-frontmatter's layout, which strips the whitespace around the text.
+`start_delimiter` and `end_delimiter` replace the fences, and any other option raises `TypeError`. A value that Core
+cannot hold, such as the `date` the YAML handler reads, raises `CoreWriteError`.
+
+python-frontmatter's `load` and `loads` pass the metadata to its `Post` as keyword arguments, so a key `content` or
+`handler` raises `TypeError` there, with any handler. `frontmatter.parse(text, handler=LimaHandler())` returns the
+metadata and the content of such a file.
 
 python-frontmatter types its `handler` parameter as its `BaseHandler`, which `LimaHandler` does not subclass, so a
 type checker reports `handler=LimaHandler()`. python-frontmatter only calls the handler's methods: ignore the report

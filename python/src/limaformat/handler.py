@@ -3,7 +3,6 @@ read and write Lima with handler=LimaHandler(). python-frontmatter only calls th
 imports it nor subclasses its BaseHandler, and the package keeps no runtime dependency."""
 from __future__ import annotations
 
-import functools
 from typing import Any
 
 from .api import _OMITTED, WarningCallback, parse
@@ -29,15 +28,22 @@ class FrontMatterError(Exception):
 
 class LimaHandler:
     """Reads front matter with parse and the options given here, and writes it with stringify_core. The fences are
-    those of split_front_matter."""
+    those of split_front_matter.
+
+    The handler reads Core unless mode='references' is given. python-frontmatter loads, changes and dumps a post, and
+    strict Core reads the canonical text back to the written value (§13) only for Core: with References, a load and a
+    dump would write each ${…} and $(…) as its resolved value, and $$ as $."""
 
     START_DELIMITER = END_DELIMITER = '---'
 
-    def __init__(self, *, mode: str = 'references', partials: dict[str, Any] = _OMITTED, strict: bool = True,
+    def __init__(self, *, mode: str = 'core', partials: dict[str, Any] = _OMITTED, strict: bool = True,
                  on_warning: WarningCallback | None = None):
-        self._parse = functools.partial(parse, mode=mode, partials=partials, strict=strict, on_warning=on_warning)
+        # Omitted partials stay out of the options: the marker of their omission is another object after a copy.
+        self._options: dict[str, Any] = {'mode': mode, 'strict': strict, 'on_warning': on_warning}
+        if partials is not _OMITTED:
+            self._options['partials'] = partials
         # An empty document reads as {}, so that a wrong option or partial fails here with parse's error, before a file.
-        self._parse('')
+        parse('', **self._options)
 
     def detect(self, text: str) -> bool:
         """Whether the text opens front matter, closed or not. python-frontmatter asks this of the handlers in its list
@@ -45,7 +51,7 @@ class LimaHandler:
         return split_front_matter(text).kind != 'none'
 
     def split(self, text: str) -> tuple[str, str]:
-        """The document between the fences and the content after them."""
+        """The document between the fences and the content after them, each as it stands in the text."""
         split = split_front_matter(text)
         if split.kind == 'none':
             # python-frontmatter returns the text as content, with no metadata but the caller's defaults.
@@ -55,8 +61,9 @@ class LimaHandler:
         return split.document, split.body
 
     def load(self, fm: str) -> dict[str, Any]:
-        """The document as parse reads it. A refused document raises LimaError, with positions in the document."""
-        return self._parse(fm)
+        """The document as parse reads it. A refused document raises LimaError, with positions in the document: line 1
+        is the first line after the opening fence."""
+        return parse(fm, **self._options)
 
     def export(self, metadata: dict[str, Any]) -> str:
         """The metadata as canonical strict Core. A value that stringify_core refuses raises CoreWriteError."""
