@@ -28,6 +28,7 @@
   "keys.ts:156:23 > -> >= 705eb359f1": "An empty candidate has no whitespace character at offset zero.",
   "keys.ts:164:11 > -> >= 39ee69074e": "A fullwidth colon at offset zero has an empty prefix, which fails the unquoted-key grammar.",
   "keys.ts:169:19 > -> >= a24721e59b": "A single valid unquoted component with a separator would have been accepted as a key before hint selection.",
+  "keys.ts:177:28 && -> || f56ec100db": "A candidate that reaches this test holds only key characters and was refused, so a first code point exists only when it is not key-initial; for an empty candidate isKeyInitialCodePoint(undefined) is true.",
   "limits.ts:36:21 > -> >= 16d79bb868": "At exactly the maximum UTF-16 length the code-point count cannot exceed the maximum.",
   "outline.ts:69:41 || -> && 7f2dec1316": "Re-reading a fatal source error reaches the same limit or invalid document, clears the spans and deduplicates the diagnostic.",
   "partials.ts:15:99 remove early return c3c0a6469f": "For an object without a Date internal slot the intrinsic getTime throws and the catch returns undefined.",
