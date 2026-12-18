@@ -65,7 +65,7 @@ corpus:
     references_cases: 156
 word_counts:
   specifications:
-    lima_2: 23659
+    lima_2: 23664
     lima_core: 12293
     lima_references: 3290
     json_rfc_8259: 3998

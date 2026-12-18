@@ -1,4 +1,4 @@
-# Lima 2.3
+# Lima 2.3 — LIMA Is Metadata Annotation
 
 **Status:** Final · **Version:** 2.3.0
 

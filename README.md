@@ -28,7 +28,7 @@ The dated front matter survey records which documents both readers accepted and 
 | Writer code, in words | Core <!-- facts:typescript_2.writer_words.lima_core.code -->1,701<!-- /facts --> | js-yaml `dump` path <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
 | Complete implementation, in code words | <!-- facts:typescript_2.implementation_words.code -->13,822<!-- /facts --> including References, canonical Core writer, editor outline, front matter splitter, Core inspection, the Bun loader and the gray-matter engine | |
 | Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->70.6<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
-| Specification, in words | Lima <!-- facts:word_counts.specifications.lima_2 -->23,659<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
+| Specification, in words | Lima <!-- facts:word_counts.specifications.lima_2 -->23,664<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 The reader and writer comparisons count source code separately from comments and exclude generated Unicode data.
 The tarballs include everything shipped. [Counting method](js/scripts/wordcount.md) · [Generated facts](docs/facts.lima)

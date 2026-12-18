@@ -363,9 +363,10 @@ const render = (measurements: Measurements) => {
 }
 
 const checkOnlyDifferences = (measurements: Measurements): string[] => {
-	// The specification names its language version in its title and is a draft until its release.
+	// The specification names its language version and the expansion of the name in its title, and is a draft until its
+	// release.
 	const status = /^\*\*Status:\*\* (Draft|Final) · /m.exec(read('docs/lima-spec.md'))?.[1] ?? 'Draft or Final'
-	const title = `# Lima ${measurements.languageVersion.split('.').slice(0, 2).join('.')}\n`
+	const title = `# Lima ${measurements.languageVersion.split('.').slice(0, 2).join('.')} — LIMA Is Metadata Annotation\n`
 	const expected: { path: typeof checkOnlyFiles[number]; text: string }[] = [
 		{ path: 'docs/lima-spec.md', text: `${title}\n**Status:** ${status} · **Version:** ${measurements.languageVersion}\n` },
 		{ path: 'docs/lima-core-1.0-spec.md', text: `# Lima Core ${measurements.coreVersion} — Normative Specification` },
