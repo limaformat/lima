@@ -1,3 +1,4 @@
+import { readOptions } from '../api.ts'
 import { parse, stringifyCore, type ParseOptions } from '../index.ts'
 
 /**
@@ -15,12 +16,10 @@ export type LimaEngine = {
  * a write keep `${…}`, `$(…)` and `$$` as written (§13).
  */
 export function limaEngine(options?: ParseOptions | null): LimaEngine {
-	// parse checks the options as given, and an empty document reads as {}: a wrong option throws here, before a file.
-	parse('', options)
-	// The options as parse reads them, its own enumerable data properties, with the engine's mode filled in. parse then
-	// refuses partials for Core.
-	const given: ParseOptions = { ...options }
-	const parseOptions: ParseOptions = { ...given, mode: given.mode ?? 'core' }
+	// One snapshot of the options as parse reads them, with the engine's mode where none is given, for every read. An
+	// empty document reads as {}, so a wrong option throws here, before a file.
+	const parseOptions = readOptions('', options, true)
+	if (parseOptions.mode === undefined) parseOptions.mode = 'core'
 	parse('', parseOptions)
 	return {
 		// gray-matter passes its own options as a second argument, which Lima does not read.

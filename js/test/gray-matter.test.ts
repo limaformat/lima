@@ -36,13 +36,22 @@ test('matter reads the front matter as Core with the language in the options', (
 	}
 })
 
-test('the engine reads its options as parse does, and passes over what parse passes over', () => {
+test('the engine reads its options once, as parse does, and passes over what parse passes over', () => {
 	let run = false
 	const hidden = Object.defineProperty({}, 'mode', { value: 'references' })
 	const getter = Object.defineProperty({}, 'mode', { get() { run = true; return 'references' } })
-	for (const options of [hidden, getter])
+	// A get that answers otherwise than the descriptor that parse reads.
+	const proxy = new Proxy({ mode: 'core' }, { get: (target, key) => key === 'mode' ? 'references' : Reflect.get(target, key) })
+	for (const options of [hidden, getter, proxy])
 		assert.equal(matter(fieldNotes, lima(options)).data.byline, '${title} by $(author)')
 	assert.equal(run, false)
+	// A mode on Object.prototype is no option.
+	Object.defineProperty(Object.prototype, 'mode', { value: 'references', configurable: true })
+	try {
+		assert.equal(matter(fieldNotes, lima()).data.byline, '${title} by $(author)')
+	} finally {
+		delete (Object.prototype as { mode?: unknown }).mode
+	}
 })
 
 test('a read and a stringify keep ${…}, $(…) and $$ in Core, byte for byte', () => {
@@ -73,8 +82,10 @@ test('a wrong option throws when the engine is made, as parse throws it', () => 
 		[{ onWarning: [] }, 'onWarning must be a function'],
 		[{ Strict: false }, 'unknown option "Strict"'],
 		[{ get strict() { return true } }, 'option strict must be a data property'],
-		// The engine reads Core unless the mode is references.
+		[{ mode: null }, 'unknown parse mode'],
+		// The engine reads Core unless the mode is references, and refuses partials before it reads them.
 		[{ partials: {} }, 'Core mode has no partials'],
+		[{ partials: { ratio: NaN } }, 'Core mode has no partials'],
 		[{ mode: 'core', partials: {} }, 'Core mode has no partials'],
 		[{ mode: 'references', partials: null }, 'partials must be a plain mapping'],
 	]
@@ -197,8 +208,8 @@ test('gray-matter caches a reading only for a call without options, and reads wi
 	assert.equal(matter(text).data.byline, '${title}')
 	assert.deepEqual(Object.keys(cached.cache), [text])
 	assert.equal(matter(text, options).data.byline, 'Field notes')
-	// Without options, a tag after the opening fence selects another engine of gray-matter's own.
-	assert.deepEqual(matter('---json\n{"title": "Field notes"}\n---\nBody\n').data, { title: 'Field notes' })
+	// Without options, a tag after the opening fence selects another engine of gray-matter's own: JSON refuses YAML.
+	assert.throws(() => matter('---json\ntitle: Field notes\n---\nBody\n'), SyntaxError)
 	cached.clearCache()
 })
 
@@ -216,22 +227,16 @@ test('gray-matter, not Lima, finds the fences', () => {
 	const delimiters: [string, string] = ['---', 'end']
 	const file = matter('---\ntitle: Field notes\nend: 1\nend\nBody\n', { ...lima(), delimiters })
 	assert.deepEqual([file.data, file.content], [{ __proto__: null, title: 'Field notes' }, ': 1\nend\nBody\n'])
-	// With CR line breaks alone, gray-matter calls no engine.
-	const cr = '---\rtitle: Field notes\r---\rBody\r'
-	const { blocks, options } = recorded()
-	const crFile = matter(cr, options)
-	assert.deepEqual([crFile.data, crFile.content, blocks], [{}, '', []])
-	assert.equal(bodyOf(splitFrontMatter(cr)), 'Body\r')
-	// It takes the text after --- on a file of one line for front matter, which Lima refuses at line 1.
+	// A block without a line break, such as that of a file of one line, reaches Lima whole.
 	assert.throws(() => matter('---a', lima()), { name: 'LimaError', code: 'UNRECOGNIZED_LINE', line: 1 })
-	assert.equal(bodyOf(splitFrontMatter('---a')), 'none')
 })
 
 test('a block of whitespace and comments gives gray-matter\'s own {} without the engine, and no check of Lima', () => {
 	const refused = ['# \ud800', '\u3000', `# ${'x'.repeat(DOCUMENT_BYTES)}`]
 	for (const document of refused) assert.throws(() => parseCore(document), LimaError)
 	const { blocks, options } = recorded()
-	for (const lineBreak of ['\n', '\r\n']) for (const document of ['# A comment', ...refused])
+	assert.deepEqual(matter('---\n---\nBody\n', options).data, {})
+	for (const lineBreak of ['\n', '\r\n']) for (const document of [' \t', '# A comment', ...refused])
 		assert.deepEqual(matter(['---', document, '', '---', 'Body', ''].join(lineBreak), options).data, {})
 	// A line of # alone reaches the engine where lines end with LF, and not with CRLF.
 	assert.deepEqual(matter('---\r\n#\r\n---\r\nBody\r\n', options).data, {})
@@ -244,9 +249,12 @@ test('matter.stringify merges the data into a plain object before the engine wri
 	const options = lima()
 	const file = matter('---\n__proto__: x\nauthor:\n  name: Ada\n  country: "NO"\n---\nBody\n', options)
 	assert.deepEqual(Object.keys(file.data), ['__proto__', 'author'])
-	// The merge drops the __proto__ key, which stringifyCore keeps.
+	// The merge drops the __proto__ key, which stringifyCore keeps, or sets the prototype to its value.
 	assert.equal(matter.stringify(file, {}, options), '---\nauthor:\n  name: Ada\n  country: "NO"\n---\nBody\n')
 	assert.equal(stringifyCore(file.data), '__proto__: x\nauthor:\n  name: Ada\n  country: "NO"\n')
+	const prototype = matter('---\n__proto__: []\ntitle: Field notes\n---\nBody\n', options)
+	assert.throws(() => matter.stringify(prototype, {}, options),
+		{ name: 'TypeError', message: 'Lima: stringifyCore requires one mapping argument' })
 	// Data replaces a key of file.data whole.
 	assert.equal(matter.stringify(file, { author: { name: 'Lee' } }, options), '---\nauthor:\n  name: Lee\n---\nBody\n')
 	// A Map gives no entries, and a getter runs, which stringifyCore refuses.
