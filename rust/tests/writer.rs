@@ -93,15 +93,19 @@ fn native_subtrees_enforce_the_same_bounds_and_layout() {
     assert_eq!(error.path, [CorePathPart::Key("v".into())]);
 }
 
-/// §13 step 5.8. The reader takes a slash in an unquoted key, and the writer keeps the bytes it wrote before that.
+/// §13 step 5.8. A key that holds a slash is a name and is written plain; one that starts with a slash is quoted.
 #[test]
-fn a_key_that_holds_a_slash_is_written_in_quotes_and_read_from_either_spelling() {
-    let root = BTreeMap::from([("Autor/in".into(), Value::from("x")), ("path".into(), Value::from("/a"))]);
+fn a_key_that_holds_a_slash_is_written_plain_and_read_from_either_spelling() {
+    let root = BTreeMap::from([
+        ("Autor/in".into(), Value::from("x")),
+        ("path".into(), Value::from("/a")),
+        ("/b".into(), Value::from("z")),
+    ]);
     let text = stringify_core(CoreMapping::Native(&root)).unwrap();
-    assert_eq!(text, "\"Autor/in\": x\npath: \"/a\"\n");
-    let unquoted = parse_core("Autor/in: x\npath: \"/a\"", CoreOptions::default()).unwrap();
-    assert_eq!(parse_core(&text, CoreOptions::default()).unwrap(), unquoted);
-    assert_eq!(unquoted, Value::Mapping(root));
+    assert_eq!(text, "\"/b\": z\nAutor/in: x\npath: \"/a\"\n");
+    let quoted = parse_core("\"Autor/in\": x\npath: \"/a\"\n\"/b\": z", CoreOptions::default()).unwrap();
+    assert_eq!(parse_core(&text, CoreOptions::default()).unwrap(), quoted);
+    assert_eq!(quoted, Value::Mapping(root));
 }
 
 #[test]

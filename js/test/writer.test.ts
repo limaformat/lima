@@ -57,13 +57,13 @@ test('native number inference and explicit CoreNumber kinds survive writing and 
 	}
 })
 
-// §13 step 5.8. The reader takes a slash in an unquoted key, and the writer keeps the bytes it wrote before that.
-test('a key that holds a slash is written in quotes and read from either spelling', () => {
-	const value = { 'Autor/in': 'x', path: '/a' }
+// §13 step 5.8. A key that holds a slash is a name and is written plain; one that starts with a slash is quoted.
+test('a key that holds a slash is written plain and read from either spelling', () => {
+	const value = { 'Autor/in': 'x', path: '/a', '/b': 'z' }
 	const text = stringifyCore(value)
-	assert.equal(text, '"Autor/in": x\npath: "/a"\n')
+	assert.equal(text, 'Autor/in: x\npath: "/a"\n"/b": z\n')
 	assert.deepEqual({ ...parseCore(text) }, value)
-	assert.deepEqual(parseCore('Autor/in: x\npath: "/a"'), parseCore(text))
+	assert.deepEqual(parseCore('"Autor/in": x\npath: "/a"\n"/b": z'), parseCore(text))
 })
 
 test('inspection supplies ordered string keys and numeric kinds at equal-valued leaves', () => {

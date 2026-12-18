@@ -1,0 +1,10 @@
+{
+  "id": "write-slash-keys",
+  "specVersion": "2.3",
+  "rules": ["13/step-5.2/start-a-plain-spelling", "13/step-5.8/write-a-key-plain", "13/step-5.13/copy-every-other-scalar"],
+  "notes": "A key that holds a slash is a name and is written plain, as YAML reads it. A key that starts with a slash is no name and stays quoted.",
+  "writer": {
+    "args": [{"$type":"mapping","value":[["Autor/in","x"],["Autor/-in",null],["a/b",{"c/d":[{"e/f":{"$type":"int","value":"1"}}]}],["k","/path"],["u","a/b"],["/x","z"]]}],
+    "expect": {"text": "Autor/in: x\nAutor/-in: null\na/b:\n  c/d:\n    - e/f: 1\nk: \"/path\"\nu: a/b\n\"/x\": z\n"}
+  }
+}

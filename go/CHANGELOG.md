@@ -19,7 +19,11 @@ and [Lima References
 - The module implements Lima 2.3, which admits `/` after the first character of an unquoted key and of every
   reference name: `Autor/in: x` reads as YAML reads it, and `${Autor/in}` reaches it. `/a: 1` stays refused. Every
   document that Lima 2.2 read without a diagnostic keeps its value.
-- `StringifyCore` still writes a key containing `/` in quotes, so canonical text is unchanged.
+- `StringifyCore` writes a key containing `/` without quotes, as YAML reads it: `Autor/in: x`, where 2.2 wrote `"Autor/in": x`. A key
+  starting with `/` stays quoted.
+- Lima 2 is not yet declared stable, and the specification no longer freezes values within 2.x (§11). Until it is
+  declared stable, a minor version may change the value of a document, and §12 lists every such change with an
+  example. No value that strict mode accepts changes in Lima 2.3.
 - An unquoted key starting with a character that a key admits only after its first, such as `-a` or `·a`, has a hint
   to quote the key, naming that character. `/a` is such a key now, and its hint says `Quote a key starting with "/"`
   instead of `Quote a key containing "/"`.

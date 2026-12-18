@@ -906,11 +906,11 @@ Implementations SHOULD include the applicable hint in errors and warnings for th
 
 ## 11. Versions and the YAML boundary
 
-Lima has one version number for Core and References. An implementation carries the major version of the language it implements. A conforming call is a document, entry point, mode and partial set for which strict mode returns a value. In 2.x its value is frozen. A newly refused call requires a major version. For a call that remains refused, a minor version may refine the selected diagnostic’s code, line, column or token. It may add diagnostic fields or warnings, clarify the text, admit a form currently specified as an error (including a zoned date-time with seconds omitted, a commented block header or a wider integer), or adopt later Unicode data consistent with these guarantees. For a call refused in strict mode, its non-strict recovery value and warnings are outside the frozen value contract. The edge budget has non-strict recovery and changing it changes readings, so it requires a major version. Every other §7 maximum may be raised in a minor version, preserving the relationship between byte and node maxima. Lowering a maximum requires a major version.
+Lima has one version number for Core and References. An implementation carries the major version of the language it implements. A conforming call is a document, entry point, mode and partial set for which strict mode returns a value. Lima 2 is not yet declared stable. Until it is, a minor version may change the value of a conforming call or refuse it, change a diagnostic or a §7 maximum, and admit a form specified as an error, and §12 lists every changed value and every newly refused call with an example. Non-strict recovery values and warnings may change in any minor version. When the language is declared stable, this section says so, and from then on the value of a conforming call is frozen within its major version: a changed value or a newly refused call requires a major version.
 
 1. When an implementation deviates from a decision in the text, correct the implementation in a patch release. The language version does not change.
-2. When the text left behaviour open, a minor version may decide it. No reading previously guaranteed by the language changes.
-3. When the text made a decision and that decision proves wrong, collect its replacement for the next major version. A minor version may warn that a particular document will read differently in that major.
+2. When the text left behaviour open, a minor version may decide it.
+3. When the text made a decision and that decision proves wrong, a minor version replaces it, and §12 lists the change with an example.
 
 Lima reads your YAML front matter the way YAML does — or tells you why not. References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top. The table below lists where Lima differs from its baseline, and not every difference has a diagnostic: for `"x: |\n  a"`, a `|` body that ends the input without a line break, Lima returns `"a\n"` where YAML 1.2.2 gives `"a"`, and warns in neither mode (§5.3 step 4).
 
@@ -1200,14 +1200,17 @@ or in a component after the partial name. A call that stays refused can select a
 allows. Such a key is measured against the key length and counted among the top-level entries, each a
 `RESOURCE_LIMIT` (§7). Its second occurrence in a mapping is a `DUPLICATE_KEY` (§3 step 3). A reference with a slash
 that selects nothing is an `UNRESOLVED_REFERENCE` with its whole token, where Lima 2.2 reported the opener as
-`INVALID_REFERENCE_SYNTAX`. For a call that strict mode refuses, the non-strict recovery value and warnings are
-outside the frozen value contract (§11), and they follow the new readings: a line that Lima 2.2 skipped supplies its
-member, an implicit pair with such a key is a mapping, and an error that both modes throw, such as a limit or an
-invalid interpolation, takes the place of a recovery.
+`INVALID_REFERENCE_SYNTAX`. For a call that strict mode refuses, the non-strict recovery value and warnings follow
+the new readings: a line that Lima 2.2 skipped supplies its member, an implicit pair with such a key is a mapping, and
+an error that both modes throw, such as a limit or an invalid interpolation, takes the place of a recovery.
 
-Canonical writing keeps its bytes. §13 freezes the canonical bytes of an accepted value within Lima 2.x, and Lima
-2.2 wrote the key `Autor/in` as `"Autor/in"`. §13 step 5.8 therefore still quotes a key that contains `/`. Strict
-Core reads both spellings as the same key.
+Canonical writing writes such a key without quotes, as YAML reads it (§13 step 5.8): Lima 2.2 wrote the key
+`Autor/in` as `"Autor/in"`, Lima 2.3 writes `Autor/in`. A key that starts with `/` stays quoted, since `/` is no
+`initial`. Strict Core reads both spellings as the same key.
+
+Lima 2.3 no longer freezes values within 2.x (§11). Until the language is declared stable, a minor version may change
+the value of a document that strict mode accepts, and this section lists each such change with an example. No value
+that strict mode accepts changes in 2.3.
 
 Non-strict mode reads a fourth form of YAML (§11): a quoted value of a block mapping entry or a block sequence item
 that closes on a later line (§5.5). Lima 2.2 kept the opening line as a string with its quote and skipped the lines
@@ -1257,8 +1260,8 @@ quote of a key, and a scalar that YAML rejects keep the reading of Lima 2.2.
 `stringifyCore(mapping) → text` writes a Core document. The input supplies an order for every mapping and a kind for
 every scalar. The same ordered, typed value produces the same UTF-8 bytes in every binding. Strict Core reads the
 result to the supplied value without warnings. For a populated root, the YAML baseline of §11 returns the same
-value with the same numeric tags and with string keys. Changing the canonical bytes of a previously accepted
-ordered, typed value requires a new major version.
+value with the same numeric tags and with string keys. Until the language is declared stable (§11), a minor version
+may change the canonical bytes of a value, and §12 lists the change.
 
 Writing checks the represented keys and measures each emitted line in UTF-8. Shared values cost one traversal
 per occurrence. A native Go map requires sorting the keys that can be visited. Ordered pairs require recording
@@ -1349,7 +1352,7 @@ scalar kinds and key order of the TypeScript reader can be used to construct an 
    5. Exclude a colon before a space or at the end of a plain spelling.
    6. Exclude a hash immediately after §1 whitespace from a plain spelling.
    7. Exclude the whole words `y`, `n`, `yes`, `no`, `on`, `off`, `true`, `false` and `null` from a plain spelling in lowercase, initial-capital and uppercase ASCII spellings.
-   8. Write a key plain only when it passes 5.2–5.7, matches the entire §3 `name` production and contains no `/`. Otherwise quote it by 5.10–5.14.
+   8. Write a key plain only when it passes 5.2–5.7 and matches the entire §3 `name` production. Otherwise quote it by 5.10–5.14.
    9. Write a string value as a literal when 6.1–6.7 admit it, otherwise plain when it passes 5.2–5.7, otherwise quote it by 5.10–5.14.
    10. Enclose quoted text in double quotes on one physical line.
    11. Spell double quote, backslash, backspace, tab, LF, form feed and CR as `\"`, `\\`, `\b`, `\t`, `\n`, `\f` and `\r` respectively.

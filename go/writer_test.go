@@ -178,12 +178,12 @@ func TestWriterKeyValidationPrecedesChildren(t *testing.T) {
 	writingError(t, badKey, lima.CoreWriteResourceLimit, nil, "top-level entries exceeds 128")
 }
 
-// §13 step 5.8. The reader takes a slash in an unquoted key, and the writer keeps the bytes it wrote before that.
-func TestWriterQuotesAKeyThatHoldsASlash(t *testing.T) {
-	value := map[string]any{"Autor/in": "x", "path": "/a"}
-	text := "\"Autor/in\": x\npath: \"/a\"\n"
+// §13 step 5.8. A key that holds a slash is a name and is written plain; one that starts with a slash is quoted.
+func TestWriterWritesAKeyThatHoldsASlashPlain(t *testing.T) {
+	value := map[string]any{"Autor/in": "x", "path": "/a", "/b": "z"}
+	text := "\"/b\": z\nAutor/in: x\npath: \"/a\"\n"
 	written(t, value, text)
-	for _, document := range []string{text, "Autor/in: x\npath: \"/a\""} {
+	for _, document := range []string{text, "\"Autor/in\": x\npath: \"/a\"\n\"/b\": z"} {
 		read, err := lima.ParseCore(document, lima.CoreOptions{})
 		if err != nil || !reflect.DeepEqual(read, value) {
 			t.Fatalf("strict Core read %v, %v from %q", read, err, document)

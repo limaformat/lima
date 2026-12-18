@@ -93,12 +93,12 @@ def test_sharing_cycles_and_byte_overflow_precedence():
     failure({'a': subtree, 'b': subtree, 'bad': ()}, [], code='RESOURCE_LIMIT', match='document bytes.*65536')
 
 
-# §13 step 5.8. The reader takes a slash in an unquoted key, and the writer keeps the bytes it wrote before that.
-def test_a_key_that_holds_a_slash_is_written_in_quotes_and_read_from_either_spelling():
-    value = {'Autor/in': 'x', 'path': '/a'}
+# §13 step 5.8. A key that holds a slash is a name and is written plain; one that starts with a slash is quoted.
+def test_a_key_that_holds_a_slash_is_written_plain_and_read_from_either_spelling():
+    value = {'Autor/in': 'x', 'path': '/a', '/b': 'z'}
     text = stringify_core(value)
-    assert text == '"Autor/in": x\npath: "/a"\n'
-    assert parse_core(text) == parse_core('Autor/in: x\npath: "/a"') == value
+    assert text == 'Autor/in: x\npath: "/a"\n"/b": z\n'
+    assert parse_core(text) == parse_core('"Autor/in": x\npath: "/a"\n"/b": z') == value
 
 
 def test_writer_limit_messages_name_every_quantity_and_maximum():

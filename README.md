@@ -15,24 +15,24 @@ Lima reads your YAML front matter the way YAML does — or tells you why not.
   checking that each fix keeps the value. Adapters for
   [gray-matter](js/README.md#read-and-write-front-matter-with-gray-matter) and
   [python-frontmatter](python/README.md#python-frontmatter) let existing code read Lima with a line of configuration.
-- **Frozen values.** In Lima 2, the value of every document that strict mode accepts is frozen: no minor version
-  changes it, whatever happens to YAML. A new minor version may accept what was an error and add warnings, but no
-  accepted value changes.
-  [Versions and the YAML boundary](docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
 References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions
 on top. Not every difference from YAML has a diagnostic: for `"x: |\n  a"`, a `|` body that ends the input without
 a line break, Lima returns `"a\n"` where YAML 1.2.2 gives `"a"`. [Differences from the YAML baseline](docs/lima-spec.md#11-versions-and-the-yaml-boundary)
+
+Lima 2 is young and still changes where a reading proves wrong. Until the language is declared stable, a minor
+version may change the value of a document, and it lists every such change with an example.
+[Versions and the YAML boundary](docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
 ## How large are the reader and writer?
 
 | Measurement | Lima | YAML comparison |
 | --- | ---: | ---: |
 | Reader code, in words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->8,005<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
-| Writer code, in words | Core <!-- facts:typescript_2.writer_words.lima_core.code -->1,701<!-- /facts --> | js-yaml `dump` path <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
-| Complete implementation, in code words | <!-- facts:typescript_2.implementation_words.code -->14,357<!-- /facts --> including References, canonical Core writer, editor outline, front matter splitter, Core inspection, the Bun loader and the gray-matter engine | |
-| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->72.8<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
-| Specification, in words | Lima <!-- facts:word_counts.specifications.lima_2 -->25,095<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
+| Writer code, in words | Core <!-- facts:typescript_2.writer_words.lima_core.code -->1,699<!-- /facts --> | js-yaml `dump` path <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
+| Complete implementation, in code words | <!-- facts:typescript_2.implementation_words.code -->14,355<!-- /facts --> including References, canonical Core writer, editor outline, front matter splitter, Core inspection, the Bun loader and the gray-matter engine | |
+| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->72.9<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
+| Specification, in words | Lima <!-- facts:word_counts.specifications.lima_2 -->25,088<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 The reader and writer comparisons count source code separately from comments and exclude generated Unicode data.
 The tarballs include everything shipped. [Counting method](js/scripts/wordcount.md) · [Generated facts](docs/facts.lima)

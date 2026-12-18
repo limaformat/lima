@@ -129,8 +129,8 @@ class _Writer:
         for key in value:
             _check_text(key, path, 'mapping key length', KEY_LENGTH)
             member = (*path, key)
-            # §13 step 5.8. A key that holds a slash stays quoted: its canonical bytes are frozen within Lima 2.x.
-            spelling = key if _plain(key) and is_valid_unquoted_key(key) and '/' not in key else _quote(key)
+            # §13 step 5.8.
+            spelling = key if _plain(key) and is_valid_unquoted_key(key) else _quote(key)
             self.value(value[key], member, depth + 1, indent, (first or ' ' * indent) + spelling + ':', False)
             first = ''
 
