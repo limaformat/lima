@@ -140,6 +140,51 @@ plain `str` of its characters, without its own methods, and the results hold pla
 companion requires and `utf-8-sig` would drop, and `newline=''` keeps the line breaks that Python would otherwise turn
 into LF, so that the body and the offsets are those of the file.
 
+## python-frontmatter
+
+A project that reads front matter with [python-frontmatter](https://pypi.org/project/python-frontmatter/) reads and
+writes Lima through the same calls with `handler=LimaHandler()`. Install both, `pip install limaformat
+python-frontmatter`: the handler does not import python-frontmatter, and `limaformat` keeps no runtime dependency. The
+tests run it through python-frontmatter 1.3.0.
+
+```python
+import frontmatter
+from limaformat import LimaHandler
+
+# notes.md holds '---\ncountry: NO\npublished: 2026-12-07\n---\n# Field notes\n'.
+post = frontmatter.load('notes.md', handler=LimaHandler())
+assert post['country'] == 'NO'  # python-frontmatter's YAML handler reads False
+# post['published'] == datetime(2026, 12, 7, tzinfo=timezone.utc), where the YAML handler reads a date.
+
+post = frontmatter.Post('# Field notes', title='Field notes', draft=False)
+assert frontmatter.dumps(post, handler=LimaHandler()) == '---\ntitle: Field notes\ndraft: false\n---\n\n# Field notes'
+```
+
+`LimaHandler(*, mode="references", partials=<omitted>, strict=True, on_warning=None)` reads each front matter with
+`parse` and these options. A wrong option raises when the handler is made. Two decisions show:
+
+- **Values read as Lima reads them.** `country: NO` is the string `'NO'`, where python-frontmatter's YAML handler
+  reads `False`, and `published: 2026-12-07` is a UTC `datetime`, where it reads a `date`. A refused document raises
+  `LimaError`, its line counted from the first line of the front matter, as with the YAML handler.
+- **An unclosed fence raises.** An opening `---` that no line closes raises `FrontMatterError`, whose `finding` is
+  the `FrontMatterFinding` `frontmatter/unclosed`. The YAML handler returns such a file as content. The error is no
+  `ValueError`, which python-frontmatter takes from a handler for a file without front matter. A file whose first
+  line is no fence is content with the caller's defaults, as with YAML.
+
+The fences are those of `split_front_matter`, in the text python-frontmatter passes on: it turns CRLF into LF and
+strips the whitespace around the file first. `frontmatter.dumps` and `dump` write the metadata with `stringify_core`
+between the fences, in python-frontmatter's layout. `start_delimiter` and `end_delimiter` replace the fences, and any
+other option raises `TypeError`. A value that Core cannot hold, such as the `date` the YAML handler reads, raises
+`CoreWriteError`.
+
+python-frontmatter types its `handler` parameter as its `BaseHandler`, which `LimaHandler` does not subclass, so a
+type checker reports `handler=LimaHandler()`. python-frontmatter only calls the handler's methods: ignore the report
+at the call.
+
+`lima check` reports what Lima refuses or reads differently in the front matter of Markdown files. In a Python
+project its [pre-commit hook](https://github.com/limaformat/lima/blob/main/cli/README.md#pre-commit) runs it without
+installing Node.js by hand: pre-commit installs the command and its Node.js into an environment of its own.
+
 ## Where Python decides
 
 The specification leaves these to the binding (§2).

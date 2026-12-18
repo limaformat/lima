@@ -11,6 +11,11 @@ The package's major version follows the Lima language's major version.
   reference name: `Autor/in: x` reads as YAML reads it, and `${Autor/in}` reaches it. `/a: 1` stays refused. Every
   document that Lima 2.2 read without a diagnostic keeps its value.
 - `stringify_core` still writes a key containing `/` in quotes, so canonical text is unchanged.
+- `LimaHandler` is a handler for python-frontmatter: `frontmatter.load`, `loads` and `dumps` with
+  `handler=LimaHandler()` read front matter with `parse` and the options given to the handler, and write it with
+  `stringify_core`, at the fences of `split_front_matter`. An opening fence that no line closes raises
+  `FrontMatterError` with the finding `frontmatter/unclosed`, where python-frontmatter's YAML handler returns the file
+  as content. The handler does not import python-frontmatter, so the package keeps no runtime dependency.
 
 ## [2.3.0] — 2026-12-17
 
