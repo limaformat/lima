@@ -5,6 +5,11 @@
 - The literal block scalar quick fix now handles folded block scalars whose lines end in spaces or tabs.
 - The bundled parser reads Lima 2.3, which admits `/` after the first character of an unquoted key and of every
   reference name: `Autor/in: x` reads as YAML reads it, and `${Autor/in}` reaches it.
+- The bundled parser reads, in non-strict mode, a quoted value that continues on later lines as YAML 1.2.2 defines it,
+  and warns at its opening quote. Strict mode refuses it as before.
+- Quick fixes for such a value, in both modes and checked as `lima check --fix` checks them: **Write the value on one
+  line**, or **Use a literal block scalar** where the value has a line break. The diagnostic marks the opening line
+  from its quote.
 
 ## 2.4.0 — 2026-12-17
 

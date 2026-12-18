@@ -1215,9 +1215,9 @@ after it. The value now has the extent and the line folding of YAML 1.2.2, with 
 opening line. Strict mode refuses the form with the same error as before, so no strict outcome changes, and the
 change is to a recovery value outside the frozen value contract (§11). Three things follow from the new reading. The
 value is quoted text, so a token in it is no longer active. Its escapes are those of §3.1, each refused one with its
-own warning. Its length is bounded as a whole, so a value over the string length is a `RESOURCE_LIMIT` of both modes
-where Lima 2.2 returned the opening line. A quote inside a flow collection, the quote of a key, and a scalar that
-YAML rejects keep the reading of Lima 2.2.
+own warning. Its length is bounded as a whole, so for a value over the string length non-strict mode throws
+`RESOURCE_LIMIT` after that warning, where Lima 2.2 returned the opening line. A quote inside a flow collection, the
+quote of a key, and a scalar that YAML rejects keep the reading of Lima 2.2.
 
 <!-- examples -->
 

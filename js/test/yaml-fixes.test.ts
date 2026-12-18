@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { inspectCore, parse, parseCore } from '../src/index.ts'
-import { applyFixes, FixVerification, MAX_FIX_READS, sameCoreValue, yamlFixes } from '../tooling/yaml-fixes.ts'
+import { applyEdits, applyFixes, FixVerification, MAX_FIX_READS, sameCoreValue, throughEdits, yamlFixes } from '../tooling/yaml-fixes.ts'
 
 function fixed(text: string): string {
 	const fixes = yamlFixes(text)
@@ -430,4 +430,32 @@ test('a selection of three thousand quoted values has one read-back for all the 
 	assert.equal(fixes.length, 3000)
 	assert.equal(reads, 2)
 	assert.deepEqual(parseCore(applyFixes(source, fixes)), parseCore(source, { strict: false }))
+})
+
+test('the span of a fix covers its edits, also the padding that a literal block scalar removes', () => {
+	const text = 'k: "one\n\n  two"  \nn: 1\n'
+	const [{ span, edits }] = yamlFixes(text)
+	assert.deepEqual(edits, [{ start: 3, end: 17, replacement: '|-\n  one\n  two' }])
+	assert.deepEqual(span, { start: { line: 1, column: 4, offset: 3 }, end: { line: 3, column: 9, offset: 17 } })
+	assert.equal(applyEdits(text, edits, span.start.offset, span.end.offset), edits[0].replacement)
+})
+
+test('an offset is followed through the edits of a text, and back', () => {
+	const text = 'a: "one\n  two"\nb: [k: v]\nc: 1\n'
+	const edits = yamlFixes(text).flatMap(fix => fix.edits)
+	const edited = applyEdits(text, edits)
+	assert.equal(edited, 'a: "one two"\nb: [{k: v}]\nc: 1\n')
+	const quoted = edits[0]
+	for (let offset = 0; offset <= text.length; offset++) {
+		const forward = throughEdits(offset, edits)
+		if (quoted.start <= offset && offset < quoted.end) {
+			// An offset inside a replaced span is the start of its replacement.
+			assert.equal(forward, quoted.start)
+		} else {
+			assert.equal(edited[forward], text[offset])
+			assert.equal(throughEdits(forward, edits, true), offset)
+		}
+	}
+	// And an offset inside a replacement stood at the start of the span that it replaced.
+	assert.equal(throughEdits(edited.indexOf('two'), edits, true), quoted.start)
 })

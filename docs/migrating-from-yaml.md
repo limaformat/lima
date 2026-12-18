@@ -24,7 +24,7 @@ spelling. The hints below also cover common mistakes at the YAML boundary. [Diag
 | Folded `>`, `>-`, `>+`, keep `\|+` or an explicit indentation indicator such as `\|2` or `>2-` | Reports `UNSUPPORTED_YAML` at the header. | Use keyed `\|` to clip, `\|-` to strip. Place `^^` at the start of each dedented line you want to join. Use a quoted string with `\n` to keep extra final breaks. |
 | Comment after `\|` or `\|-` | Reports `UNSUPPORTED_YAML` at the header. | Move the comment to the line above the key. |
 | Bare block scalar in a sequence item (`- \|`, `- \|-`) or a whole literal or folded header in a flow item or member value | Reports `UNSUPPORTED_YAML`. | Quote a one-line string, use a double-quoted string with `\n`, or give the item a mapping key for the multiline text. |
-| Quoted text spanning lines, or an indented continuation of a plain scalar | Reports `INVALID_QUOTE` or `INVALID_INDENTATION`. | Close the quote on its line. For multiline text use a keyed `\|` or `\|-` and join intended continuations with `^^`. |
+| Quoted text spanning lines, or an indented continuation of a plain scalar | Reports `INVALID_QUOTE` or `INVALID_INDENTATION`. Non-strict mode reads a quoted value of a key or of a sequence item over its lines as YAML does, with a warning (below). | Close the quote on its line. For multiline text use a keyed `\|` or `\|-` and join intended continuations with `^^`. `lima check --fix` rewrites a quoted value this way. |
 | Inline `[…]` or `{…}` spanning lines | Reports `INVALID_FLOW_SYNTAX`. | Close it on the line. For several lines use dash items or indented mapping entries. |
 | Text after a matched collection, such as `[WIP] draft` | Reports `INVALID_FLOW_SYNTAX`. | Quote the entire value to keep the trailing text. |
 | Trailing comma, empty flow item, missing flow separator, or mismatched closer | Reports `INVALID_FLOW_SYNTAX`. | Remove the extra comma, give each item a value, use `key: value` (or `key: null`) and match the brackets. |
@@ -62,20 +62,28 @@ carets are text.
 
 `parseCore(text, { strict: false, onWarning })` reads front matter as it stands and reports each thing a
 strict reader would refuse. Every recovery warns, so a document that brings no warning is ready for strict
-mode. It reads three YAML forms that strict mode refuses, each with a warning that tells you what to write.
+mode. It reads four YAML forms that strict mode refuses, each with a warning that tells you what to write.
 
 | YAML form | Non-strict value | What the warning asks for |
 | --- | --- | --- |
 | A folded block scalar under a key, `description: >` or `>-` | The text as YAML 1.2.2 folds it: single line breaks become spaces, and breaks beside more indented lines and empty lines stay | A keyed `\|` or `\|-`, with `^^` at the start of each line to join |
 | A date-time with a space for `T`, fractional seconds, a space before the zone or an offset without a colon, such as Jekyll's `2024-01-01 10:00:00 +0100` | That instant, in whole seconds | `2024-01-01T10:00:00+01:00` |
 | A pair in an inline list, `[part: one]` | The mapping `{part: one}` as that item | `[{part: one}]` |
+| A quoted value of a key or of a sequence item whose closing quote stands on a later line | The text as YAML 1.2.2 folds it: a line break between two lines of text becomes a space, each empty line a line break, and a `\` that ends a line in double quotes joins the next line directly | The value on one line, or a keyed `\|` or `\|-` |
 
 Other unsupported forms can give a different value in non-strict mode or stop the read. A folded body that YAML
 rejects, where an empty line before the first line of text has more spaces than that line, is not read: the header
 keeps its spelling, `>` or `>-`, as text, and each line of text under it is skipped with its own warning. A date-time without a
 zone stays text. So does a pair whose key is outside Lima's key grammar, such as `[two words: 1]`, or whose colon
 has no space or tab after it. The pair supplies the mapping, and Lima still reads its key and value: `[a: True]` holds the
-text `True` and `[0x10: 1]` the key `0x10`, each with a second warning. [YAML boundary](lima-spec.md#11-versions-and-the-yaml-boundary)
+text `True` and `[0x10: 1]` the key `0x10`, each with a second warning.
+
+A quoted value is read over several lines only where YAML accepts it. Where a later line is indented no deeper than
+the key or the dash of its entry, where the closing quote is followed by anything but a comment, or where no closing
+quote comes, the opening line reads on its own as before: the unclosed quote is text, and each line after it is read
+for itself. A quote inside `[…]` or `{…}` and a quoted key still end on their line. The escapes are Lima's: one that
+YAML has and Lima does not, such as `\e`, keeps its spelling and warns. Quoted text holds no references, so a `${…}`
+in such a value is text. [YAML boundary](lima-spec.md#11-versions-and-the-yaml-boundary)
 
 ## Converting a site
 
@@ -85,18 +93,24 @@ lima check --fix content
 ```
 
 The first command shows the fixes as a unified diff, the second writes them and reports what remains. Run `--fix`
-when you switch to a Lima reader: the folded fix writes `^^`, which a YAML reader reads as text. Skill files are
-never edited.
+when you switch to a Lima reader: a fix that writes a literal block scalar marks each joined line with `^^`, which a
+YAML reader reads as text. Skill files are never edited.
 
 Each fix is read back before it is shown or written and must give the same value, including key order, scalar kinds
 and, where the document uses references, the value with references evaluated. Only the edited spans change. A
 date-time with a compact offset such as `+0800` becomes `+08:00`: Lima reads both as the same instant, while YAML
 reads the first as text and the second as a date.
 
-What has no fix keeps its warning: a date-time without a zone or with fractional seconds, a folded body that no
-literal body reproduces, a pair whose key or value has a warning of its own, and every other form in the table
-above, such as `True`, a number YAML reads differently, a duplicate key or a multiline quoted string. Choose the
-meaning of each yourself. `lima check --fail-on-warnings` then shows whether anything remains.
+A quoted value over several lines goes onto one line in its own quotes when its value has no line break, and that
+line reads the same in YAML. With a line break it becomes a `|` or `|-` under its key, each of its lines a line of the
+body. An item of a sequence has no key for that, and a comment after the closing quote has no place on a block
+scalar's line: there the value goes onto one line in double quotes, each line break as `\n`.
+
+What has no fix keeps its warning: a date-time without a zone or with fractional seconds, a folded body or a quoted
+value under a key that no literal body reproduces, such as one that begins with a space, a pair whose key or value has
+a warning of its own, and every other form in the table above, such as `True`, a number YAML reads differently, a
+duplicate key or a quoted value that YAML does not read over its lines. Choose the meaning of each yourself.
+`lima check --fail-on-warnings` then shows whether anything remains.
 [CLI usage](../cli/README.md#preview-and-apply-fixes)
 
 ## Measured front matter

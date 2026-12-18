@@ -83,11 +83,10 @@ value for YAML too (the YAML 1.2 core schema with the YAML 1.1 timestamp type), 
 requires the same value: key order, scalar kinds and exact values, and the value with references evaluated where the
 document uses them. Only the edited spans change; comments, fences, the byte order mark and the Markdown body keep
 their bytes. A form without such a fix keeps its finding: a date-time without a zone or with fractional seconds, a
-pair whose key or value has a warning of its own, a folded body that no literal body reproduces, a quoted value
-with a line break that the literal block scalar of its key cannot hold (such as a value that begins with a space,
-or one with a `${…}` token, which the block would make a reference), a form under an
-earlier occurrence of a repeated key, and a form whose check a References error blocks. The checker names that error
-and its line on standard error.
+pair whose key or value has a warning of its own, a folded body that no literal body reproduces, a quoted value with a
+line break that the literal block scalar of its key cannot hold (such as a value that begins with a space, or one with
+a `${…}` token, which the block would make a reference), a form under an earlier occurrence of a repeated key, and a
+form whose check a References error blocks. The checker names that error and its line on standard error.
 
 **A budget bounds the checking.** Each document has a fixed number of verification reads. If a document with very
 many fixable forms uses them up, the forms not yet checked stay unfixed and the checker says how many on standard

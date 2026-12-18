@@ -109,3 +109,31 @@ test("one quick-fix request counts its diagnostic and verification reads togethe
     parse.mockRestore();
   }
 });
+
+test("strict mode's own error at a quoted value over several lines has the quick fix of that value", () => {
+  const fixesOf = (lines: string[], strict: boolean) => quickFixes("lima", lines.join("\n"), {
+    start: { line: 0, character: 0 }, end: { line: lines.length, character: 0 },
+  }, line => lines[line], { strict });
+  const fix = { title: "Write the value on one line", replacement: '"one two"',
+    range: { start: { line: 1, character: 3 }, end: { line: 1, character: 7 } },
+    editRange: { start: { line: 1, character: 3 }, end: { line: 2, character: 6 } } };
+  for (const strict of [true, false]) {
+    expect(fixesOf(["a: 1", 'b: "one', '  two"'], strict)).toMatchObject([{ ...fix, finding: {
+      severity: strict ? "error" : "warning", code: "INVALID_QUOTE",
+      message: expect.stringContaining(strict ? "unclosed quoted value" : "quoted value over several lines"),
+    } }]);
+  }
+  // The error of another line is not the value's, and strict mode stops there. Nor is an error on the value's own
+  // line that the inspection has as well: the duplicate key before it, or the bound that the value passes.
+  expect(fixesOf(["a: 1", "a: 2", 'b: "one', '  two"'], true)).toEqual([]);
+  expect(check('a: 1\na: "one\n  two"\n')).toMatchObject([{ code: "DUPLICATE_KEY", line: 2, column: 1 }]);
+  const long = `a: "${"x".repeat(16384)}\n  y"\n`;
+  expect(check(long, { strict: false })).toMatchObject([
+    { severity: "warning", code: "INVALID_QUOTE", line: 1, column: 4 }, { severity: "error", code: "RESOURCE_LIMIT", line: 1, column: 1 },
+  ]);
+  expect(fixesOf(["a: 1", "a: 2", 'b: "one', '  two"'], false)).toMatchObject([{ title: fix.title }]);
+  // Strict mode refuses a wide space before the line break under another code. The value is the same one.
+  const wide = fixesOf(['b: "one\u00a0', '  two"'], true);
+  expect(wide).toMatchObject([{ replacement: '"one\u00a0 two"', finding: { severity: "error", code: "UNSUPPORTED_YAML" } }]);
+  expect(check(`b: ${wide[0].replacement}\n`)).toEqual([]);
+});

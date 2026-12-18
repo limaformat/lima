@@ -98,6 +98,7 @@ function locateYamlFindings(text: string, inspection: CoreInspection, findings: 
   // Strict mode reads the opening line of a quoted value over several lines by itself, so its error is not the
   // inspection's warning. An error that the inspection does not have belongs to the value that opens on its line.
   const quoted = new Map<number, InspectedDiagnostic>();
+  const inspected = new Set(inspection.diagnostics.map(d => d.message));
   for (let i = inspection.diagnostics.length - 1; i >= 0; i--) {
     const d = inspection.diagnostics[i];
     if (!yamlForm(d) || d.position === "document") continue;
@@ -107,7 +108,8 @@ function locateYamlFindings(text: string, inspection: CoreInspection, findings: 
     else sites.set(d.message, [d]);
   }
   for (const finding of findings) {
-    const diagnostic = sites.get(finding.message)?.pop() ?? (finding.severity === "error" ? quoted.get(finding.line) : undefined);
+    const diagnostic = sites.get(finding.message)?.pop() ??
+      (finding.severity === "error" && !inspected.has(finding.message) ? quoted.get(finding.line) : undefined);
     const site = diagnostic?.position;
     if (site && site !== "document") {
       const span = spans.get(site.offset);

@@ -316,28 +316,24 @@ test.each([true, false])("VS Code float diagnostics and quick fixes with strict 
   }
 });
 
-test.each([true, false])("VS Code associates each YAML fix with its published diagnostic and edits its full span, strict = %s", async (mode) => {
-  strict = mode;
-  try {
-    const { activate } = await import("../src/extension.js");
-    activate({ subscriptions: [] } as never);
-    for (const [i, { page, edits }] of yamlPages.entries()) {
-      const uri = `file:///convert-${i}-${mode}.md`;
-      const document = textDocument(uri, "markdown", page);
-      openDocument!(document);
-      const diagnostics = published.get(uri) as { code: string; range: Range }[];
-      const result = codeActionsProvider!.provideCodeActions(document, wholeDocument(page), { diagnostics });
-      // Strict mode stops at its first error.
-      expect(result).toEqual((mode ? edits.slice(0, 1) : edits).map(e => {
-        const diagnostic = diagnostics.find(d => d.code === e.code &&
-          d.range.startLine === e.line && d.range.startCharacter === e.character);
-        expect(diagnostic?.range).toEqual(new Range(e.line, e.character, e.line, e.diagnosticEnd));
-        return { title: e.title, kind: CodeActionKind.QuickFix, isPreferred: true, diagnostics: [diagnostic],
-          edit: { replacements: [{ uri, range: new Range(e.line, e.character, e.endLine, e.endCharacter), newText: e.replacement }] } };
-      }));
-    }
-  } finally {
-    strict = true;
+test.each([true, false])("VS Code associates each YAML fix with its published diagnostic and edits its full span, strict = %s", async (setting) => {
+  strict = setting;
+  const { activate } = await import("../src/extension.js");
+  activate({ subscriptions: [] } as never);
+  for (const [i, { page, edits }] of yamlPages.entries()) {
+    const uri = `file:///convert-${i}-${setting}.md`;
+    const document = textDocument(uri, "markdown", page);
+    openDocument!(document);
+    const diagnostics = published.get(uri) as { code: string; range: Range }[];
+    const result = codeActionsProvider!.provideCodeActions(document, wholeDocument(page), { diagnostics });
+    // Strict mode stops at its first error.
+    expect(result).toEqual((setting ? edits.slice(0, 1) : edits).map(e => {
+      const diagnostic = diagnostics.find(d => d.code === e.code &&
+        d.range.startLine === e.line && d.range.startCharacter === e.character);
+      expect(diagnostic?.range).toEqual(new Range(e.line, e.character, e.line, e.diagnosticEnd));
+      return { title: e.title, kind: CodeActionKind.QuickFix, isPreferred: true, diagnostics: [diagnostic],
+        edit: { replacements: [{ uri, range: new Range(e.line, e.character, e.endLine, e.endCharacter), newText: e.replacement }] } };
+    }));
   }
 });
 

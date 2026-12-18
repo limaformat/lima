@@ -11,6 +11,13 @@ The package's major version follows the Lima language's major version.
   reference name: `Autor/in: x` reads as YAML reads it, and `${Autor/in}` reaches it. `/a: 1` stays refused. Every
   document that Lima 2.2 read without a diagnostic keeps its value.
 - `stringifyCore` still writes a key containing `/` in quotes, so canonical text is unchanged.
+- In non-strict mode the package reads a quoted value of a mapping entry or of a sequence item that closes on a later
+  line as YAML 1.2.2 defines it, and warns `INVALID_QUOTE` once at its opening line (§5.5). Before, the opening line
+  was a string with its quote and the lines after it were skipped. Strict mode refuses the value as before. The
+  value holds no active reference, its escapes are Lima's, and the string bound applies to it as a whole. A quote in
+  a flow collection, a quoted key and a value that YAML rejects are read as before.
+- `inspectCore` gives such a scalar its `lines`: the span of each line's text, what joins it to the line before, and
+  its decoded text.
 
 ## [2.3.1] — 2026-12-17
 
