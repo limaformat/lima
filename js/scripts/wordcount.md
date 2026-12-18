@@ -4,7 +4,7 @@ The reader comparison counts the TypeScript code reached by `parseCore()` agains
 js-yaml's `load()` path. The writer comparison counts the TypeScript code reached by `stringifyCore()`
 against the source modules on js-yaml's `dump()` path. Counting the whole
 Lima package also includes reference lookup, partial validation, expansion, the editor outline,
-the front matter splitter, the Core inspection and the Bun loader.
+the front matter splitter, the Core inspection, the Bun loader and the gray-matter engine.
 The npm tarball measures what an application downloads.
 
 | Measurement | Lima | Comparison |
@@ -13,8 +13,8 @@ The npm tarball measures what an application downloads.
 | Reader comment words | <!-- facts:typescript_2.reader_words.lima_core.comments -->1,924<!-- /facts --> | js-yaml `load` <!-- facts:typescript_2.reader_words.js_yaml_load.comments -->2,144<!-- /facts --> |
 | Writer code words | <!-- facts:typescript_2.writer_words.lima_core.code -->1,701<!-- /facts --> | js-yaml `dump` <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
 | Writer comment words | <!-- facts:typescript_2.writer_words.lima_core.comments -->150<!-- /facts --> | js-yaml `dump` <!-- facts:typescript_2.writer_words.js_yaml_dump.comments -->3,657<!-- /facts --> |
-| Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->13,684<!-- /facts --> | |
-| Whole npm tarball, bytes | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_bytes -->67,116<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_bytes -->338,050<!-- /facts --> |
+| Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->13,799<!-- /facts --> | |
+| Whole npm tarball, bytes | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_bytes -->69,495<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_bytes -->338,050<!-- /facts --> |
 | Specification words | <!-- facts:word_counts.specifications.lima_2 -->23,659<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 ## Counting source
