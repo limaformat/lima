@@ -21,7 +21,7 @@ The front matter survey records agreement with the reference reader and counts e
 | Writer code words | Core <!-- facts:typescript_2.writer_words.lima_core.code -->1,699<!-- /facts --> | js-yaml `dump` path <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
 | Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->14,368<!-- /facts --> | |
 | Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->73<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
-| Specification words | <!-- facts:word_counts.specifications.lima_2 -->25,116<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
+| Specification words | <!-- facts:word_counts.specifications.lima_2 -->25,125<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 The full TypeScript implementation includes References, the canonical Core writer, the editor outline, the front matter splitter, the Core inspection, the Bun loader and the gray-matter engine. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
 
@@ -81,7 +81,8 @@ such as `new CoreNumber('float', 1)` writes `1.0`. Both kinds normalize signed z
 the numeric kinds and order of all keys when writing a document back from its reading.
 
 An empty root writes `''`. Other documents end with LF and are ready to place between front matter fences. The same
-ordered, typed value produces the same canonical bytes across patch and minor versions. A wrong call throws `TypeError`.
+ordered, typed value produces the same canonical bytes across patch versions; until the language is declared stable,
+a minor version may change them. A wrong call throws `TypeError`.
 `CoreWriteError` carries `code` (`INVALID_VALUE` or `RESOURCE_LIMIT`), `message` and a `path` of string keys and numeric
 indices. The root path is `[]`. [Canonical Core writing](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#13-canonical-core-writing)
 

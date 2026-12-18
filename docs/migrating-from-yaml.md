@@ -78,7 +78,8 @@ zone stays text. So does a pair whose key is outside Lima's key grammar, such as
 has no space or tab after it. The pair supplies the mapping, and Lima still reads its key and value: `[a: True]` holds the
 text `True` and `[0x10: 1]` the key `0x10`, each with a second warning.
 
-A quoted value is read over several lines only where YAML accepts it. Where it does not, for example where a later
+A quoted value is read over several lines only where YAML accepts its lines; an escape plays no part in that, so `\q`
+keeps its spelling and warns as on one line. Where YAML does not accept them, for example where a later
 line is indented no deeper than the key or the dash of its entry, where the closing quote is followed by anything but
 a comment, or where no closing quote comes, the opening line reads on its own as before: the unclosed quote is text,
 and each line after it is read for itself. A quote inside `[…]` or `{…}` and a quoted key still end on their line.

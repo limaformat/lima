@@ -69,7 +69,8 @@ kinds normalize signed zero. Instants must be timezone-aware and land on a whole
 cycles, direct sequences inside sequences and values outside the Core limits.
 
 An empty root writes `''`. Other documents end with LF and are ready to place between front matter fences. The same
-ordered, typed value produces the same canonical bytes across patch and minor versions. A wrong call raises `TypeError`.
+ordered, typed value produces the same canonical bytes across patch versions; until the language is declared stable,
+a minor version may change them. A wrong call raises `TypeError`.
 `CoreWriteError` carries `code` (`INVALID_VALUE` or `RESOURCE_LIMIT`), `message` and a `path` of string keys and integer
 indices. The root path is `[]`. [Canonical Core writing](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#13-canonical-core-writing)
 
