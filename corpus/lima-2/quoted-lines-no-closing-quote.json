@@ -1,0 +1,8 @@
+{
+  "id": "quoted-lines-no-closing-quote",
+  "specVersion": "2.3",
+  "rules": ["5.5/step-6/where-yaml-1-2"],
+  "notes": "No later line holds a closing quote, so each is read by §5.1: the second is skipped and the third is an entry.",
+  "input": "k: \"one\n  two\nn: 1\n",
+  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"k": "\"one", "n": {"$type": "int", "value": "1"}}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}, {"code": "INVALID_INDENTATION", "line": "2"}]}}
+}

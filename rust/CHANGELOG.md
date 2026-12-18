@@ -22,6 +22,11 @@ and [Lima References
   to quote the key, naming that character. `/a` is such a key now, and its hint says `Quote a key starting with "/"`
   instead of `Quote a key containing "/"`.
 - The crate's description and its README open with the claim "YAML front matter, without surprises."
+- In non-strict mode the crate reads a quoted value of a mapping entry or of a sequence item that closes on a later
+  line as YAML 1.2.2 defines it, and warns `INVALID_QUOTE` once at its opening line (§5.5). Before, the opening line
+  was a string with its quote and the lines after it were skipped. Strict mode refuses the value as before. The
+  value holds no active reference, its escapes are Lima's, and the string bound applies to it as a whole. A quote in
+  a flow collection, a quoted key and a value that YAML rejects are read as before.
 
 ## [2.3.0] — 2026-12-17
 

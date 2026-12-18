@@ -17,8 +17,13 @@ pub(crate) fn quote(c: Option<u8>) -> bool {
 
 /// §3.1. Return the closing character, or end for an unclosed region.
 pub(crate) fn quote_end(text: &str, start: usize, end: usize) -> usize {
+    closing_quote(text, start, end, text.as_bytes()[start])
+}
+
+/// The closing character of the region whose text starts after `start`, where its opening delimiter stands. A later
+/// line of a quoted value (§5.5) has none and names the delimiter.
+pub(crate) fn closing_quote(text: &str, start: usize, end: usize, delimiter: u8) -> usize {
     let bytes = text.as_bytes();
-    let delimiter = bytes[start];
     let mut next = index_of(text, delimiter, start + 1);
     while let Some(mut i) = next.filter(|&i| i < end) {
         if delimiter == b'\'' {
@@ -60,8 +65,20 @@ pub(crate) fn decode(
     ctx: &mut Reader<'_>,
     line: usize,
 ) -> Result<String, LimaError> {
+    decode_region(text, start, close, text.as_bytes()[start], ctx, line)
+}
+
+/// The text of a region in the quotes of `delimiter`: what stands after `start` and before `close`.
+pub(crate) fn decode_region(
+    text: &str,
+    start: usize,
+    close: usize,
+    delimiter: u8,
+    ctx: &mut Reader<'_>,
+    line: usize,
+) -> Result<String, LimaError> {
     let body = &text[start + 1..close];
-    if look_ahead(text, start) == Some(b'\'') {
+    if delimiter == b'\'' {
         return Ok(body.replace("''", "'"));
     }
     let mut out = String::with_capacity(body.len());

@@ -17,11 +17,11 @@ The front matter survey records agreement with the reference reader and counts e
 
 | Measurement | Lima | Comparison |
 | --- | ---: | ---: |
-| Reader code words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->7,558<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
+| Reader code words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->8,005<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
 | Writer code words | Core <!-- facts:typescript_2.writer_words.lima_core.code -->1,701<!-- /facts --> | js-yaml `dump` path <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
-| Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->13,822<!-- /facts --> | |
-| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->70.6<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
-| Specification words | <!-- facts:word_counts.specifications.lima_2 -->23,664<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
+| Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->14,357<!-- /facts --> | |
+| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->71<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
+| Specification words | <!-- facts:word_counts.specifications.lima_2 -->25,095<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 The full TypeScript implementation includes References, the canonical Core writer, the editor outline, the front matter splitter, the Core inspection, the Bun loader and the gray-matter engine. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
 
@@ -116,7 +116,8 @@ Each `LimaError` carries `code` and `message`. Additional fields depend on the f
 Set `strict: false` to use the recoveries in the diagnostics table. For example, a duplicate keeps the
 last value and warns. Every recovery warns, so a call that reports no warning returns what strict mode
 returns. It also reads a folded block scalar (`>`) as YAML 1.2.2 defines it, a date-time such as Jekyll's
-`2024-01-01 10:00:00 +0100` as an instant and a `[key: value]` pair as a mapping, each with a warning. Some failures still throw. `onWarning` receives
+`2024-01-01 10:00:00 +0100` as an instant, a `[key: value]` pair as a mapping and a quoted value that closes on a
+later line as YAML 1.2.2 folds it, each with a warning. Some failures still throw. `onWarning` receives
 structured diagnostics as recovery happens, even if a later error ends the call. With no callback
 warnings are discarded. Exceptions thrown by the callback propagate. [Errors and recoveries](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#10-diagnostics)
 
@@ -286,7 +287,7 @@ An input that is not a string is a call error.
 | `value` | The mapping that `parseCore` returns. Absent where `parseCore` throws. |
 | `diagnostics` | Every warning that `onWarning` receives, in that order, then the error that `parseCore` throws, if any. The inspection stops at that error and does not read on as `outline` does. Each diagnostic keeps its fields (`code`, `message`, `line`, `key`) and adds `severity` (`warning` or `error`), `position`, `detail`, and `hint` where its message ends with one. The `message` is `Lima: `, the `detail`, ` at line ` with the `line`, and after `. ` the `hint`: a tool that names the place itself reports the `detail` and the `hint`. |
 | `keys` | The key of every mapping member of `value` in the order of the input, also of a member whose value is a collection: its `path`, which ends with the key, and its `span` (`start` and exclusive `end`), which covers the key as written, a quoted key with its quotes. Of two duplicate keys it is the later one, whose value the member has. |
-| `scalars` | Every scalar of `value` in the order of the input: its `path` (an item of a sequence by its index), `kind` (`string`, `int`, `float`, `bool`, `null` or `instant`), `spelling` (the text in the input, a quoted string with its quotes) and `span`. |
+| `scalars` | Every scalar of `value` in the order of the input: its `path` (an item of a sequence by its index), `kind` (`string`, `int`, `float`, `bool`, `null` or `instant`), `spelling` (the text in the input, a quoted string with its quotes) and `span`. A quoted value that stands over several lines also has `lines`: for each of its lines the `span` of its text, that `text` as the value has it, and the `separator` that joins it to the text before, a space, line breaks or nothing. |
 
 A position is `{ line, column, offset }`, as `splitFrontMatter` gives its boundaries: a one-based line, a one-based
 column in Unicode code points and a zero-based offset in UTF-16 code units from the start of the input. For the place
@@ -294,7 +295,8 @@ in a Markdown file, add `documentStartLine - 1` to the line and `documentStart` 
 
 A float's spelling is the text that the reader converted: `1.10` for the value `1.1`. The span of a block scalar runs
 from its `|` or `>` to the end of the body that the reader took for it: to the start of the first line after the body,
-with the body's last line break, or to the end of the input. A null that no text spells, as in an entry without a
+with the body's last line break, or to the end of the input. The span of a quoted value over several lines runs from
+its opening quote to its closing one. A null that no text spells, as in an entry without a
 value or an empty flow item, has an empty span where its text would start.
 
 The `position` of a diagnostic points at one character. A condition of the whole document has the position
@@ -312,6 +314,7 @@ The `position` of a diagnostic points at one character. A condition of the whole
 | Skipped line | `INVALID_INDENTATION`, `UNRECOGNIZED_LINE` | The first character after the line's indentation |
 | Item with an invalid key, with a second dash, a flow sequence or a bare `\|` | `INVALID_FLOW_SYNTAX`, `INVALID_INDENTATION`, `UNRECOGNIZED_LINE`, `UNSUPPORTED_YAML` | The item's dash, the outer of two |
 | Unclosed quote, or text after a closing quote | `INVALID_QUOTE` | The opening quote |
+| Quoted value over several lines | `INVALID_QUOTE` | The opening quote |
 | Invalid escape | `INVALID_ESCAPE` | The backslash |
 | Unclosed or mismatched flow collection, or text after its closer | `INVALID_FLOW_SYNTAX` | The collection's opening bracket or brace |
 | Forbidden nested flow collection | `INVALID_FLOW_SYNTAX` | The nested collection's opening bracket or brace |

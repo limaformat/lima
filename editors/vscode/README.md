@@ -42,10 +42,15 @@ the inspected value still receive warnings. If Core cannot read the document
 even in non-strict mode, it returns no value and there are no float warnings,
 as with `lima check`.
 
-For a file moving to a Lima reader, three quick fixes make the same edits as `lima check --fix`:
+For a file moving to a Lima reader, four quick fixes make the same edits as `lima check --fix`:
 
 - **Use a literal block scalar** turns a folded `>` or `>-` into `|` or `|-`, with `^^` on joined lines. A YAML
-  reader reads those carets as text.
+  reader reads those carets as text. It also writes a quoted value that continues on later lines under its key as `|`
+  or `|-`, where the value has a line break.
+- **Write the value on one line** joins a quoted value that continues on later lines, in its own quotes. Where its
+  value has a line break and no literal block scalar can stand, in an item of a sequence or before a comment, the
+  line is in double quotes with `\n`. Strict mode words its refusal of such a value differently and offers the same
+  fix.
 - **Use the ISO date-time** writes `2024-01-01 10:00:00 +0100` as `2024-01-01T10:00:00+01:00`.
 - **Write the item as a flow mapping** writes `[part: one]` as `[{part: one}]`.
 
@@ -77,6 +82,13 @@ available in Lima frontmatter in Markdown and MDX.
   which reads such a scalar as YAML 1.2.2 defines it and warns at its
   header. The grammar has no scope for the header and colours the lines
   under it as any other lines.
+- A quoted value that continues on later lines, as the value of a key or
+  of a sequence item. Strict mode refuses the unclosed quote — write the
+  value on one line, or under its key with `|` or `|-`. With
+  `lima.diagnostics.strict` off, the diagnostics follow non-strict mode,
+  which reads such a value as YAML 1.2.2 defines it and warns at its
+  opening quote. The grammar ends a quoted string with its line and
+  colours the later lines as any other lines.
 
 ## Not part of Lima (and so not highlighted)
 

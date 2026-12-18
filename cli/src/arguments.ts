@@ -25,9 +25,9 @@ Options:
   -h, --help                 Show this help
   --version                  Show the version
 
-Use --fix when moving to a Lima reader: a YAML reader reads the ^^ that a
-folded fix writes as text. Skill files (SKILL.md, or every file with
---profile skills) are never edited. --diff ignores --format and
+Use --fix when moving to a Lima reader: a YAML reader reads the ^^ that a fix
+writes in a literal block scalar as text. Skill files (SKILL.md, or every
+file with --profile skills) are never edited. --diff ignores --format and
 --fail-on-warnings.
 
 Exit status:

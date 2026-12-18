@@ -10,6 +10,11 @@
   to quote the key, naming that character. `/a` is such a key now, and its hint says `Quote a key starting with "/"`
   instead of `Quote a key containing "/"`.
 - The date-time quick fix also drops a fraction of a second made of zeros, such as `.000`.
+- The bundled parser reads, in non-strict mode, a quoted value that continues on later lines as YAML 1.2.2 defines it,
+  and warns at its opening quote. Strict mode refuses it as before.
+- Quick fixes for such a value, in both modes and checked as `lima check --fix` checks them: **Write the value on one
+  line**, or **Use a literal block scalar** where the value has a line break. The diagnostic marks the opening line
+  from its quote.
 
 ## [2.4.0] — 2026-12-17
 

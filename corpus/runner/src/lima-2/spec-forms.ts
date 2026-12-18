@@ -31,6 +31,7 @@ export const specForms: SpecForms = {
 	'5.2': [steps, examples],
 	'5.3': [steps, examples],
 	'5.4': [grammar],
+	'5.5': [steps, examples],
 	'6': [grammar, steps, examples],
 	'7': [ruleTable],
 	'8': [grammar, examples],

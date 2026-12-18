@@ -1,7 +1,7 @@
 // Documents that combine whitespace other than space and tab with every place where it could change a reading:
 // comments, quotes, flow closers both matched and mismatched, keys and separators, sequence items, block scalars
-// and line starts. Most of each document is ordinary, so readers accept many of them. The same seed gives the same
-// documents on every machine.
+// and line starts, and that leave a quote open for the lines after it. Most of each document is ordinary, so readers
+// accept many of them. The same seed gives the same documents on every machine.
 import { seededRng } from '../../corpus/runner/src/seeded-rng.ts'
 
 // Lima §1 whitespace other than space, tab and the line breaks. YAML refuses the two controls, so they come rarely.
@@ -37,6 +37,23 @@ export function* combinedDocuments(seed: number, count: number): Generator<strin
 	}
 
 	const value = () => random() < 0.3 ? flow(1) : scalar()
+
+	// A value that opens a quote and leaves it to the lines after it (§5.5), under a member indented by indent: what
+	// follows the separator or the dash, and those lines. They are indented enough or not, empty, or led by a tab or
+	// wide whitespace, they end in padding, a backslash or wide whitespace, and the last closes the quote or does not,
+	// with or without text after it.
+	function openQuote(indent: string): string[] {
+		const delimiter = pick(['"', '"', "'"])
+		const text = () => pick(['two words', 'x#y', 'a: b', '- item', '# note', "it''s", '\\"q\\"', '\\e', '${k}', 'back\\\\', '樹', ''])
+		const ending = () => pick(['', '', '', ' ', '\t', '\\', ' \\', '\\ ', wide()])
+		const lead = () => pick([indent + ' ', indent + '  ', indent + '  ', indent + '    ', indent, indent.slice(1), '\t', indent + ' \t',
+			indent + wide(), indent + ' ' + wide()])
+		const lines = [delimiter + text() + ending()]
+		for (let i = 0; i < Math.floor(random() * 3); i++) lines.push(random() < 0.25 ? pick(['', ' ', indent + '  ', '\t', indent + ' \t']) : lead() + text() + ending())
+		lines.push(lead() + text() + pick([delimiter, delimiter, delimiter, delimiter, '', delimiter + delimiter])
+			+ pick(['', '', '', ' ', comment(), ' text', wide()]))
+		return lines
+	}
 	const keyNames = ['k', 'name', 'k2', '山', '"quoted key"', "'single key'", '"k"']
 	const key = () => edge(pick(keyNames))
 	// A separator, rarely spoiled by wide whitespace right after the colon.
@@ -59,12 +76,18 @@ export function* combinedDocuments(seed: number, count: number): Generator<strin
 				lines.push(indent + name + ':' + bareComment())
 				for (let j = 0; j < 1 + Math.floor(random() * 3); j++) {
 					const dash = indent + '  -' + pick([' ', ' ', ' ', '', wide(), ' ' + wide()])
-					lines.push(dash + (random() < 0.3 ? key() + separator() + value() : value()) + comment())
+					if (random() < 0.1) {
+						const [first, ...rest] = openQuote(indent + pick(['  ', '    ']))
+						lines.push(dash + sometimes(0.3, key() + separator()) + first, ...rest)
+					} else lines.push(dash + (random() < 0.3 ? key() + separator() + value() : value()) + comment())
 				}
 			} else if (roll < 0.65) {
 				lines.push(indent + name + ':' + pick([' ', ' ']) + pick(['|', '|-']) + pick(['', '', '', gap(), wide() + '# note']))
 				for (let j = 0; j < 1 + Math.floor(random() * 3); j++)
 					lines.push(pick([indent + '  ' + edge(plain()), indent + '  ' + wide(), '']))
+			} else if (roll < 0.75) {
+				const [first, ...rest] = openQuote(indent)
+				lines.push(indent + name + separator() + first, ...rest)
 			} else {
 				lines.push(indent + name + separator() + value() + pick(['', gap()]) + comment())
 			}

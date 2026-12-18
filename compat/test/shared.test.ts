@@ -2,40 +2,32 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { LimaError, parseCore } from '../../js/src/index.ts'
 import { comparisonValue, readReferenceYaml, YAMLException } from '../src/reference-yaml.ts'
-import { sharedDocuments } from './shared-generator.ts'
+import { sharedDocuments, wholeSeconds } from './shared-generator.ts'
 
 // This binding's message for a report of wide whitespace.
 const WHITESPACE_REPORT = /^Lima: U\+[0-9A-F]{4,6} in structural whitespace/
-
-// A Lima instant has whole seconds. A loose date-time drops its fraction (§6 step 5), which js-yaml keeps.
-function wholeSeconds(value: unknown): unknown {
-	if (value instanceof Date) return new Date(Math.floor(value.getTime() / 1000) * 1000)
-	if (Array.isArray(value)) return value.map(wholeSeconds)
-	if (value !== null && typeof value === 'object')
-		return Object.fromEntries(Object.entries(value).map(([key, member]) => [key, wholeSeconds(member)]))
-	return value
-}
 
 // The shared grammar by construction: every generated document is read by non-strict Lima with exactly the warnings
 // its forms and its wide whitespace owe, js-yaml accepts it, and the values agree. No document is left out of the
 // comparison, and value equality is claimed for this grammar only.
 function compareShared(seed: number, count: number) {
 	test(`non-strict Core against YAML inside the shared grammar, seed ${seed}`, () => {
-		const tally = { documents: 0, strictAccepts: 0, wide: 0, folded: 0, loose: 0, compactOffsets: 0, pairs: 0 }
+		const tally = { documents: 0, strictAccepts: 0, wide: 0, folded: 0, loose: 0, compactOffsets: 0, pairs: 0, quoted: 0 }
 		for (const document of sharedDocuments(seed, count)) {
 			const { source } = document
 			const context = `seed ${seed}, input ${JSON.stringify(source)}`
 			tally.documents++
-			const forms: Record<string, number> = { UNSUPPORTED_YAML: 0, INVALID_DATE: 0, INVALID_FLOW_SYNTAX: 0 }
+			const forms: Record<string, number> = { UNSUPPORTED_YAML: 0, INVALID_DATE: 0, INVALID_FLOW_SYNTAX: 0, INVALID_QUOTE: 0 }
 			let reports = 0
 			const lima = parseCore(source, { strict: false, onWarning({ code, message }) {
 				if (WHITESPACE_REPORT.test(message)) reports++
 				else forms[code] = (forms[code] ?? 0) + 1
 			} })
-			assert.deepStrictEqual(forms, { UNSUPPORTED_YAML: document.folded, INVALID_DATE: document.loose, INVALID_FLOW_SYNTAX: document.pairs }, context)
+			assert.deepStrictEqual(forms, { UNSUPPORTED_YAML: document.folded, INVALID_DATE: document.loose, INVALID_FLOW_SYNTAX: document.pairs,
+				INVALID_QUOTE: document.quoted }, context)
 			assert.equal(reports, document.whitespace, context)
 			// Strict mode returns the same value when nothing was reported, and refuses otherwise.
-			if (reports + document.folded + document.loose + document.pairs === 0) {
+			if (reports + document.folded + document.loose + document.pairs + document.quoted === 0) {
 				assert.deepStrictEqual(parseCore(source), lima, context)
 				tally.strictAccepts++
 			} else assert.throws(() => parseCore(source), LimaError, context)
@@ -48,11 +40,11 @@ function compareShared(seed: number, count: number) {
 			}
 			assert.deepStrictEqual(comparisonValue(lima), wholeSeconds(comparisonValue(yaml)), context)
 			if (reports) tally.wide++
-			for (const form of ['folded', 'loose', 'compactOffsets', 'pairs'] as const) if (document[form]) tally[form]++
+			for (const form of ['folded', 'loose', 'compactOffsets', 'pairs', 'quoted'] as const) if (document[form]) tally[form]++
 		}
 		console.log(`shared grammar seed ${seed}`, JSON.stringify(tally))
 		// Each form occurs often enough to mean something.
-		for (const form of ['strictAccepts', 'wide', 'folded', 'loose', 'compactOffsets', 'pairs'] as const)
+		for (const form of ['strictAccepts', 'wide', 'folded', 'loose', 'compactOffsets', 'pairs', 'quoted'] as const)
 			assert.ok(tally[form] * 20 >= count, `seed ${seed} has only ${tally[form]} documents with ${form}`)
 	})
 }
@@ -61,9 +53,9 @@ const count = Number(process.env.LIMA_SHARED_DOCUMENTS_PER_SEED ?? 2500)
 assert.ok(Number.isSafeInteger(count) && count >= 100, 'LIMA_SHARED_DOCUMENTS_PER_SEED must be a safe integer of at least 100')
 for (const seed of [13, 37, 61, 97]) compareShared(seed, count)
 
-// Where non-strict Lima and js-yaml still part. Each difference comes with a Lima warning. All but the last are
-// Lima's intent, and a change on either side of such a row is a change to §11 of the specification. In the last row
-// Lima follows YAML 1.2.2 and js-yaml does not.
+// Where non-strict Lima and js-yaml still part. Each difference comes with a Lima warning. All but the last three are
+// Lima's intent, and a change on either side of such a row is a change to §11 of the specification. In the last three
+// rows Lima follows YAML 1.2.2 and js-yaml does not.
 const instant = (text: string) => new Date(text)
 const differences: [label: string, source: string, lima: unknown, warnings: string[], yaml: unknown][] = [
 	['wide whitespace after a dash begins no item', 'tags:\n  -\u00a0east',
@@ -98,8 +90,16 @@ const differences: [label: string, source: string, lima: unknown, warnings: stri
 		{ x: [{ a: 'True' }, { '0x10': 1 }] }, ['INVALID_FLOW_SYNTAX', 'UNSUPPORTED_YAML', 'INVALID_FLOW_SYNTAX', 'UNSUPPORTED_YAML'], { x: [{ a: true }, { 16: 1 }] }],
 	['a join marker in a literal body, read with a whitespace warning only', 'k\u00a0: |-\n  one\n  ^^two\n',
 		{ 'k\u00a0': 'one two' }, ['UNSUPPORTED_YAML'], { 'k\u00a0': 'one\n^^two' }],
+	['a quote inside a flow collection stays on its line', 'k: ["one\n  two"]',
+		{ k: '["one' }, ['INVALID_FLOW_SYNTAX', 'INVALID_INDENTATION'], { k: ['one two'] }],
+	['a quoted value over several lines keeps the escapes of one line', 'k: "one\n  \\e two"',
+		{ k: 'one \\e two' }, ['INVALID_QUOTE', 'INVALID_ESCAPE'], { k: 'one \u001b two' }],
 	['js-yaml supplies a line break after a folded body at the end of input, which YAML 1.2.2 does not', 'x: >\n  a',
 		{ x: 'a' }, ['UNSUPPORTED_YAML'], { x: 'a\n' }],
+	['js-yaml drops an empty line after an escaped line break, which YAML 1.2.2 reads as a line feed', 'k: "a\\\n\n  b"',
+		{ k: 'a\nb' }, ['INVALID_QUOTE'], { k: 'ab' }],
+	['js-yaml takes a tab on an empty line with too few spaces, where YAML 1.2.2 rejects the scalar', 'a:\n  b: "one\n \t\n   two"',
+		{ a: { b: '"one' } }, ['INVALID_QUOTE', 'INVALID_INDENTATION'], { a: { b: 'one\ntwo' } }],
 ]
 
 for (const [label, source, lima, warnings, yaml] of differences) {

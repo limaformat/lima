@@ -324,6 +324,22 @@ fn a_warning_has_the_offending_source_and_its_hint_after_the_line_number() {
     );
 }
 
+// §5.5 and §10.1. Only non-strict mode reads a quoted value over several lines, so its warning is not the error of
+// strict mode, which reads the opening line alone. Both have the code and the line, and each names its cure.
+#[test]
+fn a_quoted_value_over_several_lines_warns_in_its_own_words_and_strict_mode_keeps_its_error() {
+    let document = "a: \"half\n  more\"";
+    let (value, warnings) = warnings(document);
+    assert_eq!(value.get("a"), Some(&Value::from("half more")));
+    assert_eq!(warnings.len(), 1);
+    let hint = "Write the value on one line, or under a mapping key with | or |-";
+    assert_message(&warnings[0], "INVALID_QUOTE", &[]);
+    assert_eq!(warnings[0].message, format!("quoted value over several lines: \"\\\"half\" at line 1. {hint}"));
+    let error = strict_error(document);
+    assert_message(&error, "INVALID_QUOTE", &["unclosed quoted value: \"\\\"half\" at line 1. Close quoted values"]);
+    assert_eq!((error.line, warnings[0].line), (Some(1), Some(1)));
+}
+
 // §6 step 5 and §10.1. A loose date-time names Lima's spelling of the same instant, in both modes, and says when
 // its fraction is dropped. Another timestamp shape, or a loose one with an invalid component, has no such spelling.
 #[test]

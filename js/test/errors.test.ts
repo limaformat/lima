@@ -129,6 +129,17 @@ describe('diagnostic messages', () => {
 			() => throwsWithMessage(input, code, snippet))
 	}
 
+	// §5.5: only non-strict mode reads the value, so its warning is not the error of strict mode, which reads the
+	// opening line alone. Both have the code and the line, and each names its cure.
+	it('words the warning of a quoted value over several lines for itself, and strict mode keeps its error', () => {
+		const input = 'a: "half\n  more"'
+		const warnings: LimaDiagnostic[] = []
+		assert.equal(parse(input, { strict: false, onWarning: warning => warnings.push(warning) }).a, 'half more')
+		assert.deepEqual(warnings, [{ code: 'INVALID_QUOTE', line: 1, message: 'Lima: quoted value over several lines: ' +
+			'"\\"half" at line 1. Write the value on one line, or under a mapping key with | or |-' }])
+		throwsWithMessage(input, 'INVALID_QUOTE', 'unclosed quoted value: "\\"half" at line 1. Close quoted values on the same line')
+	})
+
 	it('names the quantity and the maximum of the partial node limit', () => {
 		throwsWithMessage('', 'INVALID_PARTIAL', 'partial nodes exceed 4096', { partials: { p: Array(4096).fill(0) } })
 	})

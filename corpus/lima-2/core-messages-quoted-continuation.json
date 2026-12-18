@@ -1,9 +1,9 @@
 {
   "id": "core-messages-quoted-continuation",
   "specVersion": "2.3",
-  "rules": ["4.1/step-4.3/a-leading-quote-requires"],
+  "rules": ["4.1/step-1.6/a-quoted-value-over", "4.1/step-4.3/a-leading-quote-requires", "5.5/step-7/warn-invalid-quote-once"],
   "from": ["core.messages.quoted-continuation.strict"],
   "api": "parseCore",
   "input": "k: \"a\n  b\"\n",
-  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"k": "\"a"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}, {"code": "INVALID_INDENTATION", "line": "2"}]}}
+  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"k": "a b"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}]}}
 }

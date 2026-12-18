@@ -19,6 +19,13 @@ The package's major version follows the Lima language's major version.
   writes it with `stringifyCore`. It reads Core unless `mode: 'references'` is given. gray-matter, not Lima, finds
   the front matter and handles the file around it, and the README says what follows. [gray-matter](https://github.com/limaformat/lima/blob/main/js/README.md#read-and-write-front-matter-with-gray-matter)
 - The package's description and its README open with the claim "YAML front matter, without surprises."
+- In non-strict mode the package reads a quoted value of a mapping entry or of a sequence item that closes on a later
+  line as YAML 1.2.2 defines it, and warns `INVALID_QUOTE` once at its opening line (§5.5). Before, the opening line
+  was a string with its quote and the lines after it were skipped. Strict mode refuses the value as before. The
+  value holds no active reference, its escapes are Lima's, and the string bound applies to it as a whole. A quote in
+  a flow collection, a quoted key and a value that YAML rejects are read as before.
+- `inspectCore` gives such a scalar its `lines`: the span of each line's text, what joins it to the line before, and
+  its decoded text.
 
 ## [2.3.1] — 2026-12-17
 

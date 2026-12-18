@@ -1,6 +1,6 @@
 {
-  "block.ts:32:44 <= -> < 04a15d5d38": "Checking a tree at the optimization cutoff still accepts it, since this many containers cannot exceed the depth limit.",
-  "block.ts:32:53 reverse unit offset 6d65bc3504": "Lowering the cutoff checks more trees whose container count already proves their depth is within the limit.",
+  "block.ts:33:44 <= -> < 04a15d5d38": "Checking a tree at the optimization cutoff still accepts it, since this many containers cannot exceed the depth limit.",
+  "block.ts:33:53 reverse unit offset 6d65bc3504": "Lowering the cutoff checks more trees whose container count already proves their depth is within the limit.",
   "bun/emit.ts:21:34 || -> && 4ca8a2ff8d": "The loader receives values from parse. Every object that reaches this guard is a null-prototype mapping, since primitives, arrays and dates have already been emitted.",
   "chars.ts:5:16 < -> <= 8d4f56eaaf": "At line end every caller compares the sentinel with a nonempty delimiter, and undefined matches none of them.",
   "chars.ts:56:42 >= -> > e2fb8628f0": "A hash in column one belongs to a whole comment line consumed by the block reader before inline scanning.",
@@ -31,6 +31,9 @@
   "limits.ts:36:21 > -> >= 16d79bb868": "At exactly the maximum UTF-16 length the code-point count cannot exceed the maximum.",
   "outline.ts:69:41 || -> && 7f2dec1316": "Re-reading a fatal source error reaches the same limit or invalid document, clears the spans and deduplicates the diagnostic.",
   "partials.ts:15:99 remove early return c3c0a6469f": "For an object without a Date internal slot the intrinsic getTime throws and the catch returns undefined.",
+  "quoted-lines.ts:32:38 reverse unit offset 4801292deb": "The character at the offset before is the opening quote or the padding before a line's text, and no trim passes the first character after it.",
+  "quoted-lines.ts:34:49 > -> >= 5aa66e448c": "The one character more that it reads, at the offset before, is the opening quote or the padding before a line's text, never a backslash.",
+  "quoted-lines.ts:34:58 reverse unit offset 4801292deb": "The run of backslashes ends at the offset before, which holds the opening quote or the padding before a line's text, so no lower bound is reached.",
   "result.ts:28:28 <= -> < c55236402e": "Tokens tied on physical line and offset denote the same source occurrence.",
   "result.ts:70:3 omit call f70d80211d": "Recomputing an insertion summary reuses its immutable backing summary and combines the same two provenance sites.",
   "tokens.ts:27:33 < -> <= d6baf8d761": "An extra segment attempt at end of input cannot find a closer. Both scans retain the same two-character invalid opener.",

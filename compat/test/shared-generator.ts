@@ -1,12 +1,15 @@
 // Documents inside the grammar that non-strict Lima and YAML share. Each is built from forms both readers take to the
 // same value, so every document is compared and none is filtered: block mappings and sequences, flow collections,
-// literal and folded block scalars, loose date-times, implicit pairs in flow sequences, and wide whitespace wherever
-// it is text in both languages. The same seed gives the same documents on every machine.
+// literal and folded block scalars, loose date-times, implicit pairs in flow sequences, quoted values that close on a
+// later line, and wide whitespace wherever it is text in both languages. The same seed gives the same documents on
+// every machine.
 //
 // Left out, because the languages differ there by intent: wide whitespace after a dash or as a whole line, a key
-// candidate outside Lima's key grammar, a pair without padding after its colon, text continued on the next line, and
-// a join marker in a literal body. Also left out is a folded `>` body whose last line ends the input without a line
-// break: js-yaml supplies a final break there, which YAML 1.2.2 and Lima do not.
+// candidate outside Lima's key grammar, a pair without padding after its colon, plain text continued on the next line,
+// a join marker in a literal body, and in a quoted value over several lines an escape that §3.1 refuses. Also left
+// out is where js-yaml parts from YAML 1.2.2, which Lima follows: a folded `>` body whose last line ends the input
+// without a line break, where js-yaml supplies a final break, and in a quoted value over several lines an empty line
+// after an escaped line break, which js-yaml drops, and a tab on an empty line with too few spaces, which it accepts.
 import { seededRng } from '../../corpus/runner/src/seeded-rng.ts'
 
 export interface SharedDocument {
@@ -16,10 +19,11 @@ export interface SharedDocument {
 	 * which the YAML 1.1 timestamp type reads as text and Lima as Jekyll does (§11), has the colon.
 	 */
 	yaml: string
-	/** The warnings non-strict Lima owes for the three forms it reads as YAML does. */
+	/** The warnings non-strict Lima owes for the four forms it reads as YAML does. */
 	folded: number
 	loose: number
 	pairs: number
+	quoted: number
 	/** The reports of wide whitespace Lima owes: one for each edge of a key, value or item, and for each hash after it. */
 	whitespace: number
 	/** Loose date-times whose offset has no colon. */
@@ -33,6 +37,21 @@ const WORDS = ['red kite', 'lake', 'north-west', 'x#y', 'a:b', '樹と山', 'end
 const TYPED = ['1', '-18', '2.5', '4e-3', 'true', 'false', 'null', '~', '2032-02-29', '2032-08-03T08:45:14Z', '2032-08-03T08:45:14+02:30']
 const QUOTED = ['"quoted"', '"a #b"', "'single'", "'it''s'", '"a: b, c]"', '""', '"tab\\there"', '"\\u00e9 \\"q\\""']
 const BODY_LINES = ['red kite', 'over water', '# no comment', 'k: v', '- item', '"quoted" text', 'ends with spaces  ', 'tab\there', 'x']
+// The text of one line of a quoted value over several lines, in the spelling of its quotes.
+const QUOTED_LINES = {
+	'"': ['red kite', 'over water', '# no comment', 'k: v', '- item', "pilot's map", 'tab\\there', '\\u00e9 \\"q\\"', 'ends\\\\', 'x'],
+	"'": ['red kite', 'over water', '# no comment', 'k: v', '- item', "it''s", "''", 'back\\slash\\', '"q"', 'x'],
+}
+
+// A Lima instant has whole seconds. A loose date-time drops its fraction (§6 step 5), which js-yaml keeps, so a value
+// of js-yaml is compared without it.
+export function wholeSeconds(value: unknown): unknown {
+	if (value instanceof Date) return new Date(Math.floor(value.getTime() / 1000) * 1000)
+	if (Array.isArray(value)) return value.map(wholeSeconds)
+	if (value !== null && typeof value === 'object')
+		return Object.fromEntries(Object.entries(value).map(([key, member]) => [key, wholeSeconds(member)]))
+	return value
+}
 
 const COMPACT_OFFSET = /([0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]*)? ?[+-][0-9]{2})([0-9]{2})(?![0-9:])/g
 
@@ -42,7 +61,7 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 	const sometimes = (chance: number, text: string) => random() < chance ? text : ''
 	const digits = (length: number) => Array.from({ length }, () => Math.floor(random() * 10)).join('')
 	const two = (limit: number) => String(Math.floor(random() * limit)).padStart(2, '0')
-	let folded = 0, loose = 0, pairs = 0, compactOffsets = 0, whitespace = 0
+	let folded = 0, loose = 0, pairs = 0, quoted = 0, compactOffsets = 0, whitespace = 0
 	// The first character of a document is never wide: js-yaml drops a leading U+FEFF, and a line of wide whitespace
 	// is left out.
 	let started = false
@@ -88,6 +107,29 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 
 	// Padding, a comment or the line end follows a value.
 	const tail = (value: string) => value + pick(['', '', '', ' ', ' # note', '\t# note'])
+
+	// §5.5. A quoted value that closes on a later line, as the value of a member at the offset p: what follows the
+	// separator or the dash on the opening line, and the lines after it. A later line of text has more than p leading
+	// spaces. An empty line has any number of spaces, and padding after them where it has more than p.
+	function quotedLines(p: number): string[] {
+		quoted++
+		const delimiter = pick(['"', '"', "'"] as const)
+		const text = () => pick(QUOTED_LINES[delimiter]).replace(' ', () => random() < 0.1 ? wide() : ' ')
+		const deeper = () => ' '.repeat(p + 1 + Math.floor(random() * 3))
+		const lines = [delimiter + sometimes(0.85, pick(['', '', ' ']) + text())]
+		const later = 1 + Math.floor(random() * 3)
+		for (let i = 0; i < later; i++) {
+			// In double quotes a backslash escapes the line break, and the padding before it stays.
+			const escaped = delimiter === '"' && random() < 0.2
+			lines[lines.length - 1] += escaped ? pick(['', ' ', '\t']) + '\\' : pick(['', '', '', ' ', '  ', '\t'])
+			for (let j = 0; !escaped && j < pick([0, 0, 0, 1, 2]); j++)
+				lines.push(random() < 0.5 ? '' : random() < 0.5 ? ' '.repeat(Math.floor(random() * (p + 4))) : deeper() + pick([' ', '\t']))
+			// The last line may hold the closing quote alone.
+			lines.push(deeper() + sometimes(0.2, '\t') + (i === later - 1 && random() < 0.2 ? '' : text()))
+		}
+		lines[lines.length - 1] = tail(lines[lines.length - 1] + delimiter)
+		return lines
+	}
 
 	// Unique names keep duplicate keys, which YAML refuses, out of every mapping. A later member of an object item
 	// starts at its key, so that it stands under the first.
@@ -154,9 +196,18 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 				for (let j = 0; j < 1 + Math.floor(random() * 3); j++) {
 					const dash = indent + '  - '
 					const kind = random()
-					if (kind < 0.25) lines.push(dash + key(0) + ': ' + tail(scalar()), indent + '    ' + key(1, false) + ': ' + tail(scalar()))
-					else if (kind < 0.35) lines.push(dash + reported(0.3) + pick(WORDS))
-					else lines.push(dash + tail(scalar()))
+					// The members of an object item stand at the offset of its first key, and an item at that of its dash.
+					const member = () => random() < 0.15 ? quotedLines(indent.length + 4) : [tail(scalar())]
+					if (kind < 0.25) {
+						const [first, ...rest] = member()
+						lines.push(dash + key(0) + ': ' + first, ...rest)
+						const [second, ...others] = member()
+						lines.push(indent + '    ' + key(1, false) + ': ' + second, ...others)
+					} else if (kind < 0.35) lines.push(dash + reported(0.3) + pick(WORDS))
+					else if (kind < 0.5) {
+						const [first, ...rest] = quotedLines(indent.length + 2)
+						lines.push(dash + first, ...rest)
+					} else lines.push(dash + tail(scalar()))
 				}
 			} else if (roll < 0.5) {
 				const isFolded = random() < 0.6
@@ -165,6 +216,9 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 				lines.push(name + ': ' + (isFolded ? '>' : '|') + chomping + pick(['', '', ' ']))
 				const lastContent = body(indent, isFolded, lines)
 				if (isFolded && chomping === '') clipContent = lastContent
+			} else if (roll < 0.6) {
+				const [first, ...rest] = quotedLines(indent.length)
+				lines.push(name + ': ' + first, ...rest)
 			} else {
 				lines.push(name + ': ' + tail(random() < 0.35 ? flow() : scalar()))
 			}
@@ -172,7 +226,7 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 	}
 
 	for (let n = 0; n < count; n++) {
-		folded = loose = pairs = compactOffsets = whitespace = 0
+		folded = loose = pairs = quoted = compactOffsets = whitespace = 0
 		started = false
 		clipContent = -1
 		const lines: string[] = []
@@ -180,6 +234,6 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 		const newline = pick(['\n', '\n', '\r\n'])
 		const ending = pick(['', newline])
 		const source = lines.join(newline) + (clipContent === lines.length - 1 ? newline : ending)
-		yield { source, yaml: source.replace(COMPACT_OFFSET, '$1:$2'), folded, loose, pairs, compactOffsets, whitespace }
+		yield { source, yaml: source.replace(COMPACT_OFFSET, '$1:$2'), folded, loose, pairs, quoted, compactOffsets, whitespace }
 	}
 }

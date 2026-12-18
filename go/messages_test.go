@@ -229,6 +229,21 @@ func TestAWarningCarriesTheMessageItsErrorWould(t *testing.T) {
 	}
 }
 
+// §5.5: only the lenient mode reads a quoted value over several lines, so its warning is not the error of the strict
+// mode, which reads the opening line alone. Both have the code and the line, and each names its cure.
+func TestAQuotedValueOverSeveralLinesWarnsInItsOwnWords(t *testing.T) {
+	document := "a: \"half\n  more\""
+	var warnings []lima.Diagnostic
+	equal(t, parsed(t, document, lenient(&warnings)), map[string]any{"a": "half more"})
+	equal(t, warnings, []lima.Diagnostic{{Code: lima.InvalidQuote, Line: 1, Message: `Lima: quoted value over several lines: ` +
+		`"\"half" at line 1. Write the value on one line, or under a mapping key with | or |-`}})
+	refused := strictError(t, document, nil)
+	equal(t, fields(refused), fields(warnings[0]))
+	if !strings.Contains(refused.Message, `unclosed quoted value: "\"half" at line 1. Close quoted values on the same line`) {
+		t.Errorf("the strict message is %q", refused.Message)
+	}
+}
+
 func TestAMessageShowsControlAndFormatCharactersEscaped(t *testing.T) {
 	// A message is one line that a terminal shows as written: a line break, a bidirectional control and a byte
 	// that is not UTF-8 appear as escapes.

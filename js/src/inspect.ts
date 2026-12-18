@@ -6,7 +6,7 @@ import { readDocument } from './block.ts'
 import type { Line } from './document.ts'
 import { LimaError, type Diagnostic } from './errors.ts'
 import { codePointCount } from './limits.ts'
-import { reader, type InspectionEvents } from './reader.ts'
+import { reader, type InspectionEvents, type QuotedLine } from './reader.ts'
 import { compareSites, withColumns, type Site } from './result.ts'
 import { native, type Mapping, type Scalar, type Value } from './value.ts'
 
@@ -46,6 +46,16 @@ export interface InspectedKey {
 	readonly span: SourceSpan
 }
 
+/** One line of a quoted value that stands over several lines. */
+export interface InspectedQuotedLine {
+	/** The text of the value on this line: without the quotes, and without the padding that folding drops. */
+	readonly span: SourceSpan
+	/** What joins the text to that of the line before in the value: a space, line breaks or nothing. */
+	readonly separator: string
+	/** The text of the span as the value has it, its escapes decoded. */
+	readonly text: string
+}
+
 /** A scalar of the returned value. */
 export interface InspectedScalar {
 	/** The keys that lead to the scalar from the root, an item of a sequence by its index. */
@@ -55,9 +65,12 @@ export interface InspectedScalar {
 	readonly spelling: string
 	/**
 	 * From the first character of the scalar's text to the end of its last. A block scalar runs from its marker to
-	 * the end of its body: to the start of the first line after it, or to the end of the input.
+	 * the end of its body: to the start of the first line after it, or to the end of the input. A quoted value over
+	 * several lines runs from its opening quote to its closing one.
 	 */
 	readonly span: SourceSpan
+	/** Of a quoted value over several lines, each line that holds the opening quote, text or the closing quote. */
+	readonly lines?: readonly InspectedQuotedLine[]
 }
 
 export interface CoreInspection<T extends Record<string, unknown> = Record<string, unknown>> {
@@ -84,6 +97,7 @@ export function inspectCore<T extends Record<string, unknown> = Record<string, u
 	// The place of a scalar, and the place of a member's key by the value of the member. A value that a later
 	// duplicate replaces is no longer in the tree, and its places with it.
 	const scalarPlaces = new Map<Scalar, Place>()
+	const quotedLines = new Map<Scalar, QuotedLine[]>()
 	const keyPlaces = new Map<Value, Place>()
 	const sites: (Site & { position: { column: number } })[] = []
 	let lines: Line[] = []
@@ -121,6 +135,10 @@ export function inspectCore<T extends Record<string, unknown> = Record<string, u
 			const last = after ?? lines[lines.length - 1]
 			scalarPlaces.set(scalar, { line, start, last, end: after ? 0 : last.text.length })
 		},
+		quotedLines(scalar, line, start, last, end, read) {
+			scalarPlaces.set(scalar, { line, start, last, end })
+			quotedLines.set(scalar, read)
+		},
 		member(value, line, key) { keyPlaces.set(value, { line, start: key.start, last: line, end: key.end }) },
 	}
 
@@ -151,7 +169,10 @@ export function inspectCore<T extends Record<string, unknown> = Record<string, u
 		} else if (value.kind === 'array') value.items.forEach((item, index) => collect(item, [...path, String(index)]))
 		else {
 			const span = spanOf(scalarPlaces.get(value))
-			scalars.push({ path, kind: value.kind, spelling: input.slice(span.start.offset, span.end.offset), span })
+			const lines = quotedLines.get(value)?.map(({ line, start, end, separator, text }) =>
+				({ span: spanOf({ line, start, last: line, end }), separator, text }))
+			scalars.push({ path, kind: value.kind, spelling: input.slice(span.start.offset, span.end.offset), span,
+				...(lines ? { lines } : {}) })
 		}
 	}
 	if (root) collect(root, [])
