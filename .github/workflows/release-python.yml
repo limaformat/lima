@@ -16,9 +16,10 @@
 # first compares what PyPI serves of the version with the attested archives and uploads those PyPI lacks: a run
 # after an upload that stopped halfway sends the rest. A version with a pre-release part is a prerelease on GitHub.
 #
-# The build job hands on the ID of the artifact it uploaded, and every later job downloads that ID: an artifact that
-# was deleted, or replaced by another of its name, stops the release. No job that builds or publishes takes its tools
-# from a cache. Every action is pinned to a commit.
+# The build job hands on the ID of the artifact it uploaded, and every later job checks that it received a decimal ID
+# and downloads that ID: an artifact that was deleted, or replaced by another of its name, stops the release. Without
+# an ID the download would take every artifact of the run, and GitHub drops a job output that matches a masked value.
+# No job that builds or publishes takes its tools from a cache. Every action is pinned to a commit.
 name: release-python
 
 on:
@@ -125,6 +126,14 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      - name: Check that the build handed on an ID
+        env:
+          ARTIFACT: ${{ needs.build.outputs.artifact }}
+        run: |
+          if [[ ! "$ARTIFACT" =~ ^[0-9]+$ ]]; then
+            printf 'expected the ID of the artifact of the job build, found "%s"\n' "$ARTIFACT" >&2
+            exit 1
+          fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         timeout-minutes: 5
         with:
@@ -150,6 +159,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check that the build handed on an ID
+        env:
+          ARTIFACT: ${{ needs.build.outputs.artifact }}
+        run: |
+          if [[ ! "$ARTIFACT" =~ ^[0-9]+$ ]]; then
+            printf 'expected the ID of the artifact of the job build, found "%s"\n' "$ARTIFACT" >&2
+            exit 1
+          fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         timeout-minutes: 5
         with:
@@ -189,6 +206,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check that the build handed on an ID
+        env:
+          ARTIFACT: ${{ needs.build.outputs.artifact }}
+        run: |
+          if [[ ! "$ARTIFACT" =~ ^[0-9]+$ ]]; then
+            printf 'expected the ID of the artifact of the job build, found "%s"\n' "$ARTIFACT" >&2
+            exit 1
+          fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         timeout-minutes: 5
         with:

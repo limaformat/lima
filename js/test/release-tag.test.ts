@@ -780,6 +780,7 @@ describe('the release workflows', () => {
 	})
 
 	test('hand the artifact on by its ID, so that no other upload of its name is attested or published', () => {
+		const decimalOnly = /^if \[\[ ! "\$ARTIFACT" =~ \^\[0-9\]\+\$ \]\]; then\n.*\n {2}exit 1\nfi\n$/
 		for (const file of withArchives) {
 			const jobs = jobsOf(file)
 			assert.strictEqual(jobs.build!.outputs!.artifact, '${{ steps.upload.outputs.artifact-id }}', file)
@@ -788,18 +789,23 @@ describe('the release workflows', () => {
 			// The step after the upload stops the build when the upload gave no ID.
 			const checked = jobs.build!.steps!.at(-1)!
 			assert.deepStrictEqual(checked.env, { ARTIFACT: '${{ steps.upload.outputs.artifact-id }}' }, file)
-			assert.match(checked.run!, /^if \[\[ ! "\$ARTIFACT" =~ \^\[0-9\]\+\$ \]\]; then\n.*\n {2}exit 1\nfi\n$/, file)
+			assert.match(checked.run!, decimalOnly, file)
 
 			const downloads = stepsOf(file).filter(([, step]) => action(step) === 'actions/download-artifact')
 			sameNames(downloads.map(([name]) => name), ['attest', 'github', registryJob[file]!], file)
 			for (const [name, step] of downloads) {
 				assert.deepStrictEqual(step.with, { 'artifact-ids': '${{ needs.build.outputs.artifact }}', path: 'package', 'merge-multiple': true }, `${file}: ${name}`)
 				assert.ok(needs(jobs[name]!).includes('build'), `${file}: ${name} needs build`)
-				// Nothing of the job reads the archives before they are downloaded and compared with their checksums.
 				const steps = jobs[name]!.steps!
-				const next = steps[steps.indexOf(step) + 1]!
-				assert.match(next.run!, /sha256sum --check --strict SHA256SUMS/, `${file}: ${name}`)
-				assert.deepStrictEqual(steps.slice(0, steps.indexOf(step)).filter((earlier) => earlier.run !== undefined), [], `${file}: ${name}`)
+				const at = steps.indexOf(step)
+				// The step before the download stops the job when it received no ID: GitHub drops a job output that
+				// matches a masked value, and a download without an ID takes every artifact of the run.
+				const received = steps[at - 1]!
+				assert.deepStrictEqual(received.env, { ARTIFACT: '${{ needs.build.outputs.artifact }}' }, `${file}: ${name}`)
+				assert.match(received.run!, decimalOnly, `${file}: ${name}`)
+				// Nothing else of the job runs before the archives are downloaded and compared with their checksums.
+				assert.match(steps[at + 1]!.run!, /sha256sum --check --strict SHA256SUMS/, `${file}: ${name}`)
+				assert.deepStrictEqual(steps.slice(0, at - 1).filter((earlier) => earlier.run !== undefined), [], `${file}: ${name}`)
 			}
 		}
 		assert.doesNotMatch(text('release-go.yml'), /artifact/)

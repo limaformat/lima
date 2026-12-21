@@ -215,7 +215,9 @@ The workflow of the tag:
 
 The jobs that build and publish download their tools anew and take none from a cache. The build hands on the ID of
 the artifact it uploaded; the attestation and both publishing jobs download that ID, so an artifact that was deleted
-or replaced by another of its name while the environment waited stops the release.
+or replaced by another of its name while the environment waited stops the release. Each of them first checks that it
+received a decimal ID: GitHub drops a job output that matches a masked value, and a download without an ID would take
+every artifact of the run.
 
 Before approving the environment, check that the tag on GitHub names the reviewed commit on `main`. This prints the
 commit behind the tag and the head of `main`, which are the same unless `main` has moved on since.
