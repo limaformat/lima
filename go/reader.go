@@ -23,6 +23,17 @@ func (ctx *reader) warn(diagnostic Diagnostic) {
 	ctx.inCallback = false
 }
 
+// Decode a quoted line, scanning only its uninterrupted runs of source characters.
+func quotedText(ctx *reader, line *line, before, end int, delimiter byte, tokens *[]*token, offset int) string {
+	var scan func(string, int, int)
+	if ctx.references {
+		scan = func(run string, physical, decoded int) {
+			*tokens = append(*tokens, scanTokens(run, line, physical, offset+decoded)...)
+		}
+	}
+	return decodeRegion(line.text, before, end, delimiter, ctx, line.number, scan)
+}
+
 // Every plain spelling, including a recovery, retains precisely this slice.
 func plain(ctx *reader, line *line, start, end int) *value {
 	text := line.text[start:end]

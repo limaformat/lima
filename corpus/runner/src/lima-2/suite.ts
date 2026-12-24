@@ -62,7 +62,7 @@ export interface Shown {
  */
 export interface Case {
 	id: string
-	specVersion: '2.3'
+	specVersion: '2.4'
 	rules: string[]
 	from?: string[]
 	rewritten?: true

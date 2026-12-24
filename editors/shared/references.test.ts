@@ -112,8 +112,8 @@ test("explains when a document reference target chains through a partial", () =>
   expect(missing?.hover).toContain("No matching resolvable document path");
 });
 
-test("ignores quoted and commented reference-shaped text", () => {
-  expect(referenceAtPosition(DOCUMENT, { line: 6, character: 10 })).toBeNull();
+test("navigates a quoted reference and ignores the comment beside it", () => {
+  expect(referenceAtPosition(DOCUMENT, { line: 6, character: 10 })?.kind).toBe("document");
   expect(referenceAtPosition(DOCUMENT, { line: 6, character: 24 })).toBeNull();
 });
 

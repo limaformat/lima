@@ -1,6 +1,6 @@
 {
   "id": "references-error-ordering-shape-loses-to-earlier-unresolved",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["9.4/step-5/put-these-errors-and"],
   "from": ["references-2.error-ordering.shape-loses-to-earlier-unresolved"],
   "input": "t:\n  - 1\n  - 2\narr: [${gone}, ${t}]\n",

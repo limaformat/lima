@@ -1,6 +1,6 @@
 {
   "id": "write-literal-clip-with-sibling",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["13/step-6.1/admit-a-literal-only","13/step-6.8/use-the-clip-header","13/step-6.11/indent-each-nonempty-body"],
   "writer": {
     "args": [{"v":"one\ntwo\n","z":true}],

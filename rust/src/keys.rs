@@ -65,26 +65,36 @@ pub(crate) fn decode(
     ctx: &mut Reader<'_>,
     line: usize,
 ) -> Result<String, LimaError> {
-    decode_region(text, start, close, text.as_bytes()[start], ctx, line)
+    decode_region(text, start, close, text.as_bytes()[start], ctx, line, |_, _, _| {})
 }
 
 /// The text of a region in the quotes of `delimiter`: what stands after `start` and before `close`.
-pub(crate) fn decode_region(
-    text: &str,
+pub(crate) fn decode_region<'a>(
+    text: &'a str,
     start: usize,
     close: usize,
     delimiter: u8,
     ctx: &mut Reader<'_>,
     line: usize,
+    mut source: impl FnMut(&'a str, usize, usize),
 ) -> Result<String, LimaError> {
     let body = &text[start + 1..close];
-    if delimiter == b'\'' {
-        return Ok(body.replace("''", "'"));
-    }
+    let marker = if delimiter == b'\'' { delimiter } else { b'\\' };
     let mut out = String::with_capacity(body.len());
     let mut copied = 0;
-    while let Some(escape) = index_of(body, b'\\', copied) {
-        out.push_str(&body[copied..escape]);
+    loop {
+        let escape = index_of(body, marker, copied).unwrap_or(body.len());
+        let run = &body[copied..escape];
+        source(run, start + 1 + copied, out.len());
+        out.push_str(run);
+        if escape == body.len() {
+            break;
+        }
+        if delimiter == b'\'' {
+            out.push('\'');
+            copied = escape + 2;
+            continue;
+        }
         let kind = char_at(body, escape + 1);
         copied = escape + 1 + kind.map_or(0, char::len_utf8);
         if let Some(simple) = kind.and_then(simple_escape) {
@@ -126,7 +136,6 @@ pub(crate) fn decode_region(
             }
         }
     }
-    out.push_str(&body[copied..]);
     Ok(out)
 }
 

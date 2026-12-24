@@ -1,6 +1,6 @@
 {
   "id": "write-negative-infinity",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["13/step-2.28/report-scalar-failures-at","13/step-2.18/require-finite-binary64-floats"],
   "writer": {
     "args": [{"v":{"$type":"host-number","value":"-infinity"}}],

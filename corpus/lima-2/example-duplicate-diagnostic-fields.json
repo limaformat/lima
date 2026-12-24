@@ -1,6 +1,6 @@
 {
   "id": "example-duplicate-diagnostic-fields",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["3/step-3.4/a-second-or-later"],
   "examples": [
     {

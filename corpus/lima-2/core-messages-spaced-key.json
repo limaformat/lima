@@ -1,6 +1,6 @@
 {
   "id": "core-messages-spaced-key",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.1/step-5.2/an-other-line-or"],
   "from": ["core.messages.spaced-key.strict"],
   "api": "parseCore",

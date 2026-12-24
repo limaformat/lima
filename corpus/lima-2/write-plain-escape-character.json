@@ -1,6 +1,6 @@
 {
   "id": "write-plain-escape-character",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["13/step-5.3/exclude-characters-from-5","13/step-5.10/enclose-quoted-text-in"],
   "writer": {
     "args": [{"v":"a\u007fb"}],

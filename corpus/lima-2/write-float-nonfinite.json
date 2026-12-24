@@ -1,6 +1,6 @@
 {
   "id": "write-float-nonfinite",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["13/step-2.25/require-an-explicit-float"],
   "writer": {
     "host": "writer-float-nonfinite",

@@ -1,6 +1,6 @@
 {
   "id": "core-depth-includes-sequence",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "7/quantity-5/container-depth"
   ],

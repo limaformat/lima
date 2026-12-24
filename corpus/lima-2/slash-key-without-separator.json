@@ -1,6 +1,6 @@
 {
   "id": "slash-key-without-separator",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["3/sep", "3/step-1/at-the-key-s", "10/core-13/any-remaining-unrecognised-line"],
   "notes": "The colon stands before neither padding nor the end of the line, so the line has no separator.",
   "input": "a/b:c",

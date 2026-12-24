@@ -1,6 +1,6 @@
 {
   "id": "date-components-validated-before-offset",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["6/step-4.1/for-date-validate-the", "6/step-4.3/for-a-date-time", "6/step-4.5/offset-hours-are-00", "6/step-4.7/an-invalid-component-or"],
   "input": "bad: [0000-12-31T23:59:00-01:00, 2000-13-01, 2000-03-00, 2000-03-01T24:00:00Z, 2000-03-01T00:60:00Z, 2000-03-01T00:00:60Z, 2000-03-01T00:00:00+15:00, 2000-03-01T00:00:00+00:60, 9999-12-31T23:59:00-00:01]\nok: 2000-03-01T00:00:00+00:59",
   "expect": {

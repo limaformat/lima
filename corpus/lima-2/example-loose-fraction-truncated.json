@@ -1,6 +1,6 @@
 {
   "id": "example-loose-fraction-truncated",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["6/step-5.1/for-a-value-matching", "6/step-5.2/in-non-strict-mode", "6/step-5.3/a-value-matching-loose", "6/loose-date-time", "6/step-5.6/the-hint-for-a"],
   "examples": [
     {

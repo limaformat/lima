@@ -2,6 +2,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { parse } from '../src/api.ts'
 import { LimaError, type LimaDiagnostic } from '../src/errors.ts'
+import { literalBody, quoteString } from '../src/writer.ts'
 import { DOCUMENT_BYTES } from '../src/limits.ts'
 import { inspectCore, type CoreInspection, type InspectedDiagnostic, type InspectedScalar, type SourceSpan } from '../src/inspect.ts'
 import { floatSpellingFinding } from './float-spelling.ts'
@@ -100,20 +101,43 @@ function literalEdits(text: string, scalar: InspectedScalar, value: string): Tex
 	return edits
 }
 
-// A quoted value over several lines stays quoted, so that it stays text that holds no reference (§9.1 step 1). Where
-// the value has no line break, its lines move onto the opening line as they are written, each joined by what folding
-// put between them. That spelling reads alike in YAML and in Lima.
+// Keep the author's quotes and escapes. In double quotes a folded line break can be written as \n.
 function oneLineEdit(text: string, { lines = [], span }: InspectedScalar): TextEdit {
-	const pieces = lines.map((line, i) => (i === 0 ? '' : line.separator) + text.slice(line.span.start.offset, line.span.end.offset))
+	const pieces = lines.map(line => line.separator.replaceAll('\n', '\\n') + text.slice(line.span.start.offset, line.span.end.offset))
 	const quote = text[span.start.offset]
 	return { start: span.start.offset, end: span.end.offset, replacement: quote + pieces.join('') + quote }
 }
 
-// A value with a line break goes on one line in double quotes, where an escape can spell the break: a JSON string is
-// such a spelling (§3.1), each line break of the value as \n.
-function escapedLineEdit({ lines = [], span }: InspectedScalar): TextEdit {
+// A keyed block header can keep final padding but cannot take a trailing comment.
+function quotedBlock(text: string, scalar: InspectedScalar, diagnostic: InspectedDiagnostic,
+	value: string, keyColumn: number): YamlFix | undefined {
+	const body = literalBody(value)
+	if (!body) return
+	const { start, end } = scalar.span
+	const suffix = /[ \t]*(?=[\r\n]|$)/y
+	suffix.lastIndex = end.offset
+	const padding = suffix.exec(text)?.[0]
+	if (padding === undefined) return
+	const indent = ' '.repeat(keyColumn + 1)
+	const eol = scalar.spelling.match(/\r\n|\r|\n/)![0]
+	const replacement = [body.header + padding, ...body.lines.map(line => line && indent + line)].join(eol)
+	const span = { start, end: { ...end, offset: end.offset + padding.length, column: end.column + padding.length } }
+	return { diagnostic, span, title: 'Use a literal block scalar', edits: [{ start: start.offset, end: span.end.offset, replacement }] }
+}
+
+// The spellings for one diagnostic, in the order the verifier should try them.
+type Candidate = readonly YamlFix[]
+
+function quotedFixes(text: string, scalar: InspectedScalar, diagnostic: InspectedDiagnostic, keyColumn?: number): Candidate {
+	const { span, lines = [] } = scalar
 	const value = lines.map(line => line.separator + line.text).join('')
-	return { start: span.start.offset, end: span.end.offset, replacement: JSON.stringify(value) }
+	// Keep the author's escape spellings. Only single quotes need rewriting to express a line break as \n.
+	const keepSource = scalar.spelling.startsWith('"') || !value.includes('\n')
+	const edit = keepSource ? oneLineEdit(text, scalar)
+		: { start: span.start.offset, end: span.end.offset, replacement: quoteString(value) }
+	const oneLine = { diagnostic, span, edits: [edit], title: 'Write the value on one line' }
+	const block = keyColumn === undefined ? undefined : quotedBlock(text, scalar, diagnostic, value, keyColumn)
+	return block ? [block, oneLine] : [oneLine]
 }
 
 /** The four recovery diagnostics, including occurrences for which there is no safe edit. */
@@ -124,15 +148,16 @@ export function yamlForm({ code, detail }: InspectedDiagnostic) {
 	if (code === 'INVALID_QUOTE' && detail.startsWith('quoted value over several lines:')) return 'quoted'
 }
 
-function candidates(text: string, inspection: CoreInspection): YamlFix[] {
+function candidates(text: string, inspection: CoreInspection): Candidate[] {
 	const { diagnostics, keys, scalars, value } = inspection
 	if (!value || !diagnostics.some(yamlForm)) return []
 	const atStart = new Map(scalars.map(s => [s.span.start.offset, s]))
+	const memberKeys = new Map(keys.map(k => [JSON.stringify(k.path), k]))
 	const keyAt = new Map(keys.map(k => [k.span.start.offset, k]))
 	const byPath = new Map(scalars.map(s => [JSON.stringify(s.path), s]))
 	const ordered = diagnostics.flatMap(diagnostic => diagnostic.position === 'document' ? [] : [{ diagnostic, position: diagnostic.position }])
 		.sort((a, b) => a.position.offset - b.position.offset)
-	const fixes: YamlFix[] = []
+	const fixes: Candidate[] = []
 	for (const [i, { diagnostic, position }] of ordered.entries()) {
 		const form = yamlForm(diagnostic)
 		const scalar = atStart.get(position.offset)
@@ -144,15 +169,13 @@ function candidates(text: string, inspection: CoreInspection): YamlFix[] {
 			const replacement = spelling.slice(0, 10) + 'T' + spelling.slice(11).replace(' ', '')
 				.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')
 			const edits = [{ start: position.offset, end: scalar.span.end.offset, replacement }]
-			fixes.push({ diagnostic, span: scalar.span, edits, title: 'Use the ISO date-time' })
+			fixes.push([{ diagnostic, span: scalar.span, edits, title: 'Use the ISO date-time' }])
 		} else if (form === 'folded' && scalar?.kind === 'string') {
 			const folded = scalar.path.reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], value)
 			const edits = literalEdits(text, scalar, folded as string)
-			if (edits) fixes.push({ diagnostic, span: scalar.span, edits, title: 'Use a literal block scalar' })
+			if (edits) fixes.push([{ diagnostic, span: scalar.span, edits, title: 'Use a literal block scalar' }])
 		} else if (form === 'quoted' && scalar?.lines) {
-			const hasLineBreak = scalar.lines.some(line => line.separator.includes('\n') || line.text.includes('\n'))
-			const edit = hasLineBreak ? escapedLineEdit(scalar) : oneLineEdit(text, scalar)
-			fixes.push({ diagnostic, span: scalar.span, edits: [edit], title: 'Write the value on one line' })
+			fixes.push(quotedFixes(text, scalar, diagnostic, memberKeys.get(JSON.stringify(scalar.path))?.span.start.column))
 		} else if (form === 'pair') {
 			// A recovered pair has one key and a scalar at that same path. A whole-item string fallback has no key.
 			const key = keyAt.get(position.offset)
@@ -167,7 +190,7 @@ function candidates(text: string, inspection: CoreInspection): YamlFix[] {
 				{ start: position.offset, end: position.offset, replacement: '{' },
 				{ start: span.end.offset, end: span.end.offset, replacement: member.spelling === '' ? ' null}' : '}' },
 			]
-			fixes.push({ diagnostic, span, edits, title: 'Write the item as a flow mapping' })
+			fixes.push([{ diagnostic, span, edits, title: 'Write the item as a flow mapping' }])
 		}
 	}
 	return fixes
@@ -185,11 +208,13 @@ export function sameCoreValue(a: CoreInspection, b: CoreInspection): boolean {
 // supplied value would interpolate a date. A hard evaluation error supplies no comparison value at all.
 function referenceValue(text: string, evaluate: typeof parse) {
 	let missingPartial: LimaDiagnostic | undefined
+	const warnings: string[] = []
 	try {
 		const value = evaluate(text, { strict: false, onWarning(d) {
+			if (d.code === 'INVALID_REFERENCE_SYNTAX' || d.code === 'UNRESOLVED_REFERENCE') warnings.push(d.code + ' ' + d.token)
 			if (d.code === 'UNRESOLVED_REFERENCE' && d.token?.startsWith('$(')) missingPartial ??= d
 		} })
-		return { value, missingPartial }
+		return { value, missingPartial, warnings }
 	} catch (error) {
 		if (!(error instanceof LimaError)) throw error
 		return { error }
@@ -233,31 +258,34 @@ export function yamlFixes(text: string, { select, inspection, verification = new
 	if (select) {
 		// Each action can be applied on its own, even if another selected edit would shrink the document.
 		const size = Buffer.byteLength(text)
-		proposed = proposed.filter(fix => select(fix) && size + fix.edits.reduce((delta, edit) =>
-			delta + Buffer.byteLength(edit.replacement) - Buffer.byteLength(text.slice(edit.start, edit.end)), 0) <= DOCUMENT_BYTES)
+		const fits = (fix: YamlFix) => size + fix.edits.reduce((delta, edit) =>
+			delta + Buffer.byteLength(edit.replacement) - Buffer.byteLength(text.slice(edit.start, edit.end)), 0) <= DOCUMENT_BYTES
+		proposed = proposed.map(group => group.filter(fix => select(fix) && fits(fix))).filter(group => group.length)
 	}
 	if (!proposed.length) return []
-	const hasReferences = text.includes('${') || text.includes('$(')
+	// Joining quoted lines can put an opener or a dollar pair into the replacement for the first time.
+	const opener = /\$[$({]/
+	const hasOpener = (fix: YamlFix) => fix.edits.some(edit => opener.test(edit.replacement))
+	const hasReferences = opener.test(text) || proposed.some(group => group.some(hasOpener))
 	const references = hasReferences ? verification.read(() => referenceValue(text, evaluate)) : undefined
 	if (hasReferences && !references) {
 		verification.unchecked = proposed.length
 		return []
 	}
-	const isDate = (fix: YamlFix) => yamlForm(fix.diagnostic) === 'date'
+	const isDate = ([fix]: Candidate) => yamlForm(fix.diagnostic) === 'date'
 	if (references?.error) {
 		verification.blockedByReferences ??= { diagnostic: references.error, document: text, edits: [], dateOnly: proposed.every(isDate) }
 		return []
 	}
-	const allowed = (fix: YamlFix) => !references?.missingPartial || !isDate(fix)
+	const allowed = (candidate: Candidate) => !references?.missingPartial || !isDate(candidate)
 	if (references?.missingPartial && proposed.some(isDate)) {
 		verification.blockedByReferences ??= { diagnostic: references.missingPartial, document: text, edits: [], dateOnly: true }
 		proposed = proposed.filter(allowed)
 	}
 
-	const accepted: YamlFix[] = []
 	// Return the inspected result on success, false for a refusal, or undefined for an unfinished read-back.
-	const verify = (batch: YamlFix[]) => {
-		const fixes = accepted.concat(batch)
+	const verify = (batch: Candidate[], accepted: readonly YamlFix[]) => {
+		const fixes = accepted.concat(batch.map(([first]) => first))
 		const edited = applyFixes(text, fixes)
 		const after = verification.read(() => inspect(edited))
 		if (!after) return
@@ -265,27 +293,30 @@ export function yamlFixes(text: string, { select, inspection, verification = new
 		if (references) {
 			const result = verification.read(() => referenceValue(edited, evaluate))
 			if (!result) return
-			if (result.error && batch.length === 1) verification.blockedByReferences ??= { diagnostic: result.error, document: edited,
-				edits: fixes.flatMap(fix => fix.edits), dateOnly: isDate(batch[0]) }
-			if (!result.value || Boolean(result.missingPartial) !== Boolean(references.missingPartial) ||
+			// A refused spelling with an alternative still has a possible fix.
+			if (result.error && batch.length === 1 && batch[0].length === 1)
+				verification.blockedByReferences ??= { diagnostic: result.error, document: edited,
+					edits: fixes.flatMap(fix => fix.edits), dateOnly: isDate(batch[0]) }
+			if (!result.value || !isDeepStrictEqual(result.warnings, references.warnings) ||
 				!isDeepStrictEqual(references.value, result.value)) return false
 		}
-		return { edited, after }
+		return { fixes, edited, after }
 	}
 	let lastVerified
 	let refused = 0
 	const batches = proposed.length ? [proposed] : []
 	while (batches.length) {
 		const batch = batches.pop()!
-		const result = verify(batch)
+		const result = verify(batch, lastVerified?.fixes ?? [])
 		if (result === undefined) break
 		if (result) {
-			accepted.push(...batch)
 			lastVerified = result
 			refused = 0 // Earlier refusals were checked against different text.
 		} else if (batch.length > 1) {
 			const middle = Math.floor(batch.length / 2)
 			batches.push(batch.slice(middle), batch.slice(0, middle))
+		} else if (batch[0].length > 1) {
+			batches.push([batch[0].slice(1)]) // Same diagnostic, next spelling.
 		} else {
 			refused++
 		}
@@ -296,5 +327,5 @@ export function yamlFixes(text: string, { select, inspection, verification = new
 		const left = lastVerified ? candidates(lastVerified.edited, lastVerified.after).filter(allowed).length : proposed.length
 		verification.unchecked = left - refused
 	}
-	return accepted
+	return lastVerified?.fixes ?? []
 }

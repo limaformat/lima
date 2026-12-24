@@ -1,6 +1,6 @@
 {
   "id": "short-fields-day-only",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "6/step-7/return-all-remaining-text"
   ],

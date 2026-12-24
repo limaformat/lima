@@ -1,0 +1,41 @@
+{
+  "id": "quoted-escape-in-token",
+  "specVersion": "2.4",
+  "rules": [
+    "9.1/step-1/during-syntactic-reading-associate"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-8",
+      "change": "An escape cannot complete an opener (§9.1)",
+      "earlier": {
+        "strict": "`{\"x\":\"${a}\"}`",
+        "nonStrict": "`{\"x\":\"${a}\"}`"
+      }
+    }
+  ],
+  "input": "x: \"${a\\x7d\"",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_REFERENCE_SYNTAX",
+        "line": "1",
+        "column": "5",
+        "token": "${"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "x": "${a}"
+      },
+      "warnings": [
+        {
+          "code": "INVALID_REFERENCE_SYNTAX",
+          "line": "1",
+          "column": "5",
+          "token": "${"
+        }
+      ]
+    }
+  }
+}

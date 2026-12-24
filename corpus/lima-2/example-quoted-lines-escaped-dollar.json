@@ -1,0 +1,43 @@
+{
+  "id": "example-quoted-lines-escaped-dollar",
+  "specVersion": "2.4",
+  "rules": [
+    "5.5/step-8/the-value-is-a",
+    "9.1/step-1/during-syntactic-reading-associate"
+  ],
+  "notes": "The escaped dollar belongs to the decoded text in both 2.3 and 2.4.",
+  "examples": [
+    {
+      "at": "12.4/example-13",
+      "change": "The multiline string decodes its escapes (\u00a75.5)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"INVALID_QUOTE\",\"line\":2}`",
+        "nonStrict": "`{\"x\":1,\"k\":\"\\\"a \\\\u0024{x}\"}`"
+      }
+    }
+  ],
+  "input": "x: 1\nk: \"a \\u0024{x}\n  b\"\n",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_QUOTE",
+        "line": "2"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "x": {
+          "$type": "int",
+          "value": "1"
+        },
+        "k": "a ${x} b"
+      },
+      "warnings": [
+        {
+          "code": "INVALID_QUOTE",
+          "line": "2"
+        }
+      ]
+    }
+  }
+}

@@ -375,7 +375,7 @@ describe('the hint of a diagnostic', () => {
 		['a: | # c', 'UNSUPPORTED_YAML', blockScalar],
 		['a:\n  - |', 'UNSUPPORTED_YAML', 'Put multiline text under a mapping key with | or |-, or quote a one-line string'],
 		['a: "x', 'INVALID_QUOTE', `Close quoted values on the same line. ${multiline}`],
-		['a: "x\n  y"', 'INVALID_QUOTE', 'Write the value on one line, a line break of the value as \\n in double quotes'],
+		['a: "x\n  y"', 'INVALID_QUOTE', 'Use a literal block where the value fits, or write one line with \\n for line breaks in double quotes'],
 		['a: [|]', 'UNSUPPORTED_YAML', blockScalar],
 		['a: [x', 'INVALID_FLOW_SYNTAX', 'Close the collection on the same line. For multiple lines, use dash items or indented mapping entries'],
 		['a: [x] y', 'INVALID_FLOW_SYNTAX', 'Quote the entire value to keep the trailing text'],

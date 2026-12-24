@@ -1,13 +1,13 @@
 /**
- * The shared generators as a Lima 2.3 case calls them. The generators keep the contract of the earlier corpora, whose
- * cases supply an integer parameter as a JSON number. A 2.3 case holds no JSON number, so every parameter it supplies
- * is a string: this boundary decodes an integer parameter, within what a 2.3 case may ask for, and refuses a name
+ * The shared generators as a Lima 2.4 case calls them. The generators keep the contract of the earlier corpora, whose
+ * cases supply an integer parameter as a JSON number. A 2.4 case holds no JSON number, so every parameter it supplies
+ * is a string: this boundary decodes an integer parameter, within what a 2.4 case may ask for, and refuses a name
  * that the generator does not take. [Generator contracts](../../../../docs/corpus-design/README.md#91-first-stage-generator-parameter-contracts)
  */
 import { runGenerator } from '../generators/index.ts'
 import { float, integer, type FixtureValue } from './fixture.ts'
 
-/** The parameters of each generator: its integers with the largest value a 2.3 case may supply, and its text. */
+/** The parameters of each generator: its integers with the largest value a 2.4 case may supply, and its text. */
 export const PARAMETERS: Record<string, { integers: Record<string, number>; text: readonly string[] }> = {
 	'repeated-scalar': { integers: { length: 131072 }, text: ['key', 'codePoint'] },
 	'document-bytes': { integers: { length: 131072 }, text: ['fillCodePoint'] },

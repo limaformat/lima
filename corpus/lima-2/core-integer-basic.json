@@ -1,6 +1,6 @@
 {
   "id": "core-integer-basic",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["6/step-3.1/for-number-without-fraction"],
   "from": ["core.numbers.integer.basic"],
   "api": "parseCore",

@@ -1,6 +1,6 @@
 {
   "id": "example-slash-reference-interpolates-mapping",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["8/reference", "9.3/step-1/expose-the-selected-value", "10/references-5/mapping-or-nonscalar-array"],
   "examples": [
     {

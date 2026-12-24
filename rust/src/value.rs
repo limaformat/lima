@@ -269,7 +269,7 @@ pub(crate) enum Kind<'a> {
     Int { value: i64, spelling: Option<&'a str> },
     Float { value: f64, spelling: Option<&'a str> },
     Instant { epoch_seconds: i64, spelling: Option<&'a str> },
-    String { value: Text<'a>, tokens: Vec<Token<'a>> },
+    String { value: Text<'a>, tokens: Vec<Token<'a>>, quoted: bool },
 }
 
 /// The members of a mapping by key. Their order has no meaning (§1): a diagnostic is selected by its position in

@@ -12,6 +12,12 @@ releases through 0.9.0 counted on their own. The last of them implemented
 and [Lima References
 2.1](https://github.com/limaformat/lima/blob/main/docs/lima-references-2.0-spec.md).
 
+## [Unreleased]
+
+- Lima 2.4 interpolates source references in quoted values as text. `$$` gives a literal dollar and a dollar
+  decoded from an escape stays literal. Strict References mode now refuses malformed or unresolved references
+  in quotes that Lima 2.3 read as text.
+
 ## [2.5.0] — 2026-12-18
 
 ### Changed

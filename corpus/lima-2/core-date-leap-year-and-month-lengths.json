@@ -1,6 +1,6 @@
 {
   "id": "core-date-leap-year-and-month-lengths",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["6/step-4.1/for-date-validate-the", "6/step-4.2/a-day-alone-represents"],
   "from": ["core.dates.leap-year-and-month-lengths"],
   "api": "parseCore",

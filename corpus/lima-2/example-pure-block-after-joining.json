@@ -1,6 +1,6 @@
 {
   "id": "example-pure-block-after-joining",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["9.1/step-3/if-one-active-token"],
   "examples": [{"at": "9.1/example-3"}],
   "input": "count: 2\npure: |-\n  ${count}\ntext: |\n  ${count}",

@@ -1,6 +1,6 @@
 {
   "id": "quoted-lines-item-at-offset-zero",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.5/step-2/the-scalar-is-a"],
   "input": "list:\n- \"one\n two\"\n",
   "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "2"}}, "nonStrict": {"result": {"list": ["one two"]}, "warnings": [{"code": "INVALID_QUOTE", "line": "2"}]}}

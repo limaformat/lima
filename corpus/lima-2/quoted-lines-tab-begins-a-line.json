@@ -1,6 +1,6 @@
 {
   "id": "quoted-lines-tab-begins-a-line",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.5/step-5/where-yaml-1-2", "5.5/step-2/the-scalar-is-a"],
   "notes": "A tab is no indentation, so the second line has no leading space.",
   "input": "k: \"one\n\ttwo\"\n",

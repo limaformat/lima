@@ -5,6 +5,15 @@ All notable changes to `@limaformat/cli` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
+## [Unreleased]
+
+- Lima 2.4 interpolates source references in quoted values as text. `$$` gives a literal dollar and a dollar
+  decoded from an escape stays literal. Strict References mode now refuses malformed or unresolved references
+  in quotes that Lima 2.3 read as text.
+- `--fix` and `--diff` use a literal block for a multiline quoted mapping value when both readings are preserved.
+  On one line a double-quoted value keeps its escape spellings, including refused escapes and their warnings.
+  A single-quoted value takes double quotes only when it needs to write a line break as `\n`.
+
 ## [2.5.0] — 2026-12-18
 
 - `lima check --fix` and `--diff` fix a fourth YAML form, a quoted value of an entry or a sequence item that closes

@@ -1,6 +1,6 @@
 {
   "id": "slash-in-member-selects-nothing",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "8/reference",
     "9.1/step-2.3/at-or-take-a",

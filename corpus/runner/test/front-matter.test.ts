@@ -79,7 +79,7 @@ test('the gate fails on a case that its schema or its decoder refuses', () => {
 	assert.equal(loadFrontMatterCase(present, limaRules).expect.kind, 'present')
 	const refused: [unknown, RegExp][] = [
 		[{ ...present, extra: true }, /^Error: case\.extra: unknown field$/],
-		[{ ...present, specVersion: '2.3' }, /^Error: case\.specVersion: expected 1\.0$/],
+		[{ ...present, specVersion: '2.4' }, /^Error: case\.specVersion: expected 1\.0$/],
 		[{ ...present, rules: [] }, /^Error: case\.rules: too few items$/],
 		[{ ...present, expect: { kind: 'none' } }, /^Error: case\.expect: expected one alternative/],
 		[{ ...present, expect: { kind: 'malformed', finding: { id: 'frontmatter/other', line: '1', column: '1' } } }, /^Error: case\.expect: expected one alternative/],

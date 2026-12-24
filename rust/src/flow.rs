@@ -10,9 +10,9 @@ use crate::document::Line;
 use crate::errors::{
     check_padding, line_message, quote_preview, recover, Diagnostic, Extra, LimaDiagnosticCode, LimaError,
 };
-use crate::keys::{check_key, decode, explicit_key, key_at, key_hint, member_name, quote, quote_end, separator, Key};
+use crate::keys::{check_key, explicit_key, key_at, key_hint, member_name, quote, quote_end, separator, Key};
 use crate::limits::{limit, too_long, STRING_LENGTH};
-use crate::reader::{plain, Reader};
+use crate::reader::{plain, quoted_text, Reader};
 use crate::scalars::{convert, BLOCK_SCALAR_HINT};
 use crate::value::{Entries, Kind, Node, NodeRef};
 
@@ -202,11 +202,12 @@ fn read<'a>(
             recover(ctx, LimaDiagnosticCode::InvalidQuote, line.number, &detail, hint)?;
             return plain(ctx, line, start, end);
         }
-        let value = decode(text, start, close, ctx, line.number)?;
+        let mut tokens = Vec::new();
+        let value = quoted_text(ctx, line, start, close, text.as_bytes()[start], &mut tokens, 0)?;
         if too_long(&value, STRING_LENGTH) {
             return Err(limit("string length", STRING_LENGTH, line.number, Some(&text[start..end])));
         }
-        return Ok(ctx.nodes.node(Kind::String { value: value.into(), tokens: Vec::new() }));
+        return Ok(ctx.nodes.node(Kind::String { value: value.into(), tokens, quoted: true }));
     }
     let Some(frame) = scan.flow.as_ref().and_then(|flow| flow.frames.get(&start)) else {
         let spelling = &text[start..end];

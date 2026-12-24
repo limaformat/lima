@@ -240,19 +240,20 @@ describe('outline', () => {
 		}
 	})
 	test('active references retain their physical UTF-16 spans through flow and block scalar reading', () => {
-		const lines = ['𐐀: value', 'a: [😀 ${𐐀}, "${literal}"] # ${comment}',
-			'body: |', '   ${𐐀}', '   ^^😀${𐐀}', "p: 'isn''t ${literal}'"]
+		const lines = ['𐐀: value', 'a: [😀 ${𐐀}, "${quoted}"] # ${comment}',
+			'body: |', '   ${𐐀}', '   ^^😀${𐐀}', "p: 'isn''t ${𐐀}'", 'q: "over', '   ${𐐀}"']
 		const source = lines.join('\r\n')
 		const result = outline(source)
 		assert.deepStrictEqual(result.references.map(r => [r.kind, r.token, r.span.start.line]), [
-			['document', '${𐐀}', 2], ['document', '${𐐀}', 4], ['document', '${𐐀}', 5],
+			['document', '${𐐀}', 2], ['document', '${quoted}', 2], ['document', '${𐐀}', 4], ['document', '${𐐀}', 5],
+			['document', '${𐐀}', 6], ['document', '${𐐀}', 8],
 		])
 		for (const { span, token, target } of result.references) {
 			const line = lines[span.start.line - 1]
 			assert.strictEqual(span.start.column, line.indexOf(token) + 1)
 			assert.strictEqual(span.end.column, span.start.column + token.length)
 			assert.strictEqual(source.slice(span.start.offset, span.end.offset), token)
-			assert.deepStrictEqual(target, { key: result.keys[0], kind: 'string' })
+			assert.deepStrictEqual(target, token === '${quoted}' ? undefined : { key: result.keys[0], kind: 'string' })
 		}
 	})
 	test('document targets follow aliases within the edge budget and never index a sequence', () => {

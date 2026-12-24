@@ -1,6 +1,6 @@
 {
   "id": "quoted-lines-escaped-line-break-opens-the-value",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.5/step-4/an-escape-decides-no", "5.5/step-1/yaml-1-2-2"],
   "notes": "The opening line needs no text before its line break (YAML 1.2.2 production 116), also not before an escaped one.",
   "input": "k: \"\\\n  a\"\n",

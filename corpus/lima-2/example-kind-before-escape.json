@@ -1,6 +1,6 @@
 {
   "id": "example-kind-before-escape",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.1/step-5.2/an-other-line-or", "2/step-5.2/determine-ownership-and-member", "2/step-5.3/for-a-line-or", "10/core-11/entry-item-of-wrong"],
   "examples": [{"at": "5.1/example-3"}],
   "input": "p:\n  - x\n  \"\\q\": 1",

@@ -1,6 +1,6 @@
 {
   "id": "references-error-ordering-flow-mapping-token-offset",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["9.4/step-5/put-these-errors-and"],
   "from": ["references-2.error-ordering.flow-mapping-token-offset"],
   "input": "m: {k: text ${missA}, j: ${missB}}\n",

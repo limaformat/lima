@@ -1,6 +1,6 @@
 {
   "id": "unknown-empty-option-name",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["2/step-1.4/an-unknown-key-raises", "2/step-1.15/call-errors-are-host"],
   "notes": "The call error names the unknown option, whose name is empty, so its message quotes it.",
   "input": "a: 1",

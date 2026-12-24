@@ -1,0 +1,42 @@
+{
+  "id": "quoted-physical-boundaries",
+  "specVersion": "2.4",
+  "rules": [
+    "9.1/step-2.8/a-token-cannot-cross"
+  ],
+  "input": "a: 2\nx: \"${a\n  }\"\ny: \"$\\\n  {a}\"",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_QUOTE",
+        "line": "2"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "a": {
+          "$type": "int",
+          "value": "2"
+        },
+        "x": "${a }",
+        "y": "${a}"
+      },
+      "warnings": [
+        {
+          "code": "INVALID_QUOTE",
+          "line": "2"
+        },
+        {
+          "code": "INVALID_QUOTE",
+          "line": "4"
+        },
+        {
+          "code": "INVALID_REFERENCE_SYNTAX",
+          "line": "2",
+          "column": "5",
+          "token": "${"
+        }
+      ]
+    }
+  }
+}

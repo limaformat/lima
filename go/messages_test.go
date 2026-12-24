@@ -236,7 +236,7 @@ func TestAQuotedValueOverSeveralLinesWarnsInItsOwnWords(t *testing.T) {
 	var warnings []lima.Diagnostic
 	equal(t, parsed(t, document, lenient(&warnings)), map[string]any{"a": "half more"})
 	equal(t, warnings, []lima.Diagnostic{{Code: lima.InvalidQuote, Line: 1, Message: `Lima: quoted value over several lines: ` +
-		`"\"half" at line 1. Write the value on one line, a line break of the value as \n in double quotes`}})
+		`"\"half" at line 1. Use a literal block where the value fits, or write one line with \n for line breaks in double quotes`}})
 	refused := strictError(t, document, nil)
 	equal(t, fields(refused), fields(warnings[0]))
 	if !strings.Contains(refused.Message, `unclosed quoted value: "\"half" at line 1. Close quoted values on the same line`) {

@@ -1,6 +1,6 @@
 {
   "id": "example-node-budget-on-descent",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["8.1/step-2.4/at-each-occurrence-check"],
   "examples": [
     {

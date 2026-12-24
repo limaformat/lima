@@ -75,11 +75,11 @@ function plain(text: string): boolean {
 	return true
 }
 
-function quote(text: string): string {
+export function quoteString(text: string): string {
 	return `"${text.replace(quoted, char => shortEscape[char] ?? `\\u${char.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`)}"`
 }
 
-function literal(text: string): { header: string; lines: string[] } | undefined {
+export function literalBody(text: string): { header: string; lines: string[] } | undefined {
 	if (!text.includes('\n')) return
 	const clip = text.endsWith('\n')
 	const lines = (clip ? text.slice(0, -1) : text).split('\n')
@@ -175,7 +175,7 @@ class Writer {
 			checkText(key, path, 'mapping key length', KEY_LENGTH)
 			path.push(key)
 			// §13 step 5.8.
-			const spelling = plain(key) && isValidUnquotedKey(key) ? key : quote(key)
+			const spelling = plain(key) && isValidUnquotedKey(key) ? key : quoteString(key)
 			const child = map ? Map.prototype.get.call(value, key) : dataValue(value, key, path)
 			this.value(child, padding, `${first || padding}${spelling}:`, false)
 			path.pop()
@@ -206,12 +206,12 @@ class Writer {
 		const { path } = this
 		if (typeof value === 'string') {
 			checkText(value, path, 'string length', STRING_LENGTH)
-			const body = inSequence ? undefined : literal(value)
+			const body = inSequence ? undefined : literalBody(value)
 			if (body) {
 				this.line(`${prefix} ${body.header}`)
 				const bodyPadding = padding + '  '
 				for (const line of body.lines) this.line(line === '' ? '' : bodyPadding + line)
-			} else this.line(`${prefix} ${plain(value) ? value : quote(value)}`)
+			} else this.line(`${prefix} ${plain(value) ? value : quoteString(value)}`)
 			return
 		}
 		if (value === null || typeof value === 'boolean') {

@@ -59,7 +59,7 @@ class _Evaluation:
 
 
 def _pure(v: Value) -> Token | None:
-    if v.kind != 'string' or not v.tokens or len(v.tokens) != 1:
+    if v.kind != 'string' or v.quoted or not v.tokens or len(v.tokens) != 1:
         return None
     token = v.tokens[0]
     return token if token.kind in ('document', 'partial') and v.value == token.token else None

@@ -1,6 +1,6 @@
 {
   "id": "unknown-escape-uppercase-x",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "3.1/step-2/decode-only-a-complete"
   ],

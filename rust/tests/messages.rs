@@ -332,7 +332,7 @@ fn a_quoted_value_over_several_lines_warns_in_its_own_words_and_strict_mode_keep
     let (value, warnings) = warnings(document);
     assert_eq!(value.get("a"), Some(&Value::from("half more")));
     assert_eq!(warnings.len(), 1);
-    let hint = "Write the value on one line, a line break of the value as \\n in double quotes";
+    let hint = "Use a literal block where the value fits, or write one line with \\n for line breaks in double quotes";
     assert_message(&warnings[0], "INVALID_QUOTE", &[]);
     assert_eq!(warnings[0].message, format!("quoted value over several lines: \"\\\"half\" at line 1. {hint}"));
     let error = strict_error(document);

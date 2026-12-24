@@ -1,6 +1,6 @@
 {
   "id": "write-number-negative-zero",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["13/step-2.22/normalize-numeric-zero-to"],
   "writer": {
     "host": "writer-number-negative-zero",

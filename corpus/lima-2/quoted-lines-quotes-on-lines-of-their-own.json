@@ -1,6 +1,6 @@
 {
   "id": "quoted-lines-quotes-on-lines-of-their-own",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.5/step-1/yaml-1-2-2"],
   "notes": "The first and the last line hold no text, so each of their line breaks folds to a space.",
   "input": "k: \"\n  one\n  \"\n",

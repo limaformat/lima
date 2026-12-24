@@ -1,6 +1,6 @@
 {
   "id": "slash-in-plain-values",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["3/step-1/at-the-key-s", "6/step-7/return-all-remaining-text", "9.1/step-2.2/a-pair-contributes-one"],
   "notes": "A slash in a value is text: a key ends at the first separator, and an escaped dollar starts no reference.",
   "input": "x: http://h/a\ny: a/b:c\nz: $${a/b}",

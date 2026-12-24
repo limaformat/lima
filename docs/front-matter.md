@@ -45,10 +45,10 @@ Quote a key that contains spaces or punctuation such as `/`.
 ```lima
 place: Lisbon
 title: Notes from ${place}
-example: "Notes from ${place}"
+example: "Notes from $${place}"
 ```
 
-With `parse`, `title` reads “Notes from Lisbon”. Quotes keep `example` literal. A host can also supply a
+With `parse`, `title` reads “Notes from Lisbon”. The doubled dollar keeps `${place}` literal in `example`. A host can also supply a
 value such as `author` for `$(author)`. With `parseCore` all token spellings stay literal.
 
 [Language guide](guide.md) · [YAML migration table](migrating-from-yaml.md) · [Specification](lima-spec.md)

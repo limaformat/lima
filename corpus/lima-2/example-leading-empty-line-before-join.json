@@ -1,6 +1,6 @@
 {
   "id": "example-leading-empty-line-before-join",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.3/step-3.1/start-an-empty-list", "5.3/step-3.2/otherwise-remove-the-two", "5.3/step-3.4/for-a-positive-length"],
   "examples": [{"at": "5.3/example-2"}],
   "input": "d: |\n\n  ^^first",

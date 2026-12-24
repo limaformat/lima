@@ -1,6 +1,6 @@
 {
   "id": "core-block-sequence-skipped-line-under-bare-item-key",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.1/step-3.2/an-item-or-other"],
   "from": ["core.block-sequence.skipped-line-under-bare-item-key"],
   "api": "parseCore",

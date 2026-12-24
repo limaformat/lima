@@ -92,7 +92,7 @@ example: $${fare}
 ```
 
 With `parse`, `ticket.fare` is the number `12.5`. In `caption` it interpolates as `12.50`, preserving
-the document spelling. A standalone reference copies the selected value, including a whole mapping or
+the document spelling. An unquoted standalone reference copies the selected value, including a whole mapping or
 sequence. A scalar sequence interpolates as text separated by a comma and space. A mapping cannot be
 interpolated into a string.
 
@@ -109,9 +109,9 @@ const page = parse('byline: $(people/editor.name)', {
 // page.byline is "Ada".
 ```
 
-`$$` produces a literal dollar in active text, so `example` is the string `${fare}`. Tokens are active
-in unquoted text and block scalar bodies. Quoted values, keys, comments and supplied partials have no
-active tokens. In Core mode `${city}`, `$(author)` and `$$` are all ordinary text.
+`$$` produces a literal dollar in active text, so `example` is the string `${fare}`. Tokens are active in plain, quoted and block values.
+With `fare: 12.50`, `copy: "${fare}"` gives the string `"12.50"`. In double quotes a dollar
+produced by an escape stays literal, so `"\u0024{fare}"` gives `${fare}`. Keys, comments and supplied partials have no active tokens. In Core mode `${city}`, `$(author)` and `$$` are all ordinary text.
 
 ## Limits and diagnostics
 

@@ -24,7 +24,7 @@ spelling. The hints below also cover common mistakes at the YAML boundary. [Diag
 | Folded `>`, `>-`, `>+`, keep `\|+` or an explicit indentation indicator such as `\|2` or `>2-` | Reports `UNSUPPORTED_YAML` at the header. | Use keyed `\|` to clip, `\|-` to strip. Place `^^` at the start of each dedented line you want to join. Use a quoted string with `\n` to keep extra final breaks. |
 | Comment after `\|` or `\|-` | Reports `UNSUPPORTED_YAML` at the header. | Move the comment to the line above the key. |
 | Bare block scalar in a sequence item (`- \|`, `- \|-`) or a whole literal or folded header in a flow item or member value | Reports `UNSUPPORTED_YAML`. | Quote a one-line string, use a double-quoted string with `\n`, or give the item a mapping key for the multiline text. |
-| Quoted text spanning lines, or an indented continuation of a plain scalar | Reports `INVALID_QUOTE` or `INVALID_INDENTATION`. Non-strict mode reads a quoted value of a key or of a sequence item over its lines, folded as in YAML, with a warning (below). | Close the quote on its line: `lima check --fix` writes such a quoted value on one line. For multiline text use a keyed `\|` or `\|-` and join intended continuations with `^^`. |
+| Quoted text spanning lines, or an indented continuation of a plain scalar | Reports `INVALID_QUOTE` or `INVALID_INDENTATION`. Non-strict mode reads a quoted value of a key or of a sequence item over its lines, folded as in YAML, with a warning (below). | For a wrapped sentence, close the quote on its line. For multiline text use a keyed `\|` or `\|-` and join intended continuations with `^^`. |
 | Inline `[…]` or `{…}` spanning lines | Reports `INVALID_FLOW_SYNTAX`. | Close it on the line. For several lines use dash items or indented mapping entries. |
 | Text after a matched collection, such as `[WIP] draft` | Reports `INVALID_FLOW_SYNTAX`. | Quote the entire value to keep the trailing text. |
 | Trailing comma, empty flow item, missing flow separator, or mismatched closer | Reports `INVALID_FLOW_SYNTAX`. | Remove the extra comma, give each item a value, use `key: value` (or `key: null`) and match the brackets. |
@@ -69,7 +69,7 @@ mode. It reads four YAML forms that strict mode refuses, each with a warning tha
 | A folded block scalar under a key, `description: >` or `>-` | The text as YAML 1.2.2 folds it: single line breaks become spaces, and breaks beside more indented lines and empty lines stay | A keyed `\|` or `\|-`, with `^^` at the start of each line to join |
 | A date-time with a space for `T`, fractional seconds, a space before the zone or an offset without a colon, such as Jekyll's `2024-01-01 10:00:00 +0100` | That instant, in whole seconds | `2024-01-01T10:00:00+01:00` |
 | A pair in an inline list, `[part: one]` | The mapping `{part: one}` as that item | `[{part: one}]` |
-| A quoted value of a key or of a sequence item whose closing quote stands on a later line | The text as YAML 1.2.2 folds it: a line break between two lines of text becomes a space, each empty line a line break, and a `\` that ends a line in double quotes joins the next line directly | The value on one line, each line break of the value as `\n` in double quotes |
+| A quoted value of a key or of a sequence item whose closing quote stands on a later line | The text as YAML 1.2.2 folds it: a line break between two lines of text becomes a space, each empty line a line break, and a `\` that ends a line in double quotes joins the next line directly | A literal block where the value fits, or one line with `\n` for line breaks in double quotes |
 
 Other unsupported forms can give a different value in non-strict mode or stop the read. A folded body that YAML
 rejects, where an empty line before the first line of text has more spaces than that line, is not read: the header
@@ -84,7 +84,7 @@ line is indented no deeper than the key or the dash of its entry, where the clos
 a comment, or where no closing quote comes, the opening line reads on its own as before: the unclosed quote is text,
 and each line after it is read for itself. A quote inside `[…]` or `{…}` and a quoted key still end on their line.
 The escapes are Lima's, and none decides whether the value is read: one that Lima does not have, such as `\e`, keeps
-its spelling and warns. Quoted text holds no references, so a `${…}` in such a value is text.
+its spelling and warns. With References, a quoted value interpolates each source reference as text. Use `$$` for a literal dollar.
 [YAML boundary](lima-spec.md#11-versions-and-the-yaml-boundary)
 
 ## Converting a site
@@ -103,13 +103,15 @@ and, where the document uses references, the value with references evaluated. On
 date-time with a compact offset such as `+0800` becomes `+08:00`: Lima reads both as the same instant, while YAML
 reads the first as text and the second as a date.
 
-A quoted value over several lines stays quoted, so that a `${…}`, `$(…)` or `$$` in it stays text: a block scalar
-would make each active. The value goes onto one line in its own quotes when it has no line break, and that line reads
-the same in YAML. With a line break it is written on one line in double quotes, each line break as `\n`.
+A multiline mapping value takes a literal block when its lines fit the writer's rules and pass the read-back.
+A wrapped sentence goes onto one line, and so does a value that cannot take a block: a sequence item, a value
+followed by a comment, a line starting with `^^`, which needs quotes to preserve the carets, or a block the read-back
+refuses. On one line a double-quoted value keeps its escape spellings and any escape warnings. A single-quoted value
+keeps its quotes unless it needs double quotes to write a line break as `\n`.
 
 What has no fix keeps its warning: a date-time without a zone or with a fraction of a second other than zeros, a
-folded body that no literal body reproduces, a pair whose key or value has a warning of its own, a quoted value with a
-line break and an escape that Lima refuses, and every other form in the table above, such as `True`, a number YAML
+folded body that no literal body reproduces, a pair whose key or value still has a warning of its own, a quoted value
+whose lines would join into a reference opener or a complete escape, and other forms in the table above, such as `True`, a number YAML
 reads differently, a duplicate key or a quoted value that YAML does not read over its lines. Choose the meaning of each
 yourself. `lima check --fail-on-warnings` then shows whether anything remains.
 [CLI usage](../cli/README.md#preview-and-apply-fixes)

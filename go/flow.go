@@ -157,11 +157,15 @@ func read(state *flowReader, start, end, level int, mappingAllowed bool) *value 
 				"Close quoted values on the same line. Use a mapping key with | or |- for multiline text")
 			return plain(ctx, line, start, end)
 		}
-		value := decode(text, start, end-1, ctx, line.number)
+		var tokens []*token
+		value := quotedText(ctx, line, start, end-1, text[start], &tokens, 0)
 		if tooLong(value, maxStringLength) {
 			limitOf("string length", maxStringLength, line.number, text[start:end])
 		}
-		return ctx.string(value)
+		v := ctx.string(value)
+		v.tokens = tokens
+		v.quoted = true
+		return v
 	}
 	var frame *frame
 	if scan.flow != nil {

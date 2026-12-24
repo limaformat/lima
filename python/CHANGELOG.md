@@ -5,6 +5,12 @@ All notable changes to `limaformat` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The package's major version follows the Lima language's major version.
 
+## [Unreleased]
+
+- Lima 2.4 interpolates source references in quoted values as text. `$$` gives a literal dollar and a dollar
+  decoded from an escape stays literal. Strict References mode now refuses malformed or unresolved references
+  in quotes that Lima 2.3 read as text.
+
 ## [2.5.0] — 2026-12-18
 
 - The package implements Lima 2.3, which admits `/` after the first character of an unquoted key and of every

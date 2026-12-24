@@ -3,8 +3,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Callable
 
 from .errors import Context, Diagnostic
+from .keys import decode
 from .limits import STRING_LENGTH, limit
-from .tokens import scan_tokens
+from .tokens import Token, scan_tokens
 from .value import Nodes, Value
 
 if TYPE_CHECKING:
@@ -16,6 +17,13 @@ class Reader(Context, Nodes):
         Context.__init__(self, strict, on_warning)
         Nodes.__init__(self)
         self.references = references
+
+
+def quoted_text(ctx: Reader, line: Line, before: int, end: int, delimiter: str, tokens: list[Token], offset: int) -> str:
+    def scan(run: str, physical: int, decoded: int) -> None:
+        tokens.extend(scan_tokens(run, line, physical, offset + decoded))
+
+    return decode(line.text, before, end, ctx, line.number, delimiter, scan if ctx.references else None)
 
 
 # Every plain spelling, including a recovery, retains precisely this slice.

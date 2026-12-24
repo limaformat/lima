@@ -1,6 +1,6 @@
 {
   "id": "example-trailing-tab-only-line",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.3/step-4/remove-trailing-zero-length"],
   "examples": [{"at": "5.3/example-7"}],
   "input": "d: |\n  first\n\t",

@@ -1,6 +1,6 @@
 {
   "id": "example-quoted-lines-comment-after-closing-quote",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.5/step-1/yaml-1-2-2", "5.5/step-9/5-1-reads-the"],
   "examples": [{"at": "5.5/example-6"}],
   "input": "k: \"one\n  two\" # note\nn: 1\n",

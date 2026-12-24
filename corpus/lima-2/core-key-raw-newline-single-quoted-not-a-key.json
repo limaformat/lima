@@ -1,6 +1,6 @@
 {
   "id": "core-key-raw-newline-single-quoted-not-a-key",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.1/step-5.2/an-other-line-or"],
   "from": ["core.keys.quoted.raw-newline-single-quoted-not-a-key"],
   "api": "parseCore",

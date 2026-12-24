@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Lima 2.4 interpolates source references in quoted values as text. `$$` gives a literal dollar and a dollar
+  decoded from an escape stays literal.
+- Highlight and navigate quoted references. The quick fix uses a literal block for eligible multiline mapping values.
+  On one line it preserves double-quoted escapes and their warnings. Single quotes switch to double quotes
+  when a line break needs `\n`.
+
 ## 2.5.0 — 2026-12-18
 
 - The literal block scalar quick fix now handles folded block scalars whose lines end in spaces or tabs.

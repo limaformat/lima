@@ -24,11 +24,11 @@ class Value:
     document, else None); instant: epoch_seconds; string: tokens (active spans, else None).
     """
 
-    __slots__ = ('id', 'kind', 'entries', 'items', 'value', 'spelling', 'epoch_seconds', 'tokens')
+    __slots__ = ('id', 'kind', 'entries', 'items', 'value', 'spelling', 'epoch_seconds', 'tokens', 'quoted')
 
     def __init__(self, nodes: Nodes, kind: str, *, entries: dict[str, Value] | None = None,
                  items: list[Value] | None = None, value: Any = None, spelling: str | None = None,
-                 epoch_seconds: int | None = None, tokens: list[Token] | None = None):
+                 epoch_seconds: int | None = None, tokens: list[Token] | None = None, quoted: bool = False):
         self.id = nodes.next_id
         nodes.next_id += 1
         self.kind = kind
@@ -38,6 +38,7 @@ class Value:
         self.spelling = spelling
         self.epoch_seconds = epoch_seconds
         self.tokens = tokens
+        self.quoted = quoted
 
     def copy(self, nodes: Nodes) -> Value:
         return Value(nodes, self.kind, entries=self.entries, items=self.items, value=self.value,

@@ -1,6 +1,6 @@
 {
   "id": "example-tab-in-indentation",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.1/step-1/an-open-block-scalar", "10/core-9/tab-in-structural-indentation"],
   "examples": [
     {

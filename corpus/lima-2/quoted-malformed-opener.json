@@ -1,0 +1,42 @@
+{
+  "id": "quoted-malformed-opener",
+  "specVersion": "2.4",
+  "rules": [
+    "9.1/step-1/during-syntactic-reading-associate",
+    "9.1/step-2.3/at-or-take-a"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-11",
+      "change": "A malformed opener in quotes warns or fails (§9.1)",
+      "earlier": {
+        "strict": "`{\"x\":\"${\"}`",
+        "nonStrict": "`{\"x\":\"${\"}`"
+      }
+    }
+  ],
+  "input": "x: \"${\"",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_REFERENCE_SYNTAX",
+        "line": "1",
+        "column": "5",
+        "token": "${"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "x": "${"
+      },
+      "warnings": [
+        {
+          "code": "INVALID_REFERENCE_SYNTAX",
+          "line": "1",
+          "column": "5",
+          "token": "${"
+        }
+      ]
+    }
+  }
+}

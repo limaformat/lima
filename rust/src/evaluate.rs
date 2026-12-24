@@ -83,7 +83,7 @@ struct Evaluation<'a, 'r> {
 
 /// The token of a string that is one reference and nothing else.
 fn pure<'n, 'a>(v: &'n Node<'a>) -> Option<&'n Token<'a>> {
-    let Kind::String { value, tokens } = &v.kind else {
+    let Kind::String { value, tokens, quoted: false } = &v.kind else {
         return None;
     };
     match tokens.as_slice() {
@@ -277,7 +277,7 @@ fn substitute<'a>(
     } else {
         draft.text.into()
     };
-    Completion { value: state.nodes.node(Kind::String { value, tokens: Vec::new() }), resolved }
+    Completion { value: state.nodes.node(Kind::String { value, tokens: Vec::new(), quoted: false }), resolved }
 }
 
 fn complete_child<'a>(
@@ -321,7 +321,7 @@ fn complete<'a>(state: &mut Evaluation<'a, '_>, source: &NodeRef<'a>, budget: us
             }
             collection(state, source, Node::mapping(id, completed), requires, budget)
         }
-        Kind::String { value, tokens } if !tokens.is_empty() => substitute(state, source, value, tokens, budget),
+        Kind::String { value, tokens, .. } if !tokens.is_empty() => substitute(state, source, value, tokens, budget),
         _ => Completion { value: source.clone(), resolved: true },
     };
     state.unfinished_values.remove(&source.id);

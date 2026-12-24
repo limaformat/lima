@@ -1,6 +1,6 @@
 {
   "id": "example-comment-before-child",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.1/step-1/an-open-block-scalar", "5.1/step-2/after-an-entry-whose"],
   "examples": [{"at": "5.1/example-1"}],
   "input": "color: #ff0000\n# note\n  shade: red",

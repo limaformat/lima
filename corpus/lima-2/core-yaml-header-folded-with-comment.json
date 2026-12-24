@@ -1,6 +1,6 @@
 {
   "id": "core-yaml-header-folded-with-comment",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["6/step-1/if-the-first-character", "4.1/step-1.4/a-folded-header-before"],
   "from": ["core.yaml-header.folded-with-comment.strict", "core.yaml-header.folded-with-comment"],
   "api": "parseCore",

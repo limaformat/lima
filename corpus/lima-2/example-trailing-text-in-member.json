@@ -1,6 +1,6 @@
 {
   "id": "example-trailing-text-in-member",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "4.2/step-6.2/if-it-begins-with",
     "10/core-22/trailing-text-after-a",

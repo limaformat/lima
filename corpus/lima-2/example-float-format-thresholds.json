@@ -1,6 +1,6 @@
 {
   "id": "example-float-format-thresholds",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["9.3/step-3/after-the-shape-passes"],
   "examples": [{"at": "9.3/example-3"}],
   "input": "n: [0.0, 1e-6, 1e-7, 1e20, 1e21, 0.30000000000000004]\nx: values ${n}",

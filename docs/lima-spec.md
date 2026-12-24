@@ -1,6 +1,6 @@
-# Lima 2.3 — LIMA Is Metadata Annotation
+# Lima 2.4 — LIMA Is Metadata Annotation
 
-**Status:** Final · **Version:** 2.3.0
+**Status:** Final · **Version:** 2.4.0
 
 Lima is a language for front matter. This document specifies its Core reader and its References facility. A Core implementation reads document text. A full implementation also resolves references to document values and caller-supplied values. Both implement the same language version.
 
@@ -468,9 +468,9 @@ YAML continues a quoted scalar on the lines after its opening quote and folds ea
 3. Its input is the opening line from the quote on and the physical lines after it. A space and a tab are YAML's white space. Every other character is a non-space character for YAML's productions, also one that YAML's character set excludes (§1).
 4. An escape decides no extent. In double quotes a backslash and the character after it on its line are together one non-space character, whatever the second one is. So no escape ends the scalar and none rejects it, also not one that §3.1 refuses or that YAML rejects. A backslash with no character after it on its line is YAML's escaped line break.
 5. Where YAML 1.2.2 rejects the scalar of steps 2 to 4, Lima reads no such value and reports nothing by this section. §4.1 then reads the opening line as it reads every line, and §5.1 reads every line after it.
-6. Warn `INVALID_QUOTE` once for a scalar that step 5 does not reject, at the line of the opening quote and before any warning of step 7. The hint names the spelling that strict mode reads to the same value: the value on one line.
+6. Warn `INVALID_QUOTE` once for a scalar that step 5 does not reject, at the line of the opening quote and before any warning of step 7. The hint names a literal block where the value fits and a quoted value on one line.
 7. The text of the scalar on a line is what YAML's folding keeps of that line. §3.1 decodes the text of each line, the lines in order, and the value joins them as YAML folds the line breaks between them. The escapes are Lima's: one that §3.1 refuses warns at its own line and keeps its spelling, also where YAML reads that escape.
-8. The value is a string, as every quoted value is, and supplies no active token (§9.1). §7 bounds it, and the limit is reported at the line of the opening quote.
+8. The value is a string. Each physical line supplies its own source spans for interpolation (§9.1). §7 bounds it, and the limit is reported at the line of the opening quote.
 9. §5.1 reads the lines after the line of the closing quote, also a line that fits nowhere in YAML: that is no rejection of the scalar.
 
 <!-- examples -->
@@ -669,7 +669,7 @@ Inspect data properties without calling accessors. For a host mapping use its ow
 
 ### 9.1 Token activity
 
-1. During syntactic reading, associate each string with its origin. Successfully quoted values, also one read over several lines (§5.5), all keys, comments and partials supply no active tokens. Scan the surviving source characters of unquoted inline strings, block scalars and strings retained by non-strict recovery. These include whole-string fallbacks, the text kept after an invalid object-item key (§5.2), and the entire item or member value kept after trailing text in a flow collection (§4.2 step 6). Treat each such recovery as one plain string, even if it starts with a quote or bracket. Never infer activity by searching arbitrary decoded output.
+1. During syntactic reading, associate each string with its origin. Keys, comments and partials supply no active tokens. Scan the surviving source characters of inline string values, block scalars and strings retained by non-strict recovery. In a quoted value scan the characters between the delimiters, one physical line at a time (§5.5). Each escape or doubled apostrophe ends the preceding span and contributes only literal text. Start a new span after it. Each scanned character keeps its physical position. The recovery strings include whole-string fallbacks, the text kept after an invalid object-item key (§5.2), and the entire item or member value kept after trailing text in a flow collection (§4.2 step 6). Treat each such recovery as one plain string, even if it starts with a quote or bracket. Never infer activity by searching arbitrary decoded output.
 2. Scan source spans:
    1. In each eligible span, scan left to right.
    2. A pair `$$` contributes one literal dollar, following the Docker Compose and GNU Make convention. Consume both characters together.
@@ -680,9 +680,9 @@ Inspect data properties without calling accessors. For a host mapping use its ow
    7. All other characters are literal.
    8. A token cannot cross a line break or synthetic joining space.
    9. References never scans substitutions again.
-3. If one active token of the `reference` production fills the source string exactly, it is a **pure reference**. Otherwise use string **interpolation** (§9.3), emitting literal characters and dollar escapes as in step 2. Apply the same test to a block scalar after §5.3, without another trim.
+3. If one active token of the `reference` production fills an unquoted string exactly, it is a **pure reference**. Otherwise use string **interpolation** (§9.3), emitting literal characters and dollar escapes as in step 2. Apply the same test to a block scalar after §5.3, without another trim. Always interpolate a quoted value, including one consisting of a single reference.
 
-A continuation line reports the position on that physical line, even after dedenting and joining. An escaped dollar never starts a lookup. To put an interpolated sentence containing both a comma and a key separator in a sequence, use a pure reference to a separate string value.
+A continuation line reports the position on that physical line, even after dedenting and joining. An escaped dollar never starts a lookup. To put an interpolated sentence containing both a comma and a key separator in a sequence, quote the sequence item.
 
 <!-- examples -->
 
@@ -697,8 +697,10 @@ A continuation line reports the position on that physical line, even after deden
 | | Non-strict | `{"count":2,"x":"[2"}` | `{"code":"INVALID_FLOW_SYNTAX","line":2}` |
 | `"count: 2\nx: \"${count}\" extra"` | Strict | Error `{"code":"INVALID_QUOTE","line":2}` | |
 | | Non-strict | `{"count":2,"x":"\"2\" extra"}` | `{"code":"INVALID_QUOTE","line":2}` |
-| `"a: 2\nliteral: \"${a}\"\npure: ${a} # note\ntext: ${a}#note\nold: [($name), (%name), ($old)]"` | | `{"a":2,"literal":"${a}","pure":2,"text":"2#note","old":["($name)","(%name)","($old)"]}` | |
+| `"a: 2\nquoted: \"${a}\"\npure: ${a} # note\ntext: ${a}#note\nold: [($name), (%name), ($old)]"` | | `{"a":2,"quoted":"2","pure":2,"text":"2#note","old":["($name)","(%name)","($old)"]}` | |
 | `"shell: \u007c\n  echo $${HOME}\nprice: $$"` | | `{"shell":"echo ${HOME}\n","price":"$"}` | |
+| `"tags: [a, b]\nx: [\"${tags}\"]"` | | `{"tags":["a","b"],"x":["a, b"]}` | |
+| `"a: 2\nx: \"\\u0024{a} ${a}\""` | | `{"a":2,"x":"${a} 2"}` | |
 
 <!-- /examples -->
 
@@ -901,7 +903,7 @@ Implementations SHOULD include the applicable hint in errors and warnings for th
 | Implicit mapping in flow sequence | Quote the item or write an explicit flow mapping in braces. | §4.2 |
 | Typed unquoted key | Quote the key to keep its spelling. | §3 step 3 |
 | Malformed reference opener | Use `$$` for a literal dollar. | §9.1 step 2 |
-| Quoted value over several lines that non-strict mode reads | Write the value on one line, a line break of the value as `\n` in double quotes. | §5.5 |
+| Quoted value over several lines that non-strict mode reads | Use a literal block where the value fits, or write one line with `\n` for line breaks in double quotes. | §5.5 |
 
 ## 11. Versions and the YAML boundary
 
@@ -911,7 +913,7 @@ Lima has one version number for Core and References. An implementation carries t
 2. When the text left behaviour open, a minor version may decide it.
 3. When the text made a decision and that decision proves wrong, a minor version replaces it, and §12 lists the change with an example.
 
-Lima reads your YAML front matter the way YAML does — or tells you why not. References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top. The table below lists where Lima differs from its baseline, and not every difference has a diagnostic: for `"x: |\n  a"`, a `|` body that ends the input without a line break, Lima returns `"a\n"` where YAML 1.2.2 gives `"a"`, and warns in neither mode (§5.3 step 4).
+Lima reads your YAML front matter the way YAML does — or tells you why not. References (`${…}` in quoted, plain and block values, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top. The table below lists where Lima differs from its baseline, and not every difference has a diagnostic: for `"x: |\n  a"`, a `|` body that ends the input without a line break, Lima returns `"a\n"` where YAML 1.2.2 gives `"a"`, and warns in neither mode (§5.3 step 4).
 
 For strict Core reading, the baseline is the YAML 1.2 core schema with the YAML 1.1 timestamp type. A new form must see use in real front matter, add no second spelling of something Lima already provides, and introduce no new concept. Authors use `|-` in real front matter to strip the final line break. With `|` keeping one break, the two headers express distinct values using the same literal body. Lima takes clip and strip from YAML 1.2.2 §8.1.1.2. The keep indicator (`|+`), explicit indentation indicators, folded headers, block scalar items in sequences, explicit keys, implicit mappings in flow sequences, surrogate-pair `\u` escapes and a space separator in ISO date-time remain excluded from strict mode. Diagnostics for excluded forms are specified in §10.
 
@@ -925,7 +927,7 @@ Non-strict mode reads front matter that already exists: a site moving from YAML,
 | Space and tab delimit inline text. Other whitespace at these boundaries and tabs on whitespace-only literal body lines give a diagnostic | Invisible characters cannot silently change a field name, scalar type or body indentation |
 | Clip supplies a final LF for a nonempty `\|` body at end of input, without a diagnostic. YAML 1.2.2 supplies none where the input has none | The value is independent of whether the caller retained the last physical line break |
 | In non-strict mode a `loose-date-time` loses its fraction, and an offset may omit its colon (`+0100`), which the YAML 1.1 timestamp type reads as text | An instant has whole seconds in every binding. Jekyll's date spelling gives the instant Jekyll publishes |
-| In non-strict mode a quoted value over several lines keeps the escapes of §3.1. YAML's further escapes, such as `\a`, `\e` and an escaped space, keep their spelling and warn, and so does an escape that YAML rejects the scalar for | A quoted value decodes alike on one line and on several, so writing it on one line keeps its value |
+| In non-strict mode a quoted value over several lines keeps the escapes of §3.1. YAML's further escapes, such as `\a`, `\e` and an escaped space, keep their spelling and warn, and so does an escape that YAML rejects the scalar for | Authors can wrap a quoted value without learning another set of escapes, and an unknown escape stays visible with a warning |
 | Mapping entries use a key and separator. In strict mode a flow sequence item that holds a mapping requires braces. Strict mode excludes explicit YAML keys and implicit flow mappings. Non-strict mode reads an implicit pair as a mapping and warns (§4.2 step 5) | Braces distinguish a mapping item from text containing a colon |
 | Keys are text. Names such as `2024`, `true` and `null` keep their spelling. Quote a float, an instant, a spelling changed by scalar conversion, or one refused by the scalar rules (§3). | Portable member names and exact lookup by their spelling |
 | No tags, anchors, merge keys, sequence spreading or general expression evaluation | Values can be read without constructing host objects, executing code or retaining aliases |
@@ -933,7 +935,7 @@ Non-strict mode reads front matter that already exists: a site moving from YAML,
 
 ## 12. Changes from Core 1.3 and References 2.1
 
-Correcting an implementation that deviated from the earlier specifications does not change the language. The two parts now share one version. Both editions use the example notation of §2. The last columns give the readings for Lima 2.1, which are unchanged in Lima 2.2 (§12.3) and Lima 2.3 (§12.4). §12.2 lists what changed since Lima 2.0. In bindings with distinct numeric kinds, a pure copy of a supplied safe integer now retains its integer kind (§8.1). JavaScript supplies a float in both editions. Earlier errors are identified by their equivalent §10 codes. Where the earlier text left behaviour open, the earlier column gives the TypeScript reading. Core 1.3 read the alternate timestamp spellings below as text without a diagnostic, apart from ISO date-times with an omitted zone or seconds. It used UTC for an omitted zone and zero for omitted seconds after component validation.
+Correcting an implementation that deviated from the earlier specifications does not change the language. The two parts now share one version. Both editions use the example notation of §2. The last columns give the readings for Lima 2.1, which are unchanged in Lima 2.2 (§12.3) and Lima 2.3 (§12.4). §12.2 lists what changed since Lima 2.0. §12.5 shows how Lima 2.4 reads quoted references. In bindings with distinct numeric kinds, a pure copy of a supplied safe integer now retains its integer kind (§8.1). JavaScript supplies a float in both editions. Earlier errors are identified by their equivalent §10 codes. Where the earlier text left behaviour open, the earlier column gives the TypeScript reading. Core 1.3 read the alternate timestamp spellings below as text without a diagnostic, apart from ISO date-times with an omitted zone or seconds. It used UTC for an omitted zone and zero for omitted seconds after component validation.
 
 <!-- examples -->
 
@@ -1215,8 +1217,8 @@ Non-strict mode reads a fourth form of YAML (§11): a quoted value of a block ma
 that closes on a later line (§5.5). Lima 2.2 kept the opening line as a string with its quote and skipped the lines
 after it. The value now has the extent and the line folding of YAML 1.2.2, with one `INVALID_QUOTE` warning at the
 opening line. Strict mode reads the opening line alone as before, so no strict outcome changes, and the change is to
-a recovery value (§11). Three things follow from the new reading. The value is
-quoted text, so a token in it is no longer active. Its escapes are those of §3.1, each refused one with its own
+a recovery value (§11). Three things follow from the new reading. Lima 2.3 read it as
+quoted text and treated its tokens as literal text. From Lima 2.4 they interpolate (§12.5). Its escapes are those of §3.1, each refused one with its own
 warning, and no escape decides the extent, so one that YAML rejects does not reject the scalar. Its length is bounded
 as a whole, so for a value over the string length non-strict mode throws `RESOURCE_LIMIT` after that warning, where
 Lima 2.2 returned the opening line. A quote inside a flow collection, the quote of a key, and a scalar whose extent or
@@ -1250,8 +1252,37 @@ folding YAML rejects keep the reading of Lima 2.2.
 | | | | Non-strict | `{"intro":"'A sentence that its author"}` | `{"intro":"A sentence that its author wrapped by hand."}` | `{"code":"INVALID_QUOTE","line":1}` |
 | Its escapes are those of §3.1, and one that §3.1 refuses keeps its spelling (§5.5 step 7) | `"k: \"one\n  \\e two\"\n"` | | Strict | Error `{"code":"INVALID_QUOTE","line":1}` | Error `{"code":"INVALID_QUOTE","line":1}` | |
 | | | | Non-strict | `{"k":"\"one"}` | `{"k":"one \\e two"}` | `{"code":"INVALID_QUOTE","line":1}`, `{"code":"INVALID_ESCAPE","line":2}` |
-| Such a value is quoted text and supplies no active token (§9.1 step 1) | `"x: 1\nk: \"a ${x}\n  b\"\n"` | | Strict | Error `{"code":"INVALID_QUOTE","line":2}` | Error `{"code":"INVALID_QUOTE","line":2}` | |
-| | | | Non-strict | `{"x":1,"k":"\"a 1"}` | `{"x":1,"k":"a ${x} b"}` | `{"code":"INVALID_QUOTE","line":2}` |
+| The multiline string decodes its escapes (§5.5) | `"x: 1\nk: \"a \\u0024{x}\n  b\"\n"` | | Strict | Error `{"code":"INVALID_QUOTE","line":2}` | Error `{"code":"INVALID_QUOTE","line":2}` | |
+| | | | Non-strict | `{"x":1,"k":"\"a \\u0024{x}"}` | `{"x":1,"k":"a ${x} b"}` | `{"code":"INVALID_QUOTE","line":2}` |
+
+<!-- /examples -->
+
+### 12.5 Changes in 2.4
+
+References now interpolates quoted string values in block and flow collections, including a quoted value that
+non-strict mode reads over several lines. A complete reference in quotes produces text under §9.3, which also
+brings its lookup, conversion and resource errors to quoted values. A malformed opener in quotes receives the
+usual syntax diagnostic. Core continues to decode quotes without evaluating references.
+
+<!-- examples -->
+
+| Changed reading and rule | Document (JSON string) | Options | Strictness | Lima 2.3 | Lima 2.4 | Lima 2.4 warnings |
+| --- | --- | --- | --- | --- | --- | --- |
+| A quoted sentence interpolates (§9.1) | `"n: 2\nx: 'item ${n}'"` | | | `{"n":2,"x":"item ${n}"}` | `{"n":2,"x":"item 2"}` | |
+| A quoted flow item interpolates an array (§9.3) | `"tags: [a, b]\nx: [\"${tags}\"]"` | | | `{"tags":["a","b"],"x":["${tags}"]}` | `{"tags":["a","b"],"x":["a, b"]}` | |
+| A reference on a later physical line interpolates (§5.5) | `"n: 2\nx: \"item\n  ${n}\""` | | Strict | Error `{"code":"INVALID_QUOTE","line":2}` | Error `{"code":"INVALID_QUOTE","line":2}` | |
+| | | | Non-strict | `{"n":2,"x":"item ${n}"}` | `{"n":2,"x":"item 2"}` | `{"code":"INVALID_QUOTE","line":2}` |
+| Two source dollars contribute one (§9.1) | `"x: \"$$\""` | | | `{"x":"$$"}` | `{"x":"$"}` | |
+| A reference filling a quoted string interpolates the number (§9.1) | `"source: 42\nvalue: \"${source}\"\n"` | | | `{"source":42,"value":"${source}"}` | `{"source":42,"value":"42"}` | |
+| A quoted reference to a mapping raises an interpolation error (§9.3) | `"record: {}\nx: \"${record}\""` | | | `{"record":{},"x":"${record}"}` | Error `{"code":"INVALID_INTERPOLATION","line":2,"column":5,"token":"${record}"}` | |
+| Only a source dollar starts a reference (§9.1) | `"a: 2\nx: \"\\u0024{a} ${a}\""` | | | `{"a":2,"x":"${a} ${a}"}` | `{"a":2,"x":"${a} 2"}` | |
+| An escape cannot complete an opener (§9.1) | `"x: \"${a\\x7d\""` | | Strict | `{"x":"${a}"}` | Error `{"code":"INVALID_REFERENCE_SYNTAX","line":1,"column":5,"token":"${"}` | |
+| | | | Non-strict | `{"x":"${a}"}` | `{"x":"${a}"}` | `{"code":"INVALID_REFERENCE_SYNTAX","line":1,"column":5,"token":"${"}` |
+| An unresolved quoted reference warns or fails lookup (§9.2) | `"x: \"${missing}\""` | | Strict | `{"x":"${missing}"}` | Error `{"code":"UNRESOLVED_REFERENCE","line":1,"column":5,"token":"${missing}"}` | |
+| | | | Non-strict | `{"x":"${missing}"}` | `{"x":"${missing}"}` | `{"code":"UNRESOLVED_REFERENCE","line":1,"column":5,"token":"${missing}"}` |
+| Quoted interpolation obeys the string bound (§9.4) | `"x: '!$(p)'"` | `{partials: {p: "a".repeat(16384)}}` | | `{"x":"!$(p)"}` | Error `{"code":"RESOURCE_LIMIT","line":1,"column":6,"token":"$(p)"}` | |
+| A malformed opener in quotes warns or fails (§9.1) | `"x: \"${\""` | | Strict | `{"x":"${"}` | Error `{"code":"INVALID_REFERENCE_SYNTAX","line":1,"column":5,"token":"${"}` | |
+| | | | Non-strict | `{"x":"${"}` | `{"x":"${"}` | `{"code":"INVALID_REFERENCE_SYNTAX","line":1,"column":5,"token":"${"}` |
 
 <!-- /examples -->
 

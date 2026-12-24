@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING
 from .chars import (CommentScan, comment_start, look_ahead, skip_padding, skip_space, starts_comment, trim_end,
                     trim_padding)
 from .errors import Diagnostic, LimaError, check_padding, line_message, quote_preview, recover
-from .keys import Key, check_key, decode, explicit_key, key_at, key_hint, member_name, quote, quote_end, separator
+from .keys import Key, check_key, explicit_key, key_at, key_hint, member_name, quote, quote_end, separator
 from .limits import STRING_LENGTH, limit
-from .reader import Reader, plain
+from .reader import Reader, plain, quoted_text
 from .scalars import BLOCK_SCALAR_HINT, convert
 from .value import Value, mapping, nil, sequence
 
@@ -155,10 +155,11 @@ def _read(state: _FlowReader, start: int, end: int, level: int, mapping_allowed:
             recover(ctx, 'INVALID_QUOTE', line.number, f'{detail}: {quote_preview(text[start:end])}',
                     hint='Close quoted values on the same line. Use a mapping key with | or |- for multiline text')
             return plain(ctx, line, start, end)
-        value = decode(text, start, end - 1, ctx, line.number)
+        tokens = []
+        value = quoted_text(ctx, line, start, end - 1, text[start], tokens, 0)
         if len(value) > STRING_LENGTH:
             limit('string length', STRING_LENGTH, line.number, text[start:end])
-        return Value(ctx, 'string', value=value)
+        return Value(ctx, 'string', value=value, tokens=tokens, quoted=True)
     frame = state.scan.flow.frames.get(start) if state.scan.flow is not None else None
     if frame is None:
         spelling = text[start:end]

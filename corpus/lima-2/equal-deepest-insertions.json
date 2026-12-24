@@ -1,6 +1,6 @@
 {
   "id": "equal-deepest-insertions",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["9.4/step-4/check-final-depth-and"],
   "input": "wrapper:\n  first: $(p)\n  second: $(p)",
   "options": {"partials": {"p": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {"k": {}}}}}}}}}}}}}}}}}},

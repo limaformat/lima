@@ -1,6 +1,6 @@
 {
   "id": "quoted-lines-hash-and-colon-are-text",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.5/step-3/its-input-is-the"],
   "notes": "A later line of the value is no structural line: it begins no comment and no entry.",
   "input": "k: \"one\n  # two\n  three: 3\"\n",

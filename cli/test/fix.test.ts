@@ -238,7 +238,7 @@ test('Git applies a multi-file, multi-hunk preview to the exact bytes that --fix
 	assert.deepEqual(fixFrontMatter(split, new FixVerification())?.passes.map(edits => edits.length), [6, 5])
 	const files = { 'shifted.md': shifted, 'with space.md': spaced, 'nested/b.md': source, 'old.md': spaced.replaceAll('\n', '\r'),
 		'two-passes.md': page('k: >', '  one', '', '  two', 'x: [day: 2024-01-01 09:00:00 Z]'),
-		// A quoted value that loses a line, one that loses three beside a second pass, and a fold that loses one.
+		// A quoted value that loses a line, a multiline literal beside a second pass, and a fold that loses one.
 		'quoted.md': page("a: 'one", "  two'", ...Array<string>(8).fill('# unchanged'), 'b: "one', '', '  two\\nthree', '  four"',
 			'x: [day: 2024-01-01 09:00:00 Z]', ...Array<string>(8).fill('# unchanged'), 'c: >', '  one', '', '  two') }
 	inTree(files, root => {
@@ -363,21 +363,21 @@ test('References blockers name the physical file line for folded, pair and date 
 	})
 })
 
-test('a quoted value over several lines goes onto one line, in the preview as in the file', () => {
+test('quoted values become folded sentences or literal paragraphs, in the preview as in the file', () => {
 	const text = "---\r\nintro: 'A sentence that its author\r\n  wrapped by hand.' # note\r\nsteps:\r\n  - \"one \\\r\n    two\"\r\n" +
 		'about: "First line\r\n  second line.\r\n\r\n  Second paragraph."\r\n---\r\nBody\r\n'
 	const fixed = "---\r\nintro: 'A sentence that its author wrapped by hand.' # note\r\nsteps:\r\n  - \"one two\"\r\n" +
-		'about: "First line second line.\\nSecond paragraph."\r\n---\r\nBody\r\n'
+		'about: |-\r\n  First line second line.\r\n  Second paragraph.\r\n---\r\nBody\r\n'
 	inTree({ 'page.md': text }, root => {
 		const file = join(root, 'page.md')
 		assert.deepEqual(findingsOf(lima(root, 'check', '--format', 'json')).map(f => [f.ruleId, f.line, f.column]),
 			[['INVALID_QUOTE', 2, 8], ['INVALID_QUOTE', 5, 5], ['INVALID_QUOTE', 7, 8]])
 		const preview = lima(root, 'check', '--diff')
 		assert.deepEqual([preview.status, preview.stderr], [1, ''])
-		assert.equal(preview.stdout, '--- a/page.md\n+++ b/page.md\n@@ -1,11 +1,6 @@\n ---\r\n' +
+		assert.equal(preview.stdout, '--- a/page.md\n+++ b/page.md\n@@ -1,11 +1,8 @@\n ---\r\n' +
 			"-intro: 'A sentence that its author\r\n-  wrapped by hand.' # note\r\n+intro: 'A sentence that its author wrapped by hand.' # note\r\n" +
 			' steps:\r\n-  - "one \\\r\n-    two"\r\n-about: "First line\r\n-  second line.\r\n-\r\n-  Second paragraph."\r\n' +
-			'+  - "one two"\r\n+about: "First line second line.\\nSecond paragraph."\r\n ---\r\n')
+			'+  - "one two"\r\n+about: |-\r\n+  First line second line.\r\n+  Second paragraph.\r\n ---\r\n')
 		assert.equal(readFileSync(file, 'utf8'), text)
 		assert.deepEqual(lima(root, 'check', '--fix', '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })
 		assert.equal(readFileSync(file, 'utf8'), fixed)
@@ -385,15 +385,40 @@ test('a quoted value over several lines goes onto one line, in the preview as in
 	})
 })
 
-// Quoted text holds no reference (§9.1 step 1). A fix that left the quotes would make the dollar signs of these values
-// tokens, a dollar escape or a strict error.
-test('a quoted value over several lines stays quoted when it is fixed, with its dollar signs', () => {
+test('--fix keeps a quoted fallback ahead of the next literal block', () => {
+	const text = page('intro: "First paragraph.', '', '  Second paragraph."', '  # a note', 'summary: "One.', '', '  Two."')
+	inTree({ 'page.md': text }, root => {
+		assert.deepEqual(lima(root, 'check', '--fix', '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })
+		assert.equal(readFileSync(join(root, 'page.md'), 'utf8'),
+			page('intro: "First paragraph.\\nSecond paragraph."', '  # a note', 'summary: |-', '  One.', '  Two.'))
+	})
+})
+
+test('--fix removes the multiline quote finding and preserves a refused escape with or without a dollar', () => {
+	const text = page('a: "a \\q b', '', '  c"', 'b: "a \\q $ b', '', '  c"')
+	inTree({ 'page.md': text }, root => {
+		const run = lima(root, 'check', '--fix', '--format', 'json', '--fail-on-warnings')
+		assert.equal(run.status, 1)
+		assert.equal(run.stderr, '')
+		assert.deepEqual(findingsOf(run).map(f => [f.ruleId, f.line]), [['INVALID_ESCAPE', 2], ['INVALID_ESCAPE', 3]])
+		assert.equal(readFileSync(join(root, 'page.md'), 'utf8'), page('a: "a \\q b\\nc"', 'b: "a \\q $ b\\nc"'))
+	})
+})
+
+test('multiline quote fixes preserve escape spellings, comments and references', () => {
 	const fixes = {
-		'copy.md': [['x: 7', 'k: "${x}', '', '  b"'], ['x: 7', 'k: "${x}\\nb"']],
-		'escaped.md': [['x: 7', 'k: "\\u0024{x}', '', '  b"'], ['x: 7', 'k: "${x}\\nb"']],
-		'dollars.md': [['k: "a $$', '', '  b"'], ['k: "a $$\\nb"']],
-		'missing.md': [['k: "a ${missing}', '', '  b"'], ['k: "a ${missing}\\nb"']],
-		'partial.md': [['other: $(absent)', 'k: "a $(p)', '', '  b"'], ['other: $(absent)', 'k: "a $(p)\\nb"']],
+		'unicode.md': [['k: "caf\\u00e9\\', '  teria', '', '  menu" # note', 'copy: ${k}'],
+			['k: "caf\\u00e9teria\\nmenu" # note', 'copy: ${k}']],
+		'single.md': [["k: 'it''s", '', "  here' # note"], ['k: "it\'s\\nhere" # note']],
+		'comment.md': [['intro: "First paragraph.', '', '  Second paragraph."', '  # a note', 'title: Page'],
+			['intro: "First paragraph.\\nSecond paragraph."', '  # a note', 'title: Page']],
+		'price.md': [['price: "Costs $\\x7Bamount}.', '', '  Second paragraph."', 'title: Page'],
+			['price: "Costs $\\x7Bamount}.\\nSecond paragraph."', 'title: Page']],
+		'copy.md': [['x: 7', 'k: "${x}', '', '  b"'], ['x: 7', 'k: |-', '  ${x}', '  b']],
+		'escaped.md': [['x: 7', 'k: "\\u0024{x}', '', '  b"'], ['x: 7', 'k: "\\u0024{x}\\nb"']],
+		'dollars.md': [['k: "a $$', '', '  b"'], ['k: |-', '  a $$', '  b']],
+		'missing.md': [['k: "a ${missing}', '', '  b"'], ['k: |-', '  a ${missing}', '  b']],
+		'partial.md': [['other: $(absent)', 'k: "a $(p)', '', '  b"'], ['other: $(absent)', 'k: |-', '  a $(p)', '  b']],
 	}
 	inTree(Object.fromEntries(Object.entries(fixes).map(([name, [before]]) => [name, page(...before)])), root => {
 		assert.deepEqual(lima(root, 'check', '--fix', '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })

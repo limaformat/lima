@@ -40,6 +40,7 @@ type value struct {
 	// The source spelling of a number or an instant, which interpolation copies (§9.3). A supplied value has none.
 	spelling string
 	tokens   []*token
+	quoted   bool
 }
 
 func (ids *nodes) node(kind kind) *value {

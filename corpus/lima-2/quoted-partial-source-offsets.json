@@ -1,0 +1,23 @@
+{
+  "id": "quoted-partial-source-offsets",
+  "specVersion": "2.4",
+  "rules": [
+    "9.1/step-1/during-syntactic-reading-associate"
+  ],
+  "options": {
+    "partials": {
+      "p": "OK"
+    }
+  },
+  "input": "x: {a: \"\\U0001F600$(p)\", b: 'it''s $(p)'}",
+  "expect": {
+    "both": {
+      "result": {
+        "x": {
+          "a": "😀OK",
+          "b": "it's OK"
+        }
+      }
+    }
+  }
+}

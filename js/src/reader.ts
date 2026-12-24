@@ -1,6 +1,6 @@
 import type { Context, DiagnosticEvents } from './errors.ts'
 import type { Line } from './document.ts'
-import type { Key } from './keys.ts'
+import { decode, type Key } from './keys.ts'
 import { tooLong, limit, STRING_LENGTH } from './limits.ts'
 import { scanTokens, type Token } from './tokens.ts'
 import { nil, type Nodes, type Scalar, type Value } from './value.ts'
@@ -68,6 +68,15 @@ export function placed(ctx: Reader, line: Line, start: number, end: number, scal
 // A null that no text spells, at the offset where its text would start.
 export function absent(ctx: Reader, line: Line, at: number): Scalar {
 	return placed(ctx, line, at, at, nil(ctx))
+}
+
+// Decode one physical span between quotes. Scan only uninterrupted runs of source characters. An escape
+// advances the physical and decoded offsets separately, including a doubled apostrophe in single quotes.
+export function quotedText(ctx: Reader, line: Line, before: number, end: number, delimiter: string,
+	tokens: Token[], offset: number): string {
+	const scan = (run: string, physical: number, decoded: number) =>
+		tokens.push(...scanTokens(run, line, physical, offset + decoded))
+	return decode(line.text, before, end, ctx, line.number, delimiter, ctx.references ? scan : undefined)
 }
 
 // Every plain spelling, including a recovery, retains precisely this slice.

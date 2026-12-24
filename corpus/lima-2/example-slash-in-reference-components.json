@@ -1,6 +1,6 @@
 {
   "id": "example-slash-in-reference-components",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["3/key-char", "8/reference", "8/partial-name", "9.2/step-1/select-the-first-component"],
   "examples": [{"at": "8/example-2"}],
   "input": "Autor/in: Kim\np:\n  a/b: Lee\nx: [${Autor/in}, ${p.a/b}, $(p/q.a/b)]",

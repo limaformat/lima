@@ -6,6 +6,6 @@ nesting, resource-limit boundaries — see
 
 Generator-backed cases live alongside hand-written cases in their suite
 directories. The TypeScript runner expands their `generator` fields when
-it loads the Lima 2.3 suite. For example,
+it loads the Lima 2.4 suite. For example,
 `corpus/lima-2/core-scalar-limit-above.json` uses `repeated-scalar`.
 Python, Rust and Go run that suite through their probes.

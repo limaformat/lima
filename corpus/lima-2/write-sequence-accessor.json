@@ -1,6 +1,6 @@
 {
   "id": "write-sequence-accessor",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["13/step-2.10/refuse-represented-accessors-without","13/step-2.11/require-own-data-elements"],
   "writer": {
     "host": "partial-array-accessor",

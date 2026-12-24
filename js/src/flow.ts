@@ -1,10 +1,11 @@
 import { commentStart, lookAhead, nextCodePoint, padding, skipPadding, skipSpace, startsComment, trimEnd, trimPadding, type CommentScan } from './chars.ts'
 import type { Line } from './document.ts'
 import { checkPadding, quotePreview, recover, refuse } from './errors.ts'
-import { checkKey, decode, explicitKey, keyAt, keyHint, memberName, quote, quoteEnd, separator, type Key } from './keys.ts'
+import { checkKey, explicitKey, keyAt, keyHint, memberName, quote, quoteEnd, separator, type Key } from './keys.ts'
 import { tooLong, limit, STRING_LENGTH } from './limits.ts'
-import { absent, placed, plain, type Reader } from './reader.ts'
+import { absent, placed, plain, quotedText, type Reader } from './reader.ts'
 import { blockScalarHint, convert } from './scalars.ts'
+import type { Token } from './tokens.ts'
 import { mapping, sequence, type Mapping, type Value } from './value.ts'
 
 type Item = { start: number; end: number; colon: number }
@@ -113,10 +114,12 @@ function read(state: FlowReader, start: number, end: number, level: number, mapp
 				{ hint: 'Close quoted values on the same line. Use a mapping key with | or |- for multiline text' })
 			return plain(ctx, line, start, end)
 		}
-		const value = decode(text, start, end - 1, ctx, line.number)
+		const tokens: Token[] = []
+		const value = quotedText(ctx, line, start, end - 1, text[start], tokens, 0)
 		if (tooLong(value, STRING_LENGTH))
 			limit('string length', STRING_LENGTH, line.number, text.slice(start, end), { ctx, at: start })
-		return placed(ctx, line, start, end, { id: ctx.nextId++, kind: 'string', value })
+		ctx.editor?.tokens.push(...tokens)
+		return placed(ctx, line, start, end, { id: ctx.nextId++, kind: 'string', value, tokens, quoted: true })
 	}
 	const frame = scan.flow?.frames.get(start)
 	if (!frame) {

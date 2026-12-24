@@ -1,0 +1,42 @@
+{
+  "id": "quoted-reference-second-line",
+  "specVersion": "2.4",
+  "rules": [
+    "9.1/step-1/during-syntactic-reading-associate",
+    "5.5/step-8/the-value-is-a"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-3",
+      "change": "A reference on a later physical line interpolates (§5.5)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"INVALID_QUOTE\",\"line\":2}`",
+        "nonStrict": "`{\"n\":2,\"x\":\"item ${n}\"}`"
+      }
+    }
+  ],
+  "input": "n: 2\nx: \"item\n  ${n}\"",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_QUOTE",
+        "line": "2"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "n": {
+          "$type": "int",
+          "value": "2"
+        },
+        "x": "item 2"
+      },
+      "warnings": [
+        {
+          "code": "INVALID_QUOTE",
+          "line": "2"
+        }
+      ]
+    }
+  }
+}

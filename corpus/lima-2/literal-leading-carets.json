@@ -1,0 +1,15 @@
+{
+  "id": "literal-leading-carets",
+  "specVersion": "2.4",
+  "rules": [
+    "5.3/step-3.2/otherwise-remove-the-two"
+  ],
+  "input": "x: |-\n  first\n  ^^^^text",
+  "expect": {
+    "both": {
+      "result": {
+        "x": "first ^^text"
+      }
+    }
+  }
+}

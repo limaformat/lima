@@ -1,6 +1,6 @@
 {
   "id": "references-error-position-leading-tab-block-scalar-reference",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "9.1/step-1/during-syntactic-reading-associate"
   ],

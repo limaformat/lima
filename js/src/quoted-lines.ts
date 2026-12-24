@@ -2,9 +2,10 @@ import type { Cursor } from './block-scalar.ts'
 import { skipPadding, trimPadding } from './chars.ts'
 import type { Line } from './document.ts'
 import { quotePreview, recover } from './errors.ts'
-import { decode, quote, quoteEnd } from './keys.ts'
+import { quote, quoteEnd } from './keys.ts'
 import { limit, STRING_LENGTH, tooLong } from './limits.ts'
-import { type QuotedLine, type Reader } from './reader.ts'
+import type { Token } from './tokens.ts'
+import { quotedText, type QuotedLine, type Reader } from './reader.ts'
 import type { Scalar } from './value.ts'
 
 // §5.5. On recovery, a quoted value of a block entry or item that its line leaves open is the scalar YAML 1.2.2 reads
@@ -54,15 +55,22 @@ export function quotedLines(cursor: Cursor, p: number, opening: Line, start: num
 	if (after < line.text.length && (line.text[after] !== '#' || after === close + 1)) return
 	pieces.push({ line, before, end: close, separator })
 	recover(ctx, 'INVALID_QUOTE', opening.number, start, `quoted value over several lines: ${quotePreview(opening.text.slice(start).trim())}`,
-		{ hint: 'Write the value on one line, a line break of the value as \\n in double quotes' })
-	const read: QuotedLine[] = pieces.map(piece => ({ line: piece.line, start: piece.before + 1, end: piece.end, separator: piece.separator,
-		text: decode(piece.line.text, piece.before, piece.end, ctx, piece.line.number, delimiter) }))
+		{ hint: 'Use a literal block where the value fits, or write one line with \\n for line breaks in double quotes' })
+	const tokens: Token[] = []
+	let offset = 0
+	const read: QuotedLine[] = pieces.map(({ line, before, end, separator }) => {
+		offset += separator.length
+		const text = quotedText(ctx, line, before, end, delimiter, tokens, offset)
+		offset += text.length
+		return { line, start: before + 1, end, separator, text }
+	})
 	const value = read.map(piece => piece.separator + piece.text).join('')
 	if (tooLong(value, STRING_LENGTH))
 		limit('string length', STRING_LENGTH, opening.number, opening.text.slice(start), { ctx, at: start })
 	cursor.lineIndex = next
 	if (after < line.text.length) ctx.editor?.comment(line, after)
-	const scalar: Scalar = { id: ctx.nextId++, kind: 'string', value }
+	ctx.editor?.tokens.push(...tokens)
+	const scalar: Scalar = { id: ctx.nextId++, kind: 'string', value, tokens, quoted: true }
 	ctx.inspection?.quotedLines(scalar, opening, start, line, close + 1, read)
 	return scalar
 }

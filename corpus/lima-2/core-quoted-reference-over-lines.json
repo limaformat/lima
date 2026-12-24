@@ -1,0 +1,8 @@
+{
+  "id": "core-quoted-reference-over-lines",
+  "specVersion": "2.4",
+  "rules": ["5.5/step-8/the-value-is-a", "2/step-6/for-a-core-call"],
+  "api": "parseCore",
+  "input": "x: \"one ${n\n  } ${n}\"",
+  "expect": {"strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}}, "nonStrict": {"result": {"x": "one ${n } ${n}"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}]}}
+}

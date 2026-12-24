@@ -15,7 +15,7 @@ const cases = loadSuite(CORPUS).cases;
 
 const key = (token: SemanticToken) => `${token.line}:${token.character}:${token.length}:${token.type}`;
 
-test("every key and comment span of outline() is a token, and none overlaps", () => {
+test("every key, comment and reference span of outline() is a token, and none overlaps", () => {
   expect(cases.length).toBeGreaterThan(500);
   let spans = 0;
   for (const { id, input } of cases) {
@@ -27,7 +27,7 @@ test("every key and comment span of outline() is a token, and none overlaps", ()
     const lines = source.split(/\r\n|\r|\n/);
     const expected = [
       ...limaOutline.keys.map(({ span }) => ({ span, type: "property" as const })),
-      ...limaOutline.references.filter(ref => ref.kind === "escape").map(({ span }) => ({ span, type: "operator" as const })),
+      ...limaOutline.references.map(({ span, kind }) => ({ span, type: kind === "escape" ? "operator" as const : "variable" as const })),
       ...limaOutline.comments.map((span) => ({ span, type: "comment" as const })),
     ];
     spans += expected.length;

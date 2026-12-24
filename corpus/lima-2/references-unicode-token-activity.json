@@ -1,6 +1,6 @@
 {
   "id": "references-unicode-token-activity",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "9.1/step-2.3/at-or-take-a",
     "9.1/step-2.4/after-core-has-completed",
@@ -29,7 +29,7 @@
         "size": "Gr\u00f6\u00dfe: 42 cm",
         "markLiteral": "${\u0301bad}",
         "middleLiteral": "${\u00b7bad}",
-        "quoted": "${gr\u00f6\u00dfe}",
+        "quoted": "42",
         "legacy": "($gr\u00f6\u00dfe)"
       },
       "warnings": [

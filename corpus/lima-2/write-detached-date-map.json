@@ -1,6 +1,6 @@
 {
   "id": "write-detached-date-map",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["13/step-2.9/omit-inherited-and-non","13/step-2.14/recognize-javascript-arrays-maps"],
   "writer": {
     "host": "writer-detached-date-map",

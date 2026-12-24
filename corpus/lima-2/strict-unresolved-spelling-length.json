@@ -1,6 +1,6 @@
 {
   "id": "strict-unresolved-spelling-length",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "9.4/step-2.2/measure-the-emitted-literal",
     "9.4/step-2.3/count-a-retained-spelling",

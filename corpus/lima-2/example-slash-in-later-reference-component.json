@@ -1,6 +1,6 @@
 {
   "id": "example-slash-in-later-reference-component",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["8/reference", "8/partial-name", "9.2/step-1/select-the-first-component"],
   "examples": [
     {

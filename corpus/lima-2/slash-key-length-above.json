@@ -1,6 +1,6 @@
 {
   "id": "slash-key-length-above",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["3/step-3.3/check-every-decoded-key", "7/quantity-3/key-or-partial-name", "10/core-5/decoded-key-length"],
   "notes": "A key of 129 code points. Lima 2.2 reported an unrecognised line.",
   "input": "a/kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk: 1",

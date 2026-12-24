@@ -1,6 +1,6 @@
 {
   "id": "partial-array-accessor",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["8.1/step-4.3/in-an-array-each"],
   "input": "",
   "jsOptions": "partial-array-accessor",

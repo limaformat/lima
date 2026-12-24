@@ -1,6 +1,6 @@
 {
   "id": "warnings-before-mapping-fallback-and-error",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "4.2/step-5.8/for-a-mapping-item",
     "4.2/step-5.9/without-a-separator-apply",

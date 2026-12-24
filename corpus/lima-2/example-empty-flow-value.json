@@ -1,6 +1,6 @@
 {
   "id": "example-empty-flow-value",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["4.2/step-5.8/for-a-mapping-item", "4.2/step-5.11/process-a-valid-key", "4.1/step-4.7/empty-flow-mapping-values"],
   "examples": [{"at": "4.2/example-18"}],
   "input": "x: {k: }",

@@ -67,29 +67,37 @@ Four YAML forms that Lima reads as YAML does have a fix:
 | A folded block scalar, `>` or `>-` | A literal `\|` or `\|-`, with `^^` at the start of each joined line |
 | A date-time with a space and a zone, `2024-01-01 10:00:00 +0100` | `2024-01-01T10:00:00+01:00` |
 | A pair in a flow sequence, `[part: one]` | `[{part: one}]` |
-| A quoted value of an entry or a sequence item that closes on a later line | The value on one line in its own quotes. Where the value has a line break, one line in double quotes, each line break as `\n` |
+| A quoted value of an entry or a sequence item that closes on a later line | One quoted line for a wrapped sentence. A literal block for a multiline mapping value when its lines fit, otherwise double quotes with `\n` |
 
-A quoted value stays quoted: quoted text holds no reference, and a block scalar would make its `${…}`, `$(…)` and
-`$$` active. A value whose lines YAML folds into one has no line break, and its fix joins the lines as they are
-written, so the quotes and the escapes stay the author's. An empty line inside the quotes is a line break of the
-value. Such a value is written anew on one line in double quotes, with `\n` for each line break.
+Quoted values interpolate references as text. For a multiline mapping value the fixer uses the canonical writer's
+literal-body rules. A line starting with `^^`, a trailing comment or a sequence item needs the one-line spelling.
+If reading the block back would take in an indented comment or turn an escape into an active reference, the fixer
+tries the one-line quote and reads it back too.
+
+On one line a double-quoted value keeps the author's escapes, including a refused escape such as `\q` and its
+warning. A single-quoted value keeps its quotes unless it needs double quotes to write a line break as `\n`.
 
 Use `--fix` when moving to a Lima reader. A YAML reader reads `^^` as text, so the folded fix changes the value for
-it. The date and pair fixes and a quoted value on one line keep the value for YAML too (the YAML 1.2 core schema with
-the YAML 1.1 timestamp type), except for a compact offset such as `+0800`: YAML reads it as text, and as a date once
-it is written `+08:00`. Lima reads both as the same instant.
+it. Both fixes for a quoted value (one quoted line or a literal block) and the pair fix keep the value for YAML too.
+Under the YAML 1.2 core schema with the YAML 1.1 timestamp type, the date fix also keeps the value except for a
+date-time with a compact offset such as `+0800`. YAML reads that date-time as text until its offset is written
+`+08:00`. Lima reads both spellings as the same instant.
 
 **Every fix keeps the value.** Before a fix is shown or written, the checker reads the edited front matter again and
 requires the same value: key order, scalar kinds and exact values, and the value with references evaluated where the
 document uses them. Only the edited spans change; comments, fences, the byte order mark and the Markdown body keep
-their bytes. A form without such a fix keeps its finding: a date-time without a zone or with a fraction of a second
-other than zeros, a pair whose key or value has a warning of its own, a folded body that no literal body reproduces, a
-quoted value with a line break and an escape that Lima refuses, a form under an earlier occurrence of a repeated key,
-and a form whose check a References error blocks. The checker names that error and its line on standard error.
+their bytes. A form without a verified fix keeps its finding. This includes a date-time without a zone or with a
+nonzero fraction of a second, a pair while its key or value has a warning of its own, a folded body that no literal
+body reproduces, and a quoted value whose lines would join into a reference opener (a line ending in `$\` followed
+by one starting with `{`) or into a complete escape (a line ending in `\x4\` followed by one starting with `1`).
+A form under an earlier occurrence of a repeated key keeps its finding. If a References error blocks the check, the
+checker names that error and its line on standard error.
 
-**A budget bounds the checking.** Each document has a fixed number of verification reads. If a document with very
-many fixable forms uses them up, the forms not yet checked stay unfixed and the checker says how many on standard
-error.
+**A budget bounds the checking.** Each document has a fixed number of verification reads. For an individual value,
+trying a block that Core refuses costs one extra read before the one-line fix. If Core accepts the block and
+References refuses it, both readings count. A page with many such values can spend its budget. The checker reports
+how many forms are still unchecked on standard error. Each further `--fix` run gets a fresh budget and continues
+where the last one stopped.
 
 **Skills are never edited.** Agents read skills as YAML. A file whose real or selected name is `SKILL.md`, in any
 letter case, gets no edit, and with `--profile skills` no file does; `--profile none` allows edits. The checker

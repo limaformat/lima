@@ -1,6 +1,6 @@
 {
   "id": "unknown-own-option",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["2/step-1.4/an-unknown-key-raises", "2/step-1.15/call-errors-are-host"],
   "examples": [{"at": "12.1/example-25", "change": "Unknown enumerable option (§2)", "earlier": {"both": "`{\"a\":1}`"}}],
   "input": "a: 1",

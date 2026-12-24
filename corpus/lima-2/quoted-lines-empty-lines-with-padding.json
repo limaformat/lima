@@ -1,6 +1,6 @@
 {
   "id": "quoted-lines-empty-lines-with-padding",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.5/step-1/yaml-1-2-2", "5.5/step-2/the-scalar-is-a"],
   "notes": "An empty line may hold fewer spaces than the text needs, and a tab after as many.",
   "input": "a:\n  b: \"one\n \n   \t\n   two\"\n",

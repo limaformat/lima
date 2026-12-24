@@ -1,6 +1,6 @@
 {
   "id": "core-block-sequence-flow-sequence-item",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.2/step-2.1/if-the-first-character", "10/core-17/flow-sequence-as-a", "4.2/step-6.5/a-flow-collection-in", "5.2/step-2.2/for-a-complete-strict"],
   "from": ["core.block-sequence.flow-sequence-item.strict"],
   "api": "parseCore",

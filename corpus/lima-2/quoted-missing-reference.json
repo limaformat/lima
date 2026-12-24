@@ -1,0 +1,41 @@
+{
+  "id": "quoted-missing-reference",
+  "specVersion": "2.4",
+  "rules": [
+    "9.1/step-3/if-one-active-token"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-9",
+      "change": "An unresolved quoted reference warns or fails lookup (§9.2)",
+      "earlier": {
+        "strict": "`{\"x\":\"${missing}\"}`",
+        "nonStrict": "`{\"x\":\"${missing}\"}`"
+      }
+    }
+  ],
+  "input": "x: \"${missing}\"",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNRESOLVED_REFERENCE",
+        "line": "1",
+        "column": "5",
+        "token": "${missing}"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "x": "${missing}"
+      },
+      "warnings": [
+        {
+          "code": "UNRESOLVED_REFERENCE",
+          "line": "1",
+          "column": "5",
+          "token": "${missing}"
+        }
+      ]
+    }
+  }
+}

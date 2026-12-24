@@ -1,6 +1,6 @@
 {
   "id": "invalid-key-leading-hyphen",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "3/step-1/at-the-key-s"
   ],

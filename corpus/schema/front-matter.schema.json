@@ -152,7 +152,7 @@
       ]
     },
     "parseCore": {
-      "description": "The document of a present result read by parseCore: the Lima specification's rules that the reading cites, and its outcomes as a Lima 2.3 case gives them. The Lima 2.3 schema and decoder check the outcomes.",
+      "description": "The document of a present result read by parseCore: the Lima specification's rules that the reading cites, and its outcomes as a Lima 2.4 case gives them. The Lima 2.4 schema and decoder check the outcomes.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -174,7 +174,7 @@
       ]
     },
     "integer": {
-      "description": "A line or a column: a JSON string holding its decimal spelling, such as \"1\", as in a Lima 2.3 case. The runner's decoder checks it."
+      "description": "A line or a column: a JSON string holding its decimal spelling, such as \"1\", as in a Lima 2.4 case. The runner's decoder checks it."
     }
   }
 }

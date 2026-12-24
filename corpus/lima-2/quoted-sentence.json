@@ -1,0 +1,28 @@
+{
+  "id": "quoted-sentence",
+  "specVersion": "2.4",
+  "rules": [
+    "9.1/step-1/during-syntactic-reading-associate"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-1",
+      "change": "A quoted sentence interpolates (§9.1)",
+      "earlier": {
+        "both": "`{\"n\":2,\"x\":\"item ${n}\"}`"
+      }
+    }
+  ],
+  "input": "n: 2\nx: 'item ${n}'",
+  "expect": {
+    "both": {
+      "result": {
+        "n": {
+          "$type": "int",
+          "value": "2"
+        },
+        "x": "item 2"
+      }
+    }
+  }
+}

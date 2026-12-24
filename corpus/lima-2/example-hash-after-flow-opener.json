@@ -1,6 +1,6 @@
 {
   "id": "example-hash-after-flow-opener",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["4.1/step-3/outside-a-quoted-region"],
   "examples": [{"at": "4.1/example-3"}],
   "input": "x: [#x,a#b]",

@@ -1,6 +1,6 @@
 {
   "id": "literal-header-in-flow",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["10/core-37/literal-header-in-flow"],
   "examples": [
     {

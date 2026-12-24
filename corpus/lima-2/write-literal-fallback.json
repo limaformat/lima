@@ -1,6 +1,6 @@
 {
   "id": "write-literal-fallback",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["13/step-5.9/write-a-string-value","13/step-5.10/enclose-quoted-text-in","13/step-6.3/require-a-nonempty-last","13/step-6.4/require-the-first-nonempty","13/step-6.5/exclude-escaped-characters-from","13/step-6.6/exclude-lines-ending-in","13/step-6.7/exclude-lines-starting-with"],
   "writer": {
     "args": [{"k0":" first\nnext","k1":"\n first\nnext","k2":"a \nb","k3":"a\nb ","k4":"a\n \nb","k5":"a\tb\nc","k6":"a\n\t\nb","k7":"\n","k8":"a\n\n","k9":"a\r\nb","k10":"^^a\nb","k11":"a\n^^","k12":"a\n^^b"}],

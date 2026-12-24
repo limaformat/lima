@@ -65,7 +65,7 @@ impl<'a, 'h> Joining<'a, 'h> {
         if self.started() {
             self.value.push_str(final_break);
         }
-        ctx.nodes.node(Kind::String { value: self.value.into(), tokens: self.tokens })
+        ctx.nodes.node(Kind::String { value: self.value.into(), tokens: self.tokens, quoted: false })
     }
 }
 

@@ -136,7 +136,7 @@ describe('diagnostic messages', () => {
 		const warnings: LimaDiagnostic[] = []
 		assert.equal(parse(input, { strict: false, onWarning: warning => warnings.push(warning) }).a, 'half more')
 		assert.deepEqual(warnings, [{ code: 'INVALID_QUOTE', line: 1, message: 'Lima: quoted value over several lines: ' +
-			'"\\"half" at line 1. Write the value on one line, a line break of the value as \\n in double quotes' }])
+			'"\\"half" at line 1. Use a literal block where the value fits, or write one line with \\n for line breaks in double quotes' }])
 		throwsWithMessage(input, 'INVALID_QUOTE', 'unclosed quoted value: "\\"half" at line 1. Close quoted values on the same line')
 	})
 

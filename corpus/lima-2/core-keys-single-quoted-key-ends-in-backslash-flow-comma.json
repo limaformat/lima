@@ -1,6 +1,6 @@
 {
   "id": "core-keys-single-quoted-key-ends-in-backslash-flow-comma",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["4.2/step-4.1/for-a-matched-frame", "4.2/step-4.5/apply-steps-5-6"],
   "from": [
     "core.keys.single-quoted-key-ends-in-backslash-flow-comma.strict",

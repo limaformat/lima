@@ -1,6 +1,6 @@
 {
   "id": "implicit-pair-active-tokens",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "4.2/step-5.1/for-each-nonempty-sequence",
     "4.2/step-5.2/such-an-implicit-mapping",
@@ -10,10 +10,10 @@
     "10/core-35/implicit-mapping-in-flow",
     "9.1/step-1/during-syntactic-reading-associate"
   ],
-  "notes": "An unquoted pair value is active, a key and a quoted value are not, and an item kept as text is one plain string.",
+  "notes": "A plain or quoted pair value is active, a key is literal, and an item kept as text is one plain string.",
   "input": "n: 2\nx: [a: ${n}, ${n}: b, c: \"${n}\"]",
   "expect": {
     "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "2"}},
-    "nonStrict": {"result": {"n": {"$type": "int", "value": "2"}, "x": [{"a": {"$type": "int", "value": "2"}}, "2: b", {"c": "${n}"}]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "2"}, {"code": "INVALID_FLOW_SYNTAX", "line": "2"}, {"code": "INVALID_FLOW_SYNTAX", "line": "2"}]}
+    "nonStrict": {"result": {"n": {"$type": "int", "value": "2"}, "x": [{"a": {"$type": "int", "value": "2"}}, "2: b", {"c": "2"}]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "2"}, {"code": "INVALID_FLOW_SYNTAX", "line": "2"}, {"code": "INVALID_FLOW_SYNTAX", "line": "2"}]}
   }
 }

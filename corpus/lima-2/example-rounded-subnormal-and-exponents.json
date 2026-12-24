@@ -1,6 +1,6 @@
 {
   "id": "example-rounded-subnormal-and-exponents",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["6/step-3.2/with-a-fraction-or"],
   "examples": [{"at": "6/example-3"}],
   "input": "x: [3e-324, .5, -.5E+2, 1e3]",

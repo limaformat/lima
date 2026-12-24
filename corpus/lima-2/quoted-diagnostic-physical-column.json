@@ -1,0 +1,34 @@
+{
+  "id": "quoted-diagnostic-physical-column",
+  "specVersion": "2.4",
+  "rules": [
+    "9.1/step-1/during-syntactic-reading-associate",
+    "9.1/step-2.8/a-token-cannot-cross"
+  ],
+  "input": "x: \"😀\\t\n  😀\\x41 ${absent}\"",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_QUOTE",
+        "line": "1"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "x": "😀\t 😀A ${absent}"
+      },
+      "warnings": [
+        {
+          "code": "INVALID_QUOTE",
+          "line": "1"
+        },
+        {
+          "code": "UNRESOLVED_REFERENCE",
+          "line": "2",
+          "column": "9",
+          "token": "${absent}"
+        }
+      ]
+    }
+  }
+}

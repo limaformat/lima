@@ -1,6 +1,6 @@
 {
   "id": "leading-blank-longer-than-text",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["10/core-40/tab-on-an-empty"],
   "examples": [
     {

@@ -1,6 +1,6 @@
 {
   "id": "call-before-document-array-partials",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "2/step-1.12/in-references-mode-a",
     "2/step-1.15/call-errors-are-host"

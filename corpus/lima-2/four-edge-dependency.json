@@ -1,6 +1,6 @@
 {
   "id": "four-edge-dependency",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["7/quantity-9/chain-of-references"],
   "examples": [
     {

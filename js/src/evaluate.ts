@@ -31,8 +31,11 @@ interface Evaluation {
 	demands: Map<number, Demand>
 }
 
-const pure = (v: Value): Token | undefined =>
-	v.kind === 'string' && v.tokens?.length === 1 && (v.tokens[0].kind === 'document' || v.tokens[0].kind === 'partial') && v.value === v.tokens[0].token ? v.tokens[0] : undefined
+function pure(v: Value): Token | undefined {
+	if (v.kind !== 'string' || v.quoted || v.tokens?.length !== 1) return
+	const token = v.tokens[0]
+	if ((token.kind === 'document' || token.kind === 'partial') && v.value === token.token) return token
+}
 
 // §9.2 steps 1–2. Selecting a field needs only the mapping's outer kind.
 function select(state: Evaluation, token: Token, budget: number): Selection | undefined {

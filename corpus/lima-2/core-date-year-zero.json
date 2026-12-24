@@ -1,6 +1,6 @@
 {
   "id": "core-date-year-zero",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["6/step-4.1/for-date-validate-the", "6/step-4.7/an-invalid-component-or"],
   "from": ["core.dates.year-zero.non-strict", "core.dates.year-zero.strict"],
   "api": "parseCore",

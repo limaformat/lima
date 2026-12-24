@@ -1,6 +1,6 @@
 {
   "id": "references-pure-numeric-kind-preserved-through-chain",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "9.2/step-4/a-successful-pure-reference"
   ],

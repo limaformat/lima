@@ -1,6 +1,6 @@
 {
   "id": "core-flow-nesting-sequence-of-mappings-allowed",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "4.2/step-6.3/if-the-collection-fills",
     "4.3/flow-seq",

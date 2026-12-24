@@ -1,6 +1,6 @@
 {
   "id": "quoted-lines-referenced",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.5/step-8/the-value-is-a"],
   "notes": "The value is a node as every string is: a lone reference copies it, and one in text interpolates it.",
   "input": "intro: \"one\n  two\"\nsummary: ${intro}!\ncopy: ${intro}\n",

@@ -1,6 +1,6 @@
 {
   "id": "references-value-model-invalid-date-rejected",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["8.1/step-3/accept-null-booleans-finite"],
   "from": ["references-2.value-model.invalid-date-rejected"],
   "input": "a: $(d)",

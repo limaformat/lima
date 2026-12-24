@@ -1,6 +1,6 @@
 {
   "id": "example-slash-is-no-initial",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "3/initial",
     "3/name",

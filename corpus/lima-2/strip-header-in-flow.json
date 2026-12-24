@@ -1,6 +1,6 @@
 {
   "id": "strip-header-in-flow",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["10/core-37/literal-header-in-flow", "4.1/step-1.5/no-other-context-takes"],
   "examples": [
     {

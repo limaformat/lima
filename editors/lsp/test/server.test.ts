@@ -76,7 +76,7 @@ test("diagnostics and references survive the LSP round trip", async () => {
       hoverProvider: true,
       definitionProvider: true,
       semanticTokensProvider: {
-        legend: { tokenTypes: ["property", "comment", "operator"], tokenModifiers: [] },
+        legend: { tokenTypes: ["property", "comment", "operator", "variable"], tokenModifiers: [] },
         full: true,
       },
     });
@@ -228,7 +228,7 @@ test("diagnostics and references survive the LSP round trip", async () => {
       range: { start: { line: 1, character: 7 }, end: { line: 1, character: 9 } },
     });
     const escapeTokens = await client.sendRequest(SemanticTokensRequest.type, { textDocument: { uri } });
-    expect(escapeTokens?.data).toEqual([0, 0, 6, 0, 0, 1, 0, 5, 0, 0, 0, 7, 2, 2, 0]);
+    expect(escapeTokens?.data).toEqual([0, 0, 6, 0, 0, 0, 8, 20, 3, 0, 1, 0, 5, 0, 0, 0, 7, 2, 2, 0]);
 
     const strictConfigRefresh = nextDiagnostics();
     await client.sendNotification(DidChangeConfigurationNotification.type, {
@@ -319,7 +319,7 @@ test("diagnostics and references survive the LSP round trip", async () => {
   }
 });
 
-test("semantic tokens mark keys and comments as outline() reads them", async () => {
+test("semantic tokens mark keys, comments and quoted references as outline() reads them", async () => {
   const [clientStream, serverStream] = duplexPair();
   const server = createLimaLanguageServer(serverStream, serverStream, { debounceMs: 0 });
   const client = createProtocolConnection(clientStream, clientStream);
@@ -349,14 +349,16 @@ test("semantic tokens mark keys and comments as outline() reads them", async () 
     await open(
       "file:///tokens.lima",
       "lima",
-      "author: # who\n  name: Alice\nlink: https://example.org/x#top\n",
+      "author: # who\n  name: Alice\nlink: https://example.org/x#top\nbyline: \"see ${author.name}\"\n",
     );
-    // line delta, start delta, length, type (0 property, 1 comment), modifiers
+    // line delta, start delta, length, type (0 property, 1 comment, 3 variable), modifiers
     expect(await tokens("file:///tokens.lima")).toEqual([
       0, 0, 6, 0, 0,
       0, 8, 5, 1, 0,
       1, 2, 4, 0, 0,
       1, 0, 4, 0, 0,
+      1, 0, 6, 0, 0,
+      0, 13, 14, 3, 0,
     ]);
 
     await open("file:///post.md", "markdown", "---\ntitle: Hello # hi\n---\n# Post\n");

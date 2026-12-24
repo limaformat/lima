@@ -55,7 +55,7 @@ func (state *evaluation) demand(id int, demand *demand) {
 
 // The token of a string that is one reference and nothing else, or nil.
 func pure(v *value) *token {
-	if v.kind == kindString && len(v.tokens) == 1 {
+	if v.kind == kindString && !v.quoted && len(v.tokens) == 1 {
 		token := v.tokens[0]
 		if (token.kind == tokenDocument || token.kind == tokenPartial) && v.text == token.token {
 			return token

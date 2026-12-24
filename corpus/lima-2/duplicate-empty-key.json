@@ -1,6 +1,6 @@
 {
   "id": "duplicate-empty-key",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["3/step-3.1/decode-a-quoted-key", "3/step-3.4/a-second-or-later", "10/core-8/duplicate-in-any-mapping"],
   "input": "\"\": 1\n'': 2\n",
   "notes": "The empty string is a key. The diagnostic names it: its `key` field is present and empty.",

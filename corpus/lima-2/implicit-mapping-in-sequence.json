@@ -1,6 +1,6 @@
 {
   "id": "implicit-mapping-in-sequence",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "4.2/step-5.1/for-each-nonempty-sequence",
     "4.2/step-5.2/such-an-implicit-mapping",

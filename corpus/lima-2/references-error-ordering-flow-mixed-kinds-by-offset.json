@@ -1,6 +1,6 @@
 {
   "id": "references-error-ordering-flow-mixed-kinds-by-offset",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["9.4/step-5/put-these-errors-and"],
   "from": ["references-2.error-ordering.flow-mixed-kinds-by-offset"],
   "input": "obj:\n  a: 1\ng: [${missing} x, ${obj}]\n",

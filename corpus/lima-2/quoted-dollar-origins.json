@@ -1,0 +1,25 @@
+{
+  "id": "quoted-dollar-origins",
+  "specVersion": "2.4",
+  "rules": [
+    "9.1/step-1/during-syntactic-reading-associate"
+  ],
+  "input": "\"key ${x}\": [\"$q\", \"\\x24{x}\", \"\\u0024${x}\", \"${x}\\x24\", '\\${x}'] # ${missing}\nx: 2",
+  "expect": {
+    "both": {
+      "result": {
+        "key ${x}": [
+          "$q",
+          "${x}",
+          "$2",
+          "2$",
+          "\\2"
+        ],
+        "x": {
+          "$type": "int",
+          "value": "2"
+        }
+      }
+    }
+  }
+}

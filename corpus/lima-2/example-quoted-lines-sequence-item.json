@@ -1,6 +1,6 @@
 {
   "id": "example-quoted-lines-sequence-item",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["4.1/step-1.6/a-quoted-value-over", "5.5/step-2/the-scalar-is-a"],
   "notes": "The dash of each item stands at offset 2, so three leading spaces continue the second item.",
   "examples": [{"at": "5.5/example-4"}],

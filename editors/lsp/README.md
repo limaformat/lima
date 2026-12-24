@@ -6,6 +6,8 @@ an LSP client can use it. It is tested with VS Code.
 The package provides the command `lima-language-server`, which serves one
 client on standard input and output. It has no programmatic API.
 
+Document and partial references in plain, quoted and block values have semantic highlighting and hover information.
+
 ## Float spelling
 
 In `.lima` files and Markdown or MDX front matter, `lint/float-spelling`
@@ -23,11 +25,11 @@ as with `lima check`.
 
 For a file moving to a Lima reader, four quick fixes make the same edits as `lima check --fix`:
 
-- **Use a literal block scalar** turns a folded `>` or `>-` into `|` or `|-`, with `^^` on joined lines. A YAML
-  reader reads those carets as text.
-- **Write the value on one line** joins a quoted value that continues on later lines, in its own quotes. Where its
-  value has a line break, the line is in double quotes with `\n`. The value stays quoted, so a `${…}` in it stays
-  text. Strict mode words its refusal of such a value differently and offers the same fix.
+- **Use a literal block scalar** writes a folded body or a multiline quoted mapping value as `|` or `|-`.
+  The folded-body fix uses `^^` on joined lines.
+- **Write the value on one line** joins a wrapped sentence, a sequence item, a value followed by a comment or a
+  value whose block the read-back refuses. It preserves the escape spellings and warnings of a double-quoted value.
+  A single-quoted value keeps its quotes unless it needs double quotes to write a line break as `\n`.
 - **Use the ISO date-time** writes `2024-01-01 10:00:00 +0100` as `2024-01-01T10:00:00+01:00`.
 - **Write the item as a flow mapping** writes `[part: one]` as `[{part: one}]`.
 

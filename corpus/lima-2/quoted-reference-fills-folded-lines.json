@@ -1,0 +1,32 @@
+{
+  "id": "quoted-reference-fills-folded-lines",
+  "specVersion": "2.4",
+  "rules": [
+    "9.1/step-3/if-one-active-token",
+    "5.5/step-8/the-value-is-a"
+  ],
+  "input": "n: 2\nk: \"\\\n  ${n}\"",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_QUOTE",
+        "line": "2"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "n": {
+          "$type": "int",
+          "value": "2"
+        },
+        "k": "2"
+      },
+      "warnings": [
+        {
+          "code": "INVALID_QUOTE",
+          "line": "2"
+        }
+      ]
+    }
+  }
+}

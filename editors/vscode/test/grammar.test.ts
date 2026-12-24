@@ -361,9 +361,12 @@ test("References 1.0 ($key)/(%key) are NOT highlighted as references", async () 
   expect(has(t, "(%partial)", "variable.other")).toBe(false);
 });
 
-test("a reference inside a double-quoted string stays literal", async () => {
-  const t = await scopesFor('a: "literal ${title} here"\n');
-  expect(has(t, "${title}", "variable.other.reference.document.lima")).toBe(false);
+test("source reference tokens are highlighted inside single and double quotes", async () => {
+  const t = await scopesFor('a: "see ${title} \\u0024{hidden}"\n' + "b: ['$(part) $${escaped}']\n");
+  expect(has(t, "${title}", "variable.other.reference.document.lima")).toBe(true);
+  expect(has(t, "$(part)", "variable.other.reference.partial.lima")).toBe(true);
+  expect(has(t, "$$", "constant.character.escape.dollar.lima")).toBe(true);
+  expect(has(t, "${escaped}", "variable.other.reference.document.lima")).toBe(false);
   expect(t.some(([x, s]) => x.includes("${title}") && s.some((y) => y.includes("string.quoted.double")))).toBe(true);
 });
 
@@ -434,8 +437,10 @@ test("a scalar is a whole word of word characters, . and -", async () => {
 });
 
 test("^^ continuation marker at line start", async () => {
-  const t = await scopesFor("text: |\n  first\n  ^^second\n");
-  expect(has(t, "^^", "keyword.operator.line-continuation.lima")).toBe(true);
+  for (const line of ["  ^^second", "  ^^^^text"]) {
+    const t = await scopesFor(`text: |\n  first\n${line}\n`);
+    expect(has(t, "^^", "keyword.operator.line-continuation.lima")).toBe(true);
+  }
   // The marker follows the body's indentation, which is spaces.
   for (const line of ["  \u00a0^^second", "\t^^second", "  x^^second"]) {
     const other = await scopesFor(`text: |\n  first\n${line}\n`);

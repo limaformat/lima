@@ -82,15 +82,19 @@ func quotedLines(cursor *cursor, p int, opening *line, start int, ctx *reader) *
 	pieces = append(pieces, quotedPiece{line, before, closing, separator})
 	refuseOrWarn(ctx, InvalidQuote, opening.number,
 		"quoted value over several lines: "+quotePreview(trim(opening.text[start:])),
-		"Write the value on one line, a line break of the value as \\n in double quotes")
+		"Use a literal block where the value fits, or write one line with \\n for line breaks in double quotes")
+	var tokens []*token
 	var out strings.Builder
 	for _, piece := range pieces {
 		out.WriteString(piece.separator)
-		out.WriteString(decodeRegion(piece.line.text, piece.before, piece.end, delimiter, ctx, piece.line.number))
+		out.WriteString(quotedText(ctx, piece.line, piece.before, piece.end, delimiter, &tokens, out.Len()))
 	}
 	if tooLong(out.String(), maxStringLength) {
 		limitOf("string length", maxStringLength, opening.number, opening.text[start:])
 	}
 	cursor.lineIndex = next
-	return ctx.string(out.String())
+	v := ctx.string(out.String())
+	v.tokens = tokens
+	v.quoted = true
+	return v
 }

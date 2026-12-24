@@ -1,6 +1,6 @@
 {
   "id": "references-error-position-escaped-hash-flow-sequence-second-element",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["9.1/step-2.3/at-or-take-a"],
   "from": ["references-2.error-position.escaped-hash-flow-sequence-second-element"],
   "rewritten": true,

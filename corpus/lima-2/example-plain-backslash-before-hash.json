@@ -1,6 +1,6 @@
 {
   "id": "example-plain-backslash-before-hash",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["4.1/step-3/outside-a-quoted-region"],
   "examples": [
     {

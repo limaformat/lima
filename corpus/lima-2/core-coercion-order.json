@@ -1,6 +1,6 @@
 {
   "id": "core-coercion-order",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["4.1/step-4.5/a-leading-or-selects"],
   "from": ["core.values.coercion-order"],
   "api": "parseCore",

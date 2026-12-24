@@ -1,6 +1,6 @@
 {
   "id": "core-keys-unclosed-single-quoted-key-flow-mapping",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["4.2/step-3.1/a-closer-must-match", "4.2/step-3.4/these-conditions-give-invalid"],
   "from": [
     "core.keys.unclosed-single-quoted-key-flow-mapping.strict",

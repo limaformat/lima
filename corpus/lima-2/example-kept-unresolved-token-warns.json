@@ -1,6 +1,6 @@
 {
   "id": "example-kept-unresolved-token-warns",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["9.4/step-6/with-no-candidate-return", "10/references-4/missing-path-or-component"],
   "examples": [
     {

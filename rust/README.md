@@ -5,13 +5,14 @@
 **YAML front matter, without surprises.**
 Lima reads your YAML front matter the way YAML does — or tells you why not.
 References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
+Quoted values interpolate source references and keep the result as text.
 Not every difference from YAML has a diagnostic: for `"x: |\n  a"`, a `|` body that ends the input without a line
 break, Lima returns `"a\n"` where YAML 1.2.2 gives `"a"`. [Differences from the YAML baseline](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
 The name stands for *LIMA Is Metadata Annotation*.
 
-This crate implements Lima <!-- facts:language.version -->2.3.0<!-- /facts -->, Core and References, in safe Rust with <!-- facts:packages.runtime_dependencies_by_package.rust -->0<!-- /facts --> runtime
-dependencies. It is a port of the TypeScript reference, module by module, and passes every case of the Lima 2.3
+This crate implements Lima <!-- facts:language.version -->2.4.0<!-- /facts -->, Core and References, in safe Rust with <!-- facts:packages.runtime_dependencies_by_package.rust -->0<!-- /facts --> runtime
+dependencies. It is a port of the TypeScript reference, module by module, and passes every case of the Lima 2.4
 conformance corpus that Rust can express. [Specification](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md) ·
 [Corpus](https://github.com/limaformat/lima/tree/main/corpus/lima-2) ·
 [TypeScript package](https://github.com/limaformat/lima/tree/main/js)
@@ -41,7 +42,7 @@ assert_eq!(core.get("byline").and_then(Value::as_str), Some("${title} by $(autho
 
 | Entry point | Options | Reading |
 | --- | --- | --- |
-| `parse(input, ParseOptions)` | `mode`, `strict`, `on_warning` | A lone token copies its value. A token embedded in text interpolates it. `ParseMode::References { partials }` holds the partials. `ParseMode::Core` reads Core and has none. |
+| `parse(input, ParseOptions)` | `mode`, `strict`, `on_warning` | A lone unquoted reference copies its value. Quoted values always interpolate to text. `ParseMode::References { partials }` holds the partials. `ParseMode::Core` reads Core and has none. |
 | `parse_core(input, CoreOptions)` | `strict`, `on_warning` | Reads Core directly. Token spellings and `$$` stay literal. |
 
 `input` is anything that is `AsRef<[u8]>`: a `&str` or `String`, or bytes that are read as strict UTF-8. A byte order
@@ -216,7 +217,7 @@ optimised build on x86-64 and about 350 KiB in an unoptimised one. The crate has
 
 ## Conformance and tests
 
-The corpus runner executes every Lima 2.3 case through a probe of this crate (`examples/probe.rs`), as text and as
+The corpus runner executes every Lima 2.4 case through a probe of this crate (`examples/probe.rs`), as text and as
 UTF-8 bytes, in both strict settings and as called, and compares values, selected errors and warnings. Calls that
 only JavaScript can express, such as option accessors or array holes, are listed with the reason Rust cannot express
 them. A differential run compares the crate with the TypeScript reference on generated documents. The cases of the

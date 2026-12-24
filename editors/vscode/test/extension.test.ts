@@ -171,7 +171,7 @@ test("activate registers hover, definition, code action and semantic token provi
   expect(codeActionsSelector).toEqual(expectedSelector);
   expect(codeActionsMetadata).toEqual({ providedCodeActionKinds: [CodeActionKind.QuickFix] });
   expect(semanticTokensLegend).toEqual({
-    tokenTypes: ["property", "comment", "operator"],
+    tokenTypes: ["property", "comment", "operator", "variable"],
     tokenModifiers: [],
   });
   expect(hoverProvider?.provideHover).toBeFunction();

@@ -1,6 +1,6 @@
 {
   "id": "syntax-before-lookup",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["2/step-6/for-a-core-call", "9.1/step-2.3/at-or-take-a", "9.1/step-2.4/after-core-has-completed", "9.1/step-2.6/strict-mode-reports-the"],
   "input": "a: ${absent}\nb: $(missing end",
   "expect": {

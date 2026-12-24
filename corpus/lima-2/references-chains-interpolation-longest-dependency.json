@@ -1,6 +1,6 @@
 {
   "id": "references-chains-interpolation-longest-dependency",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["9.2/step-2.1/track-unfinished-demands-on", "9.2/step-2.2/exposing-a-pure-reference", "9.2/step-2.4/completing-a-value-requires"],
   "from": ["references-2.chains.interpolation.longest-dependency"],
   "input": "a: ${b}\nb: ${c}\nc: 7\nx: X\nlabel: ${x}-${a}\n",

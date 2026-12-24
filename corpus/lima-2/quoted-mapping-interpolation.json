@@ -1,0 +1,27 @@
+{
+  "id": "quoted-mapping-interpolation",
+  "specVersion": "2.4",
+  "rules": [
+    "9.1/step-3/if-one-active-token"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-6",
+      "change": "A quoted reference to a mapping raises an interpolation error (§9.3)",
+      "earlier": {
+        "both": "`{\"record\":{},\"x\":\"${record}\"}`"
+      }
+    }
+  ],
+  "input": "record: {}\nx: \"${record}\"",
+  "expect": {
+    "both": {
+      "error": {
+        "code": "INVALID_INTERPOLATION",
+        "line": "2",
+        "column": "5",
+        "token": "${record}"
+      }
+    }
+  }
+}

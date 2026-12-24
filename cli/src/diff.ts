@@ -14,9 +14,7 @@ function label(path: string): string {
 		c === '"' || c === '\\' ? '\\' + c : '\\' + c.charCodeAt(0).toString(8).padStart(3, '0')) + '"'
 }
 
-// A marker replacement, a line join, a date spelling and braces all stay on one line. An edit that spans lines
-// removes line ends and adds none: it deletes blank lines, or moves a quoted value onto its opening line. Track the
-// original line ends through each pass using those edit offsets.
+// Track the original line ends that survive each pass. A replacement can introduce new lines of its own.
 function survivingLines(before: string[], start: number, passes: TextEdit[][]) {
 	let offset = -start // Edits are relative to the front matter, lines start at the opening fence.
 	let lines = before.map((text, index) => {
@@ -51,11 +49,13 @@ export function unifiedDiff(path: string, source: string, edit: FrontMatterEdit)
 	const out = [`--- ${oldPath}${separator}\n+++ ${newPath}${separator}\n`]
 
 	const lines = survivingLines(before, edit.start, edit.passes)
-	if (lines.length !== after.length) throw new Error('Expected YAML edits to preserve or remove physical line breaks')
 	const changes: { old: number; nextOld: number; fresh: number; nextFresh: number }[] = []
 	let old = 0, fresh = 0
-	for (const [j, { index: i }] of lines.entries()) {
-		if (before[i] !== after[j]) continue
+	let next = 0, end = -edit.start - 1
+	for (const { index: i, end: surviving } of lines) {
+		while (next < after.length && end < surviving) end += after[next++].length
+		const j = next - 1
+		if (end !== surviving || before[i] !== after[j]) continue
 		if (old !== i || fresh !== j) changes.push({ old, nextOld: i, fresh, nextFresh: j })
 		old = i + 1
 		fresh = j + 1

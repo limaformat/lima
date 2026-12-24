@@ -1,6 +1,6 @@
 {
   "id": "core-date-utc-underflow",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["6/step-4.6/subtract-the-signed-offset", "6/step-4.7/an-invalid-component-or"],
   "from": ["core.dates.utc-range.strict"],
   "rewritten": true,

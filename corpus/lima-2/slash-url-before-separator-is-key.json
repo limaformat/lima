@@ -1,6 +1,6 @@
 {
   "id": "slash-url-before-separator-is-key",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["3/key-char", "3/step-1/at-the-key-s", "5.2/step-3.2/if-there-is-a"],
   "notes": "A URL is a key only before a separator, as in YAML.",
   "input": "site:\n  - http://h/a: b\nhttp://localhost:",

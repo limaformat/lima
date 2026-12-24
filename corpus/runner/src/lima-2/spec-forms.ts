@@ -50,5 +50,6 @@ export const specForms: SpecForms = {
 	'12.1': [changed('Earlier reading', 'Lima 2.1')],
 	'12.2': [changed('Lima 2.0', 'Lima 2.1')],
 	'12.4': [changed('Lima 2.2', 'Lima 2.3')],
+	'12.5': [changed('Lima 2.3', 'Lima 2.4')],
 	'13': [{ kind: 'table', use: 'excluded', reason: 'Lists the public representations by binding.' }, steps],
 }

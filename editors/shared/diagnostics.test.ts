@@ -3,6 +3,7 @@
 import { expect, spyOn, test } from "bun:test";
 import * as core from "../../js/src/inspect.ts";
 import * as api from "../../js/src/api.ts";
+import { DOCUMENT_BYTES } from "../../js/src/limits.ts";
 import { MAX_FIX_READS } from "../../js/tooling/yaml-fixes.ts";
 import { quickFixes } from "./quick-fixes.js";
 import { check } from "./diagnostics.js";
@@ -90,6 +91,14 @@ test("Comments, separators and flow collections follow Lima 2.0", () => {
   expect(check("tags: [a, #x]\n")).toMatchObject([
     { code: "INVALID_FLOW_SYNTAX", line: 1, message: expect.stringContaining("unclosed or mismatched flow collection") },
   ]);
+});
+
+test("the one-line quick fix fits when block indentation would exceed the document byte limit", () => {
+  const text = 'k: "a\n\n  b"\n#'.padEnd(DOCUMENT_BYTES, " ");
+  const lines = text.split("\n");
+  const cursor = { line: 0, character: 3 };
+  const actions = quickFixes("lima", text, { start: cursor, end: cursor }, line => lines[line], {});
+  expect(actions).toMatchObject([{ title: "Write the value on one line", replacement: '"a\\nb"' }]);
 });
 
 test("one quick-fix request counts its diagnostic and verification reads together", () => {

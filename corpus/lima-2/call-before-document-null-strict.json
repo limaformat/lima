@@ -1,6 +1,6 @@
 {
   "id": "call-before-document-null-strict",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "2/step-1.10/reject-incorrectly-typed-supplied",
     "2/step-1.15/call-errors-are-host"

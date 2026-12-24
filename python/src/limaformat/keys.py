@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Callable
 
 from .chars import WHITESPACE_CHARACTERS, CommentScan, comment_start, look_ahead, padding, trim_end, trim_padding, white
 from .errors import Context, check_padding, quote_preview, quote_text, recover
@@ -39,15 +40,29 @@ _ESCAPES = {'"': '"', '\\': '\\', '/': '/', 'n': '\n', 'r': '\r', 't': '\t', 'b'
 _HEX_DIGITS = frozenset('0123456789ABCDEFabcdef')
 
 
-def decode(text: str, start: int, close: int, ctx: Context, line: int, delimiter: str | None = None) -> str:
+def decode(text: str, start: int, close: int, ctx: Context, line: int, delimiter: str | None = None,
+           source: Callable[[str, int, int], None] | None = None) -> str:
     body = text[start + 1:close]
-    if (text[start] if delimiter is None else delimiter) == "'":
-        return body.replace("''", "'")
+    single = (text[start] if delimiter is None else delimiter) == "'"
+    marker = "''" if single else '\\'
+    offset = 0
     out: list[str] = []
     copied = 0
-    escape = body.find('\\')
-    while escape >= 0:
-        out.append(body[copied:escape])
+    while True:
+        escape = body.find(marker, copied)
+        stop = len(body) if escape < 0 else escape
+        run = body[copied:stop]
+        if source is not None:
+            source(run, start + 1 + copied, offset)
+        out.append(run)
+        if escape < 0:
+            break
+        offset += len(run)
+        if single:
+            out.append("'")
+            copied = escape + 2
+            offset += 1
+            continue
         copied = escape + 2
         kind = body[escape + 1:copied]
         simple = _ESCAPES.get(kind)
@@ -70,8 +85,7 @@ def decode(text: str, start: int, close: int, ctx: Context, line: int, delimiter
                         if digits == count and 0xd800 <= n <= 0xdfff else None)
                 recover(ctx, 'INVALID_ESCAPE', line, f'invalid escape: {quote_text(spelling)}', hint=hint)
                 out.append(spelling)
-        escape = body.find('\\', copied)
-    out.append(body[copied:])
+        offset += len(out[-1])
     return ''.join(out)
 
 

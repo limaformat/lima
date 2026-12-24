@@ -1,6 +1,6 @@
 {
   "id": "flow-item-colon-before-a-bracket-opens-no-pair-value",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "4.1/step-2.2/in-non-strict-mode",
     "4.1/step-2.4/a-quote-encountered-within",

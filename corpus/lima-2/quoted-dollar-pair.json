@@ -1,0 +1,25 @@
+{
+  "id": "quoted-dollar-pair",
+  "specVersion": "2.4",
+  "rules": [
+    "9.1/step-1/during-syntactic-reading-associate",
+    "9.1/step-2.2/a-pair-contributes-one"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-4",
+      "change": "Two source dollars contribute one (§9.1)",
+      "earlier": {
+        "both": "`{\"x\":\"$$\"}`"
+      }
+    }
+  ],
+  "input": "x: \"$$\"",
+  "expect": {
+    "both": {
+      "result": {
+        "x": "$"
+      }
+    }
+  }
+}

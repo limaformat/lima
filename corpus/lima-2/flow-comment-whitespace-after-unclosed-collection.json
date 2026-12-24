@@ -1,6 +1,6 @@
 {
   "id": "flow-comment-whitespace-after-unclosed-collection",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["4.1/step-3/outside-a-quoted-region", "4.2/step-3.1/a-closer-must-match", "4.2/step-3.4/these-conditions-give-invalid"],
   "notes": "Whitespace inside the comment is not a value edge, so the unclosed collection gives the error.",
   "input": "k: [x #\u00a0#",

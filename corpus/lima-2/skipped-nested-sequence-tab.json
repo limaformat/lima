@@ -1,6 +1,6 @@
 {
   "id": "skipped-nested-sequence-tab",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.2/step-2.4/a-second-item-prefix", "5.1/step-1/an-open-block-scalar"],
   "input": "s:\n- - first\n\tignored\n- tail",
   "expect": {

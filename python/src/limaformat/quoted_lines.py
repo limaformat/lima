@@ -4,9 +4,9 @@ from .block_scalar import Cursor
 from .chars import look_ahead, skip_padding, trim, trim_padding
 from .document import Line
 from .errors import quote_preview, recover
-from .keys import decode, quote, quote_end
+from .keys import quote, quote_end
 from .limits import STRING_LENGTH, limit
-from .reader import Reader
+from .reader import Reader, quoted_text
 from .value import Value
 
 
@@ -69,10 +69,17 @@ def quoted_lines(cursor: Cursor, p: int, opening: Line, start: int, ctx: Reader)
     pieces.append((line, before, close, separator))
     recover(ctx, 'INVALID_QUOTE', opening.number,
             f'quoted value over several lines: {quote_preview(trim(opening.text[start:]))}',
-            hint='Write the value on one line, a line break of the value as \\n in double quotes')
-    value = ''.join(separator + decode(line.text, before, end, ctx, line.number, delimiter)
-                    for line, before, end, separator in pieces)
+            hint='Use a literal block where the value fits, or write one line with \\n for line breaks in double quotes')
+    tokens = []
+    parts = []
+    offset = 0
+    for line, before, end, separator in pieces:
+        offset += len(separator)
+        content = quoted_text(ctx, line, before, end, delimiter, tokens, offset)
+        parts.extend((separator, content))
+        offset += len(content)
+    value = ''.join(parts)
     if len(value) > STRING_LENGTH:
         limit('string length', STRING_LENGTH, opening.number, opening.text[start:])
     cursor.line_index = next_index
-    return Value(ctx, 'string', value=value)
+    return Value(ctx, 'string', value=value, tokens=tokens, quoted=True)

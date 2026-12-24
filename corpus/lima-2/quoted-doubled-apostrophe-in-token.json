@@ -1,0 +1,31 @@
+{
+  "id": "quoted-doubled-apostrophe-in-token",
+  "specVersion": "2.4",
+  "rules": [
+    "9.1/step-1/during-syntactic-reading-associate"
+  ],
+  "input": "x: '${a''b}'",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "INVALID_REFERENCE_SYNTAX",
+        "line": "1",
+        "column": "5",
+        "token": "${"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "x": "${a'b}"
+      },
+      "warnings": [
+        {
+          "code": "INVALID_REFERENCE_SYNTAX",
+          "line": "1",
+          "column": "5",
+          "token": "${"
+        }
+      ]
+    }
+  }
+}

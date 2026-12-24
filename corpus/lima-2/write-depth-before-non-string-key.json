@@ -1,6 +1,6 @@
 {
   "id": "write-depth-before-non-string-key",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["13/step-2.3/refuse-excess-container-depth","13/step-2.5/check-for-non-string"],
   "writer": {
     "host": "writer-depth-before-key",

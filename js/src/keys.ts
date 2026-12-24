@@ -27,17 +27,34 @@ const escapes = new Map(Object.entries({ '"': '"', '\\': '\\', '/': '/', n: '\n'
 
 const hexDigit = /^[0-9A-Fa-f]$/
 
-export function decode(text: string, start: number, close: number, ctx: Context, line: number, delimiter = text[start]): string {
+export function decode(text: string, start: number, close: number, ctx: Context, line: number, delimiter = text[start],
+	source?: (run: string, physical: number, offset: number) => void): string {
 	const body = text.slice(start + 1, close)
-	if (delimiter === "'") return body.replaceAll("''", "'")
+	const single = delimiter === "'"
+	const marker = single ? "''" : '\\'
 	const out: string[] = []
-	let copied = 0
-	for (let escape = body.indexOf('\\'); escape >= 0; escape = body.indexOf('\\', copied)) {
-		out.push(body.slice(copied, escape))
+	let copied = 0, offset = 0
+	for (;;) {
+		const escape = body.indexOf(marker, copied)
+		const run = body.slice(copied, escape < 0 ? body.length : escape)
+		source?.(run, start + 1 + copied, offset)
+		out.push(run)
+		if (escape < 0) break
+		offset += run.length
+		if (single) {
+			out.push("'")
+			copied = escape + 2
+			offset++
+			continue
+		}
 		copied = nextCodePoint(body, escape + 1)
 		const type = body.slice(escape + 1, copied)
 		const simple = escapes.get(type)
-		if (simple !== undefined) { out.push(simple); continue }
+		if (simple !== undefined) {
+			out.push(simple)
+			offset += simple.length
+			continue
+		}
 		const count = type === 'x' ? 2 : type === 'u' ? 4 : type === 'U' ? 8 : 0
 		let n = 0
 		let digits = 0
@@ -54,8 +71,8 @@ export function decode(text: string, start: number, close: number, ctx: Context,
 			recover(ctx, 'INVALID_ESCAPE', line, start + 1 + escape, `invalid escape: ${quoteText(spelling)}`, { hint })
 			out.push(spelling)
 		}
+		offset += out[out.length - 1].length
 	}
-	out.push(body.slice(copied))
 	return out.join('')
 }
 

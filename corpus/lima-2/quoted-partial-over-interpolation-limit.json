@@ -1,0 +1,10 @@
+{
+  "id": "quoted-partial-over-interpolation-limit",
+  "specVersion": "2.4",
+  "rules": ["9.4/step-2.5/if-that-length-exceeds", "9.1/step-3/if-one-active-token"],
+  "examples": [{"at": "12.5/example-10", "change": "Quoted interpolation obeys the string bound (§9.4)", "earlier": {"both": "`{\"x\":\"!$(p)\"}`"}}],
+  "input": "x: '!$(p)'",
+  "options": {"partials": {"p": "a"}},
+  "repeatPartials": {"p": "16384"},
+  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": "1", "column": "6", "token": "$(p)"}}}
+}

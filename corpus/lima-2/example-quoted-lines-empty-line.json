@@ -1,6 +1,6 @@
 {
   "id": "example-quoted-lines-empty-line",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.5/step-1/yaml-1-2-2"],
   "notes": "A line break before empty lines is discarded, and each empty line is a line feed (YAML 1.2.2 §6.5).",
   "examples": [{"at": "5.5/example-2"}],

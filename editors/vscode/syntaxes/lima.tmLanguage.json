@@ -83,10 +83,14 @@
         {
           "match": ".+",
           "captures": {
-            "0": { "patterns": [{ "include": "#dollar-escape" }, { "include": "#reference-document" }, { "include": "#reference-partial" }] }
+            "0": { "patterns": [{ "include": "#references" }] }
           }
         }
       ]
+    },
+
+    "references": {
+      "patterns": [{ "include": "#dollar-escape" }, { "include": "#reference-document" }, { "include": "#reference-partial" }]
     },
 
     "dollar-escape": {
@@ -95,7 +99,7 @@
     },
 
     "reference-document": {
-      "comment": "Lima §9.1: ${document.path} reads a value from the current document. Inactive (literal) inside quoted strings. GENERATED:textmate-document-reference",
+      "comment": "Lima §9.1: ${document.path} reads a value from the current document. GENERATED:textmate-document-reference",
       "match": "\\$\\{[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*/\\x{00B7}-]*(?:\\.[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_:*/\\x{00B7}-]*)*\\}",
       "name": "variable.other.reference.document.lima"
     },
@@ -107,7 +111,7 @@
     },
 
     "flow-sequence": {
-      "comment": "Inline sequence: [a, b, c]. A flow collection ends on its line (§4.2), so an unclosed `[` ends with the line.",
+      "comment": "Inline sequence: [a, b, c]. A flow collection ends on its line (§4.2), so an unclosed `[` ends with the line. In a non-strict implicit pair such as [\"${n}\": 1], the grammar highlights the quoted key as a string value, including its reference.",
       "begin": "\\[",
       "end": "(\\])|$",
       "beginCaptures": { "0": { "name": "punctuation.definition.sequence.begin.lima" } },
@@ -163,7 +167,8 @@
         {
           "match": "\\\\.",
           "name": "invalid.illegal.unknown-escape.lima"
-        }
+        },
+        { "include": "#references" }
       ]
     },
 
@@ -174,7 +179,8 @@
       "applyEndPatternLast": true,
       "name": "string.quoted.single.lima",
       "patterns": [
-        { "match": "''", "name": "constant.character.escape.lima" }
+        { "match": "''", "name": "constant.character.escape.lima" },
+        { "include": "#references" }
       ]
     },
 

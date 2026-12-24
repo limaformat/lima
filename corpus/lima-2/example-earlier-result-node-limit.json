@@ -1,6 +1,6 @@
 {
   "id": "example-earlier-result-node-limit",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "9.4/step-1/evaluate-all-surviving-document",
     "9.4/step-4/check-final-depth-and",

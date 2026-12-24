@@ -1,6 +1,6 @@
 {
   "id": "skip-unowned-key-length",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["2/step-5.2/determine-ownership-and-member", "2/step-5.3/for-a-line-or", "5.1/step-4/in-any-other-block"],
   "input": "a: 1\n  kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk: value\nb: 2",
   "expect": {

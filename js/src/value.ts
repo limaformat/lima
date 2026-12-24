@@ -13,7 +13,7 @@ export type Scalar = Node & (
 	| { kind: 'int'; value: number; spelling: string }
 	| { kind: 'float'; value: number; spelling?: string }
 	| { kind: 'instant'; epochSeconds: number; spelling?: string }
-	| { kind: 'string'; value: string; tokens?: Token[] }
+	| { kind: 'string'; value: string; tokens?: Token[]; quoted?: boolean }
 )
 export type Value = Mapping | Sequence | Scalar
 export function mapping(nodes: Nodes): Mapping {

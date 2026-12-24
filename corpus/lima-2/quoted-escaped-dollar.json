@@ -1,0 +1,31 @@
+{
+  "id": "quoted-escaped-dollar",
+  "specVersion": "2.4",
+  "rules": [
+    "9.1/step-1/during-syntactic-reading-associate"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-7",
+      "change": "Only a source dollar starts a reference (§9.1)",
+      "earlier": {
+        "both": "`{\"a\":2,\"x\":\"${a} ${a}\"}`"
+      }
+    },
+    {
+      "at": "9.1/example-9"
+    }
+  ],
+  "input": "a: 2\nx: \"\\u0024{a} ${a}\"",
+  "expect": {
+    "both": {
+      "result": {
+        "a": {
+          "$type": "int",
+          "value": "2"
+        },
+        "x": "${a} 2"
+      }
+    }
+  }
+}

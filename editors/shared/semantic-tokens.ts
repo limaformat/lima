@@ -1,5 +1,5 @@
 /**
- * Semantic tokens from the parser's `outline()`: each key and each comment
+ * Semantic tokens from the parser's `outline()`: keys, comments and references
  * where the parser reads them, which a grammar can only approximate. Pure —
  * no editor dependency; the language server and vscode-lima encode the list.
  */
@@ -11,7 +11,7 @@ import { limaDocumentText } from "./document-text.js";
  * Standard token types of the Language Server Protocol and VS Code, so that
  * every theme colours them. The order is the legend's: a token's type index.
  */
-export const SEMANTIC_TOKEN_TYPES = ["property", "comment", "operator"] as const;
+export const SEMANTIC_TOKEN_TYPES = ["property", "comment", "operator", "variable"] as const;
 export type SemanticTokenType = (typeof SEMANTIC_TOKEN_TYPES)[number];
 
 export interface SemanticToken {
@@ -26,9 +26,9 @@ export interface SemanticToken {
 
 /**
  * The tokens of an outline in document order: `property` for each key,
- * `comment` for each comment. `lineOffset` is the document line of the
- * outline's first line; `firstLineColumns` counts the code units before its
- * first column there, a byte order mark that `outline()` does not count.
+ * `comment` for comments, `variable` for references and `operator` for dollar escapes.
+ * `lineOffset` is the document line of the outline's first line. `firstLineColumns`
+ * counts any byte order mark before its first column.
  */
 export function outlineTokens(
   limaOutline: LimaOutline,
@@ -52,7 +52,7 @@ export function outlineTokens(
   };
   return [
     ...limaOutline.keys.map(({ span }) => token(span, "property")),
-    ...limaOutline.references.filter(ref => ref.kind === "escape").map(ref => token(ref.span, "operator")),
+    ...limaOutline.references.map(ref => token(ref.span, ref.kind === "escape" ? "operator" : "variable")),
     ...limaOutline.comments.map((span) => token(span, "comment")),
   ].sort((a, b) => a.line - b.line || a.character - b.character);
 }

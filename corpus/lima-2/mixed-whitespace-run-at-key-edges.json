@@ -1,6 +1,6 @@
 {
   "id": "mixed-whitespace-run-at-key-edges",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": [
     "3/step-2.1/take-the-source-before",
     "3/step-2.2/the-remaining-candidate-must",

@@ -1,6 +1,6 @@
 {
   "id": "write-slash-keys",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["13/step-5.2/start-a-plain-spelling", "13/step-5.8/write-a-key-plain", "13/step-5.13/copy-every-other-scalar"],
   "notes": "A key that is a name is written plain, also one that holds a slash, as YAML reads it. A key that starts with a slash, or holds a character a name refuses beside a slash, is no name and stays quoted.",
   "writer": {

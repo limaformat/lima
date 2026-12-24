@@ -1,6 +1,6 @@
 {
   "id": "quoted-lines-single-quotes-keep-a-backslash",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.5/step-4/an-escape-decides-no", "5.5/step-1/yaml-1-2-2"],
   "notes": "Single quotes have no escape, so a backslash that ends a line is content and its line break folds.",
   "input": "k: 'one\\\n  two\\'\n",

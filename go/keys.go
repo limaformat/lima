@@ -56,19 +56,36 @@ func hexDigit(c byte) int {
 
 // The text of the quoted region from the quote at start to its closing quote.
 func decode(text string, start, closing int, ctx *reader, line int) string {
-	return decodeRegion(text, start, closing, text[start], ctx, line)
+	return decodeRegion(text, start, closing, text[start], ctx, line, nil)
 }
 
 // The text of a region in the quotes of delimiter: what stands after start and before closing.
-func decodeRegion(text string, start, closing int, delimiter byte, ctx *reader, line int) string {
+func decodeRegion(text string, start, closing int, delimiter byte, ctx *reader, line int, source func(string, int, int)) string {
 	body := text[start+1 : closing]
+	marker := byte('\\')
 	if delimiter == '\'' {
-		return strings.ReplaceAll(body, "''", "'")
+		marker = '\''
 	}
 	var out strings.Builder
 	copied := 0
-	for escape := indexFrom(body, '\\', 0); escape >= 0; escape = indexFrom(body, '\\', copied) {
-		out.WriteString(body[copied:escape])
+	for {
+		escape := indexFrom(body, marker, copied)
+		if escape < 0 {
+			escape = len(body)
+		}
+		run := body[copied:escape]
+		if source != nil {
+			source(run, start+1+copied, out.Len())
+		}
+		out.WriteString(run)
+		if escape == len(body) {
+			break
+		}
+		if delimiter == '\'' {
+			out.WriteByte(delimiter)
+			copied = escape + 2
+			continue
+		}
 		copied = nextCodePoint(body, escape+1)
 		escaped := body[escape+1 : copied]
 		if simple, found := escapes[escaped]; found {
@@ -107,7 +124,6 @@ func decodeRegion(text string, start, closing int, delimiter byte, ctx *reader, 
 			out.WriteString(spelling)
 		}
 	}
-	out.WriteString(body[copied:])
 	return out.String()
 }
 

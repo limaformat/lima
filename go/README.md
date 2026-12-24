@@ -3,10 +3,11 @@
 **YAML front matter, without surprises.**
 Lima reads your YAML front matter the way YAML does — or tells you why not.
 References (`${…}`, with `$$` for a literal `$`), partials (`$(…)`) and line joins (`^^`) are Lima's own additions on top.
+Quoted values interpolate source references and keep the result as text.
 Not every difference from YAML has a diagnostic: for `"x: |\n  a"`, a `|` body that ends the input without a line
 break, Lima returns `"a\n"` where YAML 1.2.2 gives `"a"`. [Differences from the YAML baseline](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
-Package `lima` implements Lima <!-- facts:language.version -->2.3.0<!-- /facts -->, Core and References, in Go 1.22 or later with <!-- facts:packages.runtime_dependencies_by_package.go -->0<!-- /facts --> dependencies outside the standard library. It is a port of the TypeScript reference, file by file, and passes every case of the Lima 2.3 conformance corpus that Go can express. [Specification](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md) · [Corpus](https://github.com/limaformat/lima/tree/main/corpus/lima-2) · [TypeScript package](https://github.com/limaformat/lima/tree/main/js)
+Package `lima` implements Lima <!-- facts:language.version -->2.4.0<!-- /facts -->, Core and References, in Go 1.22 or later with <!-- facts:packages.runtime_dependencies_by_package.go -->0<!-- /facts --> dependencies outside the standard library. It is a port of the TypeScript reference, file by file, and passes every case of the Lima 2.4 conformance corpus that Go can express. [Specification](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md) · [Corpus](https://github.com/limaformat/lima/tree/main/corpus/lima-2) · [TypeScript package](https://github.com/limaformat/lima/tree/main/js)
 
 ## Install and parse
 
@@ -38,7 +39,7 @@ fmt.Println(core["byline"]) // ${title} by $(author)
 
 | Entry point | Options | Reading |
 | --- | --- | --- |
-| `Parse(input, ParseOptions{Mode, Partials, Lenient, OnWarning})` | The zero value gives every default | A lone token copies its value. A token embedded in text interpolates it. `Mode: lima.ModeCore` reads Core. |
+| `Parse(input, ParseOptions{Mode, Partials, Lenient, OnWarning})` | The zero value gives every default | A lone unquoted reference copies its value. Quoted values always interpolate to text. `Mode: lima.ModeCore` reads Core. |
 | `ParseCore(input, CoreOptions{Lenient, OnWarning})` | The zero value gives every default | Reads Core directly. Token spellings and `$$` stay literal. |
 
 `input` is a `string` or a `[]byte`, in UTF-8, or a value of a type defined on either, such as `json.RawMessage`. Both entry points return the root mapping and an error. The default is strict. `Lenient: true` applies the specified recoveries and reports each to `OnWarning`: every recovery warns. `ParseReferences` remains as a deprecated alias of `Parse`.
@@ -153,7 +154,7 @@ The readers recurse as the TypeScript reference does. The document bound limits 
 
 ## Conformance and tests
 
-The corpus runner executes every Lima 2.3 case through a probe of this module, as text and as bytes, in both strict settings and as called, and compares values, selected errors and warnings. Calls that only JavaScript can express, such as option accessors, array holes or an unknown option, are listed with the reason Go cannot express them. A differential run compares the module with the TypeScript reference on generated documents. [Probe protocol](https://github.com/limaformat/lima/blob/main/corpus/lima-2/protocol.md)
+The corpus runner executes every Lima 2.4 case through a probe of this module, as text and as bytes, in both strict settings and as called, and compares values, selected errors and warnings. Calls that only JavaScript can express, such as option accessors, array holes or an unknown option, are listed with the reason Go cannot express them. A differential run compares the module with the TypeScript reference on generated documents. [Probe protocol](https://github.com/limaformat/lima/blob/main/corpus/lima-2/protocol.md)
 
 The probe also runs every case of the [front matter fences suite](https://github.com/limaformat/lima/tree/main/corpus/front-matter), converting each byte offset of a split to the line and code-point column that a case writes, and a differential run compares the split with the TypeScript reference on generated Markdown files.
 

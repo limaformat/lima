@@ -1,0 +1,32 @@
+{
+  "id": "core-quoted-token-spellings",
+  "specVersion": "2.4",
+  "rules": [
+    "9.1/step-1/during-syntactic-reading-associate",
+    "9.1/step-2.8/a-token-cannot-cross"
+  ],
+  "api": "parseCore",
+  "input": "n: 2\n\"${key}\": ['${n}', \"${tags}\", \"${record}\", \"${absent}\", \"$$\", \"$q\", \"\\x24{a}\", \"\\u0024{b}\", \"${a\\x7d\", '${a''b}'] # ${n}",
+  "expect": {
+    "both": {
+      "result": {
+        "n": {
+          "$type": "int",
+          "value": "2"
+        },
+        "${key}": [
+          "${n}",
+          "${tags}",
+          "${record}",
+          "${absent}",
+          "$$",
+          "$q",
+          "${a}",
+          "${b}",
+          "${a}",
+          "${a'b}"
+        ]
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "id": "core-unterminated-single-quote",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["4.1/step-4.3/a-leading-quote-requires"],
   "from": [
     "core.strings.single-quote.unterminated.non-strict",

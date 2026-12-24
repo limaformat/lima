@@ -1,4 +1,4 @@
-//! §9.1. Reference tokens in a plain or block scalar.
+//! §9.1. Reference tokens in uninterrupted spans of source text.
 
 use crate::chars::{char_at, index_of, look_ahead};
 use crate::key_grammar::{is_key_character, is_key_initial};

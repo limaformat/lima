@@ -1,6 +1,6 @@
 {
   "id": "core-flow-mapping-nested-sequence",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["4.2/step-6.3/if-the-collection-fills"],
   "from": ["core.flow-mapping.nesting-forbidden.strict"],
   "api": "parseCore",

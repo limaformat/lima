@@ -1,6 +1,6 @@
 {
   "id": "core-flow-sequence-leading-consecutive-comma-null",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["4.2/step-4.1/for-a-matched-frame", "4.2/step-4.4/for-an-empty-trimmed", "4.2/step-4.5/apply-steps-5-6", "10/core-24/leading-or-interior-empty"],
   "from": ["core.flow-sequence.leading-consecutive-comma-null"],
   "api": "parseCore",

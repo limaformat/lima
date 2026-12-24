@@ -1,6 +1,6 @@
 {
   "id": "write-undefined",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["13/step-2.21/refuse-host-values-outside"],
   "writer": {
     "host": "partial-undefined",

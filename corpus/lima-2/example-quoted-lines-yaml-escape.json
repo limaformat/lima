@@ -1,6 +1,6 @@
 {
   "id": "example-quoted-lines-yaml-escape",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.5/step-6/warn-invalid-quote-once", "5.5/step-7/the-text-of-the"],
   "notes": "YAML reads the escape as U+001B. §3.1 has no such escape, on one line or on several.",
   "examples": [

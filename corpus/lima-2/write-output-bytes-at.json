@@ -1,6 +1,6 @@
 {
   "id": "write-output-bytes-at",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["13/step-1.9/report-the-first-failure","13/step-2.29/charge-each-physical-line","13/step-5.10/enclose-quoted-text-in","13/step-7.1/return-the-physical-lines","13/step-2.32/report-resource-limit-at"],
   "writer": {
     "generator": {"name":"writer-boundary","parameters":{"bound":"UTF-8 bytes","offset":"0"}},

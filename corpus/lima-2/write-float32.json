@@ -1,6 +1,6 @@
 {
   "id": "write-float32",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["13/step-4.3/spell-a-float-using"],
   "writer": {
     "host": "writer-float32",

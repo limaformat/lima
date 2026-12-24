@@ -1,6 +1,6 @@
 {
   "id": "core-empty-document",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.1/step-5.5/an-empty-document-yields"],
   "from": ["core.document.empty.yields-empty-mapping"],
   "api": "parseCore",

@@ -1,6 +1,6 @@
 {
   "id": "references-interpolation-unresolved",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["9.2/step-3.7/in-non-strict-mode", "9.2/step-3.9/in-strict-mode-record"],
   "from": [
     "references-2.interpolation.unresolved.non-strict",

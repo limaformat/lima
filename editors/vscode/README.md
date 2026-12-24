@@ -13,7 +13,7 @@ Syntax highlighting, live diagnostics, and reference navigation for
   ISO date or zoned timestamp form), and single/double-quoted
   strings with their real escape rules.
 - **References** — `${document.path}` and `$(partial.path)` are
-  highlighted where they are active (including unquoted scalars and flow values). `$$` represents a literal dollar in active text. Quoted strings keep all three spellings literal.
+  highlighted in plain, quoted and block values. Quoted references interpolate as text. `$$` represents a literal dollar.
 - **Markdown / MDX frontmatter** — the `---` … `---` block at the top of a
   `.md` or `.mdx` file is highlighted as Lima.
 - **Semantic highlighting** — keys and comments are also marked where the
@@ -44,11 +44,11 @@ as with `lima check`.
 
 For a file moving to a Lima reader, four quick fixes make the same edits as `lima check --fix`:
 
-- **Use a literal block scalar** turns a folded `>` or `>-` into `|` or `|-`, with `^^` on joined lines. A YAML
-  reader reads those carets as text.
-- **Write the value on one line** joins a quoted value that continues on later lines, in its own quotes. Where its
-  value has a line break, the line is in double quotes with `\n`. The value stays quoted, so a `${…}` in it stays
-  text. Strict mode words its refusal of such a value differently and offers the same fix.
+- **Use a literal block scalar** writes a folded body or a multiline quoted mapping value as `|` or `|-`.
+  The folded-body fix uses `^^` on joined lines.
+- **Write the value on one line** joins a wrapped sentence, a sequence item, a value followed by a comment or a
+  value whose block the read-back refuses. It preserves the escape spellings and warnings of a double-quoted value.
+  A single-quoted value keeps its quotes unless it needs double quotes to write a line break as `\n`.
 - **Use the ISO date-time** writes `2024-01-01 10:00:00 +0100` as `2024-01-01T10:00:00+01:00`.
 - **Write the item as a flow mapping** writes `[part: one]` as `[{part: one}]`.
 
@@ -81,8 +81,8 @@ available in Lima frontmatter in Markdown and MDX.
   header. The grammar has no scope for the header and colours the lines
   under it as any other lines.
 - A quoted value that continues on later lines, as the value of a key or
-  of a sequence item. Strict mode refuses the opening line — write the
-  value on one line, a line break as `\n` in double quotes. With
+  of a sequence item. Strict mode refuses the opening line. Use a literal
+  block where the value fits, or write one quoted line. With
   `lima.diagnostics.strict` off, the diagnostics follow non-strict mode,
   which reads such a value with the extent and the line folding of
   YAML 1.2.2 and warns at its opening quote. The grammar ends a quoted

@@ -1,0 +1,32 @@
+{
+  "id": "references-quoted-number-is-text",
+  "specVersion": "2.4",
+  "rules": [
+    "9.1/step-1/during-syntactic-reading-associate"
+  ],
+  "from": [
+    "references-2.activity.quoted-token.inactive"
+  ],
+  "rewritten": true,
+  "input": "source: 42\nvalue: \"${source}\"\n",
+  "expect": {
+    "both": {
+      "result": {
+        "source": {
+          "$type": "int",
+          "value": "42"
+        },
+        "value": "42"
+      }
+    }
+  },
+  "examples": [
+    {
+      "at": "12.5/example-5",
+      "change": "A reference filling a quoted string interpolates the number (§9.1)",
+      "earlier": {
+        "both": "`{\"source\":42,\"value\":\"${source}\"}`"
+      }
+    }
+  ]
+}

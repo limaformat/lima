@@ -4,9 +4,9 @@ use crate::block_scalar::Cursor;
 use crate::chars::{look_ahead, skip_padding, trim, trim_padding};
 use crate::document::Line;
 use crate::errors::{quote_preview, recover, Extra, LimaDiagnosticCode, LimaError};
-use crate::keys::{closing_quote, decode_region, quote};
+use crate::keys::{closing_quote, quote};
 use crate::limits::{limit, too_long, STRING_LENGTH};
-use crate::reader::Reader;
+use crate::reader::{quoted_text, Reader};
 use crate::value::{Kind, NodeRef};
 
 /// On recovery, a quoted value of a block entry or item that its line leaves open is the scalar YAML 1.2.2 reads
@@ -88,16 +88,19 @@ pub(crate) fn quoted_lines<'a>(
     }
     pieces.push((line, before, close, separator));
     let detail = format!("quoted value over several lines: {}", quote_preview(trim(&opening.text[start..])));
-    let hint = Extra::hint("Write the value on one line, a line break of the value as \\n in double quotes");
+    let hint = Extra::hint(
+        "Use a literal block where the value fits, or write one line with \\n for line breaks in double quotes",
+    );
     recover(ctx, LimaDiagnosticCode::InvalidQuote, opening.number, &detail, hint)?;
+    let mut tokens = Vec::new();
     let mut value = String::new();
     for (line, before, end, separator) in pieces {
         value.push_str(&separator);
-        value.push_str(&decode_region(line.text, before, end, delimiter, ctx, line.number)?);
+        value.push_str(&quoted_text(ctx, line, before, end, delimiter, &mut tokens, value.len())?);
     }
     if too_long(&value, STRING_LENGTH) {
         return Err(limit("string length", STRING_LENGTH, opening.number, Some(&opening.text[start..])));
     }
     cursor.line_index = next;
-    Ok(Some(ctx.nodes.node(Kind::String { value: value.into(), tokens: Vec::new() })))
+    Ok(Some(ctx.nodes.node(Kind::String { value: value.into(), tokens, quoted: true })))
 }

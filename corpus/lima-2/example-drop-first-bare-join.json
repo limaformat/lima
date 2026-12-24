@@ -1,6 +1,6 @@
 {
   "id": "example-drop-first-bare-join",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.3/step-3.1/start-an-empty-list", "5.3/step-3.2/otherwise-remove-the-two", "5.3/step-3.3/discard-a-zero-length"],
   "examples": [{"at": "5.3/example-1"}],
   "input": "d: |\n  ^^\n  next",

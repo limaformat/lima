@@ -1,0 +1,35 @@
+{
+  "id": "quoted-reference-after-simple-escape",
+  "specVersion": "2.4",
+  "rules": [
+    "9.1/step-1/during-syntactic-reading-associate"
+  ],
+  "input": "n: 2\nx: \"\\t${n} ${missing}\"",
+  "expect": {
+    "strict": {
+      "error": {
+        "code": "UNRESOLVED_REFERENCE",
+        "line": "2",
+        "column": "12",
+        "token": "${missing}"
+      }
+    },
+    "nonStrict": {
+      "result": {
+        "n": {
+          "$type": "int",
+          "value": "2"
+        },
+        "x": "\t2 ${missing}"
+      },
+      "warnings": [
+        {
+          "code": "UNRESOLVED_REFERENCE",
+          "line": "2",
+          "column": "12",
+          "token": "${missing}"
+        }
+      ]
+    }
+  }
+}

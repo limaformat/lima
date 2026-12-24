@@ -1,6 +1,6 @@
 {
   "id": "quoted-lines-line-after-the-value",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.5/step-9/5-1-reads-the"],
   "notes": "YAML has no place for the third line. The value is read, and §5.1 skips that line.",
   "input": "k: \"one\n  two\"\n    three: 3\nn: 1\n",

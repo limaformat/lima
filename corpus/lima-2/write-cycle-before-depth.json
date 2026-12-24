@@ -1,6 +1,6 @@
 {
   "id": "write-cycle-before-depth",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["13/step-2.2/refuse-a-cycle-on","13/step-2.3/refuse-excess-container-depth"],
   "writer": {
     "host": "writer-depth-cycle",

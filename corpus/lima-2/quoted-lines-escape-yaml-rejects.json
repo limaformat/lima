@@ -1,6 +1,6 @@
 {
   "id": "quoted-lines-escape-yaml-rejects",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["5.5/step-4/an-escape-decides-no", "5.5/step-7/the-text-of-the"],
   "notes": "YAML has no escape \\q and rejects the scalar. Lima reads it as §3.1 reads the escape on one line.",
   "input": "k: \"one\\q\n  two\"\n",

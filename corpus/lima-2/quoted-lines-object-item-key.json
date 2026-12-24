@@ -1,6 +1,6 @@
 {
   "id": "quoted-lines-object-item-key",
-  "specVersion": "2.3",
+  "specVersion": "2.4",
   "rules": ["4.1/step-1.6/a-quoted-value-over", "5.5/step-2/the-scalar-is-a", "5.5/step-9/5-1-reads-the"],
   "notes": "The first key of the object item stands at offset 4.",
   "input": "list:\n  - name: \"one\n     two\"\n    n: 1\n",
