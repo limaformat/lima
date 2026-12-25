@@ -1,0 +1,9 @@
+{
+  "id": "compact-sequence-at-object-item-key",
+  "specVersion": "2.4",
+  "rules": ["5.1/step-2/after-an-entry-whose", "5.1/step-3.1/in-an-object-item"],
+  "examples": [{"at": "5.1/example-7"}],
+  "notes": "After a bare entry of an object item, an item at its key offset k opens a compact sequence (§5.1 step 2), so an item can begin at k.",
+  "input": "s:\n  - a:\n    - x",
+  "expect": {"both": {"result": {"s": [{"a": ["x"]}]}}}
+}

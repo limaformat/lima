@@ -1,0 +1,20 @@
+{
+  "id": "wide-dash-gap-after-bare-entry-at-object-item-key",
+  "specVersion": "2.4",
+  "rules": [
+    "5.1/step-2/after-an-entry-whose",
+    "5.1/step-3.2/an-item-or-other",
+    "5.1/step-3.6/the-dash-gap-check",
+    "10/core-14/remaining-other-line-at"
+  ],
+  "examples": [{"at": "5.1/example-8"}],
+  "notes": "A dash before U+00A0 begins no item (§1), so after the bare entry it opens no compact sequence and the value is null (§5.1 step 2). The object item reads the line at its key offset, where the dash-gap check does not run (§5.1 step 3): it is an other line there.",
+  "input": "s:\n  - a:\n    -\u00a0x",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": "3"}},
+    "nonStrict": {
+      "result": {"s": [{"a": null}]},
+      "warnings": [{"code": "INVALID_INDENTATION", "line": "3"}]
+    }
+  }
+}
