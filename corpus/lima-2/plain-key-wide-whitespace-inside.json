@@ -1,0 +1,29 @@
+{
+  "id": "plain-key-wide-whitespace-inside",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.2/a-space-is-yaml",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2",
+    "10/core-38/unquoted-key-requiring-quotes"
+  ],
+  "notes": "Wide whitespace inside a candidate is text for the YAML productions (§3 step 4), and so is U+FEFF, so each key is a plain key candidate with the one warning of its key and no warning of an edge.",
+  "input": "a\u00a0b: 1\nm: {c\u3000d: 2}\ns:\n  - e\u2003f: 3\ng\ufeffh: 4",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {
+        "a\u00a0b": {"$type": "int", "value": "1"},
+        "m": {"c\u3000d": {"$type": "int", "value": "2"}},
+        "s": [{"e\u2003f": {"$type": "int", "value": "3"}}],
+        "g\ufeffh": {"$type": "int", "value": "4"}
+      },
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "2"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"}
+      ]
+    }
+  }
+}

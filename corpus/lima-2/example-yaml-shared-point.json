@@ -1,0 +1,28 @@
+{
+  "id": "example-yaml-shared-point",
+  "specVersion": "2.4",
+  "rules": [
+    "6/step-6.1/for-a-remaining-spelling",
+    "6/step-6.4/with-a-final-point",
+    "6/yaml-shared-scalar",
+    "10/core-33/yaml-core-scalar-spelling"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-15",
+      "change": "A number that ends with its point is a float (§6)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"UNSUPPORTED_YAML\",\"line\":1}`",
+        "nonStrict": "`{\"x\":[\"1.\",\"-1.\"]}`"
+      }
+    }
+  ],
+  "input": "x: [1., -1.]",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"x": [{"$type": "float", "value": "1.0"}, {"$type": "float", "value": "-1.0"}]},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "1"}]
+    }
+  }
+}

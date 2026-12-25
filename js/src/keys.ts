@@ -88,31 +88,91 @@ export function explicitKey(text: string, start: number, end: number, ctx: Conte
 	return true
 }
 
+// YAML 1.2.2 §5.3. No plain scalar starts with one of these, apart from the three that isPlainKey admits.
+const yamlIndicators = '-?:,[]{}#&*!|>\'"%@`'
+// §6 `yaml-typed-key`, for a candidate without its underscores: a superset of what a YAML reader types as a number
+// or as a date and keyRequiresQuotes does not take. A number, also after a base prefix or in base sixty, and a date
+// with a clock whose minutes or seconds have one digit.
+const yamlTypedNumber = /^[+-]?(?:(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|0[bB][+-]?[01]*|0[oO][+-]?[0-7]*|0[xX][0-9a-fA-F]*|[1-9][0-9]*(?::[0-5]?[0-9])+|[0-9]+(?::[0-5]?[0-9])+\.[0-9]*)$/
+const yamlTypedDate = /^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[Tt][0-9]{1,2}:[0-9]{1,2}:[0-9]{1,2}(?:[.,][0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})| +[0-9]{1,2}:[0-9]{1,2}:[0-9]{1,2}(?:[.,][0-9]+)?)$/
+
+// §3 step 4.3. Whether YAML prints every character from start to end and no YAML reader takes one for a line break:
+// none is a C0 control, the tab among them, U+007F, a C1 control, U+2028, U+2029, U+FFFE or U+FFFF.
+function isPrintable(text: string, start: number, end: number): boolean {
+	for (let i = start; i < end; i++) {
+		const c = text.charCodeAt(i)
+		if (c < 0x20 || c >= 0x7f && c <= 0x9f || c === 0x2028 || c === 0x2029 || c === 0xfffe || c === 0xffff) return false
+	}
+	return true
+}
+
+// YAML 1.2.2 §7.4.2. The colon of an implicit key stands at most this many characters beyond the start of the key.
+const YAML_IMPLICIT_KEY = 1024
+
+/** §3 step 4.7. Whether a YAML reader takes a key of this extent: the key with the padding before its colon. */
+export function fitsImplicitKey(extent: string): boolean {
+	return !tooLong(extent, YAML_IMPLICIT_KEY)
+}
+
+/**
+ * §3 step 4. Whether the candidate from start to end of the line text is a plain key candidate: no name, but a plain
+ * scalar on one line for YAML (YAML 1.2.2 §7.3.3) as a block key or, with flow, as a flow key, which the YAML
+ * readers read as the string of that spelling. A hash after a space and a colon before one end the separator search
+ * (§3 step 1), so neither stands in a candidate.
+ */
+function isPlainKey(text: string, start: number, end: number, flow: boolean): boolean {
+	const first = text[start]
+	if (start === end) return false
+	// A dash starts a plain scalar before a character that is no white space, as do the other two in a block.
+	if (first === '-' || !flow && (first === '?' || first === ':')) {
+		if (padding(text, start + 1)) return false
+	} else if (yamlIndicators.includes(first)) return false
+	// The YAML 1.1 readers end a plain scalar at a question mark in a flow collection.
+	if (flow && /[?,[\]{}]/.test(text.slice(start + 1, end))) return false
+	// A document marker stands at the start of a line, before white space.
+	if (start === 0 && (text.startsWith('---') || text.startsWith('...')) && padding(text, 3)) return false
+	const candidate = text.slice(start, end)
+	const digits = candidate.replaceAll('_', '')
+	// The merge key is no string for a YAML 1.1 reader.
+	return candidate !== '<<' && !yamlTypedNumber.test(digits) && !yamlTypedDate.test(digits)
+}
+
 export interface Key {
 	start: number
 	end: number
 	colon: number
 	paddingStart: number
-	typed: boolean
+	/** Why an unquoted key requires quotes (§3 step 3): it is a typed scalar, or a plain key candidate. */
+	needsQuotes: 'typed' | 'plain' | undefined
 	valid: boolean
 	spelling: string
 	/** In a recognised block key, the offsets of wide whitespace before a hash that the separator search passed over. */
 	wideBeforeHash?: number[]
 }
 
-export function keyAt(text: string, start: number, colon: number, rawStart = start): Key {
+// The key candidate before the colon, in a flow collection or in a block.
+export function keyAt(text: string, start: number, colon: number, rawStart: number, flow: boolean): Key {
 	// Recognition sets aside whitespace other than padding at either edge. The spelling keeps it (§1).
 	const end = trimEnd(text, start, colon)
 	const quoted = quote(lookAhead(text, start))
 	const last = trimPadding(text, rawStart, colon)
 	const candidate = text.slice(start, end)
 	const typed = keyRequiresQuotes(candidate)
+	const name = isValidUnquotedKey(candidate)
+	// A YAML reader refuses a tab in the padding on either side of a plain key, a character that YAML does not print
+	// also in the whitespace that the spelling keeps, and a key whose colon stands too far beyond its start.
+	let before = rawStart
+	while (before > 0 && padding(text, before - 1)) before--
+	const plain = !quoted && !typed && !name && isPlainKey(text, start, end, flow) && isPrintable(text, before, colon) &&
+		fitsImplicitKey(text.slice(rawStart, colon))
 	const hasWideEdge = rawStart < start || end < last
 	// A delimited key ends at its closing quote: whitespace after it is text that the quote does not cover.
 	const valid = quoted ? quoteEnd(text, start, end) === end - 1 && (start > rawStart || end === last)
-		: typed || isValidUnquotedKey(candidate) || (start === end && rawStart < start)
+		: typed || plain || name || (start === end && rawStart < start)
+	// A key with wide whitespace at an edge has the diagnostic of that edge, and is text with it.
 	return { start: rawStart, end: last, colon, valid, paddingStart: end,
-		spelling: hasWideEdge ? text.slice(rawStart, last) : candidate, typed: typed && !hasWideEdge }
+		spelling: hasWideEdge ? text.slice(rawStart, last) : candidate,
+		needsQuotes: hasWideEdge ? undefined : typed ? 'typed' : plain ? 'plain' : undefined }
 }
 
 // §3 step 1. The separator search stops at the comment boundary of the line's slice (§4.1 step 3), which starts at
@@ -132,7 +192,7 @@ export function blockKey(text: string, start: number, rawStart = start): Key | u
 			if (start === rawStart) {
 				const spelling = text.slice(start, colon)
 				if (asciiWordKey.test(spelling)) return { start, end: colon, colon, valid: true, paddingStart: colon,
-					spelling, typed: keyRequiresQuotes(spelling), wideBeforeHash: undefined }
+					spelling, needsQuotes: keyRequiresQuotes(spelling) ? 'typed' : undefined, wideBeforeHash: undefined }
 			}
 			// Only hashes before the separator can affect key recognition.
 			let wideBeforeHash: number[] | undefined
@@ -141,7 +201,7 @@ export function blockKey(text: string, start: number, rawStart = start): Key | u
 				const scan: CommentScan = { start: rawStart, onWide: i => { (wideBeforeHash ??= []).push(i) } }
 				if (commentStart(text.slice(0, colon), scan, hash) < colon) return
 			}
-			const key = keyAt(text, start, colon, rawStart)
+			const key = keyAt(text, start, colon, rawStart, false)
 			if (key.valid) key.wideBeforeHash = wideBeforeHash
 			return key
 		}
@@ -156,10 +216,29 @@ export function checkKey(text: string, key: Key, ctx: Context, line: number): bo
 	return key.valid
 }
 
+// §10.1. The nested form of a dotted candidate whose components strict mode reads as keys.
+function nestedForm(candidate: string): string | undefined {
+	const parts = candidate.split('.')
+	const isKey = (part: string) => isValidUnquotedKey(part) && !keyRequiresQuotes(part) && !tooLong(part, KEY_LENGTH)
+	if (parts.length > 1 && parts.every(isKey))
+		return `${quotePreview(parts[0] + ':')} with ${quotePreview(parts[1] + ':')} indented below it`
+}
+
+// §10.1. The first key of an object item says so: YAML reads a mapping there, where the author of a sentence with a
+// colon meant a string.
+function plainKeyHint(spelling: string, firstOfItem: boolean): string {
+	if (firstOfItem) return 'Quote the key for a mapping, or quote the whole item for a string'
+	const nested = nestedForm(spelling)
+	return nested ? `Quote the key to keep its spelling, or write ${nested}` : 'Quote the key to keep its spelling'
+}
+
 // §3 step 3. Called only after ownership, kind and lexical validity are established.
-export function memberName(text: string, key: Key, parent: Mapping, ctx: Context, line: number): string {
-	if (key.typed) recover(ctx, 'UNSUPPORTED_YAML', line, key.start, `typed YAML key: ${quotePreview(key.spelling)}`,
+export function memberName(text: string, key: Key, parent: Mapping, ctx: Context, line: number, firstOfItem = false): string {
+	if (key.needsQuotes === 'typed') recover(ctx, 'UNSUPPORTED_YAML', line, key.start, `typed YAML key: ${quotePreview(key.spelling)}`,
 		{ hint: 'Quote the key to keep its spelling' })
+	else if (key.needsQuotes === 'plain') recover(ctx, 'UNSUPPORTED_YAML', line, key.start,
+		`plain YAML key${firstOfItem ? ' in sequence item' : ''}: ${quotePreview(key.spelling)}`,
+		{ hint: plainKeyHint(key.spelling, firstOfItem), form: firstOfItem ? 'item key' : 'key' })
 	const name = quote(text[key.start]) ? decode(text, key.start, key.end - 1, ctx, line)
 		: key.spelling
 	if (tooLong(name, KEY_LENGTH)) limit('key length', KEY_LENGTH, line, key.spelling, { ctx, at: key.start })
@@ -182,9 +261,8 @@ export function keyHint(candidate: string, hasSeparator = true): string | undefi
 		return 'Use U+003A followed by a space, tab or line end'
 	if (!hasSeparator) return
 	if (candidate === '<<') return 'YAML merge keys are unsupported'
-	const parts = candidate.split('.')
-	if (parts.length > 1 && parts.every(part => isValidUnquotedKey(part)))
-		return `Write ${quotePreview(parts[0] + ':')} with ${quotePreview(parts[1] + ':')} indented below it`
+	const nested = nestedForm(candidate)
+	if (nested) return `Write ${nested}`
 	for (const c of candidate) if (white(c, 0)) return 'Quote a key containing whitespace'
 	const first = lookAhead(candidate, 0)
 	if (quote(first) || first === '[' || first === '{') return

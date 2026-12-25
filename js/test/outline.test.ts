@@ -23,6 +23,11 @@ describe('outline', () => {
 			assert.deepStrictEqual(written(source), [source.slice(0, source.lastIndexOf(':'))])
 		})
 	}
+	test('a plain key is a key in every position, and a malformed candidate is none', () => {
+		const source = 'long name: x\nm: {a b: 1}\nl:\n  - c d: 1\n    e.f: 2\np: [g h: 2]\n@bad: 1\n-1: 1\na\tb: 1\n2 cups: 1'
+		assert.deepStrictEqual(written(source), ['long name', 'm', 'a b', 'l', 'c d', 'e.f', 'p', 'g h', '2 cups'])
+		assert.deepStrictEqual(paths(source).at(-2), ['p', '0', 'g h'])
+	})
 	test('quoted keys retain quotes in spans and decode their content', () => {
 		const source = '"a: b#c\\\"d": x\n\'literal:#\': y\n'
 		assert.deepStrictEqual(outline(source).keys.map((k) => k.key), ['a: b#c"d', 'literal:#'])

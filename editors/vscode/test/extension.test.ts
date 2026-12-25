@@ -7,7 +7,7 @@ import {
   FLOAT_SPELLING_CODE,
   wholeDocument,
 } from "../../shared/test-fixtures/float-spelling.js";
-import { yamlPages } from "../../shared/test-fixtures/yaml-fixes.js";
+import { acceptancePages, offered, yamlPages } from "../../shared/test-fixtures/yaml-fixes.js";
 
 type Provider = Record<string, (...args: unknown[]) => unknown>;
 
@@ -332,8 +332,19 @@ test.each([true, false])("VS Code associates each YAML fix with its published di
         d.range.startLine === e.line && d.range.startCharacter === e.character);
       expect(diagnostic?.range).toEqual(new Range(e.line, e.character, e.line, e.diagnosticEnd));
       return { title: e.title, kind: CodeActionKind.QuickFix, isPreferred: true, diagnostics: [diagnostic],
-        edit: { replacements: [{ uri, range: new Range(e.line, e.character, e.endLine, e.endCharacter), newText: e.replacement }] } };
+        edit: { replacements: e.edits.map(({ range: { start, end }, newText }) =>
+          ({ uri, range: new Range(start.line, start.character, end.line, end.character), newText })) } };
     }));
+  }
+  // The documents that the fixer is held to: what the editor receives for each action, made in a copy of the page.
+  for (const [i, { page, ...expected }] of acceptancePages.entries()) {
+    const uri = `file:///held-${i}-${setting}.md`;
+    const document = textDocument(uri, "markdown", page);
+    openDocument!(document);
+    const result = codeActionsProvider!.provideCodeActions(document, wholeDocument(page), { diagnostics: published.get(uri) }) as
+      { title: string; edit: WorkspaceEdit }[];
+    const received = result.map(({ title, edit }) => ({ title, edits: edit.replacements }));
+    expect(offered(page, received)).toEqual(setting ? expected.strict : expected.nonStrict);
   }
 });
 

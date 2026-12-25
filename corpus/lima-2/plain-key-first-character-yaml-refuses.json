@@ -1,0 +1,31 @@
+{
+  "id": "plain-key-first-character-yaml-refuses",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.1/yaml-1-2-2",
+    "3/step-2.8/on-recovery-a-malformed",
+    "5.1/step-5.2/an-other-line-or",
+    "10/core-12/at-root-offset-zero"
+  ],
+  "notes": "No plain scalar of YAML starts with one of these indicators, so each candidate stays malformed and its line is skipped.",
+  "input": "@type: x\n`x`: y\n%x: y\n*a: x\n|x: y\n>x: y\n!x: y\n&a: x\n[a]: x\n{a}: x\n,a: x\nok: 1",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
+    "nonStrict": {
+      "result": {"ok": {"$type": "int", "value": "1"}},
+      "warnings": [
+        {"code": "UNRECOGNIZED_LINE", "line": "1"},
+        {"code": "UNRECOGNIZED_LINE", "line": "2"},
+        {"code": "UNRECOGNIZED_LINE", "line": "3"},
+        {"code": "UNRECOGNIZED_LINE", "line": "4"},
+        {"code": "UNRECOGNIZED_LINE", "line": "5"},
+        {"code": "UNRECOGNIZED_LINE", "line": "6"},
+        {"code": "UNRECOGNIZED_LINE", "line": "7"},
+        {"code": "UNRECOGNIZED_LINE", "line": "8"},
+        {"code": "UNRECOGNIZED_LINE", "line": "9"},
+        {"code": "UNRECOGNIZED_LINE", "line": "10"},
+        {"code": "UNRECOGNIZED_LINE", "line": "11"}
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "plain-key-flow-indicators",
+  "specVersion": "2.4",
+  "rules": ["3/step-4.1/yaml-1-2-2", "4.2/step-5.10/with-a-separator-but", "5.1/step-5.1/at-b-an-entry"],
+  "notes": "A flow indicator ends a plain scalar of YAML in a flow collection and is text in a block key.",
+  "input": "a: {k[0]: 1, ok: 2}\nb: {k{x}: 1, ok: 2}\nk[0]: 1\nk{x}, y: 2",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {
+      "result": {
+        "a": {"ok": {"$type": "int", "value": "2"}},
+        "b": {"ok": {"$type": "int", "value": "2"}},
+        "k[0]": {"$type": "int", "value": "1"},
+        "k{x}, y": {"$type": "int", "value": "2"}
+      },
+      "warnings": [
+        {"code": "INVALID_FLOW_SYNTAX", "line": "1"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "2"},
+        {"code": "UNSUPPORTED_YAML", "line": "3"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"}
+      ]
+    }
+  }
+}

@@ -61,11 +61,12 @@ function matchCollection(text: string, start: number, scan: CommentScan, pairVal
 	const frames = new Map<number, Frame>()
 	const stack: Frame[] = []
 	open(text, stack, frames, start, true)
+	let mismatch: number | undefined
 	let i = start + 1
 	for (; i < text.length; i = nextCodePoint(text, i)) {
 		const c = text[i]
 		if (padding(text, i)) continue
-		if (c === '#' && startsComment(text, scan, i)) return { frames, end: i }
+		if (c === '#' && startsComment(text, scan, i)) return { frames, end: i, mismatch }
 		const top = stack[stack.length - 1]
 		const atStart = top.atStart
 		top.atStart = false
@@ -76,7 +77,10 @@ function matchCollection(text: string, start: number, scan: CommentScan, pairVal
 			// A collection starts a sequence item or follows a mapping member's separator.
 			open(text, stack, frames, i, atStart && (top.closer === ']') === (top.colon < 0))
 		} else if (c === ']' || c === '}') {
-			if (c !== top.closer) break
+			if (c !== top.closer) {
+				mismatch = i
+				break
+			}
 			top.close = i
 			if (top.collection) top.items.push({ start: top.itemStart, end: i, colon: top.colon })
 			stack.pop()
@@ -93,7 +97,7 @@ function matchCollection(text: string, start: number, scan: CommentScan, pairVal
 			} else if (top.closer === ']' && /[,[\]{}]/.test(lookAhead(text, i + 1))) top.colon = i
 		}
 	}
-	return { frames, end: commentStart(text, scan, i) }
+	return { frames, end: commentStart(text, scan, i), mismatch }
 }
 
 interface FlowReader {
@@ -110,8 +114,10 @@ function read(state: FlowReader, start: number, end: number, level: number, mapp
 		const close = quoteEnd(text, start, end)
 		if (close !== end - 1) {
 			const detail = close === end ? 'unclosed quoted value' : 'text after closing quote'
+			// Strict mode reads no quote over several lines (§5.5): the quote that its line leaves open may be one.
+			const form = ctx.strict && close === end ? 'quoted' : undefined
 			recover(ctx, 'INVALID_QUOTE', line.number, start, `${detail}: ${quotePreview(text.slice(start, end))}`,
-				{ hint: 'Close quoted values on the same line. Use a mapping key with | or |- for multiline text' })
+				{ hint: 'Close quoted values on the same line. Use a mapping key with | or |- for multiline text', form })
 			return plain(ctx, line, start, end)
 		}
 		const tokens: Token[] = []
@@ -133,9 +139,13 @@ function read(state: FlowReader, start: number, end: number, level: number, mapp
 	}
 	if (frame.close !== end - 1) {
 		const spelling = quotePreview(text.slice(start, end))
-		if (frame.close < 0) recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, start, `unclosed or mismatched flow collection: ${spelling}`,
+		// Strict mode stops at the closer where the scan ended: one that does not match, or the one that closes the
+		// collection. A quote that only recovery reads may hold it.
+		const unclosed = frame.close < 0
+		const at = ctx.strict ? (unclosed ? scan.flow!.mismatch : frame.close) ?? start : start
+		if (unclosed) recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, at, `unclosed or mismatched flow collection: ${spelling}`,
 			{ hint: 'Close the collection on the same line. For multiple lines, use dash items or indented mapping entries' })
-		else recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, start, `text after closing flow collection: ${spelling}`,
+		else recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, at, `text after closing flow collection: ${spelling}`,
 			{ hint: 'Quote the entire value to keep the trailing text' })
 		return plain(ctx, line, start, end)
 	}
@@ -167,7 +177,7 @@ function readMember(state: FlowReader, parent: Mapping, key: Key, item: Item, le
 function readPair(state: FlowReader, item: Item, first: number, keyStart: number, end: number, level: number): Value | undefined {
 	const { ctx, line } = state
 	const text = line.text
-	const key = keyAt(text, keyStart, item.colon, first)
+	const key = keyAt(text, keyStart, item.colon, first, true)
 	const opener = lookAhead(text, skipPadding(text, item.colon + 1, end))
 	if (!separator(text, item.colon) || !key.valid || opener === '[' || opener === '{') return
 	checkKey(text, key, ctx, line.number)
@@ -214,7 +224,7 @@ function readCollection(state: FlowReader, frame: Frame, start: number, end: num
 				return plain(ctx, line, start, end)
 			}
 			if (explicit) continue
-			const key = keyAt(text, keyStart, item.colon, first)
+			const key = keyAt(text, keyStart, item.colon, first, true)
 			if (!checkKey(text, key, ctx, line.number)) {
 				recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, first, `invalid flow mapping key: ${quotePreview(key.spelling)}`,
 					{ hint: keyHint(key.spelling) })
@@ -228,7 +238,7 @@ function readCollection(state: FlowReader, frame: Frame, start: number, end: num
 			if (item.colon >= 0) {
 				const explicit = explicitKey(text, first, last, ctx, line.number)
 				if (!explicit) recover(ctx, 'INVALID_FLOW_SYNTAX', line.number, first, 'implicit mapping in flow sequence',
-					{ hint: 'Quote the item or write {key: value}' })
+					{ hint: 'Quote the item or write {key: value}', form: 'pair' })
 				child = (explicit ? undefined : readPair(state, item, first, keyStart, end, level)) ?? plain(ctx, line, first, end)
 			} else child = read(state, first, end, level + 1, true)
 			if (!child) return undefined

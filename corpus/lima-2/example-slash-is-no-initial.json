@@ -5,13 +5,18 @@
     "3/initial",
     "3/name",
     "3/step-2.2/the-remaining-candidate-must",
-    "3/step-2.8/on-recovery-a-malformed",
-    "10/core-12/at-root-offset-zero"
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2",
+    "10/core-38/unquoted-key-requiring-quotes",
+    "5.1/step-5.1/at-b-an-entry"
   ],
   "examples": [{"at": "3/example-4"}],
   "input": "/a: 1",
   "expect": {
-    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
-    "nonStrict": {"result": {}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "1"}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"/a": {"$type": "int", "value": "1"}},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]
+    }
   }
 }

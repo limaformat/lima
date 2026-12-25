@@ -1,0 +1,31 @@
+{
+  "id": "plain-key-typed-key-is-a-superset",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.5/the-candidate-must-be",
+    "6/yaml-typed-key",
+    "3/step-2.8/on-recovery-a-malformed",
+    "5.1/step-5.2/an-other-line-or",
+    "4.2/step-5.3/the-item-is-an"
+  ],
+  "notes": "The production yaml-typed-key is a superset of what YAML processors type, so the test refuses candidates that every processor reads as a string. An underscore that is removed first (_1.5, ._1, 1:3_0.5, 20_24-1-1 1:2:3); a prefix without digits (-0x, -0o); a sign before the prefix and one after it (-0b+1); a sign after an uppercase prefix (0B+1); and a day that no calendar has (2024-2-30 1:2:3). Each line is skipped as in Lima 2.3, and the item of the flow sequence stays a string.",
+  "input": "_1.5: a\n._1: b\n1:3_0.5: c\n20_24-1-1 1:2:3: d\n-0x: e\n-0o: f\n-0b+1: g\n0B+1: h\n2024-2-30 1:2:3: i\ns: [_1.5: 1]\nok: 1",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
+    "nonStrict": {
+      "result": {"s": ["_1.5: 1"], "ok": {"$type": "int", "value": "1"}},
+      "warnings": [
+        {"code": "UNRECOGNIZED_LINE", "line": "1"},
+        {"code": "UNRECOGNIZED_LINE", "line": "2"},
+        {"code": "UNRECOGNIZED_LINE", "line": "3"},
+        {"code": "UNRECOGNIZED_LINE", "line": "4"},
+        {"code": "UNRECOGNIZED_LINE", "line": "5"},
+        {"code": "UNRECOGNIZED_LINE", "line": "6"},
+        {"code": "UNRECOGNIZED_LINE", "line": "7"},
+        {"code": "UNRECOGNIZED_LINE", "line": "8"},
+        {"code": "UNRECOGNIZED_LINE", "line": "9"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "10"}
+      ]
+    }
+  }
+}

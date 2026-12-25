@@ -62,13 +62,20 @@ export class LimaError extends Error {
 export type Diagnostic = LimaDiagnostic & { line: number }
 
 /**
+ * A form of YAML that a tool of this repository repairs (tooling/yaml-fixes.ts). The reader names it where it meets
+ * the form, in either mode: there it knows what the text is, which no place tells afterwards. `quoted` is a quoted
+ * value over several lines on recovery, and in strict mode the quote that its line leaves open, which may be one.
+ */
+export type YamlForm = 'date' | 'folded' | 'item key' | 'key' | 'pair' | 'quoted' | 'scalar'
+
+/**
  * What a tool hears of a diagnostic beyond its language fields (inspect.ts): its detail, which is what its message says
- * between `Lima: ` and the line, the offset of its occurrence in its line, in UTF-16 code units, and its hint.
+ * between `Lima: ` and the line, the offset of its occurrence in its line, in UTF-16 code units, its hint and its form.
  * parseCore and parse pass no such listener.
  */
 export interface DiagnosticEvents {
-	warning(diagnostic: Diagnostic, detail: string, at: number, hint?: string): void
-	error(error: LimaError, detail: string, at: number): void
+	warning(diagnostic: Diagnostic, detail: string, at: number, hint?: string, form?: YamlForm): void
+	error(error: LimaError, detail: string, at: number, form?: YamlForm): void
 	/** The error of a limit of the whole document, which stands at no place in a line (§10). */
 	documentLimit(error: LimaError, detail: string): void
 	/** The error of ill-formed text, which the reader refuses before it has lines: its offset is in the input. */
@@ -103,16 +110,21 @@ export function lineMessage(line: number, detail: string, hint?: string): string
 }
 
 // §10. Strict mode refuses the condition. Non-strict mode warns and the caller applies the recovery. The occurrence
-// stands at the offset at of its line. Only the record's own hint and key count: one that it lacks would be read from
-// Object.prototype.
+// stands at the offset at of its line, which an inspection hears in either mode, with the form that the caller names.
+// Only the record's own hint, key and form count: one that it lacks would be read from Object.prototype.
 export function recover(ctx: Context, code: LimaDiagnosticCode, line: number, at: number, detail: string,
-	extra?: { key?: string; hint?: string }) {
+	extra?: { key?: string; hint?: string; form?: YamlForm }) {
 	const hint = extra && Object.hasOwn(extra, 'hint') ? extra.hint : undefined
 	const key = extra && Object.hasOwn(extra, 'key') ? extra.key : undefined
+	const form = extra && Object.hasOwn(extra, 'form') ? extra.form : undefined
 	const message = lineMessage(line, detail, hint)
 	const diagnostic: Diagnostic = key === undefined ? { code, line, message } : { code, line, message, key }
-	if (ctx.strict) throw new LimaError(diagnostic)
-	ctx.inspection?.warning(diagnostic, detail, at, hint)
+	if (ctx.strict) {
+		const error = new LimaError(diagnostic)
+		ctx.inspection?.error(error, detail, at, form)
+		throw error
+	}
+	ctx.inspection?.warning(diagnostic, detail, at, hint, form)
 	ctx.onWarning?.(diagnostic)
 }
 

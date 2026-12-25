@@ -78,12 +78,12 @@ def _peek(state: _BlockReader) -> Line | None:
 
 
 def _entry(state: _BlockReader, parent: Value, key: Key, line: Line, stack: list[_Frame],
-           column: int | None = None) -> None:
+           column: int | None = None, first_of_item: bool = False) -> None:
     ctx = state.ctx
     if column is None:
         column = line.indent
     text = line.text
-    name = member_name(text, key, parent, ctx, line.number)
+    name = member_name(text, key, parent, ctx, line.number, first_of_item)
     start = skip_padding(text, key.colon + 1, len(text))
     quoted = quoted_lines(state, column, line, start, ctx)
     if quoted is not None:
@@ -156,7 +156,7 @@ def _object_item(state: _BlockReader, line: Line, first_key: Key, stack: list[_F
     parent = mapping(state.ctx)
     column = first_key.start
     stack.append(_ObjectItem(line, column, parent))
-    _entry(state, parent, first_key, line, stack, column)
+    _entry(state, parent, first_key, line, stack, column, True)
     return parent
 
 

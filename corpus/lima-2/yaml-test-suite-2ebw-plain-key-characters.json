@@ -1,0 +1,32 @@
+{
+  "id": "yaml-test-suite-2ebw-plain-key-characters",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.1/yaml-1-2-2",
+    "3/step-4.2/a-space-is-yaml",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "10/core-38/unquoted-key-requiring-quotes"
+  ],
+  "notes": "YAML test suite 2EBW (tag data-2022-01-17), as the suite writes it. The expected keys are the suite's. Each is a plain key candidate in a block: an indicator inside a key is text, and a question mark, a colon and a dash start a key before a character that is no space.",
+  "api": "parseCore",
+  "input": "a!\"#$%&'()*+,-./09:;<=>?@AZ[\\]^_`az{|}~: safe\n?foo: safe question mark\n:foo: safe colon\n-foo: safe dash\nthis is#not: a comment\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {
+        "a!\"#$%&'()*+,-./09:;<=>?@AZ[\\]^_`az{|}~": "safe",
+        "?foo": "safe question mark",
+        ":foo": "safe colon",
+        "-foo": "safe dash",
+        "this is#not": "a comment"
+      },
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "2"},
+        {"code": "UNSUPPORTED_YAML", "line": "3"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"}
+      ]
+    }
+  }
+}

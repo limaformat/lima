@@ -91,7 +91,8 @@ describe('diagnostic messages', () => {
 		['INVALID_INDENTATION', 'p:\n  ---', 'YAML document marker'],
 		['INVALID_INDENTATION', 'p:\n  %YAML 1.2', 'Remove the YAML directive'],
 		['UNRECOGNIZED_LINE', 'a：one', '"a：one" at line 1. Use U+003A'],
-		['UNRECOGNIZED_LINE', 'a.b: 1', '"a.b: 1" at line 1. Write "a:" with "b:"'],
+		['UNRECOGNIZED_LINE', '1_0.5: 1', '"1_0.5: 1" at line 1. Write "1_0:" with "5:"'],
+		['UNSUPPORTED_YAML', 'a.b: 1', 'plain YAML key: "a.b" at line 1. Quote the key to keep its spelling, or write "a:" with "b:"'],
 		['UNRECOGNIZED_LINE', '<<: *base', '"<<: *base" at line 1. YAML merge keys are unsupported'],
 		['UNSUPPORTED_YAML', '\u00a0a: 1', 'U+00A0 in structural whitespace at line 1'],
 		['UNRECOGNIZED_LINE', '%YAML 1.2', '"%YAML 1.2" at line 1. Remove the YAML directive'],
@@ -151,25 +152,25 @@ describe('diagnostic messages', () => {
 		assert.throws(() => parse('v: "\\q"'), { message: /^Lima: invalid escape: .* at line 1$/ })
 	})
 
+	// A malformed key: none that §3 step 4 reads as a plain key candidate. A YAML reader types it as a number, it
+	// starts with an indicator of YAML or with a document marker, it holds a tab or a character that YAML does not
+	// print, or it is the merge key.
 	const keyHints = [
-		['Autor+in: x', 'Quote a key containing "+"'],
-		['Autor🌱/in: x', 'Quote a key containing "🌱"'],
-		['a?: /', 'Quote a key containing "?"'],
-		['+a: 1', 'Quote a key containing "+"'],
-		['/a+b: 1', 'Quote a key containing "+"'],
-		['/a: 1', 'Quote a key starting with "/"'],
-		['-a: 1', 'Quote a key starting with "-"'],
-		[':a: 1', 'Quote a key starting with ":"'],
+		['+1_000: x', 'Quote a key containing "+"'],
+		['a🌱\u0001in: x', 'Quote a key containing "🌱"'],
+		['*a+b: 1', 'Quote a key containing "+"'],
+		['-1: 1', 'Quote a key starting with "-"'],
 		['*a: 1', 'Quote a key starting with "*"'],
-		['·a: 1', 'Quote a key starting with "·"'],
-		['\u0301a: 1', 'Quote a key starting with "\u0301"'],
-		[':bad /key: value', 'Quote a key containing whitespace'],
-		['a.b: x', 'Write "a:" with "b:" indented below it'],
-		['a.bad key: x', 'Quote a key containing whitespace'],
+		['@bad /key: value', 'Quote a key containing whitespace'],
+		['bad\tkey: value', 'Quote a key containing whitespace'],
+		['--- a: x', 'Quote a key containing whitespace'],
+		['1_0.5: x', 'Write "1_0:" with "5:" indented below it'],
+		['a.b\t: x', 'Write "a:" with "b:" indented below it'],
+		['a.01\t: x', 'Quote a key containing "."'],
+		['a.bad\tkey: x', 'Quote a key containing whitespace'],
 		['<<: x', 'YAML merge keys are unsupported'],
 		['%a/b: x', 'Remove the YAML directive and strip surrounding front matter delimiters'],
-		['...: x', 'YAML document marker. Strip surrounding front matter delimiters'],
-		['a：b: x', 'Use U+003A followed by a space, tab or line end'],
+		['a：b\tc: x', 'Use U+003A followed by a space, tab or line end'],
 		['Autor/in', ''],
 		['"a/b"junk: x', ''],
 		['{a: 1}', ''],
@@ -193,6 +194,69 @@ describe('diagnostic messages', () => {
 		})
 	}
 
+	it('offers the nested form of a dotted key only where each part fits the key length', () => {
+		// A part of 129 characters is no key of the nested form: its line would be a RESOURCE_LIMIT (§7).
+		const hintOf = (input: string) => {
+			let message = ''
+			assert.throws(() => parse(input), (error: LimaError) => (message = error.message, true))
+			return message.slice(message.indexOf(' at line 1. ') + ' at line 1. '.length)
+		}
+		const fits = 'a'.repeat(128)
+		assert.match(hintOf(`${fits}.b\t: x`), /^Write "a+…" with "b:" indented below it$/)
+		assert.equal(hintOf(`${fits}a.b\t: x`), 'Quote a key containing "."')
+		assert.equal(hintOf(`b.${fits}a\t: x`), 'Quote a key containing "."')
+		assert.match(hintOf(`${fits}.b: x`), /^Quote the key to keep its spelling, or write "a+…" with "b:" indented below it$/)
+		assert.equal(hintOf(`${fits}a.b: x`), 'Quote the key to keep its spelling')
+	})
+
+	// §3 step 4 and §10.1. A plain key candidate is the key of its spelling with a warning, and strict mode refuses it
+	// with the same diagnostic. The hint is to quote the key, for a dotted key with the nested form beside it, and for
+	// the first key of a sequence item with the other reading of the line.
+	const quoteKey = 'Quote the key to keep its spelling'
+	const plainKeys: [input: string, key: string, hint: string, value: unknown][] = [
+		['Autor+in: x', 'Autor+in', quoteKey, { 'Autor+in': 'x' }],
+		['Autor🌱/in: x', 'Autor🌱/in', quoteKey, { 'Autor🌱/in': 'x' }],
+		['long name: x', 'long name', quoteKey, { 'long name': 'x' }],
+		['/docs/a/: x', '/docs/a/', quoteKey, { '/docs/a/': 'x' }],
+		['-a: 1', '-a', quoteKey, { '-a': 1 }],
+		[':a: 1', ':a', quoteKey, { ':a': 1 }],
+		['a?: /', 'a?', quoteKey, { 'a?': '/' }],
+		['a：b: x', 'a：b', quoteKey, { 'a：b': 'x' }],
+		['a.b: x', 'a.b', `${quoteKey}, or write "a:" with "b:" indented below it`, { 'a.b': 'x' }],
+		['a.bad key: x', 'a.bad key', quoteKey, { 'a.bad key': 'x' }],
+		// Strict mode refuses the nested form of a component that it reads as a typed scalar, so the hint leaves it out.
+		['a.01: x', 'a.01', quoteKey, { 'a.01': 'x' }],
+		['a.1e3: x', 'a.1e3', quoteKey, { 'a.1e3': 'x' }],
+		['1.b: x', '1.b', `${quoteKey}, or write "1:" with "b:" indented below it`, { '1.b': 'x' }],
+		['2 words: x', '2 words', quoteKey, { '2 words': 'x' }],
+		['-a1: 1', '-a1', quoteKey, { '-a1': 1 }],
+		['...: x', '...', quoteKey, { '...': 'x' }],
+		['m: {a.b: 1}', 'a.b', `${quoteKey}, or write "a:" with "b:" indented below it`, { m: { 'a.b': 1 } }],
+		['l:\n  - k: 1\n    bad key: x', 'bad key', quoteKey, { l: [{ k: 1, 'bad key': 'x' }] }],
+	]
+	for (const [input, key, hint, value] of plainKeys) {
+		it(`reads the plain key of ${JSON.stringify(input)} with its hint, and strict mode refuses it`, () => {
+			const line = input.split('\n').length
+			const message = `Lima: plain YAML key: ${JSON.stringify(key)} at line ${line}. ${hint}`
+			const diagnostic = { code: 'UNSUPPORTED_YAML', message, line }
+			const warnings: LimaDiagnostic[] = []
+			assert.equal(JSON.stringify(parse(input, { strict: false, onWarning: warning => warnings.push(warning) })), JSON.stringify(value))
+			assert.deepEqual(warnings.map(({ code, message, line }) => ({ code, message, line })), [diagnostic])
+			assert.throws(() => parse(input), diagnostic)
+		})
+	}
+
+	it('names both readings of a sequence item whose first key is a plain key', () => {
+		const input = 'steps:\n  - Step one: mix'
+		const message = 'Lima: plain YAML key in sequence item: "Step one" at line 2. ' +
+			'Quote the key for a mapping, or quote the whole item for a string'
+		const warnings: LimaDiagnostic[] = []
+		const value = parse(input, { strict: false, onWarning: warning => warnings.push(warning) })
+		assert.equal(JSON.stringify(value), '{"steps":[{"Step one":"mix"}]}')
+		assert.deepEqual(warnings.map(({ code, message }) => [code, message]), [['UNSUPPORTED_YAML', message]])
+		assert.throws(() => parse(input), { code: 'UNSUPPORTED_YAML', message, line: 2 })
+	})
+
 	it('shortens a long line at a code-point boundary and escapes controls and quotes', () => {
 		const start = 'a'.repeat(111)
 		const line = start + '\t\x00\x85\u2028\u2029\u202e"\\🌱'
@@ -207,14 +271,14 @@ describe('diagnostic messages', () => {
 
 	it('warns with the offending source and its hint after the line number', () => {
 		const warnings: LimaDiagnostic[] = []
-		parse(' \tname: text\nlist:\n  - bad key: x\n  - |\nmap: {bad key: 1}\nday: 2024-02-29 12:00', {
+		parse(' \tname: text\nlist:\n  - @bad key: x\n  - |\nmap: {@bad key: 1}\nday: 2024-02-29 12:00', {
 			strict: false, onWarning: warning => warnings.push(warning),
 		})
 		assert.equal(warnings.length, 5)
 		includesMessage(warnings[0], 'INVALID_INDENTATION', 'U+0009', '"name: text" at line 1. Indent with spaces')
-		includesMessage(warnings[1], 'UNRECOGNIZED_LINE', '"- bad key: x" at line 3. Quote a key containing whitespace')
+		includesMessage(warnings[1], 'UNRECOGNIZED_LINE', '"- @bad key: x" at line 3. Quote a key containing whitespace')
 		includesMessage(warnings[2], 'UNSUPPORTED_YAML', '"- |" at line 4. Put multiline text under a mapping key with |')
-		includesMessage(warnings[3], 'INVALID_FLOW_SYNTAX', '"bad key" at line 5. Quote a key containing whitespace')
+		includesMessage(warnings[3], 'INVALID_FLOW_SYNTAX', '"@bad key" at line 5. Quote a key containing whitespace')
 		includesMessage(warnings[4], 'INVALID_DATE', '"2024-02-29 12:00" at line 6. Use T and a zone', 'Add seconds (:00) if omitted, or quote the value')
 	})
 })

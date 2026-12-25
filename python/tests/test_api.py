@@ -189,11 +189,12 @@ def test_body_diagnostics_precede_the_string_bound():
 
 def test_a_pair_needs_the_separator_and_keeps_limas_conversion():
     warnings = []
-    result = parse_core('x: [a:, "q":1, b: True, 0x10: 1]', strict=False, on_warning=warnings.append)
-    assert result == {'x': ['a:', '"q":1', {'b': 'True'}, {'0x10': 1}]}
+    result = parse_core('x: [a:, "q":1, b: True, c: 007, 0x10: 1]', strict=False, on_warning=warnings.append)
+    assert result == {'x': ['a:', '"q":1', {'b': True}, {'c': '007'}, {'0x10': 1}]}
+    assert result['x'][2]['b'] is True
     assert [w.code for w in warnings] == [
         'INVALID_FLOW_SYNTAX', 'INVALID_QUOTE', 'INVALID_FLOW_SYNTAX', 'UNSUPPORTED_YAML', 'INVALID_FLOW_SYNTAX',
-        'UNSUPPORTED_YAML']
+        'UNSUPPORTED_YAML', 'INVALID_FLOW_SYNTAX', 'UNSUPPORTED_YAML']
 
 
 def test_a_loose_date_time_out_of_range_says_so():

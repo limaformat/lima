@@ -1,17 +1,17 @@
 {
   "id": "example-entry-like-item",
   "specVersion": "2.4",
-  "rules": ["5.2/step-3.4/if-the-candidate-key"],
+  "rules": ["5.2/step-3.4/if-the-candidate-key", "10/core-15/item-looking-like-an"],
   "examples": [
     {
       "at": "12/example-6",
       "change": "Invalid key in an entry-like sequence item (§5.2)",
-      "earlier": {"strict": "`{\"s\":[\"Step 1: Preheat\"]}`", "nonStrict": "`{\"s\":[\"Step 1: Preheat\"]}`"}
+      "earlier": {"strict": "`{\"s\":[\"@alice: review\"]}`", "nonStrict": "`{\"s\":[\"@alice: review\"]}`"}
     }
   ],
-  "input": "s:\n  - Step 1: Preheat",
+  "input": "s:\n  - @alice: review",
   "expect": {
     "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "2"}},
-    "nonStrict": {"result": {"s": ["Step 1: Preheat"]}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "2"}]}
+    "nonStrict": {"result": {"s": ["@alice: review"]}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "2"}]}
   }
 }

@@ -255,7 +255,7 @@ fn read_member<'a>(
     let line = state.line;
     let ctx = &mut *state.ctx;
     let text = line.text;
-    let name = member_name(text, key, parent, ctx, line.number)?;
+    let name = member_name(text, key, parent, ctx, line.number, false)?;
     let bound = checked_end.unwrap_or(item.end);
     let start = skip_padding(text, key.colon + 1, bound);
     let leading = skip_space(text, start, trim_padding(text, start, bound));
@@ -282,7 +282,7 @@ fn read_pair<'a>(
 ) -> Result<Option<NodeRef<'a>>, LimaError> {
     let line = state.line;
     let text = line.text;
-    let key = key_at(text, key_start, colon, first);
+    let key = key_at(text, key_start, colon, first, true);
     let opener = look_ahead(text, skip_padding(text, colon + 1, end));
     if !separator(text, colon) || !key.valid || matches!(opener, Some(b'[' | b'{')) {
         return Ok(None);
@@ -349,7 +349,7 @@ fn read_collection<'a>(
             if explicit {
                 continue;
             }
-            let key = key_at(text, key_start, colon, first);
+            let key = key_at(text, key_start, colon, first, true);
             if !check_key(text, &key, ctx, line.number)? {
                 let detail = format!("invalid flow mapping key: {}", quote_preview(key.spelling));
                 let hint = key_hint(key.spelling, true);

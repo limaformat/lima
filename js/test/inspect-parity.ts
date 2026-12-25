@@ -67,7 +67,7 @@ function separatorOf(gap: string): string {
 
 const kindOf = (value: unknown, spelling: string): string[] =>
 	value === null ? ['null'] : value instanceof Date ? ['instant'] : typeof value === 'boolean' ? ['bool']
-		: typeof value === 'string' ? ['string'] : /^-?[0-9]+$/.test(spelling) ? ['int'] : ['float']
+		: typeof value === 'string' ? ['string'] : /^(?:[+-]?[0-9]+|0x[0-9a-fA-F]+)$/.test(spelling) ? ['int'] : ['float']
 
 /**
  * Inspect the input, check the inspection against non-strict parseCore and its own promises, and return it. A test of
@@ -124,9 +124,11 @@ export function checkedInspection(input: string, inspection: CoreInspection = in
 		assert.equal(span.end.line, span.start.line)
 		keyEnd = span.end.offset
 		keyEnds.set(JSON.stringify(path), keyEnd)
-		// What spells a key reads as that key when it stands alone.
+		// What spells a key reads as that key in a block entry. The entry stands under a parent, where three dashes or
+		// points before a space are no document marker (§3 step 4.6).
 		const spelling = input.slice(span.start.offset, span.end.offset)
-		assert.deepStrictEqual(Object.keys(parseCore(`${spelling}: 1`, { strict: false })), [path.at(-1)], spelling)
+		const alone = parseCore(`p:\n  ${spelling}: 1`, { strict: false }) as { p: object }
+		assert.deepStrictEqual(Object.keys(alone.p), [path.at(-1)], spelling)
 	}
 	const expectedLeaves = thrown ? [] : leaves(value)
 	assert.deepStrictEqual(inspection.scalars.map(scalar => JSON.stringify(scalar.path)).sort(),

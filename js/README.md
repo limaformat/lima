@@ -18,11 +18,11 @@ The front matter survey records agreement with the reference reader and counts e
 
 | Measurement | Lima | Comparison |
 | --- | ---: | ---: |
-| Reader code words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->8,178<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
+| Reader code words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->8,750<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->11,787<!-- /facts --> |
 | Writer code words | Core <!-- facts:typescript_2.writer_words.lima_core.code -->1,701<!-- /facts --> | js-yaml `dump` path <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->8,621<!-- /facts --> |
-| Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->14,536<!-- /facts --> | |
-| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->73.6<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
-| Specification words | <!-- facts:word_counts.specifications.lima_2 -->25,610<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
+| Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->15,232<!-- /facts --> | |
+| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->78.1<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->338<!-- /facts --> |
+| Specification words | <!-- facts:word_counts.specifications.lima_2 -->28,828<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 The full TypeScript implementation includes References, the canonical Core writer, the editor outline, the front matter splitter, the Core inspection, the Bun loader and the gray-matter engine. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
 
@@ -118,8 +118,12 @@ Each `LimaError` carries `code` and `message`. Additional fields depend on the f
 Set `strict: false` to use the recoveries in the diagnostics table. For example, a duplicate keeps the
 last value and warns. Every recovery warns, so a call that reports no warning returns what strict mode
 returns. It also reads a folded block scalar (`>`) as YAML 1.2.2 defines it, a date-time such as Jekyll's
-`2024-01-01 10:00:00 +0100` as an instant, a `[key: value]` pair as a mapping and a quoted value that closes on a
-later line as YAML 1.2.2 folds it, each with a warning. Some failures still throw. `onWarning` receives
+`2024-01-01 10:00:00 +0100` as an instant, a `[key: value]` pair as a mapping, a quoted value that closes on a
+later line as YAML 1.2.2 folds it, a `yaml-shared-scalar` (§6) such as `True`, `+3` or `0x10` with the value that YAML
+readers give it, and a plain key candidate (§3 step 4) such as `long name`, each with a warning. A plain key
+candidate is an unquoted key that YAML reads as a plain scalar and no YAML reader as anything other than the string of
+its spelling. A key that a reader types, such as `-1`, stays malformed, and the test refuses more than it must, so
+`_1.5` does too. Some failures still throw. `onWarning` receives
 structured diagnostics as recovery happens, even if a later error ends the call. With no callback
 warnings are discarded. Exceptions thrown by the callback propagate. [Errors and recoveries](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#10-diagnostics)
 
@@ -128,7 +132,7 @@ import { parseCore, type Diagnostic } from '@limaformat/lima'
 
 const warnings: Diagnostic[] = []
 const page = parseCore('draft: True', { strict: false, onWarning: w => warnings.push(w) })
-// page.draft is "True". warnings[0].code is "UNSUPPORTED_YAML".
+// page.draft is true. warnings[0].code is "UNSUPPORTED_YAML".
 ```
 
 ### Import Lima files in Bun
@@ -228,7 +232,8 @@ or throw.
   reads `$10` next time.
 - **Values read as Lima reads them.** `file.data` is what `parse` returns, mappings with a null prototype.
   gray-matter's YAML engine, js-yaml 3, reads `country: no`, `scale: 1.0` and `published: 2026-12-07` as Lima does,
-  and `draft: True` and `color: 0x1F` as `true` and `31`, which strict Lima refuses. A refused document throws
+  and `draft: True` and `color: 0x1F` as `true` and `31`, which strict Lima refuses and non-strict Lima reads alike
+  with a warning. A refused document throws
   `LimaError`, whose line 1 is the first line after the opening fence. gray-matter passes its own options to the
   engine as well, and they do not reach Lima.
 - **Canonical Core written.** `matter.stringify` writes the data with `stringifyCore` between the fences, such as
@@ -270,7 +275,7 @@ reports one that no line closes as `frontmatter/unclosed`.
 import { inspectCore } from '@limaformat/lima'
 
 const { value, diagnostics, keys, scalars } = inspectCore('version: 1.10\ndraft: True')
-// value is { version: 1.1, draft: "True" }.
+// value is { version: 1.1, draft: true }.
 // diagnostics[0] is the UNSUPPORTED_YAML warning for True, with severity "warning",
 // position { line: 2, column: 8, offset: 21 }, detail "unsupported YAML scalar: \"True\""
 // and hint "Quote the value or use Lima's spelling".
@@ -326,7 +331,7 @@ The `position` of a diagnostic points at one character. A condition of the whole
 | Unsupported YAML spelling of a value, number out of range, or invalid date or date-time | `INVALID_DATE`, `INVALID_NUMBER`, `UNSUPPORTED_YAML` | The first character of the value |
 | Folded header, comment after a `\|` header, or `\|` in a flow collection | `UNSUPPORTED_YAML` | The header's `\|` or `>` |
 | Explicit key indicator | `UNSUPPORTED_YAML` | The `?` |
-| Typed unquoted key | `UNSUPPORTED_YAML` | The first character of the key |
+| Unquoted key that requires quotes: a typed scalar or a plain key | `UNSUPPORTED_YAML` | The first character of the key |
 | Whitespace other than a space or tab at a boundary | `UNSUPPORTED_YAML` | That character |
 | Tab on an empty block scalar line | `INVALID_INDENTATION` | The first tab of the line |
 | Excess indentation on a leading empty block scalar line | `INVALID_INDENTATION` | The first space beyond the indentation of the first line of text |

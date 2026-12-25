@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { check, type LimaFinding } from "./diagnostics.js";
-import { findingRanges } from "./finding-range.js";
+import { editRanges, findingRanges } from "./finding-range.js";
 
 function finding(overrides: Partial<LimaFinding> = {}): LimaFinding {
   return {
@@ -88,4 +88,37 @@ test("a line with many findings is fetched once, and each finding keeps its plac
     const [first] = ranges.filter((_, index) => shuffled[index].line === 2);
     expect(lines[1].slice(first.start.character, first.end.character)).toMatch(/^\$\{k\d+\}$/);
   }
+});
+
+test("the spans of edits become ranges of the document, each line of the text passed once", () => {
+  // Offsets in UTF-16 code units of the Lima text, whose first line is the second of the document.
+  const text = 'a: "😀\r\n  b"\rc: [k: v]\n';
+  const starts = [0, 8, 13, 23];
+  const at = (search: string) => text.indexOf(search);
+  expect(editRanges([
+    { start: at('"'), end: at("\rc") }, { start: at("k"), end: at("k") }, { start: at("]"), end: at("]") },
+    { start: text.length, end: text.length },
+  ], 1, starts)).toEqual([
+    { start: { line: 1, character: 3 }, end: { line: 2, character: 4 } },
+    { start: { line: 3, character: 4 }, end: { line: 3, character: 4 } },
+    { start: { line: 3, character: 8 }, end: { line: 3, character: 8 } },
+    { start: { line: 4, character: 0 }, end: { line: 4, character: 0 } },
+  ]);
+  // An end at the start of a line is on that line, and one before its line break on the line before.
+  expect(editRanges([{ start: 7, end: 8 }, { start: 8, end: 12 }], 0, starts)).toEqual([
+    { start: { line: 0, character: 7 }, end: { line: 1, character: 0 } },
+    { start: { line: 1, character: 0 }, end: { line: 1, character: 4 } },
+  ]);
+  // The lines are counted: each start is read as often for seven thousand edits as for one.
+  let read = 0;
+  const lines = 7000;
+  const counted = new Proxy(Array.from({ length: lines }, (_, line) => 2 * line), {
+    get(target, property, receiver) {
+      if (typeof property === "string" && /^\d+$/.test(property)) read++;
+      return Reflect.get(target, property, receiver);
+    },
+  });
+  const ranges = editRanges(Array.from({ length: lines }, (_, line) => ({ start: 2 * line + 1, end: 2 * line + 1 })), 0, counted);
+  expect(ranges.at(-1)).toEqual({ start: { line: lines - 1, character: 1 }, end: { line: lines - 1, character: 1 } });
+  expect(read).toBeLessThanOrEqual(6 * lines);
 });

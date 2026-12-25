@@ -1,13 +1,19 @@
 {
   "id": "core-key-array-item-dot-invalid",
   "specVersion": "2.4",
-  "rules": ["5.2/step-3.4/if-the-candidate-key", "10/core-15/item-looking-like-an"],
+  "rules": [
+    "5.2/step-3.2/if-there-is-a",
+    "3/step-2.2/the-remaining-candidate-must",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2",
+    "10/core-38/unquoted-key-requiring-quotes"
+  ],
   "from": ["core.keys.array-item.dot-invalid"],
   "rewritten": true,
   "api": "parseCore",
   "input": "items:\n  - a.b: value\n",
   "expect": {
-    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "2"}},
-    "nonStrict": {"result": {"items": ["a.b: value"]}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "2"}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},
+    "nonStrict": {"result": {"items": [{"a.b": "value"}]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}]}
   }
 }

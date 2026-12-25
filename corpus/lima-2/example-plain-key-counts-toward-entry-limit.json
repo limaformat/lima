@@ -1,0 +1,14 @@
+{
+  "id": "example-plain-key-counts-toward-entry-limit",
+  "specVersion": "2.4",
+  "rules": ["2/step-4/count-all-lexically-recognised", "3/step-3.2/for-an-unquoted-candidate"],
+  "examples": [
+    {
+      "at": "12.5/example-31",
+      "change": "Such a key counts among the top-level entries (§2)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{\"k\":1}`"}
+    }
+  ],
+  "input": "long name: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\nk: 1\n",
+  "expect": {"both": {"error": {"code": "RESOURCE_LIMIT", "line": "1"}}}
+}

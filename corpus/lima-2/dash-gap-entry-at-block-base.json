@@ -1,0 +1,19 @@
+{
+  "id": "dash-gap-entry-at-block-base",
+  "specVersion": "2.4",
+  "rules": [
+    "5.1/step-5.3/an-item-could-begin",
+    "5.1/step-5.1/at-b-an-entry",
+    "10/core-39/whitespace-other-than-padding",
+    "3/step-3.2/for-an-unquoted-candidate"
+  ],
+  "notes": "At the base of a block a dash followed by wide whitespace has the dash-gap diagnostic and is then classified as any line: with a separator after the plain key candidate that the dash starts it is an entry, whose key keeps the wide whitespace.",
+  "input": "p:\n  a: 1\n  -\u00a0b: 2",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "3"}},
+    "nonStrict": {
+      "result": {"p": {"a": {"$type": "int", "value": "1"}, "-\u00a0b": {"$type": "int", "value": "2"}}},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "3"}, {"code": "UNSUPPORTED_YAML", "line": "3"}]
+    }
+  }
+}

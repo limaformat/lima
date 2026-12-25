@@ -8,7 +8,7 @@ use crate::errors::{check_padding, quote_preview, quote_text, recover, Extra, Li
 use crate::key_grammar::{is_key_character, is_key_initial, is_valid_unquoted_key};
 use crate::limits::{limit, too_long, KEY_LENGTH};
 use crate::reader::Reader;
-use crate::scalars::{key_requires_quotes, typed_prefix};
+use crate::scalars::{is_yaml_typed_key, key_requires_quotes, typed_prefix};
 use crate::value::{Entries, Text};
 
 pub(crate) fn quote(c: Option<u8>) -> bool {
@@ -159,13 +159,69 @@ pub(crate) fn explicit_key(
     Ok(true)
 }
 
+/// YAML 1.2.2 §5.3. No plain scalar starts with one of these, apart from the three that `is_plain_key` admits.
+const YAML_INDICATORS: &[u8] = b"-?:,[]{}#&*!|>'\"%@`";
+
+/// §3 step 4.3. Whether YAML prints every character of `text` and no YAML reader takes one for a line break: none is
+/// a C0 control, the tab among them, U+007F, a C1 control, U+2028, U+2029, U+FFFE or U+FFFF.
+fn is_printable(text: &str) -> bool {
+    !text
+        .chars()
+        .any(|c| matches!(c, '\0'..='\x1f' | '\x7f'..='\u{9f}' | '\u{2028}' | '\u{2029}' | '\u{fffe}' | '\u{ffff}'))
+}
+
+/// YAML 1.2.2 §7.4.2. The colon of an implicit key stands at most this many characters beyond the start of the key.
+const YAML_IMPLICIT_KEY: usize = 1024;
+
+/// §3 step 4.7. Whether a YAML reader takes a key of this extent: the key with the padding before its colon.
+fn fits_implicit_key(extent: &str) -> bool {
+    !too_long(extent, YAML_IMPLICIT_KEY)
+}
+
+/// §3 step 4. Whether the candidate from `start` to `end` of the line `text` is a plain key candidate: no name, but
+/// a plain scalar on one line for YAML (YAML 1.2.2 §7.3.3) as a block key or, with `flow`, as a flow key, which the
+/// YAML readers read as the string of that spelling. A hash after a space and a colon before one end the separator
+/// search (§3 step 1), so neither stands in a candidate.
+fn is_plain_key(text: &str, start: usize, end: usize, flow: bool) -> bool {
+    let candidate = &text[start..end];
+    let Some(&first) = candidate.as_bytes().first() else {
+        return false;
+    };
+    // A dash starts a plain scalar before a character that is no white space, as do the other two in a block.
+    if first == b'-' || !flow && (first == b'?' || first == b':') {
+        if padding(text, start + 1) {
+            return false;
+        }
+    } else if YAML_INDICATORS.contains(&first) {
+        return false;
+    }
+    // The YAML 1.1 readers end a plain scalar at a question mark in a flow collection.
+    if flow && candidate.bytes().skip(1).any(|byte| b"?,[]{}".contains(&byte)) {
+        return false;
+    }
+    // A document marker stands at the start of a line, before white space.
+    if start == 0 && (text.starts_with("---") || text.starts_with("...")) && padding(text, 3) {
+        return false;
+    }
+    // The merge key is no string for a YAML 1.1 reader.
+    candidate != "<<" && !is_yaml_typed_key(&candidate.replace('_', ""))
+}
+
+/// Why an unquoted key requires quotes (§3 step 3): it is a typed scalar, or a plain key candidate.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum NeedsQuotes {
+    No,
+    Typed,
+    Plain,
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct Key<'a> {
     pub start: usize,
     pub end: usize,
     pub colon: usize,
     pub padding_start: usize,
-    pub typed: bool,
+    pub needs_quotes: NeedsQuotes,
     pub valid: bool,
     pub spelling: &'a str,
     /// In a recognised block key, the offsets of wide whitespace before a hash that the separator search passed
@@ -173,19 +229,39 @@ pub(crate) struct Key<'a> {
     pub wide_before_hash: Vec<usize>,
 }
 
-pub(crate) fn key_at(text: &str, start: usize, colon: usize, raw_start: usize) -> Key<'_> {
+/// The key candidate before the colon, in a flow collection or in a block.
+pub(crate) fn key_at(text: &str, start: usize, colon: usize, raw_start: usize, flow: bool) -> Key<'_> {
     // Recognition sets aside whitespace other than padding at either edge. The spelling keeps it (§1).
     let end = trim_end(text, start, colon);
     let quoted = quote(look_ahead(text, start));
     let last = trim_padding(text, raw_start, colon);
     let candidate = &text[start..end];
     let typed = typed_prefix(candidate) && key_requires_quotes(candidate);
+    let name = is_valid_unquoted_key(candidate);
+    // A YAML reader refuses a tab in the padding on either side of a plain key, a character that YAML does not print
+    // also in the whitespace that the spelling keeps, and a key whose colon stands too far beyond its start.
+    let mut before = raw_start;
+    while before > 0 && padding(text, before - 1) {
+        before -= 1;
+    }
+    let plain = !quoted
+        && !typed
+        && !name
+        && is_plain_key(text, start, end, flow)
+        && is_printable(&text[before..colon])
+        && fits_implicit_key(&text[raw_start..colon]);
     let has_wide_edge = raw_start < start || end < last;
     // A delimited key ends at its closing quote: whitespace after it is text that the quote does not cover.
     let valid = if quoted {
         quote_end(text, start, end) + 1 == end && (start > raw_start || end == last)
     } else {
-        typed || is_valid_unquoted_key(candidate) || (start == end && raw_start < start)
+        typed || plain || name || (start == end && raw_start < start)
+    };
+    // A key with wide whitespace at an edge has the diagnostic of that edge, and is text with it.
+    let needs_quotes = match (has_wide_edge, typed, plain) {
+        (false, true, _) => NeedsQuotes::Typed,
+        (false, false, true) => NeedsQuotes::Plain,
+        _ => NeedsQuotes::No,
     };
     Key {
         start: raw_start,
@@ -194,7 +270,7 @@ pub(crate) fn key_at(text: &str, start: usize, colon: usize, raw_start: usize) -
         valid,
         padding_start: end,
         spelling: if has_wide_edge { &text[raw_start..last] } else { candidate },
-        typed: typed && !has_wide_edge,
+        needs_quotes,
         wide_before_hash: Vec::new(),
     }
 }
@@ -217,7 +293,7 @@ pub(crate) fn block_key(text: &str, start: usize, raw_start: usize) -> Option<Ke
     let mut next = index_of(text, b':', from);
     while let Some(i) = next.filter(|&i| i < end) {
         if i + 1 == text.len() || separator(text, i) {
-            let mut key = key_at(text, start, i, raw_start);
+            let mut key = key_at(text, start, i, raw_start, false);
             // A hash after the separator belongs to the value, whose own scan reports it.
             if key.valid {
                 key.wide_before_hash = scan.wide.into_iter().filter(|&offset| offset < i).collect();
@@ -238,6 +314,30 @@ pub(crate) fn check_key(text: &str, key: &Key<'_>, ctx: &mut Reader<'_>, line: u
     Ok(key.valid)
 }
 
+/// §10.1. The nested form of a dotted candidate whose components strict mode reads as keys.
+fn nested_form(candidate: &str) -> Option<String> {
+    let parts: Vec<&str> = candidate.split('.').collect();
+    let is_key = |part: &&str| is_valid_unquoted_key(part) && !key_requires_quotes(part) && !too_long(part, KEY_LENGTH);
+    if parts.len() < 2 || !parts.iter().all(is_key) {
+        return None;
+    }
+    let outer = quote_preview(&format!("{}:", parts[0]));
+    let inner = quote_preview(&format!("{}:", parts[1]));
+    Some(format!("{outer} with {inner} indented below it"))
+}
+
+/// §10.1. The first key of an object item says so: YAML reads a mapping there, where the author of a sentence with
+/// a colon meant a string.
+fn plain_key_hint(spelling: &str, first_of_item: bool) -> String {
+    if first_of_item {
+        return "Quote the key for a mapping, or quote the whole item for a string".to_owned();
+    }
+    match nested_form(spelling) {
+        Some(nested) => format!("Quote the key to keep its spelling, or write {nested}"),
+        None => "Quote the key to keep its spelling".to_owned(),
+    }
+}
+
 /// §3 step 3. Called only after ownership, kind and lexical validity are established.
 pub(crate) fn member_name<'a>(
     text: &'a str,
@@ -245,11 +345,21 @@ pub(crate) fn member_name<'a>(
     parent: &Entries<'a>,
     ctx: &mut Reader<'_>,
     line: usize,
+    first_of_item: bool,
 ) -> Result<Text<'a>, LimaError> {
-    if key.typed {
-        let detail = format!("typed YAML key: {}", quote_preview(key.spelling));
-        let hint = Extra::hint("Quote the key to keep its spelling");
-        recover(ctx, LimaDiagnosticCode::UnsupportedYaml, line, &detail, hint)?;
+    let spelling = quote_preview(key.spelling);
+    let (detail, hint) = match key.needs_quotes {
+        NeedsQuotes::No => (None, String::new()),
+        NeedsQuotes::Typed => {
+            (Some(format!("typed YAML key: {spelling}")), "Quote the key to keep its spelling".into())
+        }
+        NeedsQuotes::Plain => {
+            let place = if first_of_item { " in sequence item" } else { "" };
+            (Some(format!("plain YAML key{place}: {spelling}")), plain_key_hint(key.spelling, first_of_item))
+        }
+    };
+    if let Some(detail) = detail {
+        recover(ctx, LimaDiagnosticCode::UnsupportedYaml, line, &detail, Extra::hint(&hint))?;
     }
     let name = if quote(look_ahead(text, key.start)) {
         Text::from(decode(text, key.start, key.end - 1, ctx, line)?)
@@ -289,11 +399,8 @@ pub(crate) fn key_hint(candidate: &str, has_separator: bool) -> Option<String> {
     if candidate == "<<" {
         return Some("YAML merge keys are unsupported".to_owned());
     }
-    let parts: Vec<&str> = candidate.split('.').collect();
-    if parts.len() > 1 && parts.iter().all(|part| is_valid_unquoted_key(part)) {
-        let outer = quote_preview(&format!("{}:", parts[0]));
-        let inner = quote_preview(&format!("{}:", parts[1]));
-        return Some(format!("Write {outer} with {inner} indented below it"));
+    if let Some(nested) = nested_form(candidate) {
+        return Some(format!("Write {nested}"));
     }
     if candidate.chars().any(is_white) {
         return Some("Quote a key containing whitespace".to_owned());

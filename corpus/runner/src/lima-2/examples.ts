@@ -24,6 +24,8 @@ const builtDocuments: [printed: string, document: string][] = [
 		'junk\n' + Array.from({ length: 129 }, (_, i) => i + ':').join('\n')],
 	['Array.from({length: 17}, (_, i) => "k" + i + ": $(p)").concat("m: {}", "s: [" + Array(15).fill(0).join(",") + "]", "x: text ${m}").join("\\n")',
 		Array.from({ length: 17 }, (_, i) => `k${i}: $(p)`).concat('m: {}', 's: [' + Array(15).fill(0).join(',') + ']', 'x: text ${m}').join('\n')],
+	['"x: 0x" + "0".repeat(16384) + "1"', 'x: 0x' + '0'.repeat(16384) + '1'],
+	['"long name: 1\\n" + "k: 1\\n".repeat(128)', 'long name: 1\n' + 'k: 1\n'.repeat(128)],
 ]
 
 // JSON text inside a table cell: a vertical bar would end the cell and a backtick its code span, and a character that

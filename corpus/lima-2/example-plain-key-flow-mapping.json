@@ -1,0 +1,25 @@
+{
+  "id": "example-plain-key-flow-mapping",
+  "specVersion": "2.4",
+  "rules": [
+    "4.2/step-5.11/process-a-valid-key",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2",
+    "10/core-38/unquoted-key-requiring-quotes"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-20",
+      "change": "In a flow mapping (§4.2)",
+      "earlier": {"strict": "Error `{\"code\":\"INVALID_FLOW_SYNTAX\",\"line\":1}`", "nonStrict": "`{\"x\":{}}`"}
+    }
+  ],
+  "input": "x: {a b: 1}",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"x": {"a b": {"$type": "int", "value": "1"}}},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]
+    }
+  }
+}

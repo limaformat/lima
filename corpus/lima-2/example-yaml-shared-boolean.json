@@ -1,0 +1,28 @@
+{
+  "id": "example-yaml-shared-boolean",
+  "specVersion": "2.4",
+  "rules": [
+    "6/step-6.1/for-a-remaining-spelling",
+    "6/step-6.2/on-recovery-a-spelling",
+    "6/yaml-shared-scalar",
+    "10/core-33/yaml-core-scalar-spelling"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-12",
+      "change": "A capitalised boolean is the boolean, in non-strict mode (§6)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"UNSUPPORTED_YAML\",\"line\":1}`",
+        "nonStrict": "`{\"draft\":\"True\",\"live\":\"FALSE\"}`"
+      }
+    }
+  ],
+  "input": "draft: True\nlive: FALSE",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"draft": true, "live": false},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "2"}]
+    }
+  }
+}

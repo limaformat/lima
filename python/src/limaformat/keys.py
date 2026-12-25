@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Callable
 
@@ -105,32 +106,99 @@ def explicit_key(text: str, start: int, end: int, ctx: Context, line: int) -> bo
     return True
 
 
+# YAML 1.2.2 §5.3. No plain scalar starts with one of these, apart from the three that _is_plain_key admits.
+_YAML_INDICATORS = '-?:,[]{}#&*!|>\'"%@`'
+# §6 `yaml-typed-key`, for a candidate without its underscores: a superset of what a YAML reader types as a number
+# or as a date and key_requires_quotes does not take. A number, also after a base prefix or in base sixty, and a
+# date with a clock whose minutes or seconds have one digit.
+_YAML_TYPED_NUMBER = re.compile(
+    '[+-]?(?:(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)(?:[eE][+-]?[0-9]+)?|0[bB][+-]?[01]*|0[oO][+-]?[0-7]*'
+    '|0[xX][0-9a-fA-F]*|[1-9][0-9]*(?::[0-5]?[0-9])+|[0-9]+(?::[0-5]?[0-9])+[.][0-9]*)')
+_YAML_TYPED_DATE = re.compile(
+    '[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[Tt][0-9]{1,2}:[0-9]{1,2}:[0-9]{1,2}(?:[.,][0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})'
+    '| +[0-9]{1,2}:[0-9]{1,2}:[0-9]{1,2}(?:[.,][0-9]+)?)')
+
+
+# YAML 1.2.2 §7.4.2. The colon of an implicit key stands at most this many characters beyond the start of the key
+# (§3 step 4.7).
+_YAML_IMPLICIT_KEY = 1024
+
+
+def _is_printable(text: str, start: int, end: int) -> bool:
+    """§3 step 4.3. Whether YAML prints every character from start to end and no YAML reader takes one for a line
+    break: none is a C0 control, the tab among them, U+007F, a C1 control, U+2028, U+2029, U+FFFE or U+FFFF."""
+    for c in text[start:end]:
+        if c < ' ' or '\x7f' <= c <= '\x9f' or c in '\u2028\u2029\ufffe\uffff':
+            return False
+    return True
+
+
+def _is_plain_key(text: str, start: int, end: int, flow: bool) -> bool:
+    """§3 step 4. Whether the candidate from start to end of the line text is a plain key candidate.
+
+    It is no name, but a plain scalar on one line for YAML (YAML 1.2.2 §7.3.3) as a block key or, with flow, as a
+    flow key, which the YAML readers read as the string of that spelling. A hash after a space and a colon before
+    one end the separator search (§3 step 1), so neither stands in a candidate.
+    """
+    if start == end:
+        return False
+    first = text[start]
+    # A dash starts a plain scalar before a character that is no white space, as do the other two in a block.
+    if first == '-' or not flow and first in '?:':
+        if padding(text, start + 1):
+            return False
+    elif first in _YAML_INDICATORS:
+        return False
+    # The YAML 1.1 readers end a plain scalar at a question mark in a flow collection.
+    if flow and any(c in '?,[]{}' for c in text[start + 1:end]):
+        return False
+    # A document marker stands at the start of a line, before white space.
+    if start == 0 and text.startswith(('---', '...')) and padding(text, 3):
+        return False
+    candidate = text[start:end]
+    digits = candidate.replace('_', '')
+    # The merge key is no string for a YAML 1.1 reader.
+    return candidate != '<<' and not _YAML_TYPED_NUMBER.fullmatch(digits) and not _YAML_TYPED_DATE.fullmatch(digits)
+
+
 @dataclass
 class Key:
     start: int
     end: int
     colon: int
     padding_start: int
-    typed: bool
+    # Why an unquoted key requires quotes (§3 step 3): 'typed' for a typed scalar, 'plain' for a plain key candidate.
+    needs_quotes: str | None
     valid: bool
     spelling: str
     # In a recognised block key, the offsets of wide whitespace before a hash that the separator search passed over.
     wide_before_hash: tuple[int, ...] = ()
 
 
-def key_at(text: str, start: int, colon: int, raw_start: int) -> Key:
+# The key candidate before the colon, in a flow collection or in a block.
+def key_at(text: str, start: int, colon: int, raw_start: int, flow: bool) -> Key:
     # Recognition sets aside whitespace other than padding at either edge. The spelling keeps it (§1).
     end = trim_end(text, start, colon)
     quoted = quote(look_ahead(text, start))
     last = trim_padding(text, raw_start, colon)
     candidate = text[start:end]
     typed = TYPED_PREFIX.match(candidate) is not None and key_requires_quotes(candidate)
+    name = is_valid_unquoted_key(candidate)
+    # A YAML reader refuses a tab in the padding on either side of a plain key, a character that YAML does not print
+    # also in the whitespace that the spelling keeps, and a key whose colon stands too far beyond its start.
+    before = raw_start
+    while before > 0 and padding(text, before - 1):
+        before -= 1
+    plain = (not quoted and not typed and not name and _is_plain_key(text, start, end, flow)
+             and _is_printable(text, before, colon) and colon - raw_start <= _YAML_IMPLICIT_KEY)
     has_wide_edge = raw_start < start or end < last
     # A delimited key ends at its closing quote: whitespace after it is text that the quote does not cover.
     valid = (quote_end(text, start, end) == end - 1 and (start > raw_start or end == last) if quoted
-             else typed or is_valid_unquoted_key(candidate) or start == end and raw_start < start)
+             else typed or plain or name or start == end and raw_start < start)
+    # A key with wide whitespace at an edge has the diagnostic of that edge, and is text with it.
+    needs_quotes = None if has_wide_edge else 'typed' if typed else 'plain' if plain else None
     return Key(start=raw_start, end=last, colon=colon, valid=valid, padding_start=end,
-               spelling=text[raw_start:last] if has_wide_edge else candidate, typed=typed and not has_wide_edge)
+               spelling=text[raw_start:last] if has_wide_edge else candidate, needs_quotes=needs_quotes)
 
 
 # §3 step 1. The separator search stops at the comment boundary of the line's slice (§4.1 step 3), which starts at
@@ -152,7 +220,7 @@ def block_key(text: str, start: int, raw_start: int | None = None) -> Key | None
     i = text.find(':', from_, end)
     while i >= 0:
         if i + 1 == len(text) or separator(text, i):
-            key = key_at(text, start, i, raw_start)
+            key = key_at(text, start, i, raw_start, False)
             # A hash after the separator belongs to the value, whose own scan reports it.
             if key.valid:
                 key.wide_before_hash = tuple(offset for offset in wide_before_hash if offset < i)
@@ -169,11 +237,33 @@ def check_key(text: str, key: Key, ctx: Context, line: int) -> bool:
     return key.valid
 
 
+# §10.1. The nested form of a dotted candidate whose components strict mode reads as keys.
+def _nested_form(candidate: str) -> str | None:
+    parts = candidate.split('.')
+    if len(parts) > 1 and all(is_valid_unquoted_key(part) and not key_requires_quotes(part) and len(part) <= KEY_LENGTH
+                              for part in parts):
+        return f'{quote_preview(parts[0] + ":")} with {quote_preview(parts[1] + ":")} indented below it'
+    return None
+
+
+# §10.1. The first key of an object item says so: YAML reads a mapping there, where the author of a sentence with a
+# colon meant a string.
+def _plain_key_hint(spelling: str, first_of_item: bool) -> str:
+    if first_of_item:
+        return 'Quote the key for a mapping, or quote the whole item for a string'
+    nested = _nested_form(spelling)
+    return f'Quote the key to keep its spelling, or write {nested}' if nested else 'Quote the key to keep its spelling'
+
+
 # §3 step 3. Called only after ownership, kind and lexical validity are established.
-def member_name(text: str, key: Key, parent: Value, ctx: Context, line: int) -> str:
-    if key.typed:
+def member_name(text: str, key: Key, parent: Value, ctx: Context, line: int, first_of_item: bool = False) -> str:
+    if key.needs_quotes == 'typed':
         recover(ctx, 'UNSUPPORTED_YAML', line, f'typed YAML key: {quote_preview(key.spelling)}',
                 hint='Quote the key to keep its spelling')
+    elif key.needs_quotes == 'plain':
+        recover(ctx, 'UNSUPPORTED_YAML', line,
+                f'plain YAML key{" in sequence item" if first_of_item else ""}: {quote_preview(key.spelling)}',
+                hint=_plain_key_hint(key.spelling, first_of_item))
     name = decode(text, key.start, key.end - 1, ctx, line) if quote(text[key.start]) else key.spelling
     if len(name) > KEY_LENGTH:
         limit('key length', KEY_LENGTH, line, key.spelling)
@@ -198,9 +288,9 @@ def key_hint(candidate: str, has_separator: bool = True) -> str | None:
         return None
     if candidate == '<<':
         return 'YAML merge keys are unsupported'
-    parts = candidate.split('.')
-    if len(parts) > 1 and all(is_valid_unquoted_key(part) for part in parts):
-        return f'Write {quote_preview(parts[0] + ":")} with {quote_preview(parts[1] + ":")} indented below it'
+    nested = _nested_form(candidate)
+    if nested:
+        return f'Write {nested}'
     if any(white(c, 0) for c in candidate):
         return 'Quote a key containing whitespace'
     first = look_ahead(candidate, 0)

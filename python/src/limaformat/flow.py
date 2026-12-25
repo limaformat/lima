@@ -202,7 +202,7 @@ def _read_member(state: _FlowReader, parent: Value, key: Key, item: Item, level:
 def _read_pair(state: _FlowReader, item: Item, first: int, key_start: int, end: int, level: int) -> Value | None:
     ctx, line = state.ctx, state.line
     text = line.text
-    key = key_at(text, key_start, item.colon, first)
+    key = key_at(text, key_start, item.colon, first, True)
     opener = look_ahead(text, skip_padding(text, item.colon + 1, end))
     if not separator(text, item.colon) or not key.valid or opener == '[' or opener == '{':
         return None
@@ -249,7 +249,7 @@ def _read_collection(state: _FlowReader, frame: Frame, start: int, end: int, lev
                 return plain(ctx, line, start, end)
             if explicit:
                 continue
-            key = key_at(text, key_start, item.colon, first)
+            key = key_at(text, key_start, item.colon, first, True)
             if not check_key(text, key, ctx, line.number):
                 recover(ctx, 'INVALID_FLOW_SYNTAX', line.number,
                         f'invalid flow mapping key: {quote_preview(key.spelling)}', hint=key_hint(key.spelling))

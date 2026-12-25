@@ -1,12 +1,22 @@
 {
   "id": "core-lines-block-other-line-at-base-10",
   "specVersion": "2.4",
-  "rules": ["5.1/step-5.2/an-other-line-or"],
+  "rules": ["5.1/step-5.1/at-b-an-entry", "3/step-4.1/yaml-1-2-2"],
   "from": ["core.lines.block-other-line-at-base-10-strict", "core.lines.block-other-line-at-base-10"],
   "api": "parseCore",
   "input": "p:\n  a: 1\n  x y: 2\n  b: 3\n",
   "expect": {
-    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "3"}},
-    "nonStrict": {"result": {"p": {"a": {"$type": "int", "value": "1"}, "b": {"$type": "int", "value": "3"}}}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "3"}]}
-  }
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "3"}},
+    "nonStrict": {
+      "result": {
+        "p": {
+          "a": {"$type": "int", "value": "1"},
+          "x y": {"$type": "int", "value": "2"},
+          "b": {"$type": "int", "value": "3"}
+        }
+      },
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "3"}]
+    }
+  },
+  "rewritten": true
 }

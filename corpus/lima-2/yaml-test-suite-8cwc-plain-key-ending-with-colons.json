@@ -1,0 +1,20 @@
+{
+  "id": "yaml-test-suite-8cwc-plain-key-ending-with-colons",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.1/yaml-1-2-2",
+    "3/step-1/at-the-key-s",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "10/core-38/unquoted-key-requiring-quotes"
+  ],
+  "notes": "YAML test suite 8CWC (tag data-2022-01-17), adapted: without the document start marker, which the caller removes with the front matter fences. The expected key is the suite's: the separator is the first colon before a space, and the two colons before it belong to the key.",
+  "api": "parseCore",
+  "input": "key ends with two colons::: value\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"key ends with two colons::": "value"},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "example-plain-key-slash-first",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-2.2/the-remaining-candidate-must",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2",
+    "10/core-38/unquoted-key-requiring-quotes",
+    "5.1/step-5.1/at-b-an-entry"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-18",
+      "change": "A key that starts with a slash (§3)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":2}`", "nonStrict": "`{\"see\":null}`"}
+    }
+  ],
+  "input": "see:\n  /docs/a/: A",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},
+    "nonStrict": {"result": {"see": {"/docs/a/": "A"}}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}]}
+  }
+}

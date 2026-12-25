@@ -1,0 +1,37 @@
+{
+  "id": "plain-key-unprintable-characters",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.3/a-candidate-holds-only",
+    "3/step-2.8/on-recovery-a-malformed",
+    "5.1/step-5.2/an-other-line-or",
+    "4.2/step-5.10/with-a-separator-but",
+    "5.2/step-3.4/if-the-candidate-key"
+  ],
+  "notes": "A candidate that holds a character YAML does not print, or one that a YAML processor takes for a line break, is no plain key candidate: U+0001, U+001F, U+007F, U+0080, U+0085, U+009F, U+2028, U+2029, U+FFFE and U+FFFF inside a candidate, and U+2028 in the whitespace set aside at either edge. Each block line and the flow member are skipped, and the item stays a string.",
+  "input": "a\u0001b: 1\na\u001fc: 1\nc\u007fd: 2\ne\u0080f: 3\ng\u0085h: 4\ni\u009fj: 5\nk\u2028l: 6\nm\u2029n: 7\no\ufffep: 8\nq\uffffr: 9\ns t\u2028: 10\n\u2028u v: 11\nf: {w\u0085x: 1, ok: 2}\ns:\n  - y\u0085z: x\nok: 1",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
+    "nonStrict": {
+      "result": {"f": {"ok": {"$type": "int", "value": "2"}}, "s": ["y\u0085z: x"], "ok": {"$type": "int", "value": "1"}},
+      "warnings": [
+        {"code": "UNRECOGNIZED_LINE", "line": "1"},
+        {"code": "UNRECOGNIZED_LINE", "line": "2"},
+        {"code": "UNRECOGNIZED_LINE", "line": "3"},
+        {"code": "UNRECOGNIZED_LINE", "line": "4"},
+        {"code": "UNRECOGNIZED_LINE", "line": "5"},
+        {"code": "UNRECOGNIZED_LINE", "line": "6"},
+        {"code": "UNRECOGNIZED_LINE", "line": "7"},
+        {"code": "UNRECOGNIZED_LINE", "line": "8"},
+        {"code": "UNRECOGNIZED_LINE", "line": "9"},
+        {"code": "UNRECOGNIZED_LINE", "line": "10"},
+        {"code": "UNSUPPORTED_YAML", "line": "11"},
+        {"code": "UNRECOGNIZED_LINE", "line": "11"},
+        {"code": "UNSUPPORTED_YAML", "line": "12"},
+        {"code": "UNRECOGNIZED_LINE", "line": "12"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "13"},
+        {"code": "UNRECOGNIZED_LINE", "line": "15"}
+      ]
+    }
+  }
+}

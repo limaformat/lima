@@ -1,9 +1,20 @@
 {
   "id": "core-messages-dotted-key",
   "specVersion": "2.4",
-  "rules": ["5.1/step-5.2/an-other-line-or", "10.1/source-3/spaced-key-dotted-key"],
+  "rules": [
+    "5.1/step-5.1/at-b-an-entry",
+    "3/step-2.2/the-remaining-candidate-must",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2",
+    "10/core-38/unquoted-key-requiring-quotes",
+    "10.1/source-18/plain-key-candidate"
+  ],
   "from": ["core.messages.dotted-key.strict"],
   "api": "parseCore",
   "input": "seo.title: Hello\n",
-  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}}, "nonStrict": {"result": {}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "1"}]}}
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"seo.title": "Hello"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+  },
+  "rewritten": true
 }

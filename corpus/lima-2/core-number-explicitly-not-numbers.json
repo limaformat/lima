@@ -2,7 +2,11 @@
   "id": "core-number-explicitly-not-numbers",
   "specVersion": "2.4",
   "rules": [
-    "6/step-6/for-a-remaining-spelling",
+    "6/step-6.1/for-a-remaining-spelling",
+    "6/step-6.3/with-a-plus-sign",
+    "6/step-6.4/with-a-final-point",
+    "6/step-6.5/with-the-prefix-0x",
+    "6/step-6.8/return-every-other-spelling",
     "6/step-7/return-all-remaining-text"
   ],
   "from": [
@@ -11,19 +15,14 @@
   "api": "parseCore",
   "input": "a: +42\nb: 1.\nc: 01\nd: 007\ne: 0xFF\nf: 0XFF\ng: 0o77\nh: 0O77\ni: 0b1010\nj: 0B1010\nk: Infinity\nl: NaN\n",
   "expect": {
-    "strict": {
-      "error": {
-        "code": "UNSUPPORTED_YAML",
-        "line": "1"
-      }
-    },
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
     "nonStrict": {
       "result": {
-        "a": "+42",
-        "b": "1.",
+        "a": {"$type": "int", "value": "42"},
+        "b": {"$type": "float", "value": "1.0"},
         "c": "01",
         "d": "007",
-        "e": "0xFF",
+        "e": {"$type": "int", "value": "255"},
         "f": "0XFF",
         "g": "0o77",
         "h": "0O77",
@@ -33,30 +32,12 @@
         "l": "NaN"
       },
       "warnings": [
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "2"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "3"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "4"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "5"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "7"
-        }
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "2"},
+        {"code": "UNSUPPORTED_YAML", "line": "3"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "7"}
       ]
     }
   },

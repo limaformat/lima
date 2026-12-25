@@ -1,0 +1,19 @@
+{
+  "id": "plain-key-is-text",
+  "specVersion": "2.4",
+  "rules": ["3/step-3.2/for-an-unquoted-candidate", "9.1/step-1/during-syntactic-reading-associate"],
+  "notes": "A plain key candidate is text: the reference spelled in it is not active, in a block entry and in a flow mapping.",
+  "input": "n: 2\nStep ${n}: x\nm: {a $(p): 1}\ny: ${n}",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},
+    "nonStrict": {
+      "result": {
+        "n": {"$type": "int", "value": "2"},
+        "Step ${n}": "x",
+        "m": {"a $(p)": {"$type": "int", "value": "1"}},
+        "y": {"$type": "int", "value": "2"}
+      },
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}, {"code": "UNSUPPORTED_YAML", "line": "3"}]
+    }
+  }
+}

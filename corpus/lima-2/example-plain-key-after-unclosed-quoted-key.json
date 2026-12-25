@@ -1,0 +1,20 @@
+{
+  "id": "example-plain-key-after-unclosed-quoted-key",
+  "specVersion": "2.4",
+  "rules": ["3/step-2.2/the-remaining-candidate-must", "3/step-3.2/for-an-unquoted-candidate"],
+  "examples": [
+    {
+      "at": "12.5/example-29",
+      "change": "A later line of a quoted key that does not close holds a key of its own (§3)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{}`"}
+    }
+  ],
+  "input": "\"a\nc\": 1",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
+    "nonStrict": {
+      "result": {"c\"": {"$type": "int", "value": "1"}},
+      "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "2"}]
+    }
+  }
+}

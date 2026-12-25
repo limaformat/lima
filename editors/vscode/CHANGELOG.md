@@ -7,6 +7,29 @@
 - Highlight and navigate quoted references. The quick fix uses a literal block for eligible multiline mapping values.
   On one line it preserves double-quoted escapes and their warnings. Single quotes switch to double quotes
   when a line break needs `\n`.
+- Diagnostics follow Lima 2.4's non-strict reading of two more YAML forms: a `yaml-shared-scalar` (Lima §6) such as
+  `True`, `+3` or `0x10` has the value that YAML readers give it, and a plain key candidate (Lima §3 step 4), an
+  unquoted key that YAML reads as a plain scalar and no YAML reader as anything other than the string of its
+  spelling, such as `long name` or `2 words`, is that key. Strict mode reports such a key as `UNSUPPORTED_YAML`. Two
+  quick fixes follow: **Use Lima's spelling**, which keeps the digits of a number, and **Quote the key**. Semantic
+  tokens mark such a key as a property.
+- An implicit pair has its braces as its own quick fix, whatever its key and its value need. Strict mode offers them
+  at the pair, and then the fix of the key and that of the value at their own errors. Non-strict mode offers each at
+  its own diagnostic. `[a: 1.]` becomes `[{a: 1.0}]`, and `[a: +1.50]` becomes `[{a: +1.50}]` with the diagnostics of
+  its value.
+- Each of the six YAML migration quick fixes is read back by itself, as the editor applies it, and is offered only
+  when the document with that one fix reads as before: the same value, and the same references at the same places
+  of each text. **Quote the value** changes the value by intent, and is offered where the quoted spelling fits the
+  limits of a document and of a string.
+- In strict mode, a migration quick fix is offered at the first error of Core where the reader names its form and
+  non-strict mode reads that occurrence at the same place, as at the pair of `[a b: True]` or at a quoted value that
+  its line leaves open. The fix is offered only where strict mode then reads the document or stops at an error of
+  another code or at another place. An error that tells only where strict mode stopped has none: in `[a: "]"]` and
+  `[a: "}"]` it stops at the closer inside the quotes, and it can stop at a no-break space in the quotes of a pair,
+  as in `[a: "␣#"]` with a no-break space for `␣`, or at one that ends the first line of a quoted value over several
+  lines. Non-strict mode offers the braces of such a pair. Strict mode shows its first error alone, so an error
+  without a quick fix, such as `007`, stays until its author has decided, and the six migration quick fixes of what
+  follows come then.
 
 ## [2.5.0] — 2026-12-18
 

@@ -1,6 +1,6 @@
 // Unified diff records are LF-delimited, including for CRLF files (the CR belongs to the line).
 import { isAbsolute } from 'node:path'
-import type { TextEdit } from '../../js/tooling/yaml-fixes.ts'
+import type { TextEdit } from '../../js/tooling/text-edits.ts'
 import type { FrontMatterEdit } from './check.ts'
 import { withSlashes } from './files.ts'
 
@@ -15,7 +15,7 @@ function label(path: string): string {
 }
 
 // Track the original line ends that survive each pass. A replacement can introduce new lines of its own.
-function survivingLines(before: string[], start: number, passes: TextEdit[][]) {
+function survivingLines(before: string[], start: number, passes: readonly (readonly TextEdit[])[]) {
 	let offset = -start // Edits are relative to the front matter, lines start at the opening fence.
 	let lines = before.map((text, index) => {
 		offset += text.length

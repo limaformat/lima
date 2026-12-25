@@ -9,7 +9,7 @@ export type Mapping = Node & { kind: 'mapping'; entries: Record<string, Value> }
 export type Sequence = Node & { kind: 'array'; items: Value[] }
 export type Scalar = Node & (
 	| { kind: 'null' }
-	| { kind: 'bool'; value: boolean }
+	| { kind: 'bool'; value: boolean; spelling?: string }
 	| { kind: 'int'; value: number; spelling: string }
 	| { kind: 'float'; value: number; spelling?: string }
 	| { kind: 'instant'; epochSeconds: number; spelling?: string }

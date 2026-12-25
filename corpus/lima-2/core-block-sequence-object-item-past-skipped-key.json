@@ -1,12 +1,30 @@
 {
   "id": "core-block-sequence-object-item-past-skipped-key",
   "specVersion": "2.4",
-  "rules": ["5.1/step-3.1/in-an-object-item", "5.1/step-3.2/an-item-or-other"],
+  "rules": [
+    "5.1/step-3.1/in-an-object-item",
+    "3/step-2.2/the-remaining-candidate-must",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2",
+    "10/core-38/unquoted-key-requiring-quotes"
+  ],
   "from": ["core.block-sequence.object-item-past-skipped-key.strict"],
   "api": "parseCore",
   "input": "l:\n  - a: 1\n    x.y: 1\n    b: 2\n",
   "expect": {
-    "strict": {"error": {"line": "3", "code": "UNRECOGNIZED_LINE"}},
-    "nonStrict": {"result": {"l": [{"a": {"$type": "int", "value": "1"}, "b": {"$type": "int", "value": "2"}}]}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "3"}]}
-  }
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "3"}},
+    "nonStrict": {
+      "result": {
+        "l": [
+          {
+            "a": {"$type": "int", "value": "1"},
+            "x.y": {"$type": "int", "value": "1"},
+            "b": {"$type": "int", "value": "2"}
+          }
+        ]
+      },
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "3"}]
+    }
+  },
+  "rewritten": true
 }

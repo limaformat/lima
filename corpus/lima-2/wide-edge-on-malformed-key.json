@@ -1,28 +1,24 @@
 {
   "id": "wide-edge-on-malformed-key",
   "rules": [
-    "10/core-39/whitespace-other-than-padding"
+    "10/core-39/whitespace-other-than-padding",
+    "3/step-2.7/apply-the-1-diagnostic",
+    "3/step-2.10/for-recognised-keys-retain",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2"
   ],
+  "notes": "A plain key candidate with wide whitespace at an edge, in a block entry, a flow mapping and an object item. Each has the diagnostic of that edge alone, and its key keeps the whitespace.",
   "specVersion": "2.4",
   "input": "na me : hill\nmap: {na me : hill, ok: yes}\nseq:\n  - na me : hill\na: ok",
   "expect": {
-    "strict": {
-      "error": {
-        "code": "UNSUPPORTED_YAML",
-        "line": "1"
-      }
-    },
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
     "nonStrict": {
-      "result": {
-        "map": {
-          "ok": "yes"
-        },
-        "seq": [
-          "na me : hill"
-        ],
-        "a": "ok"
-      },
-      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "UNRECOGNIZED_LINE", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "2"}, {"code": "INVALID_FLOW_SYNTAX", "line": "2"}, {"code": "UNSUPPORTED_YAML", "line": "4"}, {"code": "UNRECOGNIZED_LINE", "line": "4"}]
+      "result": {"na me\u00a0": "hill", "map": {"na me\u00a0": "hill", "ok": "yes"}, "seq": [{"na me\u00a0": "hill"}], "a": "ok"},
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "2"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"}
+      ]
     }
   }
 }

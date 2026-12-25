@@ -73,13 +73,14 @@ export function activate(context: vscode.ExtensionContext): void {
           document.languageId, document.getText(), range,
           (line) => safeLineText(document, line), { strict: documentStrict(document) },
         );
-        return fixes.map(({ finding, range, title, editRange, replacement }) => {
+        return fixes.map(({ finding, range, title, edits }) => {
           const diagnostic = toVscode(finding, range);
           const action = new vscode.CodeAction(title, quickFix);
           action.isPreferred = true;
           action.diagnostics = [diagnostic];
-          action.edit = new vscode.WorkspaceEdit();
-          action.edit.replace(document.uri, toVscodeRange(editRange), replacement);
+          const edit = new vscode.WorkspaceEdit();
+          for (const { range, newText } of edits) edit.replace(document.uri, toVscodeRange(range), newText);
+          action.edit = edit;
           return action;
         });
       },

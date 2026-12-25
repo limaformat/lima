@@ -2,21 +2,21 @@
   "id": "yaml-core-scalar",
   "specVersion": "2.4",
   "rules": [
-    "6/step-6/for-a-remaining-spelling",
+    "6/step-6.1/for-a-remaining-spelling",
+    "6/step-6.8/return-every-other-spelling",
     "6/yaml-core-scalar",
-    "6/octal",
     "10/core-33/yaml-core-scalar-spelling"
   ],
   "examples": [
     {
       "at": "12/example-47",
       "change": "Spelling typed by the YAML core schema (§6)",
-      "earlier": {"strict": "`{\"n\":\"TRUE\"}`", "nonStrict": "`{\"n\":\"TRUE\"}`"}
+      "earlier": {"strict": "`{\"n\":\"007\"}`", "nonStrict": "`{\"n\":\"007\"}`"}
     }
   ],
-  "input": "n: TRUE",
+  "input": "n: 007",
   "expect": {
     "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
-    "nonStrict": {"result": {"n": "TRUE"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+    "nonStrict": {"result": {"n": "007"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
   }
 }

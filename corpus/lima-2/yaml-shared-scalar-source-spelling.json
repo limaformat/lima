@@ -1,0 +1,35 @@
+{
+  "id": "yaml-shared-scalar-source-spelling",
+  "specVersion": "2.4",
+  "rules": [
+    "6/step-6.7/a-boolean-or-a",
+    "9.3/target-3/boolean",
+    "9.3/target-4/integer",
+    "9.3/target-5/float",
+    "9.3/target-2/null"
+  ],
+  "notes": "Interpolation takes the source spelling of a boolean and a number that non-strict mode reads from a YAML spelling. A pure copy is the value.",
+  "input": "a: True\nb: +3\nc: 0x10\nd: 1.\ne: Null\nx: ${a} ${b} ${c} ${d} [${e}]\ny: ${c}\nz: [${a}]",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {
+        "a": true,
+        "b": {"$type": "int", "value": "3"},
+        "c": {"$type": "int", "value": "16"},
+        "d": {"$type": "float", "value": "1.0"},
+        "e": null,
+        "x": "True +3 0x10 1. []",
+        "y": {"$type": "int", "value": "16"},
+        "z": [true]
+      },
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "2"},
+        {"code": "UNSUPPORTED_YAML", "line": "3"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"}
+      ]
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "id": "plain-key-duplicate",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-3.4/a-second-or-later",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "10/core-8/duplicate-in-any-mapping"
+  ],
+  "notes": "A plain key candidate is compared as the key of its spelling: a second occurrence is a duplicate, also of a quoted key, and the last wins.",
+  "input": "a b: 1\na b: 2\n\"c d\": 3\nc d: 4\nm: {e f: 5, e f: 6}",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {
+        "a b": {"$type": "int", "value": "2"},
+        "c d": {"$type": "int", "value": "4"},
+        "m": {"e f": {"$type": "int", "value": "6"}}
+      },
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "2"},
+        {"code": "DUPLICATE_KEY", "line": "2", "key": "a b"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"},
+        {"code": "DUPLICATE_KEY", "line": "4", "key": "c d"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "DUPLICATE_KEY", "line": "5", "key": "e f"}
+      ]
+    }
+  }
+}

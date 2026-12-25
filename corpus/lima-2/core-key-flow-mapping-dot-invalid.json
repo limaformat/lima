@@ -1,13 +1,20 @@
 {
   "id": "core-key-flow-mapping-dot-invalid",
   "specVersion": "2.4",
-  "rules": ["4.2/step-5.8/for-a-mapping-item", "4.2/step-5.10/with-a-separator-but"],
+  "rules": [
+    "4.2/step-5.8/for-a-mapping-item",
+    "4.2/step-5.11/process-a-valid-key",
+    "3/step-2.2/the-remaining-candidate-must",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2",
+    "10/core-38/unquoted-key-requiring-quotes"
+  ],
   "from": ["core.keys.flow-mapping.dot-invalid"],
   "rewritten": true,
   "api": "parseCore",
   "input": "m: {a.b: value}\n",
   "expect": {
-    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
-    "nonStrict": {"result": {"m": {}}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"m": {"a.b": "value"}}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
   }
 }

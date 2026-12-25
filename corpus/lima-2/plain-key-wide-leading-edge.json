@@ -1,0 +1,23 @@
+{
+  "id": "plain-key-wide-leading-edge",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-2.7/apply-the-1-diagnostic",
+    "3/step-2.10/for-recognised-keys-retain",
+    "10/core-39/whitespace-other-than-padding"
+  ],
+  "notes": "A plain key candidate after wide whitespace has the diagnostic of that edge alone (§3 step 3), and the key keeps the whitespace.",
+  "input": "\u00a0long name: x\ns:\n  - \u00a0long name: y\nm: {\u00a0a b: 1}",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"\u00a0long name": "x", "s": [{"\u00a0long name": "y"}], "m": {"\u00a0a b": {"$type": "int", "value": "1"}}},
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "3"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"}
+      ]
+    }
+  }
+}

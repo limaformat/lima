@@ -11,6 +11,12 @@ const timestampShape = /^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}([Tt]|[ \t]+)[0-9]{1,2}:[
 const looseDateTime = /^([0-9]{4}-[0-9]{2}-[0-9]{2})[T ]([0-9]{2}:[0-9]{2}:[0-9]{2})(\.[0-9]*)? ?(Z|[+-][0-9]{2}:?[0-9]{2})$/
 // YAML 1.2.2 §10.3.2, after Lima's null, boolean and decimal conversions.
 const yamlScalar = /^(?:True|TRUE|False|FALSE|Null|NULL|0o[0-7]+|0x[0-9a-fA-F]+|[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|[+-]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$/
+// §6 step 6. The spellings of YAML that the YAML readers read alike: the booleans and the null in another case, and
+// the numbers with a plus sign, with a point and no digit after it, and in hexadecimal. No number takes an exponent.
+const yamlWords = new Map<string, boolean | null>([
+	['True', true], ['TRUE', true], ['False', false], ['FALSE', false], ['Null', null], ['NULL', null],
+])
+const yamlNumber = /^(?:\+(?:0|[1-9][0-9]*)(?:\.[0-9]+)?|[+-]?(?:0|[1-9][0-9]*)\.|0x[0-9a-fA-F]+)$/
 export const blockScalarHint = 'Use a mapping key with | or |- for multiline text and ^^ to join lines, or quote a one-line string'
 const unsupported = /^(?:[&*!]|(?:>[+-]?|\|\+|[|>](?:[+-]?[1-9]|[1-9][+-]))$)/
 
@@ -79,6 +85,19 @@ export function keyRequiresQuotes(text: string): boolean {
 	}
 }
 
+// §6 step 6. The value that the YAML readers agree on for a spelling of YAML, which a recovery returns: a boolean
+// or a null in another case, or a number that §6 step 3 accepts. Every other spelling stays a string.
+function yamlValue(text: string, nodes: Nodes): Scalar | undefined {
+	const word = yamlWords.get(text)
+	if (word === null) return nil(nodes)
+	if (word !== undefined) return { id: nodes.nextId++, kind: 'bool', spelling: text, value: word }
+	if (!yamlNumber.test(text)) return
+	const value = Number(text) // Decimal or hexadecimal, as ECMAScript reads the same spellings.
+	if (!text.includes('.')) return Number.isSafeInteger(value) ? { id: nodes.nextId++, kind: 'int', spelling: text, value } : undefined
+	if (Number.isFinite(value) && (value !== 0 || !/[1-9]/.test(text)))
+		return { id: nodes.nextId++, kind: 'float', spelling: text, value: value === 0 ? 0 : value }
+}
+
 // An unconverted spelling remains a source string under §4.1. The spelling stands at the offset at of its line.
 export function convert(text: string, ctx: Context & Nodes, line: number, at: number): Scalar | undefined {
 	const form = typedPrefix.test(text) ? scalarForm(text) : undefined
@@ -108,11 +127,12 @@ export function convert(text: string, ctx: Context & Nodes, line: number, at: nu
 			hint = seconds === undefined ? 'A component of the date, time or offset is out of range. Correct it, or quote the value'
 				: `Lima's spelling is ${spelling}${fraction === undefined ? '' : ', in whole seconds: the fraction is dropped'}`
 		}
-		recover(ctx, 'INVALID_DATE', line, at, `timestamp outside Lima's date grammar: ${quotePreview(text)}`, { hint })
+		recover(ctx, 'INVALID_DATE', line, at, `timestamp outside Lima's date grammar: ${quotePreview(text)}`, { hint, form: 'date' })
 		if (seconds !== undefined) return { id: ctx.nextId++, kind: 'instant', spelling: text, epochSeconds: seconds }
 	} else if (form === 'yaml') {
 		recover(ctx, 'UNSUPPORTED_YAML', line, at, `unsupported YAML scalar: ${quotePreview(text)}`,
-			{ hint: "Quote the value or use Lima's spelling" })
+			{ hint: "Quote the value or use Lima's spelling", form: 'scalar' })
+		return yamlValue(text, ctx)
 	} else if (unsupported.test(text)) {
 		const hint = text[0] === '|' || text[0] === '>'
 			? blockScalarHint
@@ -127,7 +147,7 @@ export const floatText = (value: number): string => String(value).replace('e+', 
 export function scalarText(s: Scalar): string {
 	switch (s.kind) {
 		case 'null': return ''
-		case 'bool': return s.value ? 'true' : 'false'
+		case 'bool': return s.spelling ?? (s.value ? 'true' : 'false')
 		case 'string': return s.value
 		case 'instant': return s.spelling ?? new Date(s.epochSeconds * 1000).toISOString().replace('.000Z', 'Z')
 		case 'float': return s.spelling ?? floatText(s.value)

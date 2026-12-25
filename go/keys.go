@@ -2,6 +2,7 @@ package lima
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
@@ -140,39 +141,129 @@ func explicitKey(text string, start, end int, ctx *reader, line int) bool {
 	return true
 }
 
+// YAML 1.2.2 §5.3. No plain scalar starts with one of these, apart from the three that isPlainKey admits.
+const yamlIndicators = "-?:,[]{}#&*!|>'\"%@`"
+
+// §6 `yaml-typed-key`, for a candidate without its underscores: a superset of what a YAML reader types as a number
+// or as a date and keyRequiresQuotes does not take. A number, also after a base prefix or in base sixty, and a date
+// with a clock whose minutes or seconds have one digit.
+var (
+	yamlTypedNumber = regexp.MustCompile(`^[+-]?(?:(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|0[bB][+-]?[01]*` +
+		`|0[oO][+-]?[0-7]*|0[xX][0-9a-fA-F]*|[1-9][0-9]*(?::[0-5]?[0-9])+|[0-9]+(?::[0-5]?[0-9])+\.[0-9]*)$`)
+	yamlTypedDate = regexp.MustCompile(`^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[Tt][0-9]{1,2}:[0-9]{1,2}:[0-9]{1,2}(?:[.,][0-9]+)?` +
+		`(?:Z|[+-][0-9]{2}:[0-9]{2})| +[0-9]{1,2}:[0-9]{1,2}:[0-9]{1,2}(?:[.,][0-9]+)?)$`)
+)
+
+// §3 step 4.3. Whether YAML prints every character of text and no YAML reader takes one for a line break: none is a
+// C0 control, the tab among them, U+007F, a C1 control, U+2028, U+2029, U+FFFE or U+FFFF.
+func isPrintable(text string) bool {
+	for _, c := range text {
+		if c < 0x20 || c >= 0x7f && c <= 0x9f || c == 0x2028 || c == 0x2029 || c == 0xfffe || c == 0xffff {
+			return false
+		}
+	}
+	return true
+}
+
+// YAML 1.2.2 §7.4.2. The colon of an implicit key stands at most this many characters beyond the start of the key.
+const yamlImplicitKey = 1024
+
+// §3 step 4.7. Whether a YAML reader takes a key of this extent: the key with the padding before its colon.
+func fitsImplicitKey(extent string) bool {
+	return !tooLong(extent, yamlImplicitKey)
+}
+
+// §3 step 4. Whether the candidate from start to end of the line text is a plain key candidate: no name, but a plain
+// scalar on one line for YAML (YAML 1.2.2 §7.3.3) as a block key or, with flow, as a flow key, which the YAML
+// readers read as the string of that spelling. A hash after a space and a colon before one end the separator search
+// (§3 step 1), so neither stands in a candidate.
+func isPlainKey(text string, start, end int, flow bool) bool {
+	if start == end {
+		return false
+	}
+	first := text[start]
+	// A dash starts a plain scalar before a character that is no white space, as do the other two in a block.
+	if first == '-' || !flow && (first == '?' || first == ':') {
+		if padding(text, start+1) {
+			return false
+		}
+	} else if strings.IndexByte(yamlIndicators, first) >= 0 {
+		return false
+	}
+	// The YAML 1.1 readers end a plain scalar at a question mark in a flow collection.
+	if flow && strings.ContainsAny(text[start+1:end], "?,[]{}") {
+		return false
+	}
+	// A document marker stands at the start of a line, before white space.
+	if start == 0 && (strings.HasPrefix(text, "---") || strings.HasPrefix(text, "...")) && padding(text, 3) {
+		return false
+	}
+	candidate := text[start:end]
+	digits := strings.ReplaceAll(candidate, "_", "")
+	// The merge key is no string for a YAML 1.1 reader.
+	return candidate != "<<" && !yamlTypedNumber.MatchString(digits) && !yamlTypedDate.MatchString(digits)
+}
+
+// Why an unquoted key requires quotes (§3 step 3).
+type quotesNeeded int
+
+const (
+	quotesNotNeeded quotesNeeded = iota
+	// The key is a typed scalar candidate.
+	quotesForTyped
+	// The key is a plain key candidate.
+	quotesForPlain
+)
+
 type key struct {
 	start        int
 	end          int
 	colon        int
 	paddingStart int
-	typed        bool
+	needsQuotes  quotesNeeded
 	valid        bool
 	spelling     string
 	// In a recognised block key, the offsets of wide whitespace before a hash that the separator search passed over.
 	wideBeforeHash []int
 }
 
-func keyAt(text string, start, colon, rawStart int) *key {
+// The key candidate before the colon, in a flow collection or in a block.
+func keyAt(text string, start, colon, rawStart int, flow bool) *key {
 	// Recognition sets aside whitespace other than padding at either edge. The spelling keeps it (§1).
 	end := trimEnd(text, start, colon)
 	quoted := quote(lookAhead(text, start))
 	last := trimPadding(text, rawStart, colon)
 	candidate := text[start:end]
 	typed := typedPrefix.MatchString(candidate) && keyRequiresQuotes(candidate)
+	name := isValidUnquotedKey(candidate)
+	// A YAML reader refuses a tab in the padding on either side of a plain key, a character that YAML does not print
+	// also in the whitespace that the spelling keeps, and a key whose colon stands too far beyond its start.
+	before := rawStart
+	for before > 0 && padding(text, before-1) {
+		before--
+	}
+	plain := !quoted && !typed && !name && isPlainKey(text, start, end, flow) && isPrintable(text[before:colon]) &&
+		fitsImplicitKey(text[rawStart:colon])
 	hasWideEdge := rawStart < start || end < last
 	// A delimited key ends at its closing quote: whitespace after it is text that the quote does not cover.
 	var valid bool
 	if quoted {
 		valid = quoteEnd(text, start, end) == end-1 && (start > rawStart || end == last)
 	} else {
-		valid = typed || isValidUnquotedKey(candidate) || (start == end && rawStart < start)
+		valid = typed || plain || name || (start == end && rawStart < start)
 	}
-	spelling := candidate
-	if hasWideEdge {
+	// A key with wide whitespace at an edge has the diagnostic of that edge, and is text with it.
+	spelling, needsQuotes := candidate, quotesNotNeeded
+	switch {
+	case hasWideEdge:
 		spelling = text[rawStart:last]
+	case typed:
+		needsQuotes = quotesForTyped
+	case plain:
+		needsQuotes = quotesForPlain
 	}
 	return &key{start: rawStart, end: last, colon: colon, valid: valid, paddingStart: end,
-		spelling: spelling, typed: typed && !hasWideEdge}
+		spelling: spelling, needsQuotes: needsQuotes}
 }
 
 // §3 step 1. The separator search stops at the comment boundary of the line's slice (§4.1 step 3), which starts at
@@ -193,7 +284,7 @@ func blockKey(text string, start, rawStart int) *key {
 	end := commentStart(text, scan, from)
 	for i := indexFrom(text, ':', from); i >= 0 && i < end; i = indexFrom(text, ':', i+1) {
 		if i+1 == len(text) || separator(text, i) {
-			key := keyAt(text, start, i, rawStart)
+			key := keyAt(text, start, i, rawStart, false)
 			// A hash after the separator belongs to the value, whose own scan reports it.
 			if key.valid {
 				for _, offset := range wideBeforeHash {
@@ -217,11 +308,44 @@ func checkKey(text string, key *key, ctx *reader, line int) bool {
 	return key.valid
 }
 
+// §10.1. The nested form of a dotted candidate whose components strict mode reads as keys. An empty result is none.
+func nestedForm(candidate string) string {
+	parts := strings.Split(candidate, ".")
+	if len(parts) < 2 {
+		return ""
+	}
+	for _, part := range parts {
+		if !isValidUnquotedKey(part) || keyRequiresQuotes(part) || tooLong(part, maxKeyLength) {
+			return ""
+		}
+	}
+	return quotePreview(parts[0]+":") + " with " + quotePreview(parts[1]+":") + " indented below it"
+}
+
+// §10.1. The first key of an object item says so: YAML reads a mapping there, where the author of a sentence with a
+// colon meant a string.
+func plainKeyHint(spelling string, firstOfItem bool) string {
+	if firstOfItem {
+		return "Quote the key for a mapping, or quote the whole item for a string"
+	}
+	if nested := nestedForm(spelling); nested != "" {
+		return "Quote the key to keep its spelling, or write " + nested
+	}
+	return "Quote the key to keep its spelling"
+}
+
 // §3 step 3. Called only after ownership, kind and lexical validity are established.
-func memberName(text string, key *key, parent *value, ctx *reader, line int) string {
-	if key.typed {
+func memberName(text string, key *key, parent *value, ctx *reader, line int, firstOfItem bool) string {
+	switch key.needsQuotes {
+	case quotesForTyped:
 		refuseOrWarn(ctx, UnsupportedYAML, line, "typed YAML key: "+quotePreview(key.spelling),
 			"Quote the key to keep its spelling")
+	case quotesForPlain:
+		detail := "plain YAML key: "
+		if firstOfItem {
+			detail = "plain YAML key in sequence item: "
+		}
+		refuseOrWarn(ctx, UnsupportedYAML, line, detail+quotePreview(key.spelling), plainKeyHint(key.spelling, firstOfItem))
 	}
 	name := key.spelling
 	if quote(lookAhead(text, key.start)) {
@@ -259,13 +383,8 @@ func keyHint(candidate string, hasSeparator bool) string {
 	if candidate == "<<" {
 		return "YAML merge keys are unsupported"
 	}
-	parts := strings.Split(candidate, ".")
-	dotted := len(parts) > 1
-	for _, part := range parts {
-		dotted = dotted && isValidUnquotedKey(part)
-	}
-	if dotted {
-		return fmt.Sprintf("Write %s with %s indented below it", quotePreview(parts[0]+":"), quotePreview(parts[1]+":"))
+	if nested := nestedForm(candidate); nested != "" {
+		return "Write " + nested
 	}
 	for _, c := range candidate {
 		if whitespace(c) {

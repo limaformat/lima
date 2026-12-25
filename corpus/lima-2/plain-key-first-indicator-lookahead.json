@@ -1,0 +1,33 @@
+{
+  "id": "plain-key-first-indicator-lookahead",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.1/yaml-1-2-2",
+    "3/step-4.2/a-space-is-yaml",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "4.2/step-5.10/with-a-separator-but"
+  ],
+  "notes": "A dash, a question mark or a colon starts a plain scalar before a character that is no space, here the colon of the separator. In the flow mapping the second dash stands before a space and is no plain key candidate, so its member is skipped.",
+  "input": "-: 1\n?: 2\n:: 3\n-x: 4\nm: {-: 5, - : 6, -x: 7}",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {
+        "-": {"$type": "int", "value": "1"},
+        "?": {"$type": "int", "value": "2"},
+        ":": {"$type": "int", "value": "3"},
+        "-x": {"$type": "int", "value": "4"},
+        "m": {"-": {"$type": "int", "value": "5"}, "-x": {"$type": "int", "value": "7"}}
+      },
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "2"},
+        {"code": "UNSUPPORTED_YAML", "line": "3"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"}
+      ]
+    }
+  }
+}

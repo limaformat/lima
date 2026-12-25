@@ -9,7 +9,7 @@
       "earlier": {"strict": "`{\"x\":{\"b\":2}}`", "nonStrict": "`{\"x\":{\"b\":2}}`"}
     }
   ],
-  "input": "x: {x.y: 1, b: 2}",
+  "input": "x: {@y: 1, b: 2}",
   "expect": {
     "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
     "nonStrict": {

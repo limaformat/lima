@@ -2,23 +2,24 @@
   "id": "wide-dash-gap-key-edge-at-object-item-key",
   "specVersion": "2.4",
   "rules": [
-    "5.1/step-3.2/an-item-or-other",
+    "5.1/step-3.1/in-an-object-item",
     "5.1/step-3.6/the-dash-gap-check",
     "3/step-2.1/take-the-source-before",
     "3/step-2.2/the-remaining-candidate-must",
     "3/step-2.7/apply-the-1-diagnostic",
-    "3/step-2.8/on-recovery-a-malformed",
-    "10/core-39/whitespace-other-than-padding",
-    "10/core-12/at-root-offset-zero"
+    "3/step-2.10/for-recognised-keys-retain",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.2/a-space-is-yaml",
+    "10/core-39/whitespace-other-than-padding"
   ],
   "examples": [{"at": "5.1/example-6"}],
-  "notes": "The dash-gap check does not run at the key offset of an object item, and the key checks do (§5.1 step 3, §3 step 2). The line has a separator, so U+00A0 is the trailing edge of the key candidate \"-\": that edge is reported, and the candidate is malformed.",
+  "notes": "The dash-gap check does not run at the key offset of an object item, and the key checks do (§5.1 step 3, §3 step 2). The line has a separator, so U+00A0 is the trailing edge of the key candidate \"-\": that edge is reported. The dash is a plain key candidate, since the character after it on the line is no space (§3 step 4), so the line adds the member \"-\\u00a0\", the key YAML reads.",
   "input": "s:\n  - a: 1\n    -\u00a0: 2",
   "expect": {
     "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "3"}},
     "nonStrict": {
-      "result": {"s": [{"a": {"$type": "int", "value": "1"}}]},
-      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "3"}, {"code": "UNRECOGNIZED_LINE", "line": "3"}]
+      "result": {"s": [{"a": {"$type": "int", "value": "1"}, "-\u00a0": {"$type": "int", "value": "2"}}]},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "3"}]
     }
   }
 }

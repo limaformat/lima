@@ -1,0 +1,14 @@
+{
+  "id": "bare-key-first-malformed-line-at-block-base",
+  "specVersion": "2.4",
+  "rules": ["5.1/step-2/after-an-entry-whose", "5.1/step-5.2/an-other-line-or", "10/core-12/at-root-offset-zero"],
+  "notes": "The first line after a bare key establishes the base of its block, also an other line with a malformed key candidate.",
+  "input": "k:\n  @x: 1\n  a: 2\nb: 3",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "2"}},
+    "nonStrict": {
+      "result": {"k": {"a": {"$type": "int", "value": "2"}}, "b": {"$type": "int", "value": "3"}},
+      "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "2"}]
+    }
+  }
+}

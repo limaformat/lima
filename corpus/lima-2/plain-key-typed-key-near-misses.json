@@ -1,0 +1,46 @@
+{
+  "id": "plain-key-typed-key-near-misses",
+  "specVersion": "2.4",
+  "rules": [
+    "6/yaml-typed-key",
+    "6/sixty",
+    "6/short-clock",
+    "3/step-4.5/the-candidate-must-be",
+    "3/step-3.2/for-an-unquoted-candidate"
+  ],
+  "notes": "Candidates one step outside yaml-typed-key, which the test admits, each a string for every YAML processor: a base-sixty digit above 59, a base-sixty integer with a leading zero after its sign, a digit outside its base, a sign after the hexadecimal prefix, a hexadecimal float, a clock of two fields, a zone after a clock that follows a space, and a date after a sign.",
+  "input": "-1:60: 1\n1:60.5: 2\n-01:30: 3\n-0b2: 4\n-0o8: 5\n+0xG: 6\n0x+5: 7\n+0X-A: 8\n0x1.8p1: 9\n2024-1-1 1:2: 10\n2024-1-1 1:2:3 Z: 11\n-2024-01-01: 12",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {
+        "-1:60": {"$type": "int", "value": "1"},
+        "1:60.5": {"$type": "int", "value": "2"},
+        "-01:30": {"$type": "int", "value": "3"},
+        "-0b2": {"$type": "int", "value": "4"},
+        "-0o8": {"$type": "int", "value": "5"},
+        "+0xG": {"$type": "int", "value": "6"},
+        "0x+5": {"$type": "int", "value": "7"},
+        "+0X-A": {"$type": "int", "value": "8"},
+        "0x1.8p1": {"$type": "int", "value": "9"},
+        "2024-1-1 1:2": {"$type": "int", "value": "10"},
+        "2024-1-1 1:2:3 Z": {"$type": "int", "value": "11"},
+        "-2024-01-01": {"$type": "int", "value": "12"}
+      },
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "2"},
+        {"code": "UNSUPPORTED_YAML", "line": "3"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "6"},
+        {"code": "UNSUPPORTED_YAML", "line": "7"},
+        {"code": "UNSUPPORTED_YAML", "line": "8"},
+        {"code": "UNSUPPORTED_YAML", "line": "9"},
+        {"code": "UNSUPPORTED_YAML", "line": "10"},
+        {"code": "UNSUPPORTED_YAML", "line": "11"},
+        {"code": "UNSUPPORTED_YAML", "line": "12"}
+      ]
+    }
+  }
+}

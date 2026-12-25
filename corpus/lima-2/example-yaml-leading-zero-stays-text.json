@@ -1,0 +1,21 @@
+{
+  "id": "example-yaml-leading-zero-stays-text",
+  "specVersion": "2.4",
+  "rules": [
+    "6/step-6.1/for-a-remaining-spelling",
+    "6/step-6.8/return-every-other-spelling",
+    "10/core-33/yaml-core-scalar-spelling"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-22",
+      "change": "A leading zero stays text, where YAML processors read 7 (§6)",
+      "earlier": {"strict": "Error `{\"code\":\"UNSUPPORTED_YAML\",\"line\":1}`", "nonStrict": "`{\"x\":\"007\"}`"}
+    }
+  ],
+  "input": "x: 007",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"x": "007"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+  }
+}

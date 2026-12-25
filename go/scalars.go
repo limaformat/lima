@@ -19,8 +19,12 @@ var (
 	// without its colon. The groups are the day, the clock, the fraction and the zone.
 	looseDateTime = regexp.MustCompile(`^([0-9]{4}-[0-9]{2}-[0-9]{2})[T ]([0-9]{2}:[0-9]{2}:[0-9]{2})(\.[0-9]*)? ?(Z|[+-][0-9]{2}:?[0-9]{2})$`)
 	// YAML 1.2.2 §10.3.2, after Lima's null, boolean and decimal conversions.
-	yamlScalar  = regexp.MustCompile(`^(?:True|TRUE|False|FALSE|Null|NULL|0o[0-7]+|0x[0-9a-fA-F]+|[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|[+-]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$`)
-	unsupported = regexp.MustCompile(`^(?:[&*!]|(?:>[+-]?|\|\+|[|>](?:[+-]?[1-9]|[1-9][+-]))$)`)
+	yamlScalar = regexp.MustCompile(`^(?:True|TRUE|False|FALSE|Null|NULL|0o[0-7]+|0x[0-9a-fA-F]+|[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|[+-]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$`)
+	// §6 step 6. The numbers of YAML that the YAML readers read alike: with a plus sign, with a point and no digit
+	// after it, and in hexadecimal. None takes an exponent.
+	yamlDecimal     = regexp.MustCompile(`^(?:\+(?:0|[1-9][0-9]*)(?:\.[0-9]+)?|[+-]?(?:0|[1-9][0-9]*)\.)$`)
+	yamlHexadecimal = regexp.MustCompile(`^0x[0-9a-fA-F]+$`)
+	unsupported     = regexp.MustCompile(`^(?:[&*!]|(?:>[+-]?|\|\+|[|>](?:[+-]?[1-9]|[1-9][+-]))$)`)
 	// Prefix test for §6, including the three words true, false and null.
 	typedPrefix = regexp.MustCompile(`(?i)^(?:[0-9+.~-]|tr|fa|nu)`)
 )
@@ -139,6 +143,49 @@ func keyRequiresQuotes(text string) bool {
 	return false
 }
 
+// §6 step 6. The value that the YAML readers agree on for a spelling of YAML, which a recovery returns: a boolean
+// or a null in another case, or a number that §6 step 3 accepts. Every other spelling stays a string: yamlValue
+// then returns nil.
+func yamlValue(text string, ctx *reader) *value {
+	switch text {
+	case "Null", "NULL":
+		return ctx.null()
+	case "True", "TRUE", "False", "FALSE":
+		v := ctx.node(kindBool)
+		v.spelling = text
+		v.boolean = text[0] == 'T'
+		return v
+	}
+	var v *value
+	switch {
+	case yamlHexadecimal.MatchString(text):
+		integer, err := strconv.ParseInt(text[2:], 16, 64)
+		if err != nil || integer > maxSafeInteger {
+			return nil
+		}
+		v = ctx.node(kindInt)
+		v.integer = integer
+	case !yamlDecimal.MatchString(text):
+		return nil
+	case !strings.Contains(text, "."):
+		integer, safe := safeInteger(text[1:])
+		if !safe {
+			return nil
+		}
+		v = ctx.node(kindInt)
+		v.integer = integer
+	default:
+		float, inRange := binary64(strings.TrimPrefix(text, "+"))
+		if !inRange {
+			return nil
+		}
+		v = ctx.node(kindFloat)
+		v.float = float
+	}
+	v.spelling = text
+	return v
+}
+
 // An unconverted spelling remains a source string under §4.1: convert then returns nil.
 func convert(text string, ctx *reader, line int) *value {
 	form := formNone
@@ -207,6 +254,7 @@ func convert(text string, ctx *reader, line int) *value {
 	case form == formYAML:
 		refuseOrWarn(ctx, UnsupportedYAML, line, "unsupported YAML scalar: "+quotePreview(text),
 			"Quote the value or use Lima's spelling")
+		return yamlValue(text, ctx)
 	}
 	return nil
 }
@@ -280,11 +328,14 @@ func positiveZero(float float64) float64 {
 	return float
 }
 
-// §9.3. The text a scalar interpolates as: the source spelling of a number or an instant read from the document,
-// and a canonical spelling of a supplied one.
+// §9.3. The text a scalar interpolates as: the source spelling of a boolean, a number or an instant read from the
+// document, and a canonical spelling of a supplied one.
 func scalarText(s *value) string {
 	switch s.kind {
 	case kindBool:
+		if s.spelling != "" {
+			return s.spelling
+		}
 		if s.boolean {
 			return "true"
 		}

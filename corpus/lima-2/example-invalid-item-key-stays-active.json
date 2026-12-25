@@ -3,11 +3,11 @@
   "specVersion": "2.4",
   "rules": ["9.1/step-1/during-syntactic-reading-associate"],
   "examples": [{"at": "9.1/example-1"}],
-  "input": "n: 2\ns:\n  - Step ${n}: Preheat",
+  "input": "n: 2\ns:\n  - @step ${n}: Preheat",
   "expect": {
     "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "3"}},
     "nonStrict": {
-      "result": {"n": {"$type": "int", "value": "2"}, "s": ["Step 2: Preheat"]},
+      "result": {"n": {"$type": "int", "value": "2"}, "s": ["@step 2: Preheat"]},
       "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "3"}]
     }
   }

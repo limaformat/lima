@@ -68,7 +68,7 @@ fn member<'p>(
             }
             Kind::String { value: Text::Built(text.clone()), tokens: Vec::new(), quoted: false }
         }
-        Value::Boolean(value) => Kind::Bool(*value),
+        Value::Boolean(value) => Kind::Bool { value: *value, spelling: None },
         Value::Integer(value) => {
             if value.unsigned_abs() > SAFE_INTEGER.unsigned_abs() {
                 return Err(state.invalid(&format!("integer outside the safe range: {value}")));

@@ -68,11 +68,12 @@ func peek(state *blockReader) *line {
 	return nil
 }
 
-// Read the value of an accepted key and add the member. The key stands at the offset column.
-func entry(state *blockReader, parent *value, key *key, line *line, column int) {
+// Read the value of an accepted key and add the member. The key stands at the offset column, and firstOfItem says
+// that it is the first key of an object item.
+func entry(state *blockReader, parent *value, key *key, line *line, column int, firstOfItem bool) {
 	ctx := state.ctx
 	text := line.text
-	name := memberName(text, key, parent, ctx, line.number)
+	name := memberName(text, key, parent, ctx, line.number, firstOfItem)
 	start := skipPadding(text, key.colon+1, len(text))
 	if quoted := quotedLines(&state.cursor, column, line, start, ctx); quoted != nil {
 		parent.set(name, quoted)
@@ -152,7 +153,7 @@ func mappingMember(state *blockReader, line *line, parent *value) *value {
 	if parent == nil {
 		parent = ctx.mapping()
 	}
-	entry(state, parent, key, line, line.indent)
+	entry(state, parent, key, line, line.indent, false)
 	return parent
 }
 
@@ -162,7 +163,7 @@ func objectItem(state *blockReader, line *line, firstKey *key) *value {
 	ctx := state.ctx
 	parent := ctx.mapping()
 	column := codePointCount(line.text[:firstKey.start])
-	entry(state, parent, firstKey, line, column)
+	entry(state, parent, firstKey, line, column, true)
 	for next := peek(state); next != nil && next.indent > line.indent; next = peek(state) {
 		state.lineIndex++
 		if next.indent == column && !dash(next.text, next.indent) {

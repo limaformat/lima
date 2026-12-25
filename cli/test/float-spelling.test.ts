@@ -92,7 +92,18 @@ describe('lint/float-spelling', () => {
 			'list: ["1.0", \'2.50\']',
 			'integer: 10',
 			'overflow: 1.0e999',
-			'yaml: 1.',
+			'yaml: 1.e3',
 		]), [])
+	})
+
+	// §6 step 6. Core reads a float of YAML with a plus sign, or with a point and no digit after it, and the rule
+	// reads its spelling as any other: the digits after the point are what a number does not keep.
+	test('reads the floats of YAML that Core converts by the same rule', () => {
+		const lines = ['a: +1.5', 'b: 1.', 'c: -1.', 'd: +10.', 'e: +1.50', 'f: +1.0', 'g: +0.10', 'h: +3', 'i: 0x10']
+		assert.deepStrictEqual(floatFindings(lines).map(({ line, column, message, hint }) => [line, column, message, hint]), [
+			[6, 4, '+1.50 reads as the number 1.5', 'Quote the value if its spelling matters: "+1.50"'],
+			[7, 4, '+1.0 reads as the number 1', 'Quote the value if its spelling matters: "+1.0"'],
+			[8, 4, '+0.10 reads as the number 0.1', 'Quote the value if its spelling matters: "+0.10"'],
+		])
 	})
 })

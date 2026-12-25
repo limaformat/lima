@@ -1,0 +1,42 @@
+{
+  "id": "plain-key-document-markers",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.6/a-document-marker-is",
+    "3/step-2.8/on-recovery-a-malformed",
+    "5.1/step-5.2/an-other-line-or",
+    "3/step-3.2/for-an-unquoted-candidate"
+  ],
+  "notes": "A document marker is three dashes or three points at the start of a line before a space. A candidate that starts with one is no plain key candidate, and its line is skipped. Before another character or before the colon the three characters are text, and so they are after indentation, in a flow mapping, after the dash of an item and in an implicit pair.",
+  "input": "--- a: 1\n... b: 2\n---x: 3\n...x: 4\n---: 5\n...: 6\nm:\n  --- c: 7\n  ... d: 8\nf: {--- e: 9, ... g: 10}\ns:\n  - --- h: 11\np: [... i: 12]",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
+    "nonStrict": {
+      "result": {
+        "---x": {"$type": "int", "value": "3"},
+        "...x": {"$type": "int", "value": "4"},
+        "---": {"$type": "int", "value": "5"},
+        "...": {"$type": "int", "value": "6"},
+        "m": {"--- c": {"$type": "int", "value": "7"}, "... d": {"$type": "int", "value": "8"}},
+        "f": {"--- e": {"$type": "int", "value": "9"}, "... g": {"$type": "int", "value": "10"}},
+        "s": [{"--- h": {"$type": "int", "value": "11"}}],
+        "p": [{"... i": {"$type": "int", "value": "12"}}]
+      },
+      "warnings": [
+        {"code": "UNRECOGNIZED_LINE", "line": "1"},
+        {"code": "UNRECOGNIZED_LINE", "line": "2"},
+        {"code": "UNSUPPORTED_YAML", "line": "3"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "6"},
+        {"code": "UNSUPPORTED_YAML", "line": "8"},
+        {"code": "UNSUPPORTED_YAML", "line": "9"},
+        {"code": "UNSUPPORTED_YAML", "line": "10"},
+        {"code": "UNSUPPORTED_YAML", "line": "10"},
+        {"code": "UNSUPPORTED_YAML", "line": "12"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "13"},
+        {"code": "UNSUPPORTED_YAML", "line": "13"}
+      ]
+    }
+  }
+}

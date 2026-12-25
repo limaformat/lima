@@ -31,7 +31,8 @@ interface Evaluation {
 	demands: Map<number, Demand>
 }
 
-function pure(v: Value): Token | undefined {
+/** §9.2. The reference that is the whole of an unquoted string, which copies its target where any other takes text. */
+export function pure(v: Value): Token | undefined {
 	if (v.kind !== 'string' || v.quoted || v.tokens?.length !== 1) return
 	const token = v.tokens[0]
 	if ((token.kind === 'document' || token.kind === 'partial') && v.value === token.token) return token

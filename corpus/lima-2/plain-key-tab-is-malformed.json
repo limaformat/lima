@@ -1,0 +1,35 @@
+{
+  "id": "plain-key-tab-is-malformed",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.3/a-candidate-holds-only",
+    "3/step-2.8/on-recovery-a-malformed",
+    "5.1/step-5.2/an-other-line-or",
+    "4.2/step-5.10/with-a-separator-but",
+    "5.2/step-3.4/if-the-candidate-key"
+  ],
+  "notes": "A tab makes no plain key candidate: inside the candidate, in the padding between it and its colon, and in the padding before it in a flow mapping, also where spaces follow the tab, and after the dash of an item. YAML processors differ on each. The block lines and the flow members are skipped, and the items stay strings. A tab earlier on the line does not reach a later candidate: the member g h is read. A name keeps its tab padding.",
+  "input": "a\tb: x\nc d\t: y\ne f \t: z\nm: {a\tb: 1, c d\t: 2, \tee f: 3, \t  ii j: 6, ok: 4, g h: 5}\ns:\n  - a\tb: x\n  -\tgg h: y\nname\t: 1",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
+    "nonStrict": {
+      "result": {
+        "m": {"ok": {"$type": "int", "value": "4"}, "g h": {"$type": "int", "value": "5"}},
+        "s": ["a\tb: x", "gg h: y"],
+        "name": {"$type": "int", "value": "1"}
+      },
+      "warnings": [
+        {"code": "UNRECOGNIZED_LINE", "line": "1"},
+        {"code": "UNRECOGNIZED_LINE", "line": "2"},
+        {"code": "UNRECOGNIZED_LINE", "line": "3"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "4"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "4"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "4"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "4"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"},
+        {"code": "UNRECOGNIZED_LINE", "line": "6"},
+        {"code": "UNRECOGNIZED_LINE", "line": "7"}
+      ]
+    }
+  }
+}

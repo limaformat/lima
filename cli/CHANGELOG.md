@@ -13,6 +13,34 @@ The package's major version follows the Lima language's major version.
 - `--fix` and `--diff` use a literal block for a multiline quoted mapping value when both readings are preserved.
   On one line a double-quoted value keeps its escape spellings, including refused escapes and their warnings.
   A single-quoted value takes double quotes only when it needs to write a line break as `\n`.
+- The check reads two more YAML forms, each with an `UNSUPPORTED_YAML` warning. A `yaml-shared-scalar` (Lima §6),
+  which YAML readers read alike, such as `True`, `NULL`, `+3`, `1.` or `0x10`, has YAML's value where its number is
+  in Lima's range. A plain key candidate (Lima §3 step 4), an unquoted key that YAML reads as a plain scalar, such
+  as `long name`, `seo.title`, `/docs/a/` or `2 words`, is the key of that spelling. Such a key was an
+  `UNRECOGNIZED_LINE` or `INVALID_FLOW_SYNTAX` warning before, and its line, member or pair was not read. The test of
+  such a key admits none that a YAML reader reads as anything other than the string of its spelling: a key that one
+  of those readers takes for a number or a date, such as `-1`, stays malformed, and so does one with a tab, a
+  control character, U+0085, U+2028 or U+2029, and one whose colon stands more than 1024 characters beyond its
+  start. The test does not admit every key that the readers read as a string: `_1.5` and `-0x` stay malformed too.
+  A sequence item such as `- Step one: Preheat` is now the mapping that YAML reads, where it was a string. A nested
+  collection under such a key in an inline mapping, `{a.b: [1]}`, is now the error it is under any other key.
+- `--fix` and `--diff` fix both forms: the scalar takes Lima's spelling of the value read (`true`, `null`, `3`, `1.0`,
+  `16`), and a key of a mapping takes double quotes. A number keeps its digits, so that a YAML reader reads the type
+  and the zero it read: `+0.0000001` becomes `0.0000001` and `-0.` becomes `-0.0`. The first key of a sequence item
+  has no fix, and its hint names both ways to write it. These keep their finding: a float such as `+1.50`, at which
+  `lint/float-spelling` warns, a boolean or number whose spelling a reference inserts into text, or could insert
+  once a partial `$(name)` is supplied, and a key that would be longer in quotes than the 1024 characters YAML allows
+  a key on one line.
+- `lint/float-spelling` reads the floats of YAML that Lima now converts, `+1.5` and `1.`, by its rule.
+- A pair in a flow sequence takes its braces in the pass that fixes its key and its value, whatever they take:
+  `[a b: True]` becomes `[{"a b": true}]`, `[a: 1.]` becomes `[{a: 1.0}]`, and `[a: +1.50]` becomes `[{a: +1.50}]`
+  with the findings of its value. An item that is no pair, such as `bare:`, keeps its reading and its finding.
+- A fix is read back for what References will execute as well as for the value of today: the references of each
+  text, at their places. A quoted value whose lines would join into another reference keeps its lines, also where
+  the joined text has the same value as long as no partial is supplied.
+- A pass starts from the text and the reading that the pass before verified, so a file takes fewer reads of its
+  budget. A literal block of more than twice the UTF-8 bytes of the quoted value it replaces is not written: the
+  value goes onto one line.
 
 ## [2.5.0] — 2026-12-18
 

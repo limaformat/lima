@@ -1,0 +1,61 @@
+{
+  "id": "plain-key-digit-sign-point-first",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.5/the-candidate-must-be",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2",
+    "10/core-38/unquoted-key-requiring-quotes"
+  ],
+  "notes": "Candidates that start with a digit, a sign or a point and are plain key candidates, each a string for every YAML processor: 2 words, 1.2.3, 404 page, 12 Monkeys, 1 2, 1.0.0, 1,000, 12:30 pm, 3.14 pi, -a1, -2 words, -1.2.3, -.v2, +version2, +1x, .v2, .5x, ..5, .config2 and four points.",
+  "input": "2 words: 1\n1.2.3: 2\n404 page: 3\n12 Monkeys: 4\n1 2: 5\n1.0.0: 6\n1,000: 7\n12:30 pm: 8\n3.14 pi: 9\n-a1: 10\n-2 words: 11\n-1.2.3: 12\n-.v2: 13\n+version2: 14\n+1x: 15\n.v2: 16\n.5x: 17\n..5: 18\n.config2: 19\n....: 20",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {
+        "2 words": {"$type": "int", "value": "1"},
+        "1.2.3": {"$type": "int", "value": "2"},
+        "404 page": {"$type": "int", "value": "3"},
+        "12 Monkeys": {"$type": "int", "value": "4"},
+        "1 2": {"$type": "int", "value": "5"},
+        "1.0.0": {"$type": "int", "value": "6"},
+        "1,000": {"$type": "int", "value": "7"},
+        "12:30 pm": {"$type": "int", "value": "8"},
+        "3.14 pi": {"$type": "int", "value": "9"},
+        "-a1": {"$type": "int", "value": "10"},
+        "-2 words": {"$type": "int", "value": "11"},
+        "-1.2.3": {"$type": "int", "value": "12"},
+        "-.v2": {"$type": "int", "value": "13"},
+        "+version2": {"$type": "int", "value": "14"},
+        "+1x": {"$type": "int", "value": "15"},
+        ".v2": {"$type": "int", "value": "16"},
+        ".5x": {"$type": "int", "value": "17"},
+        "..5": {"$type": "int", "value": "18"},
+        ".config2": {"$type": "int", "value": "19"},
+        "....": {"$type": "int", "value": "20"}
+      },
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "2"},
+        {"code": "UNSUPPORTED_YAML", "line": "3"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "6"},
+        {"code": "UNSUPPORTED_YAML", "line": "7"},
+        {"code": "UNSUPPORTED_YAML", "line": "8"},
+        {"code": "UNSUPPORTED_YAML", "line": "9"},
+        {"code": "UNSUPPORTED_YAML", "line": "10"},
+        {"code": "UNSUPPORTED_YAML", "line": "11"},
+        {"code": "UNSUPPORTED_YAML", "line": "12"},
+        {"code": "UNSUPPORTED_YAML", "line": "13"},
+        {"code": "UNSUPPORTED_YAML", "line": "14"},
+        {"code": "UNSUPPORTED_YAML", "line": "15"},
+        {"code": "UNSUPPORTED_YAML", "line": "16"},
+        {"code": "UNSUPPORTED_YAML", "line": "17"},
+        {"code": "UNSUPPORTED_YAML", "line": "18"},
+        {"code": "UNSUPPORTED_YAML", "line": "19"},
+        {"code": "UNSUPPORTED_YAML", "line": "20"}
+      ]
+    }
+  }
+}

@@ -107,7 +107,7 @@ export function foldedScalar(cursor: Cursor, k: number, header: Line, at: number
 	const margin = indent !== undefined && indent > k ? indent : Infinity
 	if (longestEmpty > margin) return
 	recover(ctx, 'UNSUPPORTED_YAML', header.number, at, `folded block scalar: ${quotePreview(marker)}`,
-		{ hint: blockScalarHint })
+		{ hint: blockScalarHint, form: 'folded' })
 	// YAML §8.1.1.2. Strip excludes the final break. Clip keeps the one that ends the last content line, and the last
 	// line of the input may have none.
 	const finalBreak = (last: number) => marker === '>-' || last === lines.length - 1 ? '' : '\n'

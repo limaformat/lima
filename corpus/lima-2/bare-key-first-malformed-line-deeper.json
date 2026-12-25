@@ -1,0 +1,14 @@
+{
+  "id": "bare-key-first-malformed-line-deeper",
+  "specVersion": "2.4",
+  "rules": ["5.1/step-2/after-an-entry-whose", "5.1/step-5.2/an-other-line-or", "5.1/step-4/in-any-other-block"],
+  "notes": "The skipped first line establishes the base, so the less indented entry after it closes the block without a member and fits no open structure.",
+  "input": "k:\n    @x: 1\n  a: 2\nb: 3",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "2"}},
+    "nonStrict": {
+      "result": {"k": null, "b": {"$type": "int", "value": "3"}},
+      "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "2"}, {"code": "INVALID_INDENTATION", "line": "3"}]
+    }
+  }
+}

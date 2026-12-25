@@ -8,11 +8,11 @@
     "4.2/step-5.12/a-mapping-nested-as",
     "4.2/step-5.13/earlier-emitted-warnings-stand"
   ],
-  "input": "x: [{bad.key: x, missing}, tail]",
+  "input": "x: [{@bad: x, missing}, tail]",
   "expect": {
     "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
     "nonStrict": {
-      "result": {"x": ["{bad.key: x, missing}", "tail"]},
+      "result": {"x": ["{@bad: x, missing}", "tail"]},
       "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}]
     }
   }

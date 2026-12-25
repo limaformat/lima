@@ -82,24 +82,25 @@ def test_a_quoted_value_over_several_lines_warns_in_its_own_words_and_strict_mod
     assert 'unclosed quoted value: "\\"half" at line 1. Close quoted values on the same line' in str(raised.value)
 
 
+# A malformed key: none that §3 step 4 reads as a plain key candidate. A YAML reader types it as a number, it starts
+# with an indicator of YAML or with a document marker, it holds a tab or a character that YAML does not print, or it
+# is the merge key.
 @pytest.mark.parametrize('source, hint', [
-    ('Autor+in: x', 'Quote a key containing "+"'),
-    ('Autor🌱/in: x', 'Quote a key containing "🌱"'),
-    ('a?: /', 'Quote a key containing "?"'),
-    ('+a: 1', 'Quote a key containing "+"'),
-    ('/a+b: 1', 'Quote a key containing "+"'),
-    ('/a: 1', 'Quote a key starting with "/"'),
-    ('-a: 1', 'Quote a key starting with "-"'),
-    (':a: 1', 'Quote a key starting with ":"'),
+    ('+1_000: x', 'Quote a key containing "+"'),
+    ('a🌱\u0001in: x', 'Quote a key containing "🌱"'),
+    ('*a+b: 1', 'Quote a key containing "+"'),
+    ('-1: 1', 'Quote a key starting with "-"'),
     ('*a: 1', 'Quote a key starting with "*"'),
-    ('·a: 1', 'Quote a key starting with "·"'),
-    ('\u0301a: 1', 'Quote a key starting with "\u0301"'),
-    (':bad /key: value', 'Quote a key containing whitespace'),
-    ('a.b: x', 'Write "a:" with "b:" indented below it'),
+    ('@bad /key: value', 'Quote a key containing whitespace'),
+    ('bad\tkey: value', 'Quote a key containing whitespace'),
+    ('--- a: x', 'Quote a key containing whitespace'),
+    ('1_0.5: x', 'Write "1_0:" with "5:" indented below it'),
+    ('a.b\t: x', 'Write "a:" with "b:" indented below it'),
+    ('a.01\t: x', 'Quote a key containing "."'),
+    ('a.bad\tkey: x', 'Quote a key containing whitespace'),
     ('<<: x', 'YAML merge keys are unsupported'),
     ('%a/b: x', 'Remove the YAML directive and strip surrounding front matter delimiters'),
-    ('...: x', 'YAML document marker. Strip surrounding front matter delimiters'),
-    ('a：b: x', 'Use U+003A followed by a space, tab or line end'),
+    ('a：b\tc: x', 'Use U+003A followed by a space, tab or line end'),
     ('Autor/in', ''),
     ('"a/b"junk: x', ''),
     ('{a: 1}', ''),
@@ -116,6 +117,64 @@ def test_a_malformed_key_gets_the_applicable_hint(source, hint):
     assert diagnostic.message == (f'{message}. {hint}' if hint else message)
     warnings = []
     parse(source, strict=False, on_warning=warnings.append)
+    assert warnings == [diagnostic]
+
+
+def test_a_dotted_key_gets_the_nested_form_only_where_each_part_fits_the_key_length():
+    """§10.1: a part of 129 characters is no key of the nested form, whose line would be a RESOURCE_LIMIT (§7)."""
+    def hint_of(source):
+        with pytest.raises(LimaError) as raised:
+            parse(source)
+        return raised.value.diagnostic.message.partition(' at line 1. ')[2]
+
+    fits = 'a' * 128
+    nested = hint_of(f'{fits}.b\t: x')
+    assert nested.startswith('Write "aaa') and nested.endswith('…" with "b:" indented below it')
+    assert hint_of(f'{fits}a.b\t: x') == 'Quote a key containing "."'
+    assert hint_of(f'b.{fits}a\t: x') == 'Quote a key containing "."'
+    assert hint_of(f'{fits}.b: x').startswith('Quote the key to keep its spelling, or write "aaa')
+    assert hint_of(f'{fits}a.b: x') == 'Quote the key to keep its spelling'
+
+
+QUOTE_KEY = 'Quote the key to keep its spelling'
+NESTED = QUOTE_KEY + ', or write "a:" with "b:" indented below it'
+
+
+@pytest.mark.parametrize('source, detail, hint, value', [
+    ('Autor+in: x', 'plain YAML key: "Autor+in"', QUOTE_KEY, {'Autor+in': 'x'}),
+    ('Autor🌱/in: x', 'plain YAML key: "Autor🌱/in"', QUOTE_KEY, {'Autor🌱/in': 'x'}),
+    ('long name: x', 'plain YAML key: "long name"', QUOTE_KEY, {'long name': 'x'}),
+    ('/docs/a/: x', 'plain YAML key: "/docs/a/"', QUOTE_KEY, {'/docs/a/': 'x'}),
+    ('-a: 1', 'plain YAML key: "-a"', QUOTE_KEY, {'-a': 1}),
+    (':a: 1', 'plain YAML key: ":a"', QUOTE_KEY, {':a': 1}),
+    ('a?: /', 'plain YAML key: "a?"', QUOTE_KEY, {'a?': '/'}),
+    ('a：b: x', 'plain YAML key: "a：b"', QUOTE_KEY, {'a：b': 'x'}),
+    ('a.b: x', 'plain YAML key: "a.b"', NESTED, {'a.b': 'x'}),
+    ('a.bad key: x', 'plain YAML key: "a.bad key"', QUOTE_KEY, {'a.bad key': 'x'}),
+    # Strict mode refuses the nested form of a component that it reads as a typed scalar, so the hint leaves it out.
+    ('a.01: x', 'plain YAML key: "a.01"', QUOTE_KEY, {'a.01': 'x'}),
+    ('a.1e3: x', 'plain YAML key: "a.1e3"', QUOTE_KEY, {'a.1e3': 'x'}),
+    ('1.b: x', 'plain YAML key: "1.b"', QUOTE_KEY + ', or write "1:" with "b:" indented below it', {'1.b': 'x'}),
+    ('2 words: x', 'plain YAML key: "2 words"', QUOTE_KEY, {'2 words': 'x'}),
+    ('-a1: 1', 'plain YAML key: "-a1"', QUOTE_KEY, {'-a1': 1}),
+    ('...: x', 'plain YAML key: "..."', QUOTE_KEY, {'...': 'x'}),
+    ('m: {a.b: 1}', 'plain YAML key: "a.b"', NESTED, {'m': {'a.b': 1}}),
+    ('l:\n  - k: 1\n    bad key: x', 'plain YAML key: "bad key"', QUOTE_KEY, {'l': [{'k': 1, 'bad key': 'x'}]}),
+    ('steps:\n  - Step one: mix', 'plain YAML key in sequence item: "Step one"',
+     'Quote the key for a mapping, or quote the whole item for a string', {'steps': [{'Step one': 'mix'}]}),
+])
+def test_a_plain_key_is_read_with_its_hint(source, detail, hint, value):
+    """§3 step 4 and §10.1: a plain key candidate is the key of its spelling with a warning, and strict mode refuses
+    it with the same diagnostic. The hint is to quote the key, for a dotted key with the nested form beside it, and
+    for the first key of a sequence item with the other reading of the line."""
+    line = source.count('\n') + 1
+    with pytest.raises(LimaError) as raised:
+        parse(source)
+    diagnostic = raised.value.diagnostic
+    assert (diagnostic.code, diagnostic.line, diagnostic.message) == (
+        'UNSUPPORTED_YAML', line, f'{detail} at line {line}. {hint}')
+    warnings = []
+    assert parse(source, strict=False, on_warning=warnings.append) == value
     assert warnings == [diagnostic]
 
 

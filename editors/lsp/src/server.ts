@@ -120,12 +120,12 @@ export function createLimaLanguageServer(
     const fixes = quickFixes(
       document.languageId, document.getText(), range, (line) => lspLineText(document, line), config,
     );
-    return fixes.map(({ finding, range, title, editRange, replacement }) => ({
+    return fixes.map(({ finding, range, title, edits }) => ({
       title,
       kind: CodeActionKind.QuickFix,
       isPreferred: true,
       diagnostics: [toDiagnostic(finding, range)],
-      edit: { changes: { [document.uri]: [TextEdit.replace(editRange, replacement)] } },
+      edit: { changes: { [document.uri]: edits.map(({ range, newText }) => TextEdit.replace(range, newText)) } },
     }));
   });
 

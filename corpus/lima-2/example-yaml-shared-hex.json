@@ -1,0 +1,25 @@
+{
+  "id": "example-yaml-shared-hex",
+  "specVersion": "2.4",
+  "rules": [
+    "6/step-6.1/for-a-remaining-spelling",
+    "6/step-6.5/with-the-prefix-0x",
+    "6/yaml-shared-scalar",
+    "10/core-33/yaml-core-scalar-spelling"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-16",
+      "change": "A hexadecimal integer (§6)",
+      "earlier": {"strict": "Error `{\"code\":\"UNSUPPORTED_YAML\",\"line\":1}`", "nonStrict": "`{\"x\":\"0x10\"}`"}
+    }
+  ],
+  "input": "x: 0x10",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"x": {"$type": "int", "value": "16"}},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]
+    }
+  }
+}

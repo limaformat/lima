@@ -1,0 +1,26 @@
+{
+  "id": "example-plain-key-object-item",
+  "specVersion": "2.4",
+  "rules": [
+    "5.2/step-3.2/if-there-is-a",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2",
+    "10/core-38/unquoted-key-requiring-quotes",
+    "10.1/source-18/plain-key-candidate"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-19",
+      "change": "Such a key after a dash starts an object item (§5.2)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":2}`",
+        "nonStrict": "`{\"s\":[\"long name: x\"]}`"
+      }
+    }
+  ],
+  "input": "s:\n  - long name: x",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},
+    "nonStrict": {"result": {"s": [{"long name": "x"}]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}]}
+  }
+}

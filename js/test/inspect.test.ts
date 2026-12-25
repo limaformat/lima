@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { isCallError } from '../src/api.ts'
 import { inspectCore, LimaError, outline, parse, parseCore, type CoreInspection, type InspectedDiagnostic, type InspectedQuotedLine,
 	type LimaDiagnosticCode, type SourcePosition } from '../src/index.ts'
+import { inspectForms, strictCoreError } from '../src/inspect.ts'
 import { loadSuite } from '../../corpus/runner/src/lima-2/suite.ts'
 import { checkedInspection } from './inspect-parity.ts'
 
@@ -53,10 +54,10 @@ const columns: Record<string, Pinned[]> = {
 		['a:\n  b: 1\n  junk', 'INVALID_INDENTATION', 'warning', [3, 3, 12]],
 		['"a: 1', 'UNRECOGNIZED_LINE', 'warning', [1, 1, 0]],
 		['a: 1\n- x', 'UNRECOGNIZED_LINE', 'warning', [2, 1, 5]],
-		['a:\n  b: 1\n  c d: 2', 'UNRECOGNIZED_LINE', 'warning', [3, 3, 12]],
+		['a:\n  b: 1\n  @c: 2', 'UNRECOGNIZED_LINE', 'warning', [3, 3, 12]],
 	],
 	'Item with an invalid key, with a second dash, a flow sequence or a bare `\\|`': [
-		['a:\n  - b c: 1', 'UNRECOGNIZED_LINE', 'warning', [2, 3, 5]],
+		['a:\n  - @b: 1', 'UNRECOGNIZED_LINE', 'warning', [2, 3, 5]],
 		['a:\n  - - x', 'INVALID_INDENTATION', 'warning', [2, 3, 5]],
 		['a:\n  - [x]', 'INVALID_FLOW_SYNTAX', 'warning', [2, 3, 5]],
 		['a:\n  - |', 'UNSUPPORTED_YAML', 'warning', [2, 3, 5]],
@@ -87,7 +88,7 @@ const columns: Record<string, Pinned[]> = {
 	'Trailing comma': [['a: [x, y,]', 'INVALID_FLOW_SYNTAX', 'warning', [1, 9, 8]]],
 	'Flow mapping item without a separator or with an invalid key, or a pair in a flow sequence': [
 		['a: {b: 1, c}', 'INVALID_FLOW_SYNTAX', 'warning', [1, 11, 10]],
-		['a: {b: 1,  c d: 1}', 'INVALID_FLOW_SYNTAX', 'warning', [1, 12, 11]],
+		['a: {b: 1,  @c: 1}', 'INVALID_FLOW_SYNTAX', 'warning', [1, 12, 11]],
 		['a: [x,  b: 1]', 'INVALID_FLOW_SYNTAX', 'warning', [1, 9, 8]],
 	],
 	'Unsupported YAML spelling of a value, number out of range, or invalid date or date-time': [
@@ -107,9 +108,14 @@ const columns: Record<string, Pinned[]> = {
 		['a:\n  ? b', 'UNSUPPORTED_YAML', 'warning', [2, 3, 5]],
 		['a: [x, ? b]', 'UNSUPPORTED_YAML', 'warning', [1, 8, 7]],
 	],
-	'Typed unquoted key': [
+	'Unquoted key that requires quotes: a typed scalar or a plain key': [
 		['a:\n  1.5: x', 'UNSUPPORTED_YAML', 'warning', [2, 3, 5]],
 		['a: {b: 1, 0x1F: 2}', 'UNSUPPORTED_YAML', 'warning', [1, 11, 10]],
+		['a:\n  b: 1\n  c d: 2', 'UNSUPPORTED_YAML', 'warning', [3, 3, 12]],
+		['a:\n  - b c: 1', 'UNSUPPORTED_YAML', 'warning', [2, 5, 7]],
+		['a:\n  - b: 1\n    c d: 2', 'UNSUPPORTED_YAML', 'warning', [3, 5, 16]],
+		['a: {b: 1,  c d: 1}', 'UNSUPPORTED_YAML', 'warning', [1, 12, 11]],
+		['a: [x,  c d: 1]', 'UNSUPPORTED_YAML', 'warning', [1, 9, 8]],
 	],
 	'Whitespace other than a space or tab at a boundary': [
 		['a: x \u00a0', 'UNSUPPORTED_YAML', 'warning', [1, 6, 5]],
@@ -201,7 +207,7 @@ describe('the Core inspection reads as non-strict parseCore', () => {
 
 	test('the example of the README', () => {
 		const { value, diagnostics, keys, scalars } = inspectCore('version: 1.10\ndraft: True')
-		assert.deepStrictEqual(value, { __proto__: null, version: 1.1, draft: 'True' })
+		assert.deepStrictEqual(value, { __proto__: null, version: 1.1, draft: true })
 		const { code, severity, position, detail, hint } = diagnostics[0]
 		assert.deepStrictEqual({ code, severity, position, detail, hint }, { code: 'UNSUPPORTED_YAML', severity: 'warning',
 			position: { line: 2, column: 8, offset: 21 }, detail: 'unsupported YAML scalar: "True"',
@@ -248,11 +254,150 @@ describe('the Core inspection reads as non-strict parseCore', () => {
 	})
 })
 
+describe('the error of strict parseCore with its place', () => {
+	const thrown = (input: string) => {
+		try {
+			parseCore(input)
+		} catch (error) {
+			if (!(error instanceof LimaError)) throw error
+			return { code: error.code, line: error.line, message: error.message }
+		}
+	}
+
+	test('it is the error that strict parseCore throws, and there is one where the inspection has a diagnostic', () => {
+		let errors = 0
+		for (const { id, input } of inputs) {
+			const stopped = strictCoreError(input)
+			assert.deepStrictEqual(stopped && { code: stopped.code, line: stopped.line, message: stopped.message }, thrown(input), id)
+			assert.equal(stopped !== undefined, inspectCore(input).diagnostics.length > 0, id)
+			if (stopped) errors++
+		}
+		assert.ok(errors >= 500, `${errors} errors`)
+	})
+
+	test('a recovery that strict mode refuses stands where the inspection has it, with the fields of an error', () => {
+		// The hint is in the message of an error, as it is for one that both modes have.
+		const { hint, ...pair } = inspectCore('a: 1\nx: [b: 2]').diagnostics[0]
+		assert.deepStrictEqual(strictCoreError('a: 1\nx: [b: 2]'), { ...pair, severity: 'error', form: 'pair' })
+		assert.ok(pair.message.endsWith(`. ${hint}`))
+		assert.deepStrictEqual(placed(pair), [2, 5, 9])
+		for (const [input, code, place] of [
+			['long name: 1', 'UNSUPPORTED_YAML', [1, 1, 0]], ['x: ["\ud83d\ude00", True]', 'UNSUPPORTED_YAML', [1, 10, 10]],
+			['a: 1\na: 2', 'DUPLICATE_KEY', [2, 1, 5]],
+			['a: ' + 'x'.repeat(65536), 'RESOURCE_LIMIT', 'document'], ['a: [[]]', 'INVALID_FLOW_SYNTAX', [1, 5, 4]],
+			['a: \ud800', 'INVALID_DOCUMENT', [1, 4, 3]],
+		] as const) {
+			const stopped = strictCoreError(input)!
+			assert.deepStrictEqual([stopped.code, placed(stopped), stopped.severity], [code, place, 'error'], input)
+			assert.deepStrictEqual(placed(inspectCore(input).diagnostics[0]), place, input)
+		}
+		// The key that strict mode names on its error for a duplicate is no part of it.
+		assert.deepStrictEqual(Object.keys(strictCoreError('a: 1\na: 2')!), ['code', 'line', 'message', 'severity', 'position', 'detail', 'form'])
+		assert.equal(strictCoreError('a: 1\nb: [x, {c: "]"}]'), undefined)
+	})
+
+	test('an error that only strict mode has stands at its own place', () => {
+		// Strict mode reads no quote over several lines, and none as the value of a pair: the bracket in it closes
+		// the collection, or does not match it. Where the scan ends at such a closer for both modes, recovery has the
+		// warning at the start of the collection, and so has strict mode its error where the scan ends at no closer:
+		// at the end of the line, or at a comment.
+		for (const [input, strict, place, recovery, recovered] of [
+			['k: "a\n  b"', 'unclosed quoted value: "\\"a"', [1, 4, 3], 'quoted value over several lines: "\\"a"', [1, 4, 3]],
+			['x: [a: "]"]', 'text after closing flow collection: "[a: \\"]\\"]"', [1, 9, 8], 'implicit mapping in flow sequence', [1, 5, 4]],
+			['x: [a] b', 'text after closing flow collection: "[a] b"', [1, 6, 5], 'text after closing flow collection: "[a] b"', [1, 4, 3]],
+			['x: [a: "["]', 'unclosed or mismatched flow collection: "[a: \\"[\\"]"', [1, 4, 3], 'implicit mapping in flow sequence', [1, 5, 4]],
+			['x: [a: "}"]', 'unclosed or mismatched flow collection: "[a: \\"}\\"]"', [1, 9, 8], 'implicit mapping in flow sequence', [1, 5, 4]],
+			['x: [a, [b}', 'unclosed or mismatched flow collection: "[a, [b}"', [1, 10, 9], 'unclosed or mismatched flow collection: "[a, [b}"', [1, 4, 3]],
+			['x: {a: 1]', 'unclosed or mismatched flow collection: "{a: 1]"', [1, 9, 8], 'unclosed or mismatched flow collection: "{a: 1]"', [1, 4, 3]],
+			['tags: [a, #x]', 'unclosed or mismatched flow collection: "[a,"', [1, 7, 6], 'unclosed or mismatched flow collection: "[a,"', [1, 7, 6]],
+			['k: "a\u00a0\n  b"', 'U+00A0 in structural whitespace', [1, 6, 5], 'quoted value over several lines: "\\"a"', [1, 4, 3]],
+		] as const) {
+			const stopped = strictCoreError(input)!
+			assert.deepStrictEqual([stopped.detail, placed(stopped)], [strict, place], input)
+			const [first] = inspectCore(input).diagnostics
+			assert.deepStrictEqual([first.detail, placed(first), first.severity], [recovery, recovered, 'warning'], input)
+		}
+	})
+
+	test('an input that is not a string is a call error', () => {
+		assert.throws(() => strictCoreError(1 as unknown as string), error => isCallError(error) && !(error instanceof LimaError))
+		assert.throws(() => inspectForms(1 as unknown as string), error => isCallError(error) && !(error instanceof LimaError))
+	})
+})
+
+describe('the form that the reader names with a diagnostic', () => {
+	const formed = (diagnostic: ReturnType<typeof inspectForms>['diagnostics'][number] | undefined) =>
+		diagnostic && [diagnostic.form, placed(diagnostic)]
+
+	test('a form that a tool repairs has its name where the reader recovers it, in either mode at one start', () => {
+		for (const [input, form, place] of [
+			['x: [a: 1]', 'pair', [1, 5, 4]], ['f: >-\n  a\n  b', 'folded', [1, 4, 3]],
+			['d: 2024-01-01 10:00:00 +0100', 'date', [1, 4, 3]], ['x: [a, True]', 'scalar', [1, 8, 7]],
+			['x: {a b: 1}', 'key', [1, 5, 4]], ['long name: x', 'key', [1, 1, 0]], ['k:\n  - long name: x', 'item key', [2, 5, 7]],
+			['k: "one\n  two"', 'quoted', [1, 4, 3]], ["k:\n  - 'one\n\n    two'", 'quoted', [2, 5, 7]],
+		] as const) {
+			assert.deepStrictEqual(inspectForms(input).diagnostics.map(formed), [[form, place]], input)
+			assert.deepStrictEqual(formed(strictCoreError(input)), [form, place], input)
+		}
+		// Each occurrence has its own: the pair, its key and its value, and the second pair of the sequence.
+		assert.deepStrictEqual(inspectForms('x: [a b: True, c: 1]').diagnostics.map(formed),
+			[['pair', [1, 5, 4]], ['key', [1, 5, 4]], ['scalar', [1, 10, 9]], ['pair', [1, 16, 15]]])
+	})
+
+	test('strict mode names the quote that its line leaves open, at its opening delimiter', () => {
+		// Recovery reads on: the quote is one over several lines where it closes below, and has that name only then.
+		for (const [input, place] of [['k: "one', [1, 4, 3]], ["k:\n  - 'one", [2, 5, 7]]] as const) {
+			assert.deepStrictEqual(formed(strictCoreError(input)), ['quoted', place], input)
+			assert.deepStrictEqual(inspectForms(input).diagnostics.map(formed), [[undefined, place]], input)
+		}
+	})
+
+	test('a diagnostic that tells where a reading stopped, and not what it stopped in, has no form', () => {
+		// A closer that does not match, text after a closing bracket or after a closing quote, and whitespace that
+		// strict mode refuses: at the end of the line of a quote, and in the quotes of a pair before a hash or a
+		// comma, where it scans padding. Each stands in or after a form, and none is one.
+		for (const [input, place] of [
+			['x: [a: "}"]', [1, 9, 8]], ['x: [a: "\\}"]', [1, 10, 9]], ['x: [a: "]"]', [1, 9, 8]], ['x: [a] b', [1, 6, 5]],
+			['k: "a" b', [1, 4, 3]], ['k: "one\u00a0\n  two"', [1, 8, 7]],
+			['x: [a: "\u00a0#"]', [1, 9, 8]], ['x: [a: "\u00a0,1"]', [1, 9, 8]],
+		] as const) assert.deepStrictEqual(formed(strictCoreError(input)), [undefined, place], input)
+		// Recovery has the form of each of them at its start.
+		assert.deepStrictEqual(inspectForms('x: [a: "\\}"]').diagnostics.map(formed), [['pair', [1, 5, 4]], [undefined, [1, 9, 8]]])
+		assert.deepStrictEqual(inspectForms('k: "one\u00a0\n  two"').diagnostics.map(formed), [['quoted', [1, 4, 3]]])
+		for (const input of ['x: [a: "\u00a0#"]', 'x: [a: "\u00a0,1"]'])
+			assert.deepStrictEqual(inspectForms(input).diagnostics.map(formed), [['pair', [1, 5, 4]]], input)
+		// What no tool repairs has no form in either mode. The last is a date that the calendar does not have, which
+		// is no timestamp outside Lima's forms.
+		for (const input of ['x: [a] b', 'k: "a" b', 'a: 1\na: 2', 'x: [[a: 1]]', 'k: >+\n  a', '\ta: 1', 'a: ' + 'x'.repeat(65536),
+			'01: x', 'x: {True: 1}', 'k:\n  - ~: x', 'd: 2025-02-31']) {
+			const { diagnostics } = inspectForms(input)
+			assert.deepStrictEqual([diagnostics.length > 0, diagnostics.filter(diagnostic => diagnostic.form)], [true, []], input)
+			assert.equal(strictCoreError(input)!.form, undefined, input)
+		}
+		// A form of strict mode can be none of recovery: it reads no pair in a collection that does not close.
+		assert.deepStrictEqual(formed(strictCoreError('x: [a: "one]')), ['pair', [1, 5, 4]])
+		assert.deepStrictEqual(inspectForms('x: [a: "one]').diagnostics.map(formed), [[undefined, [1, 4, 3]]])
+	})
+
+	test('the public inspection is the same reading without the forms', () => {
+		let forms = 0
+		for (const { id, input } of inputs) {
+			const { diagnostics, ...reading } = inspectForms(input)
+			assert.deepStrictEqual(inspectCore(input), { ...reading, diagnostics: diagnostics.map(({ form, ...diagnostic }) => diagnostic) }, id)
+			for (const diagnostic of inspectCore(input).diagnostics) assert.ok(!Object.hasOwn(diagnostic, 'form'), id)
+			for (const diagnostic of diagnostics) assert.ok(Object.hasOwn(diagnostic, 'form'), id)
+			forms += diagnostics.filter(diagnostic => diagnostic.form).length
+		}
+		assert.ok(forms >= 100, `${forms} forms`)
+	})
+})
+
 describe('a reading takes nothing from Object.prototype', () => {
 	// A document that is read with warnings, one that ends in an error with a place, ill-formed text, a duplicate key,
-	// whose warning has a key and no hint, and a YAML spelling, whose warning has a hint and no key.
+	// whose warning has a key and no hint, a YAML spelling, whose warning has a hint and no key, and a document over
+	// the byte limit, whose error has no place.
 	const read = 'a: True # note\nb: |\n  text\nc: {d: 1, e: "\\q"}\n"a": [x, y]\n'
-	const inputs = [read, read + 'f: [[]]', 'a: \ud800', 'a: 1\na: 2', 'a: True']
+	const inputs = [read, read + 'f: [[]]', 'a: \ud800', 'a: 1\na: 2', 'a: True', 'x'.repeat(65537)]
 	const collected = (reader: typeof parseCore) => (input: string) => {
 		const warnings: unknown[] = []
 		return [reader(input, { strict: false, onWarning: warning => { warnings.push(warning) } }), warnings]
@@ -264,6 +409,8 @@ describe('a reading takes nothing from Object.prototype', () => {
 		parse: collected(parse),
 		outline,
 		inspectCore,
+		inspectForms,
+		strictCoreError,
 	}
 	// What a reading returns, or the error of the language that it throws.
 	function outcome(reading: (input: string) => unknown, input: string) {
@@ -272,16 +419,17 @@ describe('a reading takes nothing from Object.prototype', () => {
 			return { ...error, message: error.message }
 		}
 	}
-	// A listener that a context lacked, which throws when it is read. A hint and a key that the record of a warning
-	// lacked are values, as an assignment to Object.prototype leaves them, which would show in the message and as a
-	// field: the outline looks for the key of a diagnostic that has none. A key that cannot be written is one too: an
-	// error with a key of its own still gets it.
+	// A listener that a context lacked, which throws when it is read, and so does a form: every record of a diagnostic
+	// has its own, also one without a place. A hint and a key that the record of a warning lacked are values, as an
+	// assignment to Object.prototype leaves them, which would show in the message and as a field: the outline looks
+	// for the key of a diagnostic that has none. A key that cannot be written is one too: an error with a key of its
+	// own still gets it.
 	const refusing = (name: string): PropertyDescriptor => ({ get() { throw new Error(`${name} was read from Object.prototype`) } })
 	const inherited: [string, string, PropertyDescriptor][] = [
 		['onWarning', 'onWarning', refusing('onWarning')], ['editor', 'editor', refusing('editor')],
 		['inspection', 'inspection', refusing('inspection')], ['hint', 'hint', { value: 'An inherited hint', writable: true }],
 		['key', 'key', { value: 'inherited', writable: true }],
-		['read-only key', 'key', { value: 'inherited', writable: false }],
+		['read-only key', 'key', { value: 'inherited', writable: false }], ['form', 'form', refusing('form')],
 	]
 	for (const [label, property, descriptor] of inherited) {
 		for (const [name, reading] of Object.entries(readings)) {
@@ -386,14 +534,22 @@ describe('the hint of a diagnostic', () => {
 		['---', 'UNRECOGNIZED_LINE', 'YAML document marker. Strip surrounding front matter delimiters'],
 		['key：value', 'UNRECOGNIZED_LINE', 'Use U+003A followed by a space, tab or line end'],
 		['<<: x', 'UNRECOGNIZED_LINE', 'YAML merge keys are unsupported'],
-		['a.b: 1', 'UNRECOGNIZED_LINE', 'Write "a:" with "b:" indented below it'],
-		['a b: 1', 'UNRECOGNIZED_LINE', 'Quote a key containing whitespace'],
-		['Autor+in: x', 'UNRECOGNIZED_LINE', 'Quote a key containing "+"'],
-		['Autor🌱/in: x', 'UNRECOGNIZED_LINE', 'Quote a key containing "🌱"'],
+		['1_0.5: 1', 'UNRECOGNIZED_LINE', 'Write "1_0:" with "5:" indented below it'],
+		['@a b: 1', 'UNRECOGNIZED_LINE', 'Quote a key containing whitespace'],
+		['+1_000: x', 'UNRECOGNIZED_LINE', 'Quote a key containing "+"'],
+		['a🌱\u0001in: x', 'UNRECOGNIZED_LINE', 'Quote a key containing "🌱"'],
 		['a: 1\n  ...', 'INVALID_INDENTATION', 'YAML document marker. Strip surrounding front matter delimiters'],
 		['a: 1\n  b', 'INVALID_INDENTATION', multiline],
-		['a:\n  - b c: 1', 'UNRECOGNIZED_LINE', 'Quote a key containing whitespace'],
-		['a: {b c: 1}', 'INVALID_FLOW_SYNTAX', 'Quote a key containing whitespace'],
+		['a:\n  - @b c: 1', 'UNRECOGNIZED_LINE', 'Quote a key containing whitespace'],
+		['a: {@b c: 1}', 'INVALID_FLOW_SYNTAX', 'Quote a key containing whitespace'],
+		// The hints of a key that requires quotes: a typed scalar, and a plain key in a mapping and first in an item.
+		['01: x', 'UNSUPPORTED_YAML', 'Quote the key to keep its spelling'],
+		['a b: 1', 'UNSUPPORTED_YAML', 'Quote the key to keep its spelling'],
+		['a: {b c: 1}', 'UNSUPPORTED_YAML', 'Quote the key to keep its spelling'],
+		['a.b: 1', 'UNSUPPORTED_YAML', 'Quote the key to keep its spelling, or write "a:" with "b:" indented below it'],
+		['a.01: 1', 'UNSUPPORTED_YAML', 'Quote the key to keep its spelling'],
+		['2 cups: 1', 'UNSUPPORTED_YAML', 'Quote the key to keep its spelling'],
+		['a:\n  - b c: 1', 'UNSUPPORTED_YAML', 'Quote the key for a mapping, or quote the whole item for a string'],
 	]
 	for (const [input, code, hint] of hints) {
 		test(`${code} ${JSON.stringify(input)}`, () => {
@@ -462,9 +618,15 @@ describe('the keys of an inspection', () => {
 	test('only what the value holds has a key', () => {
 		// A skipped line, a member with an invalid key, a flow mapping kept as text and an item kept as text have none.
 		// A pair in a flow sequence is a mapping of one member.
-		assert.deepStrictEqual(keys('a:\n  x y: 1\n  b: {c: 1, d e: 2}\nf: {g: 1, h}\ni: [j: 1, k: [l]]\n2: two\n1: one'), [
+		assert.deepStrictEqual(keys('a:\n  @x: 1\n  b: {c: 1, @d: 2}\nf: {g: 1, h}\ni: [j: 1, k: [l]]\n2: two\n1: one'), [
 			['a', 'a', 1, 1, 2], ['a.b', 'b', 3, 3, 4], ['a.b.c', 'c', 3, 7, 8], ['f', 'f', 4, 1, 2], ['i', 'i', 5, 1, 2],
 			['i.0.j', 'j', 5, 5, 6], ['2', '2', 6, 1, 2], ['1', '1', 7, 1, 2],
+		])
+		// A plain key is the key of its spelling, with the span of that spelling: in a block entry, first and later in
+		// an object item, in a flow mapping and in a pair.
+		assert.deepStrictEqual(keys('x y: 1\nl:\n  - long name: 1\n    a.b: 2\nm: {d e: 2, /f: 3}\np: [g h: 1]'), [
+			['x y', 'x y', 1, 1, 4], ['l', 'l', 2, 1, 2], ['l.0.long name', 'long name', 3, 5, 14], ['l.0.a.b', 'a.b', 4, 5, 8],
+			['m', 'm', 5, 1, 2], ['m.d e', 'd e', 5, 5, 8], ['m./f', '/f', 5, 13, 15], ['p', 'p', 6, 1, 2], ['p.0.g h', 'g h', 6, 5, 8],
 		])
 	})
 })
@@ -646,13 +808,18 @@ describe('the scalars of an inspection', () => {
 
 	test('a value kept as text has the span of that text, and only what the value holds is listed', () => {
 		const kept = (input: string) => checkedInspection(input).scalars.map(s => [s.path.join('.'), s.kind, s.spelling])
-		assert.deepStrictEqual(kept('a: [x, y\nb: {c: 1, d}\nc: | # no\nd:\n  - e f: 1\ne: [p: 1, q: [r]]'), [
-			['a', 'string', '[x, y'], ['b', 'string', '{c: 1, d}'], ['c', 'string', '|'], ['d.0', 'string', 'e f: 1'],
+		assert.deepStrictEqual(kept('a: [x, y\nb: {c: 1, d}\nc: | # no\nd:\n  - @e: 1\ne: [p: 1, q: [r]]'), [
+			['a', 'string', '[x, y'], ['b', 'string', '{c: 1, d}'], ['c', 'string', '|'], ['d.0', 'string', '@e: 1'],
 			['e.0.p', 'int', '1'], ['e.1', 'string', 'q: [r]'],
 		])
 		// The last of two duplicates wins, a skipped member is not read, and mapping keys that are numbers keep the
 		// order of the input.
-		assert.deepStrictEqual(kept('k: 1\n2: two\n1: one\nk: [a, b]\nm: {x y: 1, z: 2}'),
+		assert.deepStrictEqual(kept('k: 1\n2: two\n1: one\nk: [a, b]\nm: {@x: 1, z: 2}'),
 			[['2', 'string', 'two'], ['1', 'string', 'one'], ['k.0', 'string', 'a'], ['k.1', 'string', 'b'], ['m.z', 'int', '2']])
+		// A spelling of YAML that the reader converts has the kind of its value, and one it keeps is a string.
+		assert.deepStrictEqual(kept('a: True\nb: [NULL, +3, 1., 0x10, 007]\nx y: +1.5'), [
+			['a', 'bool', 'True'], ['b.0', 'null', 'NULL'], ['b.1', 'int', '+3'], ['b.2', 'float', '1.'], ['b.3', 'int', '0x10'],
+			['b.4', 'string', '007'], ['x y', 'float', '+1.5'],
+		])
 	})
 })

@@ -167,7 +167,7 @@ impl<'a> Block<'a> {
                 skipped(state.ctx, line, false, None)?;
             } else if let Some(key) = mapping_member(state, line)? {
                 if let Some(entries) = self.mapping(&mut state.ctx.nodes) {
-                    opened.extend(entry(state, entries, &key, line, line.indent)?.map(Frame::Block));
+                    opened.extend(entry(state, entries, &key, line, line.indent, false)?.map(Frame::Block));
                 }
             }
         }
@@ -183,7 +183,7 @@ impl<'a> ObjectItem<'a> {
         state.cursor.line_index += 1;
         if next.indent == self.column && !dash(next.text, next.indent) {
             if let Some(key) = mapping_member(state, next)? {
-                opened.extend(entry(state, &mut self.parent, &key, next, next.indent)?.map(Frame::Block));
+                opened.extend(entry(state, &mut self.parent, &key, next, next.indent, false)?.map(Frame::Block));
             }
             return Ok(true);
         }
@@ -250,17 +250,19 @@ fn read_structures<'a>(state: &mut BlockReader<'a, '_, '_>, root: u32) -> Result
     }
 }
 
-/// Read the value of an entry and add the member to `parent`, or return the block that reads its value.
+/// Read the value of an entry and add the member to `parent`, or return the block that reads its value. The first
+/// key of an object item stands on the dash's line.
 fn entry<'a>(
     state: &mut BlockReader<'a, '_, '_>,
     parent: &mut Entries<'a>,
     key: &Key<'a>,
     line: &Line<'a>,
     column: usize,
+    first_of_item: bool,
 ) -> Result<Option<Block<'a>>, LimaError> {
     let ctx = &mut *state.ctx;
     let text = line.text;
-    let name = member_name(text, key, parent, ctx, line.number)?;
+    let name = member_name(text, key, parent, ctx, line.number, first_of_item)?;
     let start = skip_padding(text, key.colon + 1, text.len());
     if let Some(value) = quoted_lines(&mut state.cursor, column, line, start, ctx)? {
         parent.insert(name, value);
@@ -354,7 +356,7 @@ fn object_item<'a>(
     let id = state.ctx.nodes.next_id();
     let mut parent = Entries::default();
     let column = code_point_count(&line.text[..first_key.start]);
-    let child = entry(state, &mut parent, first_key, line, column)?;
+    let child = entry(state, &mut parent, first_key, line, column, true)?;
     opened.push(Frame::ObjectItem(ObjectItem { indent: line.indent, column, id, parent }));
     opened.extend(child.map(Frame::Block));
     Ok(())

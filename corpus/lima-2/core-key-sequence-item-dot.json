@@ -1,12 +1,22 @@
 {
   "id": "core-key-sequence-item-dot",
   "specVersion": "2.4",
-  "rules": ["5.1/step-5.2/an-other-line-or"],
+  "rules": [
+    "5.1/step-3.1/in-an-object-item",
+    "3/step-2.2/the-remaining-candidate-must",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2",
+    "10/core-38/unquoted-key-requiring-quotes"
+  ],
   "from": ["core.keys.sequence-item.dot.strict"],
   "api": "parseCore",
   "input": "outer:\n  - k: 1\n    a.b: v\n",
   "expect": {
-    "strict": {"error": {"line": "3", "code": "UNRECOGNIZED_LINE"}},
-    "nonStrict": {"result": {"outer": [{"k": {"$type": "int", "value": "1"}}]}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "3"}]}
-  }
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "3"}},
+    "nonStrict": {
+      "result": {"outer": [{"k": {"$type": "int", "value": "1"}, "a.b": "v"}]},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "3"}]
+    }
+  },
+  "rewritten": true
 }

@@ -1,0 +1,36 @@
+{
+  "id": "plain-key-string-test-admits",
+  "specVersion": "2.4",
+  "rules": ["3/step-4.5/the-candidate-must-be", "3/step-3.2/for-an-unquoted-candidate", "3/step-4.1/yaml-1-2-2"],
+  "notes": "A sign or a point before a candidate without an ASCII digit, a digit after the first character, a digit that is not ASCII, and the equals sign: each is a string for YAML 1.1 and the YAML 1.2 core schema.",
+  "input": "-a: 1\n+x: 2\n.hidden: 3\n+: 4\n.: 5\n<<x: 6\n<: 7\n=: 8\na1.5: 9\n٣ a: 10",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {
+        "-a": {"$type": "int", "value": "1"},
+        "+x": {"$type": "int", "value": "2"},
+        ".hidden": {"$type": "int", "value": "3"},
+        "+": {"$type": "int", "value": "4"},
+        ".": {"$type": "int", "value": "5"},
+        "<<x": {"$type": "int", "value": "6"},
+        "<": {"$type": "int", "value": "7"},
+        "=": {"$type": "int", "value": "8"},
+        "a1.5": {"$type": "int", "value": "9"},
+        "٣ a": {"$type": "int", "value": "10"}
+      },
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "2"},
+        {"code": "UNSUPPORTED_YAML", "line": "3"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "6"},
+        {"code": "UNSUPPORTED_YAML", "line": "7"},
+        {"code": "UNSUPPORTED_YAML", "line": "8"},
+        {"code": "UNSUPPORTED_YAML", "line": "9"},
+        {"code": "UNSUPPORTED_YAML", "line": "10"}
+      ]
+    }
+  }
+}

@@ -104,10 +104,10 @@ function entryValue(state: BlockReader, line: Line, start: number, column: numbe
 	if (next && next.indent === column && dash(next.text, column)) return block(state, column, sequence(ctx), true)
 }
 
-function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column = line.indent) {
+function entry(state: BlockReader, parent: Mapping, key: Key, line: Line, column = line.indent, firstOfItem = false) {
 	const { ctx } = state
 	const text = line.text
-	const name = memberName(text, key, parent, ctx, line.number)
+	const name = memberName(text, key, parent, ctx, line.number, firstOfItem)
 	const recordDefinition = ctx.editor?.key(line, key, name)
 	ctx.editor?.path.push(name)
 	const start = skipPadding(text, key.colon + 1, text.length)
@@ -152,7 +152,7 @@ function objectItem(state: BlockReader, line: Line, firstKey: Key): Mapping {
 	const { ctx } = state
 	const parent = mapping(ctx)
 	const column = codePointCount(line.text.slice(0, firstKey.start))
-	entry(state, parent, firstKey, line, column)
+	entry(state, parent, firstKey, line, column, true)
 	for (let next; (next = peek(state)) && next.indent > line.indent;) {
 		state.lineIndex++
 		if (next.indent === column && !dash(next.text, next.indent)) mappingMember(state, next, parent)

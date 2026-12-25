@@ -60,7 +60,7 @@ lima check --fix docs
 ```
 
 `--diff` shows the fixes as a unified diff and writes nothing. `--fix` writes them and then reports what remains.
-Four YAML forms that Lima reads as YAML does have a fix:
+Six YAML forms that Lima reads as YAML does have a fix:
 
 | Form | Fix |
 | --- | --- |
@@ -68,9 +68,25 @@ Four YAML forms that Lima reads as YAML does have a fix:
 | A date-time with a space and a zone, `2024-01-01 10:00:00 +0100` | `2024-01-01T10:00:00+01:00` |
 | A pair in a flow sequence, `[part: one]` | `[{part: one}]` |
 | A quoted value of an entry or a sequence item that closes on a later line | One quoted line for a wrapped sentence. A literal block for a multiline mapping value when its lines fit, otherwise double quotes with `\n` |
+| A `yaml-shared-scalar` (Lima §6), which YAML readers read alike and Lima spells otherwise: `True`, `FALSE`, `Null`, `+3`, `+1.5`, `1.`, `0x10` | Lima's spelling of the value that was read: `true`, `false`, `null`, `3`, `1.5`, `1.0`, `16`. A number keeps its digits |
+| A plain key candidate (Lima §3 step 4), a key of a mapping that YAML reads as a plain scalar: `long name`, `seo.title`, `/docs/a/` | The key in double quotes, `"long name"`, in a block entry, a later member of a sequence item, an inline mapping or a pair |
+
+The first key of a sequence item has no fix. In `- Step one: Preheat` YAML reads a mapping, and so does Lima with a
+warning, but a sentence with a colon is as likely: the hint names both ways, quotes around the key for the mapping
+or around the whole item for a string, and the author chooses. A pair takes its braces whatever its key and its
+value take, in the same pass: `[two words: True]` becomes `[{"two words": true}]`. `[a: 1.]` becomes `[{a: 1.0}]`,
+where `lint/float-spelling` warns as at every `1.0`. `[a: +1.50]` becomes `[{a: +1.50}]` and its value keeps its
+findings: the checker never quotes a value, which would make it a string.
+
+A number keeps the digits it has, so that a YAML reader still reads the type and the zero it read: the fix removes
+a plus sign, writes a zero after a point at the end, and writes a hexadecimal integer in decimal. `+0.0000001`
+becomes `0.0000001`, not the shorter `1e-7`, which is text for a YAML 1.1 reader, and `-0.` becomes `-0.0`.
 
 Quoted values interpolate references as text. For a multiline mapping value the fixer uses the canonical writer's
-literal-body rules. A line starting with `^^`, a trailing comment or a sequence item needs the one-line spelling.
+literal-body rules. A line starting with `^^`, a trailing comment or a sequence item needs the one-line spelling,
+and so does a value whose block would have more than twice the UTF-8 bytes of the quoted value, from its opening
+quote to its closing one, without the spaces or tabs that follow it: every line of a block repeats the indentation
+of its key.
 If reading the block back would take in an indented comment or turn an escape into an active reference, the fixer
 tries the one-line quote and reads it back too.
 
@@ -78,20 +94,35 @@ On one line a double-quoted value keeps the author's escapes, including a refuse
 warning. A single-quoted value keeps its quotes unless it needs double quotes to write a line break as `\n`.
 
 Use `--fix` when moving to a Lima reader. A YAML reader reads `^^` as text, so the folded fix changes the value for
-it. Both fixes for a quoted value (one quoted line or a literal block) and the pair fix keep the value for YAML too.
+it. Both fixes for a quoted value (one quoted line or a literal block), the pair fix, the scalar fix and the key fix
+keep the value for YAML too.
 Under the YAML 1.2 core schema with the YAML 1.1 timestamp type, the date fix also keeps the value except for a
 date-time with a compact offset such as `+0800`. YAML reads that date-time as text until its offset is written
 `+08:00`. Lima reads both spellings as the same instant.
 
 **Every fix keeps the value.** Before a fix is shown or written, the checker reads the edited front matter again and
-requires the same value: key order, scalar kinds and exact values, and the value with references evaluated where the
-document uses them. Only the edited spans change; comments, fences, the byte order mark and the Markdown body keep
-their bytes. A form without a verified fix keeps its finding. This includes a date-time without a zone or with a
-nonzero fraction of a second, a pair while its key or value has a warning of its own, a folded body that no literal
-body reproduces, and a quoted value whose lines would join into a reference opener (a line ending in `$\` followed
-by one starting with `{`) or into a complete escape (a line ending in `\x4\` followed by one starting with `1`).
+requires the same value: key order, scalar kinds and exact values, and where the document uses references, the same
+references at the same places of each text and the value with them evaluated. The Core warnings that no fix ends
+must remain too, each at the place where the edits leave it; a reference is compared by its position in the decoded
+string, so the line and column of a References finding can move, as in a value that becomes a block. A fix edits
+the text of its own form alone, which the tests of the six fixes hold, not the read-back; comments, fences, the byte
+order mark and the Markdown body keep their bytes. A form without a verified fix keeps its finding.
+This includes a date-time without a zone or with a nonzero fraction of a second, a folded body that no literal body
+reproduces, and a quoted value whose lines would join into a reference opener (a line ending in `$\` followed by one
+starting with `{`) or into a complete escape (a line ending in `\x4\` followed by one starting with `1`). Such a
+value keeps its lines also where the joined text would evaluate to the same value today.
+It also includes a scalar that stays text, such as `007`, `.inf` or a number outside Lima's range
+(`0x20000000000000`), a float such as `+1.50`, where
+`lint/float-spelling` warns that a number does not keep the digits and the author decides, a boolean or number whose
+spelling a reference inserts into text (`"is ${flag}"` would read `is true` where it read `is True`), and a key that
+is typed (`0x10: x`), has wide whitespace at an edge, or would be longer in quotes, with the padding before its
+colon, than the 1024 characters that YAML allows a key on one line. After `1.` is fixed, `lint/float-spelling` warns
+at the `1.0` as at every `1.0`.
 A form under an earlier occurrence of a repeated key keeps its finding. If a References error blocks the check, the
-checker names that error and its line on standard error.
+checker names that error and its line on standard error. A partial reference `$(name)` blocks in the same way,
+because the checker has no partials: no read-back shows what a reference would insert once the partial is supplied.
+In a document with one, a date-time, a boolean and a number keep their spelling and their finding. A null is fixed
+there too, since it inserts nothing in either spelling.
 
 **A budget bounds the checking.** Each document has a fixed number of verification reads. For an individual value,
 trying a block that Core refuses costs one extra read before the one-line fix. If Core accepts the block and
@@ -221,8 +252,9 @@ The rule warns once at each float of the value
 - whose fractional part is written with a `0` at its end: `1.0`, `1.10`, `2.50`, `1.20e3`, or
 - whose decimal is not the one its number has: `1.0000000000000001` is the number 1.
 
-Another notation of the same decimal is fine: `0.5`, `.5`, `1e03`. A quoted string, a key, a comment and the text of
-a block scalar are no floats. The rule knows no field names, so it also warns of a price such as `2.50`, where the
+Another notation of the same decimal is fine: `0.5`, `.5`, `1e03`. A float of YAML that Lima reads with a warning is
+read by the same rule: `+1.50` gets this warning too, and `+1.5` and `1.` do not. A quoted string, a key, a comment
+and the text of a block scalar are no floats. The rule knows no field names, so it also warns of a price such as `2.50`, where the
 number is what is meant: quote a value only if its spelling matters.
 
 ## Agent Skills profile

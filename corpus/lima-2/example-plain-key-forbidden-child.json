@@ -1,0 +1,25 @@
+{
+  "id": "example-plain-key-forbidden-child",
+  "specVersion": "2.4",
+  "rules": [
+    "4.2/step-5.11/process-a-valid-key",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "4.2/step-6.3/if-the-collection-fills",
+    "10/core-23/forbidden-flow-child-occupying"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-25",
+      "change": "An error of both modes takes the place of a recovery (§4.2)",
+      "earlier": {"strict": "Error `{\"code\":\"INVALID_FLOW_SYNTAX\",\"line\":1}`", "nonStrict": "`{\"x\":{\"b\":2}}`"}
+    }
+  ],
+  "input": "x: {x.y: [1], b: 2}",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]
+    }
+  }
+}

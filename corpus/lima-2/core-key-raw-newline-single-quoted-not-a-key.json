@@ -1,9 +1,16 @@
 {
   "id": "core-key-raw-newline-single-quoted-not-a-key",
   "specVersion": "2.4",
-  "rules": ["5.1/step-5.2/an-other-line-or"],
+  "rules": ["5.1/step-5.2/an-other-line-or", "3/step-4.1/yaml-1-2-2"],
   "from": ["core.keys.quoted.raw-newline-single-quoted-not-a-key"],
   "api": "parseCore",
   "input": "'a\nb': value\n",
-  "expect": {"strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}}, "nonStrict": {"result": {}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "1"}, {"code": "UNRECOGNIZED_LINE", "line": "2"}]}}
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
+    "nonStrict": {
+      "result": {"b'": "value"},
+      "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "2"}]
+    }
+  },
+  "rewritten": true
 }

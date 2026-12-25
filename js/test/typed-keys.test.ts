@@ -12,7 +12,7 @@ test('key classification with a prefix check agrees with the full scalar grammar
 	for (const first of [...initials, 'é', '章', '𐐀']) {
 		for (const suffix of suffixes) {
 			const key = first + suffix
-			assert.equal(keyAt(key + ': value', 0, key.length).typed, keyRequiresQuotes(key), key)
+			assert.equal(keyAt(key + ': value', 0, key.length, 0, false).needsQuotes === 'typed', keyRequiresQuotes(key), key)
 		}
 	}
 })

@@ -76,7 +76,7 @@ fn a_document_message_names_its_line_and_its_subject() {
         ("a: [1,,2]".into(), "INVALID_FLOW_SYNTAX", vec!["empty flow item in \"[1,,2]\" at line 1".into()]),
         ("a: [1,]".into(), "INVALID_FLOW_SYNTAX", vec!["trailing comma in \"[1,]\" at line 1".into()]),
         ("a: {no colon, k: 1}".into(), "INVALID_FLOW_SYNTAX", vec!["\"no colon\" at line 1".into()]),
-        ("a: {bad key: 1}".into(), "INVALID_FLOW_SYNTAX", vec!["\"bad key\" at line 1".into()]),
+        ("a: {@bad key: 1}".into(), "INVALID_FLOW_SYNTAX", vec!["\"@bad key\" at line 1".into()]),
         ("a:\n  - [1, 2]".into(), "INVALID_FLOW_SYNTAX", vec!["\"[1, 2]\" at line 2".into()]),
         ("a: &anchor\ttext".into(), "UNSUPPORTED_YAML", vec!["\"&anchor\\ttext\" at line 1".into()]),
         ("x: True".into(), "UNSUPPORTED_YAML", vec!["\"True\" at line 1".into()]),
@@ -183,13 +183,17 @@ fn a_message_carries_the_hint_of_its_form() {
         // A fullwidth colon in place of the separator.
         ("a：one", "UNRECOGNIZED_LINE", "\"a：one\" at line 1. Use U+003A followed by a space, tab or line end"),
         ("p:\n  a：one", "INVALID_INDENTATION", "at line 2. Use U+003A"),
-        // Spaced key, dotted key, merge key.
-        (":bad key: value", "UNRECOGNIZED_LINE", "at line 1. Quote a key containing whitespace"),
-        ("a.b: 1", "UNRECOGNIZED_LINE", "\"a.b: 1\" at line 1. Write \"a:\" with \"b:\" indented below it"),
+        // Spaced key, dotted key, merge key, where the candidate is malformed.
+        ("@bad key: value", "UNRECOGNIZED_LINE", "at line 1. Quote a key containing whitespace"),
+        ("1_0.5: 1", "UNRECOGNIZED_LINE", "\"1_0.5: 1\" at line 1. Write \"1_0:\" with \"5:\" indented below it"),
         ("<<: *base", "UNRECOGNIZED_LINE", "\"<<: *base\" at line 1. YAML merge keys are unsupported"),
-        ("l:\n  - bad key: x", "UNRECOGNIZED_LINE", "\"- bad key: x\" at line 2. Quote a key containing whitespace"),
-        // A key starting with a combining mark. The malformed-key table quotes with Debug, which escapes the mark.
-        ("\u{301}a: 1", "UNRECOGNIZED_LINE", "\"\u{301}a: 1\" at line 1. Quote a key starting with \"\u{301}\""),
+        ("l:\n  - @bad key: x", "UNRECOGNIZED_LINE", "\"- @bad key: x\" at line 2. Quote a key containing whitespace"),
+        // Plain key candidate: in a mapping, dotted, and first in a sequence item.
+        ("bad key: value", "UNSUPPORTED_YAML", "plain YAML key: \"bad key\" at line 1. Quote the key to keep its spelling"),
+        ("a.b: 1", "UNSUPPORTED_YAML", "at line 1. Quote the key to keep its spelling, or write \"a:\" with \"b:\" indented below it"),
+        ("l:\n  - bad key: x", "UNSUPPORTED_YAML", "plain YAML key in sequence item: \"bad key\" at line 2. Quote the key for a mapping, or quote the whole item for a string"),
+        // A key starting with a combining mark, which the message keeps as it is.
+        ("\u{301}a: 1", "UNSUPPORTED_YAML", "plain YAML key: \"\u{301}a\" at line 1. Quote the key to keep its spelling"),
         // Directive or document marker.
         ("%YAML 1.2", "UNRECOGNIZED_LINE", "\"%YAML 1.2\" at line 1. Remove the YAML directive and strip"),
         ("---\t", "UNRECOGNIZED_LINE", "\"---\" at line 1. YAML document marker. Strip surrounding front matter"),
@@ -249,25 +253,29 @@ fn an_eight_digit_escape_hint_is_only_for_surrogate_values() {
     }
 }
 
+/// A malformed key: none that §3 step 4 reads as a plain key candidate. A YAML reader types it as a number, it
+/// starts with an indicator of YAML or with a document marker, it holds a tab or a character that YAML does not
+/// print, or it is the merge key.
 #[test]
 fn a_malformed_key_gets_the_applicable_hint() {
+    // The preview writes a character that YAML does not print as an escape of its own.
+    let unprintable = strict_error("a🌱\u{85}in: x");
+    assert_eq!(unprintable.message, "unrecognised line: \"a🌱\\u0085in: x\" at line 1. Quote a key containing \"🌱\"");
     let cases = [
-        ("Autor+in: x", "Quote a key containing \"+\""),
-        ("Autor🌱/in: x", "Quote a key containing \"🌱\""),
-        ("a?: /", "Quote a key containing \"?\""),
-        ("+a: 1", "Quote a key containing \"+\""),
-        ("/a+b: 1", "Quote a key containing \"+\""),
-        ("/a: 1", "Quote a key starting with \"/\""),
-        ("-a: 1", "Quote a key starting with \"-\""),
-        (":a: 1", "Quote a key starting with \":\""),
+        ("+1_000: x", "Quote a key containing \"+\""),
+        ("*a+b: 1", "Quote a key containing \"+\""),
+        ("-1: 1", "Quote a key starting with \"-\""),
         ("*a: 1", "Quote a key starting with \"*\""),
-        ("·a: 1", "Quote a key starting with \"·\""),
-        (":bad /key: value", "Quote a key containing whitespace"),
-        ("a.b: x", "Write \"a:\" with \"b:\" indented below it"),
+        ("@bad /key: value", "Quote a key containing whitespace"),
+        ("bad\tkey: value", "Quote a key containing whitespace"),
+        ("--- a: x", "Quote a key containing whitespace"),
+        ("1_0.5: x", "Write \"1_0:\" with \"5:\" indented below it"),
+        ("a.b\t: x", "Write \"a:\" with \"b:\" indented below it"),
+        ("a.01\t: x", "Quote a key containing \".\""),
+        ("a.bad\tkey: x", "Quote a key containing whitespace"),
         ("<<: x", "YAML merge keys are unsupported"),
         ("%a/b: x", "Remove the YAML directive and strip surrounding front matter delimiters"),
-        ("...: x", "YAML document marker. Strip surrounding front matter delimiters"),
-        ("a：b: x", "Use U+003A followed by a space, tab or line end"),
+        ("a：b\tc: x", "Use U+003A followed by a space, tab or line end"),
         ("Autor/in", ""),
         ("\"a/b\"junk: x", ""),
         ("{a: 1}", ""),
@@ -290,6 +298,82 @@ fn a_malformed_key_gets_the_applicable_hint() {
     }
 }
 
+/// §10.1. A part of 129 characters is no key of the nested form, whose line would be a RESOURCE_LIMIT (§7).
+#[test]
+fn a_dotted_key_gets_the_nested_form_only_where_each_part_fits_the_key_length() {
+    fn hint_of(document: &str) -> String {
+        let message = strict_error(document).message.clone();
+        message.split_once(" at line 1. ").map(|(_, hint)| hint.to_owned()).unwrap_or_default()
+    }
+    let fits = "a".repeat(128);
+    let nested = hint_of(&format!("{fits}.b\t: x"));
+    assert!(nested.starts_with("Write \"aaa") && nested.ends_with("…\" with \"b:\" indented below it"), "{nested}");
+    assert_eq!(hint_of(&format!("{fits}a.b\t: x")), "Quote a key containing \".\"");
+    assert_eq!(hint_of(&format!("b.{fits}a\t: x")), "Quote a key containing \".\"");
+    let plain = hint_of(&format!("{fits}.b: x"));
+    assert!(plain.starts_with("Quote the key to keep its spelling, or write \"aaa"), "{plain}");
+    assert_eq!(hint_of(&format!("{fits}a.b: x")), "Quote the key to keep its spelling");
+}
+
+/// Whether a mapping anywhere in the value has a member of this key.
+fn holds_key(value: &Value, key: &str) -> bool {
+    match value {
+        Value::Mapping(members) => members.iter().any(|(name, member)| name == key || holds_key(member, key)),
+        Value::Sequence(items) => items.iter().any(|item| holds_key(item, key)),
+        _ => false,
+    }
+}
+
+/// §3 step 4 and §10.1. A plain key candidate is the key of its spelling with a warning, and strict mode refuses it
+/// with the same diagnostic. The hint is to quote the key, for a dotted key with the nested form beside it, and for
+/// the first key of a sequence item with the other reading of the line.
+#[test]
+fn a_plain_key_is_read_with_its_hint() {
+    let quote_key = "Quote the key to keep its spelling";
+    let nested = "Quote the key to keep its spelling, or write \"a:\" with \"b:\" indented below it";
+    let cases = [
+        ("Autor+in: x", "Autor+in", quote_key),
+        ("Autor🌱/in: x", "Autor🌱/in", quote_key),
+        ("long name: x", "long name", quote_key),
+        ("/docs/a/: x", "/docs/a/", quote_key),
+        ("-a: 1", "-a", quote_key),
+        (":a: 1", ":a", quote_key),
+        ("a?: /", "a?", quote_key),
+        ("a：b: x", "a：b", quote_key),
+        ("a.b: x", "a.b", nested),
+        ("a.bad key: x", "a.bad key", quote_key),
+        // Strict mode refuses the nested form of a component that it reads as a typed scalar, so the hint leaves
+        // it out.
+        ("a.01: x", "a.01", quote_key),
+        ("a.1e3: x", "a.1e3", quote_key),
+        ("1.b: x", "1.b", "Quote the key to keep its spelling, or write \"1:\" with \"b:\" indented below it"),
+        ("2 words: x", "2 words", quote_key),
+        ("-a1: 1", "-a1", quote_key),
+        ("...: x", "...", quote_key),
+        ("m: {a.b: 1}", "a.b", nested),
+        ("l:\n  - k: 1\n    bad key: x", "bad key", quote_key),
+    ];
+    for (document, key, hint) in cases {
+        let line = document.lines().count();
+        let error = strict_error(document);
+        assert_eq!(error.code, LimaDiagnosticCode::UnsupportedYaml, "{document}");
+        assert_eq!((error.line, error.column, &error.token), (Some(line), None, &None), "{document}");
+        assert_eq!(error.message, format!("plain YAML key: {key:?} at line {line}. {hint}"));
+        let (value, warnings) = warnings(document);
+        assert!(holds_key(&value, key), "{document}: {value:?}");
+        assert_eq!(warnings.as_slice(), std::slice::from_ref(&*error));
+    }
+
+    let document = "steps:\n  - Step one: mix";
+    let error = strict_error(document);
+    let message = "plain YAML key in sequence item: \"Step one\" at line 2. \
+        Quote the key for a mapping, or quote the whole item for a string";
+    assert_eq!((error.code, error.message.as_str()), (LimaDiagnosticCode::UnsupportedYaml, message));
+    let (value, warnings) = warnings(document);
+    assert_eq!(value.get("steps").and_then(|steps| steps.as_sequence()?[0].get("Step one")), Some(&Value::from("mix")));
+    assert_eq!(warnings.as_slice(), std::slice::from_ref(&*error));
+}
+
 #[test]
 fn a_long_line_is_shortened_at_a_code_point_and_its_controls_and_quotes_are_escaped() {
     let start = "a".repeat(111);
@@ -302,21 +386,21 @@ fn a_long_line_is_shortened_at_a_code_point_and_its_controls_and_quotes_are_esca
 
 #[test]
 fn a_warning_has_the_offending_source_and_its_hint_after_the_line_number() {
-    let document = " \tname: text\nlist:\n  - bad key: x\n  - |\nmap: {bad key: 1}\nday: 2024-02-29 12:00";
+    let document = " \tname: text\nlist:\n  - @bad key: x\n  - |\nmap: {@bad key: 1}\nday: 2024-02-29 12:00";
     let (_, warnings) = warnings(document);
     assert_eq!(warnings.len(), 5);
     assert_message(&warnings[0], "INVALID_INDENTATION", &["U+0009", "\"name: text\" at line 1. Indent with spaces"]);
     assert_message(
         &warnings[1],
         "UNRECOGNIZED_LINE",
-        &["\"- bad key: x\" at line 3. Quote a key containing whitespace"],
+        &["\"- @bad key: x\" at line 3. Quote a key containing whitespace"],
     );
     assert_message(
         &warnings[2],
         "UNSUPPORTED_YAML",
         &["\"- |\" at line 4. Put multiline text under a mapping key with |"],
     );
-    assert_message(&warnings[3], "INVALID_FLOW_SYNTAX", &["\"bad key\" at line 5. Quote a key containing whitespace"]);
+    assert_message(&warnings[3], "INVALID_FLOW_SYNTAX", &["\"@bad key\" at line 5. Quote a key containing whitespace"]);
     assert_message(
         &warnings[4],
         "INVALID_DATE",

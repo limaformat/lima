@@ -1,0 +1,19 @@
+{
+  "id": "yaml-test-suite-jr7v-question-mark-in-flow-key",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.4/in-a-flow-collection",
+    "4.2/step-5.10/with-a-separator-but",
+    "10/core-27/invalid-flow-mapping-key"
+  ],
+  "notes": "YAML test suite JR7V (tag data-2022-01-17), adapted: the root sequence stands under a key, without its two flow sequences, which Lima's structure cannot hold as items. The expected values are the suite's except in the last item: the suite expects the key \"key?\", and YAML processors differ on a question mark in a flow key, so Lima reads no plain key candidate there (§3 step 4) and skips the member.",
+  "api": "parseCore",
+  "input": "s:\n- a?string\n- another ? string\n- key: value?\n- {key: value? }\n- {key: value?}\n- {key?: value }\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "7"}},
+    "nonStrict": {
+      "result": {"s": ["a?string", "another ? string", {"key": "value?"}, {"key": "value?"}, {"key": "value?"}, {}]},
+      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "7"}]
+    }
+  }
+}

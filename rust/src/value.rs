@@ -258,14 +258,14 @@ fn release_children<'a>(kind: &mut Kind<'a>, pending: &mut Vec<NodeRef<'a>>) {
     }
 }
 
-/// A number or instant read from a document keeps its spelling, which interpolation inserts (§9.3). One supplied
-/// in a partial has none.
+/// A number or instant read from a document keeps its spelling, which interpolation inserts (§9.3), and so does a
+/// boolean in a spelling of YAML (§6 step 6). One supplied in a partial has none.
 #[derive(Clone, Debug)]
 pub(crate) enum Kind<'a> {
     Mapping(Rc<Entries<'a>>),
     Array(Rc<Vec<NodeRef<'a>>>),
     Null,
-    Bool(bool),
+    Bool { value: bool, spelling: Option<&'a str> },
     Int { value: i64, spelling: Option<&'a str> },
     Float { value: f64, spelling: Option<&'a str> },
     Instant { epoch_seconds: i64, spelling: Option<&'a str> },
@@ -321,7 +321,7 @@ pub(crate) fn native(node: &Node<'_>, copies: &mut Option<Copies>) -> Value {
         }
         Kind::Array(items) => Value::Sequence(items.iter().map(|item| native(item, copies)).collect()),
         Kind::Null => Value::Null,
-        Kind::Bool(value) => Value::Boolean(*value),
+        Kind::Bool { value, .. } => Value::Boolean(*value),
         Kind::Int { value, .. } => Value::Integer(*value),
         Kind::Float { value, .. } => Value::Float(*value),
         Kind::Instant { epoch_seconds, .. } => Value::Instant(Instant { epoch_seconds: *epoch_seconds }),

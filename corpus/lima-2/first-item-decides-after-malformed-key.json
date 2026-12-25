@@ -1,0 +1,11 @@
+{
+  "id": "first-item-decides-after-malformed-key",
+  "specVersion": "2.4",
+  "rules": ["5.1/step-2/after-an-entry-whose", "5.1/step-5.2/an-other-line-or", "10/core-12/at-root-offset-zero"],
+  "notes": "A skipped line with a malformed key candidate does not fix the kind of an undecided block: the item after it does.",
+  "input": "a:\n  @b: 1\n  - item",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "2"}},
+    "nonStrict": {"result": {"a": ["item"]}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "2"}]}
+  }
+}

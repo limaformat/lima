@@ -112,8 +112,8 @@ func TestAMessageCarriesItsHint(t *testing.T) {
 		{"\u00a0k: 1", lima.UnsupportedYAML, []string{"U+00A0", "space or tab"}},
 		{"\u2003junk", lima.UnrecognizedLine, []string{"U+2003", "spaces for indentation"}},
 		{"key：value", lima.UnrecognizedLine, []string{"U+003A", "space, tab or line end"}},
-		{"my key: 1", lima.UnrecognizedLine, []string{"Quote a key containing whitespace"}},
-		{"seo.title: x", lima.UnrecognizedLine, []string{`"seo:"`, `"title:"`, "indented below"}},
+		{"@my key: 1", lima.UnrecognizedLine, []string{"Quote a key containing whitespace"}},
+		{"seo.title\t: x", lima.UnrecognizedLine, []string{`"seo:"`, `"title:"`, "indented below"}},
 		{"<<: x", lima.UnrecognizedLine, []string{"merge keys are unsupported"}},
 		{"%YAML 1.2", lima.UnrecognizedLine, []string{"directive", "front matter delimiters"}},
 		{"---", lima.UnrecognizedLine, []string{"document marker", "front matter delimiters"}},
@@ -142,6 +142,9 @@ func TestAMessageCarriesItsHint(t *testing.T) {
 		{"a: 2024-02-30 10:00:00 +0100", lima.InvalidDate, []string{"out of range", "quote"}},
 		{"a: [k: v]", lima.InvalidFlowSyntax, []string{"Quote the item", "{key: value}"}},
 		{"1.5: x", lima.UnsupportedYAML, []string{"Quote the key"}},
+		{"my key: 1", lima.UnsupportedYAML, []string{"Quote the key"}},
+		{"seo.title: x", lima.UnsupportedYAML, []string{"Quote the key", `"seo:"`, `"title:"`, "indented below"}},
+		{"a:\n  - my key: 1", lima.UnsupportedYAML, []string{"Quote the key for a mapping", "quote the whole item for a string"}},
 		{"a: ${", lima.InvalidReferenceSyntax, []string{"$$", "literal dollar"}},
 		{"? a", lima.UnsupportedYAML, []string{"ordinary mapping entry"}},
 		{"n: 9007199254740992", lima.InvalidNumber, []string{"Quote the value"}},
@@ -179,25 +182,26 @@ func TestADiagnosticWithoutAHintEndsAtItsLine(t *testing.T) {
 	}
 }
 
+// A malformed key: none that §3 step 4 reads as a plain key candidate. A YAML reader types it as a number, it starts
+// with an indicator of YAML or with a document marker, it holds a tab or a character that YAML does not print, or it
+// is the merge key.
 func TestAMalformedKeyGetsTheApplicableHint(t *testing.T) {
 	cases := []struct{ document, hint string }{
-		{"Autor+in: x", `Quote a key containing "+"`},
-		{"Autor🌱/in: x", `Quote a key containing "🌱"`},
-		{"a?: /", `Quote a key containing "?"`},
-		{"+a: 1", `Quote a key containing "+"`},
-		{"/a+b: 1", `Quote a key containing "+"`},
-		{"/a: 1", `Quote a key starting with "/"`},
-		{"-a: 1", `Quote a key starting with "-"`},
-		{":a: 1", `Quote a key starting with ":"`},
+		{"+1_000: x", `Quote a key containing "+"`},
+		{"a🌱\u0085in: x", `Quote a key containing "🌱"`},
+		{"*a+b: 1", `Quote a key containing "+"`},
+		{"-1: 1", `Quote a key starting with "-"`},
 		{"*a: 1", `Quote a key starting with "*"`},
-		{"·a: 1", `Quote a key starting with "·"`},
-		{"\u0301a: 1", "Quote a key starting with \"\u0301\""},
-		{":bad /key: value", "Quote a key containing whitespace"},
-		{"a.b: x", `Write "a:" with "b:" indented below it`},
+		{"@bad /key: value", "Quote a key containing whitespace"},
+		{"bad\tkey: value", "Quote a key containing whitespace"},
+		{"--- a: x", "Quote a key containing whitespace"},
+		{"1_0.5: x", `Write "1_0:" with "5:" indented below it`},
+		{"a.b\t: x", `Write "a:" with "b:" indented below it`},
+		{"a.01\t: x", `Quote a key containing "."`},
+		{"a.bad\tkey: x", "Quote a key containing whitespace"},
 		{"<<: x", "YAML merge keys are unsupported"},
 		{"%a/b: x", "Remove the YAML directive and strip surrounding front matter delimiters"},
-		{"...: x", "YAML document marker. Strip surrounding front matter delimiters"},
-		{"a：b: x", "Use U+003A followed by a space, tab or line end"},
+		{"a：b\tc: x", "Use U+003A followed by a space, tab or line end"},
 		{"Autor/in", ""},
 		{`"a/b"junk: x`, ""},
 		{"{a: 1}", ""},
@@ -215,6 +219,71 @@ func TestAMalformedKeyGetsTheApplicableHint(t *testing.T) {
 			equal(t, strictError(t, c.document, nil), expected)
 			var warnings []lima.Diagnostic
 			parsed(t, c.document, lenient(&warnings))
+			equal(t, warnings, []lima.Diagnostic{expected})
+		})
+	}
+}
+
+// §10.1. A part of 129 characters is no key of the nested form, whose line would be a RESOURCE_LIMIT (§7).
+func TestADottedKeyGetsTheNestedFormOnlyWhereEachPartFitsTheKeyLength(t *testing.T) {
+	hintOf := func(document string) string {
+		_, hint, _ := strings.Cut(strictError(t, document, nil).Message, " at line 1. ")
+		return hint
+	}
+	fits := strings.Repeat("a", 128)
+	if nested := hintOf(fits + ".b\t: x"); !strings.HasPrefix(nested, `Write "aaa`) || !strings.HasSuffix(nested, `…" with "b:" indented below it`) {
+		t.Fatalf("a part of 128 characters has the nested form, got %q", nested)
+	}
+	equal(t, hintOf(fits+"a.b\t: x"), `Quote a key containing "."`)
+	equal(t, hintOf("b."+fits+"a\t: x"), `Quote a key containing "."`)
+	if nested := hintOf(fits + ".b: x"); !strings.HasPrefix(nested, `Quote the key to keep its spelling, or write "aaa`) {
+		t.Fatalf("a plain key with a part of 128 characters has the nested form, got %q", nested)
+	}
+	equal(t, hintOf(fits+"a.b: x"), "Quote the key to keep its spelling")
+}
+
+// §3 step 4 and §10.1. A plain key candidate is the key of its spelling with a warning, and the strict mode refuses it
+// with the same diagnostic. The hint is to quote the key, for a dotted key with the nested form beside it, and for the
+// first key of a sequence item with the other reading of the line.
+func TestAPlainKeyIsReadWithItsHint(t *testing.T) {
+	const quoteKey = "Quote the key to keep its spelling"
+	const nested = quoteKey + `, or write "a:" with "b:" indented below it`
+	cases := []struct {
+		document, detail, hint string
+		value                  map[string]any
+	}{
+		{"Autor+in: x", `plain YAML key: "Autor+in"`, quoteKey, map[string]any{"Autor+in": "x"}},
+		{"Autor🌱/in: x", `plain YAML key: "Autor🌱/in"`, quoteKey, map[string]any{"Autor🌱/in": "x"}},
+		{"long name: x", `plain YAML key: "long name"`, quoteKey, map[string]any{"long name": "x"}},
+		{"/docs/a/: x", `plain YAML key: "/docs/a/"`, quoteKey, map[string]any{"/docs/a/": "x"}},
+		{"-a: 1", `plain YAML key: "-a"`, quoteKey, map[string]any{"-a": int64(1)}},
+		{":a: 1", `plain YAML key: ":a"`, quoteKey, map[string]any{":a": int64(1)}},
+		{"a?: /", `plain YAML key: "a?"`, quoteKey, map[string]any{"a?": "/"}},
+		{"a：b: x", `plain YAML key: "a：b"`, quoteKey, map[string]any{"a：b": "x"}},
+		{"a.b: x", `plain YAML key: "a.b"`, nested, map[string]any{"a.b": "x"}},
+		{"a.bad key: x", `plain YAML key: "a.bad key"`, quoteKey, map[string]any{"a.bad key": "x"}},
+		// Strict mode refuses the nested form of a component that it reads as a typed scalar, so the hint leaves it out.
+		{"a.01: x", `plain YAML key: "a.01"`, quoteKey, map[string]any{"a.01": "x"}},
+		{"a.1e3: x", `plain YAML key: "a.1e3"`, quoteKey, map[string]any{"a.1e3": "x"}},
+		{"1.b: x", `plain YAML key: "1.b"`, quoteKey + `, or write "1:" with "b:" indented below it`, map[string]any{"1.b": "x"}},
+		{"2 words: x", `plain YAML key: "2 words"`, quoteKey, map[string]any{"2 words": "x"}},
+		{"-a1: 1", `plain YAML key: "-a1"`, quoteKey, map[string]any{"-a1": int64(1)}},
+		{"...: x", `plain YAML key: "..."`, quoteKey, map[string]any{"...": "x"}},
+		{"m: {a.b: 1}", `plain YAML key: "a.b"`, nested, map[string]any{"m": map[string]any{"a.b": int64(1)}}},
+		{"l:\n  - k: 1\n    bad key: x", `plain YAML key: "bad key"`, quoteKey,
+			map[string]any{"l": []any{map[string]any{"k": int64(1), "bad key": "x"}}}},
+		{"steps:\n  - Step one: mix", `plain YAML key in sequence item: "Step one"`,
+			"Quote the key for a mapping, or quote the whole item for a string",
+			map[string]any{"steps": []any{map[string]any{"Step one": "mix"}}}},
+	}
+	for _, c := range cases {
+		t.Run(c.document, func(t *testing.T) {
+			line := strings.Count(c.document, "\n") + 1
+			message := fmt.Sprintf("Lima: %s at line %d. %s", c.detail, line, c.hint)
+			expected := lima.Diagnostic{Code: lima.UnsupportedYAML, Line: line, Message: message}
+			equal(t, strictError(t, c.document, nil), expected)
+			var warnings []lima.Diagnostic
+			equal(t, parsed(t, c.document, lenient(&warnings)), c.value)
 			equal(t, warnings, []lima.Diagnostic{expected})
 		})
 	}

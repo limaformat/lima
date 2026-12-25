@@ -1,0 +1,25 @@
+{
+  "id": "yaml-test-suite-l9u5-plain-implicit-keys",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.1/yaml-1-2-2",
+    "4.2/step-5.3/the-item-is-an",
+    "3/step-2.5/all-contexts-allow-padding",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "10/core-38/unquoted-key-requiring-quotes"
+  ],
+  "notes": "YAML test suite L9U5 (tag data-2022-01-17), YAML 1.2.2 example 7.11, adapted: the flow sequence stands on one line without its trailing comma. The expected keys are the suite's: a block key and the key of an implicit pair, each with a space inside and padding before its colon.",
+  "api": "parseCore",
+  "input": "implicit block key : [implicit flow key : value]\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"implicit block key": [{"implicit flow key": "value"}]},
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"}
+      ]
+    }
+  }
+}

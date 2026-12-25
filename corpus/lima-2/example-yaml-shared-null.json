@@ -1,0 +1,28 @@
+{
+  "id": "example-yaml-shared-null",
+  "specVersion": "2.4",
+  "rules": [
+    "6/step-6.1/for-a-remaining-spelling",
+    "6/step-6.2/on-recovery-a-spelling",
+    "6/yaml-shared-scalar",
+    "10/core-33/yaml-core-scalar-spelling"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-13",
+      "change": "A capitalised null is null (§6)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"UNSUPPORTED_YAML\",\"line\":1}`",
+        "nonStrict": "`{\"x\":[\"Null\",\"NULL\"]}`"
+      }
+    }
+  ],
+  "input": "x: [Null, NULL]",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"x": [null, null]},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "1"}]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "example-reserved-indicator-key-stays-malformed",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.1/yaml-1-2-2",
+    "3/step-2.8/on-recovery-a-malformed",
+    "5.1/step-5.2/an-other-line-or",
+    "10/core-12/at-root-offset-zero"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-24",
+      "change": "A key that YAML refuses stays malformed (§3)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{}`"}
+    }
+  ],
+  "input": "@type: x",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
+    "nonStrict": {"result": {}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "1"}]}
+  }
+}

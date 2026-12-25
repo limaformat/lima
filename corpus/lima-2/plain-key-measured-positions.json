@@ -1,0 +1,46 @@
+{
+  "id": "plain-key-measured-positions",
+  "specVersion": "2.4",
+  "rules": [
+    "5.1/step-5.1/at-b-an-entry",
+    "5.2/step-3.2/if-there-is-a",
+    "5.1/step-3.1/in-an-object-item",
+    "4.2/step-5.11/process-a-valid-key",
+    "4.2/step-5.3/the-item-is-an",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2",
+    "10/core-38/unquoted-key-requiring-quotes"
+  ],
+  "notes": "A plain key candidate in every position of a key: a nested block entry, the first key and a later key of an object item, a flow mapping and an implicit pair.",
+  "input": "see:\n  /docs/a/: A\ns:\n  - long name: x\n  - /docs/a/: A\n  - a b: 1\n    c d: 2\nx: {a b: 1, c d: 2}\ny: {/a: 1}\nz: {custom link!: 1}\np: [a b: 1]",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},
+    "nonStrict": {
+      "result": {
+        "see": {"/docs/a/": "A"},
+        "s": [
+          {"long name": "x"},
+          {"/docs/a/": "A"},
+          {"a b": {"$type": "int", "value": "1"}, "c d": {"$type": "int", "value": "2"}}
+        ],
+        "x": {"a b": {"$type": "int", "value": "1"}, "c d": {"$type": "int", "value": "2"}},
+        "y": {"/a": {"$type": "int", "value": "1"}},
+        "z": {"custom link!": {"$type": "int", "value": "1"}},
+        "p": [{"a b": {"$type": "int", "value": "1"}}]
+      },
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "2"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "6"},
+        {"code": "UNSUPPORTED_YAML", "line": "7"},
+        {"code": "UNSUPPORTED_YAML", "line": "8"},
+        {"code": "UNSUPPORTED_YAML", "line": "8"},
+        {"code": "UNSUPPORTED_YAML", "line": "9"},
+        {"code": "UNSUPPORTED_YAML", "line": "10"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "11"},
+        {"code": "UNSUPPORTED_YAML", "line": "11"}
+      ]
+    }
+  }
+}

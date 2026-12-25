@@ -6,8 +6,8 @@
  * so the checker and the published package never drift.
  */
 
-import { inspectCore, parse, LimaError, type LimaDiagnostic, type InspectedDiagnostic, type CoreInspection } from "../../js/src/index.ts";
-import { yamlForm } from "../../js/tooling/yaml-fixes.ts";
+import { parse, LimaError, type LimaDiagnostic, type InspectedDiagnostic, type SourcePosition } from "../../js/src/index.ts";
+import { inspectForms, strictCoreError, type FormedDiagnostic, type FormedInspection } from "../../js/src/inspect.ts";
 import { floatSpellingFindings } from "./float-spelling.js";
 
 export type Severity = "error" | "warning";
@@ -21,7 +21,10 @@ export interface LimaFinding {
   /** Length of the offending token in UTF-16 code units, when known. */
   length?: number;
   replacement?: string;
+  /** The recovery of a YAML form whose repair is the repair of this finding. */
   yamlDiagnostic?: InspectedDiagnostic;
+  /** On the error of strict mode that has such a repair: its code and its offset in the text. An action has to end it. */
+  strictError?: { code: string; offset: number };
   code: string;
   message: string;
 }
@@ -42,22 +45,29 @@ const REFERENCE_CODES = new Set(["UNRESOLVED_REFERENCE", "INVALID_PARTIAL"]);
 /**
  * Check Lima syntax, references and float spellings. Never throws.
  */
-export function check(text: string, options: CheckOptions = {}, inspection?: CoreInspection): LimaFinding[] {
+export function check(text: string, options: CheckOptions = {}, inspection?: FormedInspection): LimaFinding[] {
   const ignoreRefs = options.ignoreUnresolvedReferences ?? true;
   const findings: LimaFinding[] = [];
 
   try {
-    try {
-      parse(text, {
-        strict: options.strict ?? true,
-        onWarning: (d) => findings.push(toFinding("warning", d)),
-      });
-    } catch (e) {
-      if (!(e instanceof LimaError)) throw e;
-      findings.push(toFinding("error", e));
+    inspection ??= inspectForms(text);
+    // Strict Core stops where non-strict Core has its first diagnostic, or before it. So the inspection tells that
+    // strict mode has a Core error, and a strict reading of Core where: the error is the one that `parse` throws.
+    const stopped = (options.strict ?? true) && inspection.diagnostics.length ? strictCoreError(text) : undefined;
+    if (stopped) {
+      findings.push(toFinding("error", stopped));
+    } else {
+      try {
+        parse(text, {
+          strict: options.strict ?? true,
+          onWarning: (d) => findings.push(toFinding("warning", d)),
+        });
+      } catch (e) {
+        if (!(e instanceof LimaError)) throw e;
+        findings.push(toFinding("error", e));
+      }
     }
-    inspection ??= inspectCore(text);
-    if (inspection.diagnostics.some(yamlForm)) locateYamlFindings(text, inspection, findings);
+    locateYamlFindings(text, inspection, findings, stopped);
     for (const finding of floatSpellingFindings(inspection)) findings.push(finding);
   } catch (e) {
     findings.push({
@@ -86,37 +96,40 @@ function toFinding(
   };
 }
 
-function locateYamlFindings(text: string, inspection: CoreInspection, findings: LimaFinding[]) {
-  // A syntax diagnostic has a line. Locate the YAML forms at their inspected occurrence so two pairs on one
-  // line have separate actions. Identical messages occur in delivery order, including in strict mode's prefix.
+// A finding of the reader has a line, and the inspection has its place. Non-strict Core delivers the diagnostics that
+// the inspection lists, in that order, before any of References: a finding of a YAML form is the recovery of its turn,
+// shown at that occurrence, so that two pairs on one line have separate actions.
+//
+// The error at which strict Core stops is such a recovery where the reader names its form: the one recovery of that
+// form that starts where the error stands. An error without a form is none, whatever stands at its place: a place
+// tells where the strict reading stopped, and not what it stopped in. Two recoveries where the rule expects one are
+// none either. A request reads the repair back: it has to end `strictError`.
+function locateYamlFindings(text: string, inspection: FormedInspection, findings: LimaFinding[], stopped?: FormedDiagnostic) {
   const spans = new Map(inspection.keys.map(({ span }) => [span.start.offset, span]));
   // A quoted value over several lines is marked on its opening line, from the quote to the end of its text there.
   for (const { span, lines } of inspection.scalars) {
     spans.set(span.start.offset, lines ? { start: span.start, end: lines[0].span.end } : span);
   }
-  const sites = new Map<string, InspectedDiagnostic[]>();
-  // Strict mode reads the opening line of a quoted value over several lines by itself, so its error is not the
-  // inspection's warning. An error that the inspection does not have belongs to the value that opens on its line.
-  const quoted = new Map<number, InspectedDiagnostic>();
-  const inspected = new Set(inspection.diagnostics.map(d => d.message));
-  for (let i = inspection.diagnostics.length - 1; i >= 0; i--) {
-    const d = inspection.diagnostics[i];
-    if (!yamlForm(d) || d.position === "document") continue;
-    if (yamlForm(d) === "quoted") quoted.set(d.line, d);
-    const queue = sites.get(d.message);
-    if (queue) queue.push(d);
-    else sites.set(d.message, [d]);
+  const show = (finding: LimaFinding, diagnostic: InspectedDiagnostic, site: SourcePosition) => {
+    const span = spans.get(site.offset);
+    finding.yamlDiagnostic = diagnostic;
+    finding.column = site.column;
+    finding.length = span && span.end.line === site.line ? span.end.offset - site.offset
+      : text.startsWith(">-", site.offset) ? 2 : 1;
+  };
+  if (!stopped) {
+    inspection.diagnostics.forEach((diagnostic, i) => {
+      const finding = findings.at(i);
+      const { position } = diagnostic;
+      if (finding?.line === diagnostic.line && diagnostic.form && position !== "document") show(finding, diagnostic, position);
+    });
+    return;
   }
-  for (const finding of findings) {
-    const diagnostic = sites.get(finding.message)?.pop() ??
-      (finding.severity === "error" && !inspected.has(finding.message) ? quoted.get(finding.line) : undefined);
-    const site = diagnostic?.position;
-    if (site && site !== "document") {
-      const span = spans.get(site.offset);
-      finding.yamlDiagnostic = diagnostic;
-      finding.column = site.column;
-      finding.length = span && span.end.line === site.line ? span.end.offset - site.offset
-        : text.startsWith(">-", site.offset) ? 2 : 1;
-    }
-  }
+  const site = stopped.position;
+  if (site === "document" || !stopped.form) return;
+  const [owner, second] = inspection.diagnostics.filter(({ form, position }) =>
+    form === stopped.form && position !== "document" && position.offset === site.offset);
+  if (!owner || second) return;
+  show(findings[0], owner, site);
+  findings[0].strictError = { code: stopped.code, offset: site.offset };
 }

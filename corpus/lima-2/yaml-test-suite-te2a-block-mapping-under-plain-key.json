@@ -1,0 +1,20 @@
+{
+  "id": "yaml-test-suite-te2a-block-mapping-under-plain-key",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.1/yaml-1-2-2",
+    "5.1/step-2/after-an-entry-whose",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "10/core-38/unquoted-key-requiring-quotes"
+  ],
+  "notes": "YAML test suite TE2A (tag data-2022-01-17), YAML 1.2.2 example 8.16, as the suite writes it. The expected value is the suite's: the bare key with a space opens the mapping.",
+  "api": "parseCore",
+  "input": "block mapping:\n key: value\n",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"block mapping": {"key": "value"}},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]
+    }
+  }
+}

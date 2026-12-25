@@ -8,14 +8,28 @@
     "4.2/step-5.4/its-key-and-value",
     "10/core-35/implicit-mapping-in-flow",
     "3/step-3.2/for-an-unquoted-candidate",
-    "6/step-6/for-a-remaining-spelling",
+    "6/step-6.1/for-a-remaining-spelling",
+    "6/step-6.2/on-recovery-a-spelling",
+    "6/step-6.8/return-every-other-spelling",
     "4.2/step-5.5/report-in-this-order"
   ],
-  "notes": "The pair supplies the mapping. Its key and value are read by Lima, with their own warnings: YAML reads true, the key 16, a date error and 7.",
+  "notes": "The pair supplies the mapping. Its key and value are read by Lima, with their own warnings. The value True is the boolean, as YAML reads it (§6 step 6). The key 0x10 keeps its spelling, where YAML reads the key 16. The date is refused, and 007 stays a string, where YAML reads 7.",
   "api": "parseCore",
   "input": "x: [a: True, 0x10: 1, b: 2024-02-30, c: 007]",
   "expect": {
     "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
-    "nonStrict": {"result": {"x": [{"a": "True"}, {"0x10": {"$type": "int", "value": "1"}}, {"b": "2024-02-30"}, {"c": "007"}]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_DATE", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "1"}]}
+    "nonStrict": {
+      "result": {"x": [{"a": true}, {"0x10": {"$type": "int", "value": "1"}}, {"b": "2024-02-30"}, {"c": "007"}]},
+      "warnings": [
+        {"code": "INVALID_FLOW_SYNTAX", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "1"},
+        {"code": "INVALID_DATE", "line": "1"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"}
+      ]
+    }
   }
 }

@@ -1,0 +1,19 @@
+{
+  "id": "yaml-test-suite-652z-question-mark-first-in-flow-key",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.4/in-a-flow-collection",
+    "4.2/step-5.10/with-a-separator-but",
+    "10/core-27/invalid-flow-mapping-key"
+  ],
+  "notes": "YAML test suite 652Z (tag data-2022-01-17), adapted: the root flow mapping stands under a key on one line. The suite expects the key \"?foo\", and YAML processors differ on a question mark that starts a flow key, so Lima reads no plain key candidate there (§3 step 4) and skips the member. The second member is the suite's.",
+  "api": "parseCore",
+  "input": "x: { ?foo: bar, bar: 42 }\n",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {
+      "result": {"x": {"bar": {"$type": "int", "value": "42"}}},
+      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]
+    }
+  }
+}

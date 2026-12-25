@@ -1,0 +1,35 @@
+{
+  "id": "plain-key-flow-question-mark-and-colon",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.4/in-a-flow-collection",
+    "4.2/step-5.10/with-a-separator-but",
+    "10/core-27/invalid-flow-mapping-key",
+    "4.2/step-5.6/keep-every-other-such"
+  ],
+  "notes": "In a flow collection a candidate that holds a question mark or starts with a colon is no plain key candidate, where YAML processors differ: the members are skipped and the pair stays text. In a block each is a key.",
+  "input": "a: {k?: 1, ok: 2}\nb: {?k: 1, ok: 2}\nc: {:k: 1, ok: 2}\nd: [k?: 1]\nk?: 1\n?k: 2\n:k: 3",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {
+      "result": {
+        "a": {"ok": {"$type": "int", "value": "2"}},
+        "b": {"ok": {"$type": "int", "value": "2"}},
+        "c": {"ok": {"$type": "int", "value": "2"}},
+        "d": ["k?: 1"],
+        "k?": {"$type": "int", "value": "1"},
+        "?k": {"$type": "int", "value": "2"},
+        ":k": {"$type": "int", "value": "3"}
+      },
+      "warnings": [
+        {"code": "INVALID_FLOW_SYNTAX", "line": "1"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "2"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "3"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "4"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "6"},
+        {"code": "UNSUPPORTED_YAML", "line": "7"}
+      ]
+    }
+  }
+}

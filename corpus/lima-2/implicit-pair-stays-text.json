@@ -8,13 +8,37 @@
     "4.2/step-5.6/keep-every-other-such",
     "10/core-35/implicit-mapping-in-flow",
     "4.2/step-2/outside-quote-regions-push",
-    "10/core-36/explicit-yaml-key-indicator"
+    "10/core-36/explicit-yaml-key-indicator",
+    "3/step-4.1/yaml-1-2-2",
+    "10/core-38/unquoted-key-requiring-quotes"
   ],
-  "notes": "An invalid key, a collection as the value and an explicit key keep the item as text. YAML reads a mapping for each.",
+  "notes": "A collection as the value and an explicit key keep the item as text. A plain key candidate makes a pair, with the warning of its key after that of the implicit mapping. YAML reads a mapping for each item.",
   "api": "parseCore",
   "input": "x: [two words: 1, a.b: 2, a: [1, 2], b: {c: 1}, ? k: v, -x: 3]",
   "expect": {
     "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
-    "nonStrict": {"result": {"x": ["two words: 1", "a.b: 2", "a: [1, 2]", "b: {c: 1}", "? k: v", "-x: 3"]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
+    "nonStrict": {
+      "result": {
+        "x": [
+          {"two words": {"$type": "int", "value": "1"}},
+          {"a.b": {"$type": "int", "value": "2"}},
+          "a: [1, 2]",
+          "b: {c: 1}",
+          "? k: v",
+          {"-x": {"$type": "int", "value": "3"}}
+        ]
+      },
+      "warnings": [
+        {"code": "INVALID_FLOW_SYNTAX", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "1"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"}
+      ]
+    }
   }
 }

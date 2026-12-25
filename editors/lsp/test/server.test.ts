@@ -24,7 +24,7 @@ import {
   FLOAT_SPELLING_CODE,
   wholeDocument,
 } from "../../shared/test-fixtures/float-spelling.js";
-import { yamlPages } from "../../shared/test-fixtures/yaml-fixes.js";
+import { acceptancePages, offered, yamlPages } from "../../shared/test-fixtures/yaml-fixes.js";
 import { createLimaLanguageServer } from "../src/server.js";
 
 function duplexPair(): [Duplex, Duplex] {
@@ -528,23 +528,38 @@ test.each([true, false])("diagnostics and quick fixes over LSP with strict = %s"
       const actions = (range = wholeDocument(page)) => client.sendRequest(CodeActionRequest.type, {
         textDocument: { uri }, range, context: { diagnostics },
       });
-      const expected = (strict ? edits.slice(0, 1) : edits).map(edit => {
-        const start = { line: edit.line, character: edit.character };
-        const end = { line: edit.endLine, character: edit.endCharacter };
-        const diagnostic = diagnostics.find(d => d.code === edit.code &&
-          d.range.start.line === start.line && d.range.start.character === start.character);
-        expect(diagnostic?.range.end).toEqual({ line: edit.line, character: edit.diagnosticEnd });
-        return { title: edit.title, kind: "quickfix", isPreferred: true, diagnostics: [diagnostic!],
-          edit: { changes: { [uri]: [{ range: { start, end }, newText: edit.replacement }] } } };
+      const expected = (strict ? edits.slice(0, 1) : edits).map(({ code, title, line, character, diagnosticEnd, edits }) => {
+        const diagnostic = diagnostics.find(d => d.code === code &&
+          d.range.start.line === line && d.range.start.character === character);
+        expect(diagnostic?.range.end).toEqual({ line, character: diagnosticEnd });
+        return { title, kind: "quickfix", isPreferred: true, diagnostics: [diagnostic!], edit: { changes: { [uri]: edits } } };
       });
       expect(await actions()).toEqual(expected);
-      for (const action of expected) expect(await actions(action.diagnostics[0].range)).toEqual([action]);
+      // A request at one diagnostic has its action, and that of another diagnostic with the same range: a pair and its key.
+      for (const { diagnostics: [{ range }] } of expected) {
+        expect(await actions(range)).toEqual(expected.filter(action => Bun.deepEquals(action.diagnostics[0].range, range)));
+      }
       const changed = nextDiagnostics();
       await client.sendNotification(DidChangeTextDocumentNotification.type, {
         textDocument: { uri, version: 2 }, contentChanges: [{ text: "---\r\nsummary: ok\r\n---" }],
       });
       await changed;
       expect(await actions()).toEqual([]);
+    }
+
+    // The documents that the fixer is held to: what the client receives for each action, made in a copy of the page.
+    for (const [i, { page, ...expected }] of acceptancePages.entries()) {
+      const uri = `file:///held-${i}.md`;
+      const opened = nextDiagnostics();
+      await client.sendNotification(DidOpenTextDocumentNotification.type, {
+        textDocument: { uri, languageId: "markdown", text: page, version: 1 },
+      });
+      const { diagnostics } = await opened;
+      const result = await client.sendRequest(CodeActionRequest.type, {
+        textDocument: { uri }, range: wholeDocument(page), context: { diagnostics },
+      });
+      const received = result!.map(action => ({ title: action.title, edits: "edit" in action ? action.edit!.changes![uri] : [] }));
+      expect(offered(page, received)).toEqual(strict ? expected.strict : expected.nonStrict);
     }
 
     await client.sendRequest(ShutdownRequest.type);

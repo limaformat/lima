@@ -38,6 +38,7 @@ export function classify(source: string): string {
 		if (error.code === 'UNSUPPORTED_YAML') {
 			if (/folded block scalar: ">-?"/.test(error.message)) return 'Lima rejected: folded > or >-'
 			if (error.message.includes('unsupported YAML scalar:')) return 'Lima rejected: YAML-typed scalar'
+			if (error.message.includes('plain YAML key')) return 'Lima rejected: plain YAML key'
 		}
 		return 'Lima rejected: ' + error.code
 	}

@@ -20,8 +20,9 @@ class Nodes:
 class Value:
     """One node of the abstract tree. The kind selects the fields that apply:
 
-    mapping: entries; array: items; bool, int, float, string: value; int, float, instant: spelling (from the source
-    document, else None); instant: epoch_seconds; string: tokens (active spans, else None).
+    mapping: entries; array: items; bool, int, float, string: value; bool, int, float, instant: spelling (from the
+    source document, else None; for a bool only another spelling than true or false); instant: epoch_seconds;
+    string: tokens (active spans, else None).
     """
 
     __slots__ = ('id', 'kind', 'entries', 'items', 'value', 'spelling', 'epoch_seconds', 'tokens', 'quoted')

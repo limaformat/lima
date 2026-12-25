@@ -2,7 +2,8 @@
 // rules of the checker say of that reading.
 import { inspectCore, splitFrontMatter, type FrontMatterSplit, type SourcePosition } from '../../js/src/index.ts'
 import { floatSpellingFinding } from '../../js/tooling/float-spelling.ts'
-import { applyEdits, type FixVerification, throughEdits, yamlFixes, type TextEdit } from '../../js/tooling/yaml-fixes.ts'
+import { lineStarts, throughEdits, type TextEdit } from '../../js/tooling/text-edits.ts'
+import { type FixVerification, type Reading, yamlFixes } from '../../js/tooling/yaml-fixes.ts'
 import type { FileFinding } from './finding.ts'
 import { skillFindings } from './skills.ts'
 
@@ -54,32 +55,34 @@ export interface FrontMatterEdit {
 	start: number
 	end: number
 	/** Edits in each pass use offsets in the front matter as the previous pass left it. */
-	passes: TextEdit[][]
+	passes: (readonly TextEdit[])[]
 	/** The number of passes made before the one in which References first withheld a fix. */
 	blockedAfter?: number
 }
 
-/** The edited document and its original offsets in the file. A pass removes at least one diagnostic. For example,
- * once a loose date-time in an implicit pair is fixed, the pair's member is clean and its braces can be added.
+/**
+ * The edited document and its original offsets in the file. A pass removes at least one diagnostic, and one pass is
+ * often all: a pair takes its braces together with the fixes of its key and its value. A later pass takes up what an
+ * earlier one refused, on the text and the reading that the earlier one verified: a fix that fits the byte limit only
+ * after another has made room.
  */
 export function fixFrontMatter(split: Extract<FrontMatterSplit, { kind: 'present' }>,
 	verification: FixVerification): FrontMatterEdit | undefined {
-	const passes: TextEdit[][] = []
+	const passes: (readonly TextEdit[])[] = []
 	let document = split.document
+	let reading: Reading | undefined
 	let blockedAfter: number | undefined
-	for (;;) {
-		const fixes = yamlFixes(document, { verification })
+	// A pass without a read left verifies nothing, and the pass before it has counted what it leaves unchecked.
+	do {
+		const patch = yamlFixes(document, { verification, reading })
 		if (verification.blockedByReferences) blockedAfter ??= passes.length
-		if (fixes.length === 0) break
-		const edits = fixes.flatMap(fix => fix.edits)
-		passes.push(edits)
-		document = applyEdits(document, edits)
-	}
+		if (patch.fixes.length === 0) break
+		passes.push(patch.edits)
+		document = patch.text
+		reading = patch.reading
+	} while (verification.remaining)
 	if (passes.length) return { document, passes, start: split.documentStart, end: split.documentEnd, blockedAfter }
 }
-
-// The offset at which each line of a text starts.
-const lineStarts = (text: string) => [0, ...Array.from(text.matchAll(/\r\n|\r|\n/g), ({ 0: lineBreak, index }) => index + lineBreak.length)]
 
 // A fix can remove blank lines and move the lines of a quoted value onto one. The References diagnostic names a line of
 // the document it was read in, so the start of that line is followed through the edits: back to the original front

@@ -37,7 +37,8 @@ type value struct {
 	float        float64
 	epochSeconds int64
 	text         string
-	// The source spelling of a number or an instant, which interpolation copies (§9.3). A supplied value has none.
+	// The source spelling of a number or an instant, and of a boolean spelled otherwise than true or false, which
+	// interpolation copies (§9.3). A supplied value has none.
 	spelling string
 	tokens   []*token
 	quoted   bool

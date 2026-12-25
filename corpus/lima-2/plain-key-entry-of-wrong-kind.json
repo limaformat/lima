@@ -1,0 +1,11 @@
+{
+  "id": "plain-key-entry-of-wrong-kind",
+  "specVersion": "2.4",
+  "rules": ["5.1/step-5.1/at-b-an-entry", "5.1/step-5.2/an-other-line-or", "3/step-3.2/for-an-unquoted-candidate"],
+  "notes": "An entry with a plain key candidate at the base of a block sequence is of the wrong kind: the line is refused as one, and its key is not reported.",
+  "input": "s:\n  - x\n  a.b: 1",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_INDENTATION", "line": "3"}},
+    "nonStrict": {"result": {"s": ["x"]}, "warnings": [{"code": "INVALID_INDENTATION", "line": "3"}]}
+  }
+}

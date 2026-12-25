@@ -1,0 +1,18 @@
+{
+  "id": "dash-gap-and-key-edge-both-report",
+  "specVersion": "2.4",
+  "rules": [
+    "5.1/step-5.3/an-item-could-begin",
+    "3/step-2.7/apply-the-1-diagnostic",
+    "10/core-39/whitespace-other-than-padding"
+  ],
+  "notes": "The dash-gap check and the key checks are independent. The wide whitespace after the dash is also the trailing edge of the key candidate, and each check reports it.",
+  "input": "p:\n  a: 1\n  -\u00a0: 2",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "3"}},
+    "nonStrict": {
+      "result": {"p": {"a": {"$type": "int", "value": "1"}, "-\u00a0": {"$type": "int", "value": "2"}}},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "3"}, {"code": "UNSUPPORTED_YAML", "line": "3"}]
+    }
+  }
+}

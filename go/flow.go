@@ -203,7 +203,7 @@ func read(state *flowReader, start, end, level int, mappingAllowed bool) *value 
 func readMember(state *flowReader, parent *value, key *key, bound, level int, checkedEnd bool) {
 	ctx, line := state.ctx, state.line
 	text := line.text
-	name := memberName(text, key, parent, ctx, line.number)
+	name := memberName(text, key, parent, ctx, line.number, false)
 	start := skipPadding(text, key.colon+1, bound)
 	checkPadding(text[start:skipSpace(text, start, trimPadding(text, start, bound))], ctx, line.number)
 	end := bound
@@ -219,7 +219,7 @@ func readMember(state *flowReader, parent *value, key *key, bound, level int, ch
 func readPair(state *flowReader, item flowItem, first, keyStart, end, level int) *value {
 	ctx, line := state.ctx, state.line
 	text := line.text
-	key := keyAt(text, keyStart, item.colon, first)
+	key := keyAt(text, keyStart, item.colon, first, true)
 	opener := lookAhead(text, skipPadding(text, item.colon+1, end))
 	if !separator(text, item.colon) || !key.valid || opener == '[' || opener == '{' {
 		return nil
@@ -278,7 +278,7 @@ func readCollection(state *flowReader, frame *frame, start, end, level int, mapp
 			if explicit {
 				continue
 			}
-			key := keyAt(text, keyStart, item.colon, first)
+			key := keyAt(text, keyStart, item.colon, first, true)
 			if !checkKey(text, key, ctx, line.number) {
 				refuseOrWarn(ctx, InvalidFlowSyntax, line.number, "invalid flow mapping key: "+quotePreview(key.spelling),
 					keyHint(key.spelling, true))

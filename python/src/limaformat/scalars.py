@@ -23,6 +23,11 @@ _LOOSE_DATE_TIME = re.compile(
 _YAML_SCALAR = re.compile(
     'True|TRUE|False|FALSE|Null|NULL|0o[0-7]+|0x[0-9a-fA-F]+'
     '|[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)(?:[eE][+-]?[0-9]+)?|[+-]?[.](?:inf|Inf|INF)|[.](?:nan|NaN|NAN)')
+# §6 step 6. The spellings of YAML that the YAML readers read alike: the booleans and the null in another case, and
+# the numbers with a plus sign, with a point and no digit after it, and in hexadecimal. No number takes an exponent.
+_YAML_WORDS = {'True': True, 'TRUE': True, 'False': False, 'FALSE': False, 'Null': None, 'NULL': None}
+_YAML_DECIMAL = re.compile('[+](?:0|[1-9][0-9]*)(?:[.][0-9]+)?|[+-]?(?:0|[1-9][0-9]*)[.]')
+_YAML_HEXADECIMAL = re.compile('0x[0-9a-fA-F]+')
 BLOCK_SCALAR_HINT = ('Use a mapping key with | or |- for multiline text and ^^ to join lines, or quote a one-line '
                      'string')
 _YAML_HEADER = re.compile('>[+-]?|[|][+]|[|>](?:[+-]?[1-9]|[1-9][+-])')
@@ -123,6 +128,33 @@ def key_requires_quotes(text: str) -> bool:
     return form in ('float', 'date', 'timestamp', 'yaml')
 
 
+# §6 step 3. The float of a decimal spelling, or None where it overflows or rounds a nonzero value to zero.
+def _float(text: str) -> float | None:
+    value = float(text)  # IEEE 754, round to nearest, ties to even.
+    mantissa = _EXPONENT.split(text, maxsplit=1)[0]
+    if math.isfinite(value) and (value != 0 or not _NONZERO_DIGIT.search(mantissa)):
+        return value if value != 0 else 0.0
+    return None
+
+
+# §6 step 6. The value that the YAML readers agree on for a spelling of YAML, which a recovery returns: a boolean
+# or a null in another case, or a number that §6 step 3 accepts. Every other spelling stays a string.
+def _yaml_value(text: str, nodes: Nodes) -> Value | None:
+    if text in _YAML_WORDS:
+        word = _YAML_WORDS[text]
+        return nil(nodes) if word is None else Value(nodes, 'bool', spelling=text, value=word)
+    if _YAML_HEXADECIMAL.fullmatch(text):
+        value = int(text, 16)
+        return None if value > SAFE_INTEGER else Value(nodes, 'int', spelling=text, value=value)
+    if not _YAML_DECIMAL.fullmatch(text):
+        return None
+    if '.' not in text:
+        value = _safe_integer(text[1:])
+        return None if value is None else Value(nodes, 'int', spelling=text, value=value)
+    number = _float(text)
+    return None if number is None else Value(nodes, 'float', spelling=text, value=number)
+
+
 # An unconverted spelling remains a source string under §4.1.
 def convert(text: str, ctx: Context, nodes: Nodes, line: int) -> Value | None:
     form = _scalar_form(text) if TYPED_PREFIX.match(text) else None
@@ -134,10 +166,9 @@ def convert(text: str, ctx: Context, nodes: Nodes, line: int) -> Value | None:
     elif form == 'bool':
         return Value(nodes, 'bool', value=text == 'true')
     elif form == 'float':
-        value = float(text)  # IEEE 754, round to nearest, ties to even.
-        mantissa = _EXPONENT.split(text, maxsplit=1)[0]
-        if math.isfinite(value) and (value != 0 or not _NONZERO_DIGIT.search(mantissa)):
-            return Value(nodes, 'float', spelling=text, value=value if value != 0 else 0.0)
+        value = _float(text)
+        if value is not None:
+            return Value(nodes, 'float', spelling=text, value=value)
         recover(ctx, 'INVALID_NUMBER', line, f'number outside binary64 range: {quote_preview(text)}')
     elif form == 'int':
         value = _safe_integer(text)
@@ -169,6 +200,7 @@ def convert(text: str, ctx: Context, nodes: Nodes, line: int) -> Value | None:
     elif form == 'yaml':
         recover(ctx, 'UNSUPPORTED_YAML', line, f'unsupported YAML scalar: {quote_preview(text)}',
                 hint="Quote the value or use Lima's spelling")
+        return _yaml_value(text, nodes)
     return None
 
 
@@ -209,7 +241,7 @@ def scalar_text(s: Value) -> str:
     if kind == 'null':
         return ''
     if kind == 'bool':
-        return 'true' if s.value else 'false'
+        return s.spelling if s.spelling is not None else 'true' if s.value else 'false'
     if kind == 'string':
         return s.value
     if kind == 'instant':

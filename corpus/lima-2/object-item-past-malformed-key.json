@@ -1,0 +1,14 @@
+{
+  "id": "object-item-past-malformed-key",
+  "specVersion": "2.4",
+  "rules": ["5.1/step-3.1/in-an-object-item", "5.1/step-3.2/an-item-or-other", "10/core-12/at-root-offset-zero"],
+  "notes": "An other line with a malformed key candidate at the key offset of an object item is skipped, and the item goes on.",
+  "input": "l:\n  - a: 1\n    @y: 1\n    b: 2",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "3"}},
+    "nonStrict": {
+      "result": {"l": [{"a": {"$type": "int", "value": "1"}, "b": {"$type": "int", "value": "2"}}]},
+      "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "3"}]
+    }
+  }
+}

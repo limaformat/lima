@@ -14,13 +14,13 @@
       "change": "An implicit pair with an invalid key stays text (§4.2)",
       "earlier": {
         "strict": "Error `{\"code\":\"INVALID_FLOW_SYNTAX\",\"line\":1}`",
-        "nonStrict": "`{\"x\":[\"two words: 1\"]}`"
+        "nonStrict": "`{\"x\":[\"@two: 1\"]}`"
       }
     }
   ],
-  "input": "x: [two words: 1]",
+  "input": "x: [@two: 1]",
   "expect": {
     "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
-    "nonStrict": {"result": {"x": ["two words: 1"]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
+    "nonStrict": {"result": {"x": ["@two: 1"]}, "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]}
   }
 }

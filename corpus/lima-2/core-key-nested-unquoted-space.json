@@ -1,12 +1,19 @@
 {
   "id": "core-key-nested-unquoted-space",
   "specVersion": "2.4",
-  "rules": ["5.1/step-5.2/an-other-line-or"],
+  "rules": [
+    "5.1/step-5.1/at-b-an-entry",
+    "3/step-2.2/the-remaining-candidate-must",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2",
+    "10/core-38/unquoted-key-requiring-quotes"
+  ],
   "from": ["core.keys.nested.unquoted-space.strict"],
   "api": "parseCore",
   "input": "outer:\n  bad key: value\n",
   "expect": {
-    "strict": {"error": {"line": "2", "code": "UNRECOGNIZED_LINE"}},
-    "nonStrict": {"result": {"outer": null}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "2"}]}
-  }
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},
+    "nonStrict": {"result": {"outer": {"bad key": "value"}}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "2"}]}
+  },
+  "rewritten": true
 }

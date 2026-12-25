@@ -10,6 +10,29 @@ The package's major version follows the Lima language's major version.
 - Lima 2.4 interpolates source references in quoted values as text. `$$` gives a literal dollar and a dollar
   decoded from an escape stays literal. Strict References mode now refuses malformed or unresolved references
   in quotes that Lima 2.3 read as text.
+- In non-strict mode, Lima 2.4 reads two more YAML forms, each with an `UNSUPPORTED_YAML` warning. A scalar of the
+  production `yaml-shared-scalar` (§6), which YAML 1.1 and the YAML 1.2 core schema read alike, has YAML's value
+  where its number is in Lima's range: `True` and `FALSE` are booleans, `Null` is null, and `+3`, `+1.5`, `1.` and
+  `0x10` are the numbers 3, 1.5, 1.0 and 16. Outside that range the spelling stays a string, as `0x20000000000000`
+  does. The production names its spellings by their form, so `007` and `+1.5e+3`, which those readers read alike
+  too, stay strings, as `0o17`, `+.5` and `.inf` do.
+- The second form is a plain key candidate (§3 step 4): an unquoted key that is no `name` and that YAML reads as a
+  plain scalar, such as `long name`, `seo.title`, `/docs/a/` or `2 words`. It is the key of that spelling in a block
+  entry, a sequence item, a flow mapping and a pair. Its test promises one direction: it admits no key that a YAML
+  reader reads as anything other than the string of its spelling. So a key that one of those readers takes for a
+  number or a date, such as `-1` or `1_0.5`, stays malformed, and so does one with a tab, a control character,
+  U+0085, U+2028 or U+2029, and one whose colon stands more than 1024 characters beyond its start. The test does not
+  admit every key that the readers read as a string: its production `yaml-typed-key` (§6) is a superset of what they
+  type, so `_1.5` and `-0x` stay malformed too. A `name` such as `1_000` and a typed key such as `0x10` are read as
+  in 2.3. `- Step one: Preheat` is now the mapping that YAML reads, where 2.3 kept the item as a string, and a nested
+  collection under such a key in a flow mapping is the error it is under any other key.
+- These two forms change no document that strict mode accepts or refuses. Strict mode reports such a key as
+  `UNSUPPORTED_YAML`, where 2.3 reported `UNRECOGNIZED_LINE` in a block and `INVALID_FLOW_SYNTAX` in a flow mapping,
+  and the message says to quote the key. An implicit pair with such a key, `[a b: 1]`, is still reported as the
+  pair, with `INVALID_FLOW_SYNTAX`. A document whose top-level entries pass the limit only with such a key now
+  reports `RESOURCE_LIMIT`.
+- The hint of a dotted key offers the nested form only where strict mode reads each part as a key: `a.01` has the
+  hint to quote the key alone, and so has a key with a part beyond the key length.
 
 ## [2.5.0] — 2026-12-18
 

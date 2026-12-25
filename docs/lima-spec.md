@@ -111,7 +111,7 @@ The literal `·` is U+00B7 MIDDLE DOT. Readers need category data for the exact 
 1. At the key's start, a leading quote opens a delimited key. Find its end on the same line by §3.1. In looking for the separator pass over that region. In all other key text a quote is ordinary. Take the **first** colon outside the region physically followed by space or tab, or, outside flow, ending the line. In block form when searching for an entry, stop at the start of an inline comment (§4). A physical `:` before U+00A0 fails the separator test.
 2. Recognise the key candidate:
    1. Take the source before that colon. For recognition set aside the whole run of whitespace at each end, wide whitespace and padding in any order.
-   2. The remaining candidate must match the complete `key` or be a typed scalar candidate requiring quotes under step 3.
+   2. The remaining candidate must match the complete `key`, be a typed scalar candidate requiring quotes under step 3, or be a plain key candidate under step 4.
    3. A key starting with a quote must end at its closing quote.
    4. Count recognised candidates in §2 before emitting diagnostics.
    5. All contexts allow padding before the colon.
@@ -122,9 +122,17 @@ The literal `·` is U+00B7 MIDDLE DOT. Readers need category data for the exact 
    10. For recognised keys, retain the spelling between its space-and-tab boundaries, including each run set aside that holds wide whitespace, even when a quote follows it.
 3. Interpret the key:
    1. Decode a quoted key exactly as a quoted value. Keys are text.
-   2. For an unquoted candidate apply the scalar forms of §6 steps 2–6. Ordinary names, lowercase `true`, `false` and `null`, and safe integers whose canonical decimal spelling is the key itself still need to match `name`. A float, an instant, a scalar refused by those steps, or a scalar whose text as a key would change (including `~` and `-0`) requires quotes. Report `UNSUPPORTED_YAML` in strict mode. On recovery warn and use the exact source spelling.
+   2. For an unquoted candidate apply the scalar forms of §6 steps 2–6. Ordinary names, lowercase `true`, `false` and `null`, and safe integers whose canonical decimal spelling is the key itself still need to match `name`. A float, an instant, a scalar refused by those steps, or a scalar whose text as a key would change (including `~` and `-0`) requires quotes, and so does a plain key candidate (step 4). Report `UNSUPPORTED_YAML` in strict mode, in every position of a key. On recovery warn and use the exact source spelling: the key is text, and a reference spelled in it is not active (§9.1). A candidate with wide whitespace at an edge has the diagnostic of that edge (step 2.7) and none from this step.
    3. Check every decoded key at every mapping level against §7.
    4. A second or later occurrence of the same decoded key in **that mapping** is a duplicate, even between the first key after a dash and a later sibling. In non-strict mode parse each occurrence and replace the old member with the new one. References sees the last value.
+4. Test for a **plain key candidate**, a key that YAML reads as a plain scalar. The test promises one direction: a candidate that a YAML processor reads as anything other than the string of its spelling is no plain key candidate. It does not promise the other direction: it refuses some candidates that every processor reads as that string, and a refused candidate stays malformed (step 2.8). The promise is about the candidate as a key, and Lima's rules around it stay as they are for every key. A U+FEFF that starts the document is a character of the first key's spelling (§2 step 3), where a YAML processor reads a byte order mark. The whitespace that step 2.1 set aside belongs to the key's spelling and not to the candidate of this test, so `\u00a0-1` is refused for its candidate `-1`. A colon before a tab is a separator (step 1), where some YAML processors refuse the tab. The test applies to a remaining candidate that matches neither `name` nor a typed scalar candidate of step 3:
+   1. YAML 1.2.2 (the revision of 2021-10-01) is normative for the plain scalar: the candidate must match `ns-plain-one-line(c)` of its §7.3.3, in the context BLOCK-KEY for a block entry and for an entry of an object item, and FLOW-KEY in a flow collection. This step states only what YAML cannot.
+   2. A space is YAML's white space. Every other character that sub-step 3 admits is a non-space character for YAML's productions, so wide whitespace inside the candidate is text, and so is U+FEFF. The character that YAML requires after a first `-`, `?` or `:` is the one after it on the line, also where step 2.1 set that character aside.
+   3. A candidate holds only characters that YAML prints (`c-printable`, YAML 1.2.2 §5.1) and none that a YAML processor takes for a line break: no C0 control (U+0000 through U+001F, the tab among them), no U+007F, no C1 control (U+0080 through U+009F), no U+2028 or U+2029, and no U+FFFE or U+FFFF. The same holds for the whitespace that step 2.1 set aside at either edge and for the padding on either side: a tab in the padding before the candidate, or between it and its colon, makes no candidate.
+   4. In a flow collection a candidate that holds `?` or starts with `:` is none. YAML processors differ there (YAML test suite, tag `data-2022-01-17`, cases 652Z and JR7V).
+   5. The candidate must be a string for YAML processors: it is not the merge key `<<`, and with every `_` removed it does not match `yaml-typed-key` (§6). The production is a superset of what the integer, float and timestamp types of YAML 1.1 and the number and date syntax of YAML processors take and step 3 does not: a number of the core schema that is a negative integer or that an underscore hid from step 3, a number with a base prefix in either case, where a sign may follow the prefix of base two or eight, a number in base sixty, and a date before a clock whose minutes or seconds may have one digit. It checks no range, no calendar and no place of an underscore, and it takes a prefix without digits, which is what `-0x_` leaves, at which a processor fails. So the test refuses some candidates that every processor reads as a string, such as `_1.5`, `-0x` and `2024-2-30 1:2:3`. Every other candidate is a string, also one that starts with a digit, a sign or a point, as `2 words`, `1.2.3`, `-a1` and `.v2` do. YAML 1.1 gives `=` the type of a value, and the key that processors construct for it is the string `=`, so `=` is a plain key candidate.
+   6. A document marker is `---` or `...` at the start of a line before a space, a tab or the line end. A candidate that starts with such a marker is none. A candidate elsewhere on its line is not affected, and neither is one whose three characters are followed by another character, as in `---x: v`, or by its colon, as in `---: v`.
+   7. The colon of the separator stands at most 1024 characters beyond the start of the key's spelling (step 2.10): the spelling and the padding before the colon have at most 1024 characters together. YAML 1.2.2 §7.4.2 bounds an implicit key so, and YAML processors refuse a longer one. A candidate beyond the bound is none.
 
 <!-- examples -->
 
@@ -134,8 +142,8 @@ The literal `·` is U+00B7 MIDDLE DOT. Readers need category data for the exact 
 | `":"` | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |
 | | Non-strict | `{}` | `{"code":"UNRECOGNIZED_LINE","line":1}` |
 | `"Autor/in: x\nAutor/-in: y"` | | `{"Autor/in":"x","Autor/-in":"y"}` | |
-| `"/a: 1"` | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |
-| | Non-strict | `{}` | `{"code":"UNRECOGNIZED_LINE","line":1}` |
+| `"/a: 1"` | Strict | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | Non-strict | `{"/a":1}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
 
 <!-- /examples -->
 
@@ -224,15 +232,15 @@ The matching procedure is shared with the comment scanner. Delimiter matching co
 5. Read the nonempty items:
    1. For each nonempty sequence item check for a colon at its own stack level outside quotes followed by a space, tab, comma, bracket or brace. This includes a colon at the end of the item before its comma or closer. The first such colon is the colon of the item, and the scan of §4.1 step 2 has used the same one.
    2. Such an implicit mapping is a strict `INVALID_FLOW_SYNTAX`. On recovery warn.
-   3. The item is an **implicit pair** if that colon is a §3 `sep`, the source before it is a recognised key candidate (§3 step 2) and the slice after it does not begin with `[` or `{` after padding. A pair supplies the mapping YAML reads for the form, holding that one member.
-   4. Its key and value are read as Lima reads a member: process the key by §3 and take the trimmed slice after the separator as its value for step 6, null when empty. Both undergo Lima's conversion and recovery and can add warnings of their own, so `[a: True]` is the mapping with the string `"True"`.
+   3. The item is an **implicit pair** if that colon is a §3 `sep`, the source before it is a recognised key candidate (§3 step 2) and the slice after it does not begin with `[` or `{` after padding. A plain key candidate is recognised, so `[a b: 1]` is a pair. A pair supplies the mapping YAML reads for the form, holding that one member.
+   4. Its key and value are read as Lima reads a member: process the key by §3 and take the trimmed slice after the separator as its value for step 6, null when empty. Both undergo Lima's conversion and recovery and can add warnings of their own, so `[a: True]` is the mapping with the boolean true and `[a: 007]` the mapping with the string `"007"` (§6 step 6), each with a second warning.
    5. Report in this order: the item's leading edge, its trailing edge, the implicit mapping, then what the key and the value report.
    6. Keep every other such item, trimmed, as a string. A colon without padding after it makes no pair, as it makes no separator in a flow mapping: `[a:]` stays text, and `["a":1]` is text after a closing quote (§4.1 step 4).
    7. A sequence item without such a colon supplies its trimmed slice as the value for step 6.
    8. For a mapping item use the first §3 `sep` at its own stack level in the **untrimmed** item, outside a quoted key.
    9. Without a separator, apply the §1 check to the item's trailing edge. Then strict mode errors and non-strict mode warns and returns the whole spelling of that mapping as a string.
    10. With a separator but an invalid key, strict mode errors and non-strict mode warns and skips just the item.
-   11. Process a valid key by §3 and take the trimmed slice after its separator as the value for step 6.
+   11. Process a valid key by §3 and take the trimmed slice after its separator as the value for step 6. A key that requires quotes is valid, a typed scalar candidate and a plain key candidate alike: §3 step 3 reports it, and on recovery `{a b: 1}` has the member `a b`.
    12. A mapping nested as a sequence item has its own recovery scope.
    13. Earlier emitted warnings stand even if a later item causes a whole-mapping fallback.
 6. Read the item values:
@@ -269,7 +277,7 @@ The matching procedure is shared with the comment scanner. Delimiter matching co
 | `"x: {title: [WIP] my post}"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
 | | | Non-strict | `{"x":{"title":"[WIP] my post"}}` | `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
 | `"x: {k: [x]}"` | | | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
-| `"x: {x.y: [1], b: 2}"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| `"x: {@y: [1], b: 2}"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
 | | | Non-strict | `{"x":{"b":2}}` | `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
 | `"x: {b, a: [1]}"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
 | | | Non-strict | `{"x":"{b, a: [1]}"}` | `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
@@ -314,12 +322,12 @@ Start with a mapping at base indentation zero. Apply the following rules to the 
    3. A deeper line than *k* has invalid indentation and is skipped on recovery.
    4. A line between *d* and *k* ends the item and is skipped on recovery from invalid indentation.
    5. A line at *d* or less ends the item. Retry that line in the surrounding sequence.
-   6. The dash-gap check (§1) does not run at *k*, where no item could begin: a line there that starts with a dash followed by wide whitespace is read as any other line at *k*, with the key checks of §3. They report that whitespace where it is an edge of a key candidate, as U+00A0 is before the separator of the line `"-\u00a0: 2"`.
+   6. The dash-gap check (§1) does not run at *k*, where no item could begin: a line there that starts with a dash followed by wide whitespace is read as any other line at *k*, with the key checks of §3. They report that whitespace where it is an edge of a key candidate, as U+00A0 is before the separator of the line `"-\u00a0: 2"`, whose dash is a plain key candidate (§3 step 4).
 4. In any other block at base *b*, a line less indented than *b* closes the block: retry it in its parent. In a compact sequence, a line at *b* that is not an item also closes the sequence and is retried. A line deeper than *b* that none of steps 1–3 took has invalid indentation and is skipped on recovery. This includes deeper lines after an inline value, after a bare dash, or before the first top-level key.
 5. Process the block at its base:
-   1. At *b*, an entry adds a mapping member and an item adds a sequence element. The first such member fixes an undecided block's kind. The document root already has mapping kind.
+   1. At *b*, an entry adds a mapping member and an item adds a sequence element. The first such member fixes an undecided block's kind. The document root already has mapping kind. A line whose key requires quotes (§3 step 3) is an entry in both modes. Where the block takes the entry, strict mode reports its key, and on recovery `long name: x` adds the member `long name`. Where the entry is a member of the wrong kind, sub-step 2 refuses the line and its key is not reported.
    2. An other line, or a member of the wrong kind, is erroneous and skipped on recovery (§10). Skipping at the base neither resets it nor fixes the kind.
-   3. An item could begin at *b* (§1), whatever the kind of the block: where a line at *b* starts with a dash followed by wide whitespace, make the dash-gap check first and then read the line as the other line it is. A compact sequence closes on such a line first (step 4), and the structure that retries it decides: a block checks at its base, an object item not at its key offset (step 3).
+   3. An item could begin at *b* (§1), whatever the kind of the block: where a line at *b* starts with a dash followed by wide whitespace, make the dash-gap check first. The line is no item. Then classify it by sub-steps 1 and 2 as any line at *b*: it is an entry where §3 recognises its key, as `-\u00a0a: 1` is with the plain key candidate `-\u00a0a`, and an other line otherwise. The dash-gap check and the key checks of §3 are independent: where the character after the dash is also the trailing edge of the key candidate, as in `-\u00a0: 2`, each reports it. A compact sequence closes on such a line first (step 4), and the structure that retries it decides: a block checks at its base, an object item not at its key offset (step 3).
    4. Read the next line.
    5. An empty document yields an empty mapping.
 
@@ -339,7 +347,7 @@ The indentation increment may be any positive number of spaces.
 | `"s:\n  - a: 1\n    -\u00a0z"` | Strict | Error `{"code":"INVALID_INDENTATION","line":3}` | |
 | | Non-strict | `{"s":[{"a":1}]}` | `{"code":"INVALID_INDENTATION","line":3}` |
 | `"s:\n  - a: 1\n    -\u00a0: 2"` | Strict | Error `{"code":"UNSUPPORTED_YAML","line":3}` | |
-| | Non-strict | `{"s":[{"a":1}]}` | `{"code":"UNSUPPORTED_YAML","line":3}`, `{"code":"UNRECOGNIZED_LINE","line":3}` |
+| | Non-strict | `{"s":[{"a":1,"-\u00a0":2}]}` | `{"code":"UNSUPPORTED_YAML","line":3}` |
 
 <!-- /examples -->
 
@@ -353,7 +361,7 @@ The indentation increment may be any positive number of spaces.
    4. A second item prefix introduces a forbidden nested block sequence. On recovery warn once at that line and insert one null for the nested sequence and its body. The deeper lines that follow belong to that body. Pass over them without a further warning, apart from the tab warning of §5.1 step 1.
 3. Look for an object item:
    1. Otherwise look for a physical block separator as in §3, before trimming the item or removing a comment. A leading quoted region protects a colon inside it.
-   2. If there is a separator, a valid key starts an object item. Read that entry exactly as a block mapping entry, including a bare key, compact sequence or block scalar, and resume at §5.1 step 3.
+   2. If there is a separator, a valid key starts an object item. Read that entry exactly as a block mapping entry, including a bare key, compact sequence or block scalar, and resume at §5.1 step 3. A key that requires quotes is valid (§3 step 3): on recovery `- long name: x` is an object item with the member `long name`, as YAML reads it, and the hint for a plain key candidate there names both ways of sub-step 4.
    3. Measure the offset of the recovered key at its first retained character. A tab still occupies one column.
    4. If the candidate key is invalid, reject the item in strict mode. On recovery warn and keep the trimmed, comment-stripped item text as one string. Quoting the key makes an object item. Quoting the entire item makes a scalar string.
 4. Without a separator, read an inline value. An item whose trimmed, comment-stripped spelling is exactly `|` or `|-` is unsupported even at end of input. On recovery warn and keep that spelling as a string. It opens no body. Any following lines are processed by §5.1.
@@ -530,6 +538,18 @@ yaml-core-scalar = null-word | boolean | "Null" | "NULL" | "True" | "TRUE" | "Fa
                  | [ indicator ] ( ( digit { digit } [ "." { digit } ] | fraction ) [ exponent ]
                                  | ".inf" | ".Inf" | ".INF" )
                  | ".nan" | ".NaN" | ".NAN" ;
+yaml-shared-scalar = "True" | "TRUE" | "False" | "FALSE" | "Null" | "NULL"
+                 | "+" whole [ fraction ] | [ indicator ] whole "." | "0x" hex { hex } ;
+yaml-typed-key = [ indicator ] ( ( digit { digit } [ "." { digit } ] | fraction ) [ exponent ]
+                               | "0" ( "b" | "B" ) [ indicator ] { "0" | "1" }
+                               | "0" ( "o" | "O" ) [ indicator ] { octal }
+                               | "0" ( "x" | "X" ) { hex }
+                               | nonzero { digit } sixty { sixty }
+                               | digit { digit } sixty { sixty } "." { digit } )
+               | year "-" short-field "-" short-field
+                 ( ( "T" | "t" ) short-clock zone | " " { " " } short-clock ) ;
+sixty         = ":" [ ? ASCII "0" through "5" ? ] digit ;
+short-clock   = short-field ":" short-field ":" short-field [ ( "." | "," ) digit { digit } ] ;
 octal         = ? ASCII "0" through "7" ? ;
 indicator     = "+" | "-" ;
 yaml-header   = ">" [ indicator ] | "|+" | ( "|" | ">" ) ( [ indicator ] nonzero | nonzero indicator ) ;
@@ -537,7 +557,7 @@ loose-zone    = "Z" | ( "+" | "-" ) two [ ":" ] two ;
 loose-date-time = iso-day ( "T" | " " ) time [ "." { digit } ] [ " " ] loose-zone ;
 ```
 
-Apply these steps to a trimmed unquoted scalar, including a member of a flow collection. A match in this section consumes the whole slice unless a rule explicitly tests its first character.
+Apply these steps to a trimmed unquoted scalar, including a member of a flow collection. A match in this section consumes the whole slice unless a rule explicitly tests its first character. The productions `yaml-typed-key`, `sixty` and `short-clock` serve the key test of §3 step 4 alone and give no value. `yaml-typed-key` is a superset of the spellings that a YAML processor types as a number or a date, so that none of them becomes a key. It also holds spellings that every processor reads as a string, such as `-0x`.
 
 1. If the first character is `&`, `*` or `!`, or the slice matches `yaml-header`, this is unsupported YAML. Strict mode reports the header or prefix at the value's line (§10). Non-strict mode warns and reads the string unchanged. The spellings `|` and `|-` take the context-specific rules of §§4–5, as `>` and `>-` do at a block mapping entry (§4.1 step 1). As whole flow items or member values `|` and `|-` are unsupported. On recovery warn and keep the header as a string.
 2. Read `null-word` as null and `boolean` as its boolean value.
@@ -562,7 +582,15 @@ Apply these steps to a trimmed unquoted scalar, including a member of a flow col
    6. The hint for a `loose-date-time` that becomes an instant gives its `date` spelling and says when a fraction is dropped.
    7. For one whose `date` spelling fails step 4, the hint says that a component of the date, time or offset is out of range and suggests correcting it or quoting the value.
    8. For omitted seconds, include a hint to add `:00` or quote the value.
-6. For a remaining spelling matching `yaml-core-scalar`, report `UNSUPPORTED_YAML` with a hint to quote it or use Lima's spelling. In non-strict mode warn and return the spelling. The production covers boolean, null, integer and float resolution in the YAML 1.2.2 core schema (§10.3.2). An empty value has already been read as null.
+6. Handle the other spellings that YAML types:
+   1. For a remaining spelling matching `yaml-core-scalar`, report `UNSUPPORTED_YAML` with a hint to quote it or use Lima's spelling. In non-strict mode warn once. The production covers boolean, null, integer and float resolution in the YAML 1.2.2 core schema (§10.3.2). An empty value has already been read as null.
+   2. On recovery a spelling matching `yaml-shared-scalar` has the value that YAML 1.1 and the YAML 1.2 core schema both give it, in every position of a value: a block entry, a sequence item, a flow item and a flow member, also of an implicit pair. `True` and `TRUE` are true, `False` and `FALSE` are false, and `Null` and `NULL` are null.
+   3. With a plus sign, by the alternative `"+" whole [ fraction ]`, a spelling is the number that step 3 reads from the spelling without its `+`: `+3` is the integer 3 and `+1.5` the float 1.5.
+   4. With a final point, by the alternative `[ indicator ] whole "."`, a spelling is the float that step 3 reads from the spelling without a `+` and with `0` after the point: `1.` and `+1.` are 1.0 and `-0.` is 0.0.
+   5. With the prefix `0x`, by the alternative `"0x" hex { hex }`, a spelling is the integer that its hexadecimal digits name, so `0x10` is 16. It has no sign, and its `x` is lowercase.
+   6. Step 3 bounds these numbers. Outside the safe integer range, and where step 3.2 refuses the float, return the spelling as a string. The warning of sub-step 1 is its only diagnostic.
+   7. A boolean or a number of this step keeps the source spelling for §9.3.
+   8. Return every other spelling of `yaml-core-scalar` as a string. The shared production is chosen by form: it holds no leading zero, no `0o`, no sign before a point and no exponent, forms on which YAML processors differ (`017`, `0o17`, `+.5`, `1.e3`), and no `.inf` or `.nan`, for which Lima has no value. A spelling of an excluded form stays a string also where the processors happen to agree on its number, as for `007` and `+1.5e+3`.
 7. Return all remaining text as a string. German and slash forms, with or without a time, receive no date diagnostic.
 
 <!-- examples -->
@@ -575,7 +603,7 @@ Apply these steps to a trimmed unquoted scalar, including a member of a flow col
 | | Non-strict | `{"x":"2e-324"}` | `{"code":"INVALID_NUMBER","line":1}` |
 | `"x: [3e-324, .5, -.5E+2, 1e3]"` | | `{"x":[5e-324,0.5,-50.0,1000.0]}` | |
 | `"x: [1., +3, 007, 1e+, 0x10, NaN, Infinity]"` | Strict | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
-| | Non-strict | `{"x":["1.","+3","007","1e+","0x10","NaN","Infinity"]}` | `{"code":"UNSUPPORTED_YAML","line":1}`, `{"code":"UNSUPPORTED_YAML","line":1}`, `{"code":"UNSUPPORTED_YAML","line":1}`, `{"code":"UNSUPPORTED_YAML","line":1}` |
+| | Non-strict | `{"x":[1.0,3,"007","1e+",16,"NaN","Infinity"]}` | `{"code":"UNSUPPORTED_YAML","line":1}`, `{"code":"UNSUPPORTED_YAML","line":1}`, `{"code":"UNSUPPORTED_YAML","line":1}`, `{"code":"UNSUPPORTED_YAML","line":1}` |
 | `"x: [2026-12-03T11:00:00+01:00, 0050-03-01T09:00:00Z, 2000-02-29]"` | | `{"x":[{"$instant":"2026-12-03T10:00:00Z"},{"$instant":"0050-03-01T09:00:00Z"},{"$instant":"2000-02-29T00:00:00Z"}]}` | |
 | `"x: 1900-02-29"` | Strict | Error `{"code":"INVALID_DATE","line":1}` | |
 | | Non-strict | `{"x":"1900-02-29"}` | `{"code":"INVALID_DATE","line":1}` |
@@ -688,8 +716,8 @@ A continuation line reports the position on that physical line, even after deden
 
 | Document (JSON string) | Strictness | Result | Warnings |
 | --- | --- | --- | --- |
-| `"n: 2\ns:\n  - Step ${n}: Preheat"` | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":3}` | |
-| | Non-strict | `{"n":2,"s":["Step 2: Preheat"]}` | `{"code":"UNRECOGNIZED_LINE","line":3}` |
+| `"n: 2\ns:\n  - @step ${n}: Preheat"` | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":3}` | |
+| | Non-strict | `{"n":2,"s":["@step 2: Preheat"]}` | `{"code":"UNRECOGNIZED_LINE","line":3}` |
 | `"tag: x\nv: {title: [${tag}] my post}\n"` | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":2}` | |
 | | Non-strict | `{"tag":"x","v":{"title":"[x] my post"}}` | `{"code":"INVALID_FLOW_SYNTAX","line":2}` |
 | `"count: 2\npure: \u007c-\n  ${count}\ntext: \u007c\n  ${count}"` | | `{"count":2,"pure":2,"text":"2\n"}` | |
@@ -856,18 +884,18 @@ A diagnostic's `line` is the physical line of the occurrence identified in the t
 | Invalid component, offset or resulting UTC year in a `date` | `INVALID_DATE` | `line`, date | **Warn**, string | §6 step 4 |
 | Other `timestamp-shape` (§6 step 5), including a date-time missing seconds or a zone | `INVALID_DATE` | `line`, date-time | **Warn**, instant for a `loose-date-time` with valid components, otherwise string | §6 step 5 |
 | Integer outside the safe range | `INVALID_NUMBER` | `line`, number | **Warn**, string | §6 step 3 |
-| YAML core scalar spelling outside Lima’s grammar | `UNSUPPORTED_YAML` | `line`, scalar | **Warn**, string | §6 step 6 |
+| YAML core scalar spelling outside Lima’s grammar | `UNSUPPORTED_YAML` | `line`, scalar | **Warn**, the YAML value for a `yaml-shared-scalar`, otherwise string | §6 step 6 |
 | Comment after keyed block scalar marker (`\|` or `\|-`) | `UNSUPPORTED_YAML` | `line`, header | **Warn**, string | §4.1 step 1 |
 | Implicit mapping in flow sequence | `INVALID_FLOW_SYNTAX` | `line`, item | **Warn**, mapping of an implicit pair, otherwise string | §4.2 step 5 |
 | Explicit YAML key indicator | `UNSUPPORTED_YAML` | `line`, indicator | **Warn**, recover by position | §3 |
 | Literal header in flow position | `UNSUPPORTED_YAML` | `line`, header | **Warn**, string | §6 step 1 |
-| Typed unquoted key requiring quotes | `UNSUPPORTED_YAML` | `line`, key | **Warn**, use the spelling | §3 step 3 |
+| Unquoted key requiring quotes, a typed scalar candidate or a plain key candidate, in a block entry, an object item, a flow mapping or an implicit pair | `UNSUPPORTED_YAML` | `line`, key | **Warn**, use the spelling | §3 steps 3–4 |
 | Whitespace other than padding at a structural boundary | `UNSUPPORTED_YAML` | `line`, offending character identified by U+ number | **Warn** and read it as text (§1) | §§1, 3–5 |
 | Tab on an empty literal body line, or excess indentation on a leading empty body line | `INVALID_INDENTATION` | `line`, offending line | **Warn**, keep dedented text | §5.3 step 2 |
 | Keyed folded header (`>` or `>-`) | `UNSUPPORTED_YAML` | `line`, header | **Warn**, read the folded body, or the header as a string where YAML rejects the body | §4.1 step 1, §5.3 step 5 |
 | Quoted value of a block mapping entry or block sequence item that §5.5 reads over several lines | `INVALID_QUOTE` | `line`, opening quote | **Warn**, read the scalar over its lines | §4.1 step 1, §5.5 |
 
-For the other-line rows a malformed key candidate is a line beginning at the content offset with a quote, or containing a block separator before a comment without a valid key. A remaining unrecognised line at a non-root **sequence** base is a wrong-kind/other line (invalid indentation), since no mapping key is expected there. A block awaiting its first member can accept a key. At a wrong indentation the indentation row applies first.
+For the other-line rows a malformed key candidate is a line beginning at the content offset with a quote, or containing a block separator before a comment without a valid key. A key that requires quotes is valid, so its line is an entry and takes the row of §3 steps 3–4. A remaining unrecognised line at a non-root **sequence** base is a wrong-kind/other line (invalid indentation), since no mapping key is expected there. A block awaiting its first member can accept a key. At a wrong indentation the indentation row applies first.
 
 | References condition | Code | Fields and occurrence | Behaviour | Rule |
 | --- | --- | --- | --- | --- |
@@ -889,7 +917,7 @@ Implementations SHOULD include the applicable hint in errors and warnings for th
 | --- | --- | --- |
 | Indentation tab, or another whitespace character before a key | Identify the character by U+ number and use spaces for indentation. | §5.1 |
 | A valid unquoted key followed by U+FF1A FULLWIDTH COLON in place of its separator | Use U+003A followed by space, tab or line end. | §3 |
-| Spaced key, dotted key, or YAML merge key `<<` | Quote a spaced key. For dotted structure show the first component as a key and the next indented below it. Identify a YAML merge key as unsupported. | §3 |
+| Spaced key, dotted key, or YAML merge key `<<`, where the candidate is malformed | Quote a spaced key. For dotted structure show the first component as a key and the next indented below it. Identify a YAML merge key as unsupported. | §3 |
 | Directive beginning with `%` or document marker `---` or `...` as an unrecognised line | Identify the directive or marker. Strip surrounding front matter delimiters before parsing. | §5.1 |
 | An inline scalar followed by an unowned deeper text line, or an unterminated quoted value | For multiline text write a mapping key with `\|` or `\|-`. Quoted values close on their physical line. | §4.1, §5.1 |
 | Text after a matched collection in a value or item | Quote the entire value to keep the trailing text. | §4.2 |
@@ -904,6 +932,7 @@ Implementations SHOULD include the applicable hint in errors and warnings for th
 | Typed unquoted key | Quote the key to keep its spelling. | §3 step 3 |
 | Malformed reference opener | Use `$$` for a literal dollar. | §9.1 step 2 |
 | Quoted value over several lines that non-strict mode reads | Use a literal block where the value fits, or write one line with `\n` for line breaks in double quotes. | §5.5 |
+| Plain key candidate | Quote the key to keep its spelling. For a dotted key the hint may also show the first component as a key and the next indented below it. For the first key of a sequence item name both ways: quote the key for a mapping, or quote the whole item for a string. | §3 step 4, §5.2 step 3 |
 
 ## 11. Versions and the YAML boundary
 
@@ -917,25 +946,25 @@ Lima reads your YAML front matter the way YAML does — or tells you why not. Re
 
 For strict Core reading, the baseline is the YAML 1.2 core schema with the YAML 1.1 timestamp type. A new form must see use in real front matter, add no second spelling of something Lima already provides, and introduce no new concept. Authors use `|-` in real front matter to strip the final line break. With `|` keeping one break, the two headers express distinct values using the same literal body. Lima takes clip and strip from YAML 1.2.2 §8.1.1.2. The keep indicator (`|+`), explicit indentation indicators, folded headers, block scalar items in sequences, explicit keys, implicit mappings in flow sequences, surrogate-pair `\u` escapes and a space separator in ISO date-time remain excluded from strict mode. Diagnostics for excluded forms are specified in §10.
 
-Non-strict mode reads front matter that already exists: a site moving from YAML, or a tool that reports instead of stopping. Every recovery warns (§10), so a call that reports no warning returns exactly what strict mode returns. Non-strict mode reads four forms that strict mode refuses, and warns at each. A keyed folded block scalar has the extent and the value that YAML 1.2.2 gives it, and where YAML rejects its body the header stays a string (§5.3 step 5). A `loose-date-time` with valid components is an instant in whole seconds (§6 step 5). An implicit pair in a flow sequence, which needs Lima's separator, a colon followed by padding, is a mapping with that one member: its key and value keep Lima's conversion and recovery, so `[a: True]` holds the string `"True"` and warns twice (§4.2 step 5). A quoted value of a block entry or item that closes on a later line has the extent and the line folding that YAML 1.2.2 gives it, and where YAML rejects its extent or its folding the opening line is read alone. No escape decides either: the escapes stay those of §3.1, so `\e` keeps its spelling and warns, and so does an escape that YAML rejects (§5.5). Wide whitespace is text, as in YAML (§1). That is a lexical guarantee: such a character ends no key, value or item and starts no comment. It is no guarantee about block structure. After a dash it begins no item, and before a key it belongs to a candidate that §3 may refuse. §5 then skips the line where YAML continues a plain scalar or reads a key. Every other recovery keeps Lima's reading, which may differ from YAML's, and warns.
+Non-strict mode reads front matter that already exists: a site moving from YAML, or a tool that reports instead of stopping. Every recovery warns (§10), so a call that reports no warning returns exactly what strict mode returns. Non-strict mode reads six forms that strict mode refuses, and warns at each. A keyed folded block scalar has the extent and the value that YAML 1.2.2 gives it, and where YAML rejects its body the header stays a string (§5.3 step 5). A `loose-date-time` with valid components is an instant in whole seconds (§6 step 5). An implicit pair in a flow sequence, which needs Lima's separator, a colon followed by padding, is a mapping with that one member: its key and value keep Lima's conversion and recovery, so `[a: 007]` holds the string `"007"` and warns twice (§4.2 step 5). A quoted value of a block entry or item that closes on a later line has the extent and the line folding that YAML 1.2.2 gives it, and where YAML rejects its extent or its folding the opening line is read alone. No escape decides either: the escapes stay those of §3.1, so `\e` keeps its spelling and warns, and so does an escape that YAML rejects (§5.5). A scalar spelled as a `yaml-shared-scalar` has the value that YAML 1.1 and the YAML 1.2 core schema both give it, within Lima's range of numbers: `True`, `NULL`, `+3`, `1.` and `0x10` are true, null, 3, 1.0 and 16. The production is chosen by form, so `007`, `+.5`, `+1.5e+3` and `.inf` stay strings, and so does a number outside that range, such as `0x20000000000000` (§6 step 6). A plain key candidate, such as `long name`, `/docs/a/`, `a.b` or `2 words`, is the key of that spelling in a block entry, an object item, a flow mapping and an implicit pair (§3 step 4). Its test promises that no key which a YAML processor reads as anything other than the string of its spelling is a plain key candidate. It does not promise to admit every key that the processors read as that string: `_1.5` and `-0x` stay malformed. Wide whitespace is text, as in YAML (§1). That is a lexical guarantee: such a character ends no key, value or item and starts no comment. It is no guarantee about block structure. After a dash it begins no item, and before a key it belongs to a candidate that §3 may refuse. §5 then skips the line where YAML continues a plain scalar or reads a key. Every other recovery keeps Lima's reading, which may differ from YAML's, and warns.
 
 | Difference from the baseline | What an author or consumer gains |
 | --- | --- |
 | Single document mapping, bounded keys, explicit indentation and restricted flow nesting | A small metadata tree with predictable ownership and finite resource bounds |
 | Literal block scalars (`\|`, `\|-`) with opt-in `^^` joins | Authors choose which lines to join and whether the value ends with a line break |
-| Fixed scalar grammar, calendar days at UTC midnight and date-times with explicit zones | Portable values independent of locale and local time zone. YAML 1.2 core scalar spellings outside Lima’s grammar are diagnosed. In strict mode a YAML 1.1 timestamp gives the same instant or a date error. |
+| Fixed scalar grammar, calendar days at UTC midnight and date-times with explicit zones | Portable values independent of locale and local time zone. YAML 1.2 core scalar spellings outside Lima’s grammar are diagnosed, and non-strict mode gives YAML's value to a `yaml-shared-scalar` (§6 step 6). In strict mode a YAML 1.1 timestamp gives the same instant or a date error. |
 | Space and tab delimit inline text. Other whitespace at these boundaries and tabs on whitespace-only literal body lines give a diagnostic | Invisible characters cannot silently change a field name, scalar type or body indentation |
 | Clip supplies a final LF for a nonempty `\|` body at end of input, without a diagnostic. YAML 1.2.2 supplies none where the input has none | The value is independent of whether the caller retained the last physical line break |
 | In non-strict mode a `loose-date-time` loses its fraction, and an offset may omit its colon (`+0100`), which the YAML 1.1 timestamp type reads as text | An instant has whole seconds in every binding. Jekyll's date spelling gives the instant Jekyll publishes |
 | In non-strict mode a quoted value over several lines keeps the escapes of §3.1. YAML's further escapes, such as `\a`, `\e` and an escaped space, keep their spelling and warn, and so does an escape that YAML rejects the scalar for | Authors can wrap a quoted value without learning another set of escapes, and an unknown escape stays visible with a warning |
 | Mapping entries use a key and separator. In strict mode a flow sequence item that holds a mapping requires braces. Strict mode excludes explicit YAML keys and implicit flow mappings. Non-strict mode reads an implicit pair as a mapping and warns (§4.2 step 5) | Braces distinguish a mapping item from text containing a colon |
-| Keys are text. Names such as `2024`, `true` and `null` keep their spelling. Quote a float, an instant, a spelling changed by scalar conversion, or one refused by the scalar rules (§3). | Portable member names and exact lookup by their spelling |
+| Keys are text. Names such as `2024`, `true` and `null` keep their spelling. Quote a float, an instant, a spelling changed by scalar conversion, or one refused by the scalar rules, and every key that is no `name`. Non-strict mode reads a plain key candidate, which no YAML processor reads as anything other than the string of its spelling, and warns (§3 step 4). | Portable member names and exact lookup by their spelling |
 | No tags, anchors, merge keys, sequence spreading or general expression evaluation | Values can be read without constructing host objects, executing code or retaining aliases |
 | Optional document and partial lookup with bounded chains and a literal dollar escape | Authors can reuse metadata with forward lookup and predictable copy and interpolation rules |
 
 ## 12. Changes from Core 1.3 and References 2.1
 
-Correcting an implementation that deviated from the earlier specifications does not change the language. The two parts now share one version. Both editions use the example notation of §2. The last columns give the readings for Lima 2.1, which are unchanged in Lima 2.2 (§12.3) and Lima 2.3 (§12.4). §12.2 lists what changed since Lima 2.0. §12.5 shows how Lima 2.4 reads quoted references. In bindings with distinct numeric kinds, a pure copy of a supplied safe integer now retains its integer kind (§8.1). JavaScript supplies a float in both editions. Earlier errors are identified by their equivalent §10 codes. Where the earlier text left behaviour open, the earlier column gives the TypeScript reading. Core 1.3 read the alternate timestamp spellings below as text without a diagnostic, apart from ISO date-times with an omitted zone or seconds. It used UTC for an omitted zone and zero for omitted seconds after component validation.
+Correcting an implementation that deviated from the earlier specifications does not change the language. The two parts now share one version. Both editions use the example notation of §2. The last columns give the readings for Lima 2.1, which are unchanged in Lima 2.2 (§12.3) and Lima 2.3 (§12.4). §12.2 lists what changed since Lima 2.0. §12.5 shows how Lima 2.4 reads quoted references and, in non-strict mode, the scalars and keys that YAML processors read alike. In bindings with distinct numeric kinds, a pure copy of a supplied safe integer now retains its integer kind (§8.1). JavaScript supplies a float in both editions. Earlier errors are identified by their equivalent §10 codes. Where the earlier text left behaviour open, the earlier column gives the TypeScript reading. Core 1.3 read the alternate timestamp spellings below as text without a diagnostic, apart from ISO date-times with an omitted zone or seconds. It used UTC for an omitted zone and zero for omitted seconds after component validation.
 
 <!-- examples -->
 
@@ -947,10 +976,10 @@ Correcting an implementation that deviated from the earlier specifications does 
 | | | | Non-strict | `{}` | `{"long name":2}` | |
 | Padding before an unquoted key separator (§3) | `"a : b"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | `{"a":"b"}` | |
 | | | | Non-strict | `{}` | `{"a":"b"}` | |
-| Invalid flow key (§4.2) | `"x: {x.y: 1, b: 2}"` | | Strict | `{"x":{"b":2}}` | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| Invalid flow key (§4.2) | `"x: {@y: 1, b: 2}"` | | Strict | `{"x":{"b":2}}` | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
 | | | | Non-strict | `{"x":{"b":2}}` | `{"x":{"b":2}}` | `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
-| Invalid key in an entry-like sequence item (§5.2) | `"s:\n  - Step 1: Preheat"` | | Strict | `{"s":["Step 1: Preheat"]}` | Error `{"code":"UNRECOGNIZED_LINE","line":2}` | |
-| | | | Non-strict | `{"s":["Step 1: Preheat"]}` | `{"s":["Step 1: Preheat"]}` | `{"code":"UNRECOGNIZED_LINE","line":2}` |
+| Invalid key in an entry-like sequence item (§5.2) | `"s:\n  - @alice: review"` | | Strict | `{"s":["@alice: review"]}` | Error `{"code":"UNRECOGNIZED_LINE","line":2}` | |
+| | | | Non-strict | `{"s":["@alice: review"]}` | `{"s":["@alice: review"]}` | `{"code":"UNRECOGNIZED_LINE","line":2}` |
 | Bare scalar header in a sequence item (§5.2) | `"s:\n  - \u007c"` | | Strict | `{"s":["\u007c"]}` | Error `{"code":"UNSUPPORTED_YAML","line":2}` | |
 | | | | Non-strict | `{"s":["\u007c"]}` | `{"s":["\u007c"]}` | `{"code":"UNSUPPORTED_YAML","line":2}` |
 | Omitted strictness selects strict mode (§2) | `"stray"` | `{}` | As called | `{}` | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |
@@ -1025,8 +1054,8 @@ Correcting an implementation that deviated from the earlier specifications does 
 | A doubled dollar in active text (§9.1) | `"a: 1\nb: $${a}"` | | | `{"a":1,"b":"$1"}` | `{"a":1,"b":"${a}"}` | |
 | Incomplete reference (§9.1) | `"s: ${a"` | | Strict | `{"s":"${a"}` | Error `{"code":"INVALID_REFERENCE_SYNTAX","line":1,"column":4,"token":"${"}` | |
 | | | | Non-strict | `{"s":"${a"}` | `{"s":"${a"}` | `{"code":"INVALID_REFERENCE_SYNTAX","line":1,"column":4,"token":"${"}` |
-| Spelling typed by the YAML core schema (§6) | `"n: TRUE"` | | Strict | `{"n":"TRUE"}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
-| | | | Non-strict | `{"n":"TRUE"}` | `{"n":"TRUE"}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| Spelling typed by the YAML core schema (§6) | `"n: 007"` | | Strict | `{"n":"007"}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{"n":"007"}` | `{"n":"007"}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
 | Integer outside the safe range (§6) | `"n: 9007199254740992"` | | Strict | `{"n":"9007199254740992"}` | Error `{"code":"INVALID_NUMBER","line":1}` | |
 | | | | Non-strict | `{"n":"9007199254740992"}` | `{"n":"9007199254740992"}` | `{"code":"INVALID_NUMBER","line":1}` |
 | Lowercase UTC zone (§6) | `"d: 2024-01-01T10:00:00z"` | | Strict | `{"d":"2024-01-01T10:00:00z"}` | Error `{"code":"INVALID_DATE","line":1}` | |
@@ -1141,7 +1170,7 @@ Lima 2.1 changes non-strict reading. Strict mode accepts the same documents with
 
 Three corrections of the TypeScript reader of Lima 2.0 change no rule (§11 rule 1). A comment that starts inside an unclosed flow collection ends the value, also where the comment holds another hash after whitespace (§4.1 step 3): for `k: [x # # note` non-strict mode returns `"[x"`, where that reader returned `"[x #"` without a warning, and for wide whitespace before the second hash strict mode reports the unclosed collection, where that reader reported `UNSUPPORTED_YAML`. A sequence item with an invalid key and wide whitespace before it (§5.2 step 3) has one warning for that leading edge, where that reader checked the same edge a second time when it kept the item as a string. The diagnostics of a literal body come before its length (§5.3 step 2). Lima 2.0 already read a value before it checked the length of the string produced (§2 step 5) and measured a block scalar after joining its lines (§7), but its reader checked the bound while it read the body, so a body that had crossed the bound hid the diagnostic of a later line. For `x: |` over a line of 16,384 characters, which its final line break takes over the bound, and an empty line that holds a tab, strict mode reports `INVALID_INDENTATION` at line 3, where that reader reported `RESOURCE_LIMIT` at line 1, and non-strict mode warns at line 3 before the `RESOURCE_LIMIT` error.
 
-The table gives the new readings in both modes. Four of its documents read differently from YAML by the block rules of §5 and the key grammar of §3: for `"tags:\n  -\u00a0east"`, `"\u00a0-x: 2"`, `"x: {a\u00a0}"` and `"x: [two words: 1]"` YAML reads `{"tags":"-\u00a0east"}`, `{"\u00a0-x":2}`, `{"x":{"a\u00a0":null}}` and `{"x":[{"two words":1}]}`.
+The table gives the new readings in both modes. Three of its documents read differently from YAML by the block rules of §5 and the key grammar of §3: for `"tags:\n  -\u00a0east"`, `"\u00a0-1: 2"` and `"x: {a\u00a0}"` YAML reads `{"tags":"-\u00a0east"}`, `{"\u00a0-1":2}` and `{"x":{"a\u00a0":null}}`.
 
 <!-- examples -->
 
@@ -1171,12 +1200,12 @@ The table gives the new readings in both modes. Four of its documents read diffe
 | | | Non-strict | `{"tags":["east"]}` | `{"tags":null}` | `{"code":"UNSUPPORTED_YAML","line":2}`, `{"code":"INVALID_INDENTATION","line":2}` |
 | A dash before wide whitespace closes a compact sequence (§5.1) | `"s:\n- k:\n  - x\n  -\u00a0z"` | Strict | Error `{"code":"UNSUPPORTED_YAML","line":4}` | Error `{"code":"INVALID_INDENTATION","line":4}` | |
 | | | Non-strict | `{"s":[{"k":["x","z"]}]}` | `{"s":[{"k":["x"]}]}` | `{"code":"INVALID_INDENTATION","line":4}` |
-| Wide whitespace before a dash belongs to an invalid key candidate (§3) | `"\u00a0-x: 2"` | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| Wide whitespace before a dash belongs to an invalid key candidate (§3) | `"\u00a0-1: 2"` | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
 | | | Non-strict | `{}` | `{}` | `{"code":"UNSUPPORTED_YAML","line":1}`, `{"code":"UNRECOGNIZED_LINE","line":1}` |
 | The trailing edge of a flow mapping item without a separator (§4.2) | `"x: {a\u00a0}"` | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
 | | | Non-strict | `{"x":"{a\u00a0}"}` | `{"x":"{a\u00a0}"}` | `{"code":"UNSUPPORTED_YAML","line":1}`, `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
-| An implicit pair with an invalid key stays text (§4.2) | `"x: [two words: 1]"` | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
-| | | Non-strict | `{"x":["two words: 1"]}` | `{"x":["two words: 1"]}` | `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
+| An implicit pair with an invalid key stays text (§4.2) | `"x: [@two: 1]"` | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | Non-strict | `{"x":["@two: 1"]}` | `{"x":["@two: 1"]}` | `{"code":"INVALID_FLOW_SYNTAX","line":1}` |
 
 <!-- /examples -->
 
@@ -1264,6 +1293,37 @@ non-strict mode reads over several lines. A complete reference in quotes produce
 brings its lookup, conversion and resource errors to quoted values. A malformed opener in quotes receives the
 usual syntax diagnostic. Core continues to decode quotes without evaluating references.
 
+Non-strict mode reads two further forms of YAML (§11), each with an `UNSUPPORTED_YAML` warning. A value spelled
+as a `yaml-shared-scalar` has the value that YAML gives it, in a block entry, a sequence item, a flow collection and
+an implicit pair, where its number is in Lima's range (§6 step 6.6). Lima 2.3 warned with the same code and returned
+the spelling. Every other `yaml-core-scalar` still returns its spelling, as `007` does, and so does a spelling of the
+shared production outside that range, as `0x20000000000000` does. A number has no bound on its spelling, so a
+spelling of the shared production that is longer than the string bound of §7 and names a number in that range, as
+zeros before the digits of a hexadecimal number make one, is now that number, where Lima 2.3 reported
+`RESOURCE_LIMIT` for the string. Outside the range the spelling is a string and keeps that bound. A plain key
+candidate is the key of its spelling in a block entry, an object item, a flow mapping and an implicit pair (§3
+step 4). Lima 2.3 warned `UNRECOGNIZED_LINE` or `INVALID_FLOW_SYNTAX`, skipped the block line or the flow member and
+kept the sequence item or the pair as a string. Such a key counts among the top-level entries, is measured against
+the key length (§7), and its second occurrence in a mapping is a `DUPLICATE_KEY` (§3 step 3). The test of a plain
+key candidate promises that it admits no key which a YAML processor reads as anything other than the string of its
+spelling. It does not admit every key that the processors read as that string. A candidate that fails the test
+stays malformed, as `<<`, `@type`, `-1`, `_1.5` and `-0x` do, and as a key does whose colon stands more than 1024
+characters beyond its start.
+
+Where a line or a member is now read, what follows from reading it changes too. Its value is read, so an error
+that both modes throw, such as a forbidden flow child, takes the place of a recovery. An entry decides the kind of
+an undecided block (§5.1 step 5): under `p:` the lines `a.b: 1` and `- item` are a mapping whose item is skipped,
+where Lima 2.3 skipped the entry and read the sequence. Each physical line is recognised by itself: after a quoted
+key that does not close on its line, a later line such as `c": 1` holds the plain key candidate `c"`.
+
+The two forms leave strict mode with the calls it accepted, their values, and the calls it refused. Its changes in
+this edition are those of the quoted references above. For a refused call with a plain key candidate the code
+changes, as §11 allows: strict mode reports `UNSUPPORTED_YAML`, the code of every unquoted key that requires quotes
+(§3 step 3), where Lima 2.3 reported `UNRECOGNIZED_LINE` for a block line or a sequence item and
+`INVALID_FLOW_SYNTAX` for a flow mapping member. An implicit pair still reports its implicit mapping first, with
+`INVALID_FLOW_SYNTAX`. A document whose top-level entries exceed the limit only with such a key reports
+`RESOURCE_LIMIT` in both modes, before any diagnostic of a line (§2 step 4).
+
 <!-- examples -->
 
 | Changed reading and rule | Document (JSON string) | Options | Strictness | Lima 2.3 | Lima 2.4 | Lima 2.4 warnings |
@@ -1283,6 +1343,46 @@ usual syntax diagnostic. Core continues to decode quotes without evaluating refe
 | Quoted interpolation obeys the string bound (§9.4) | `"x: '!$(p)'"` | `{partials: {p: "a".repeat(16384)}}` | | `{"x":"!$(p)"}` | Error `{"code":"RESOURCE_LIMIT","line":1,"column":6,"token":"$(p)"}` | |
 | A malformed opener in quotes warns or fails (§9.1) | `"x: \"${\""` | | Strict | `{"x":"${"}` | Error `{"code":"INVALID_REFERENCE_SYNTAX","line":1,"column":5,"token":"${"}` | |
 | | | | Non-strict | `{"x":"${"}` | `{"x":"${"}` | `{"code":"INVALID_REFERENCE_SYNTAX","line":1,"column":5,"token":"${"}` |
+| A capitalised boolean is the boolean, in non-strict mode (§6) | `"draft: True\nlive: FALSE"` | | Strict | Error `{"code":"UNSUPPORTED_YAML","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{"draft":"True","live":"FALSE"}` | `{"draft":true,"live":false}` | `{"code":"UNSUPPORTED_YAML","line":1}`, `{"code":"UNSUPPORTED_YAML","line":2}` |
+| A capitalised null is null (§6) | `"x: [Null, NULL]"` | | Strict | Error `{"code":"UNSUPPORTED_YAML","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{"x":["Null","NULL"]}` | `{"x":[null,null]}` | `{"code":"UNSUPPORTED_YAML","line":1}`, `{"code":"UNSUPPORTED_YAML","line":1}` |
+| A number after a plus sign (§6) | `"x: [+3, +1.5]"` | | Strict | Error `{"code":"UNSUPPORTED_YAML","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{"x":["+3","+1.5"]}` | `{"x":[3,1.5]}` | `{"code":"UNSUPPORTED_YAML","line":1}`, `{"code":"UNSUPPORTED_YAML","line":1}` |
+| A number that ends with its point is a float (§6) | `"x: [1., -1.]"` | | Strict | Error `{"code":"UNSUPPORTED_YAML","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{"x":["1.","-1."]}` | `{"x":[1.0,-1.0]}` | `{"code":"UNSUPPORTED_YAML","line":1}`, `{"code":"UNSUPPORTED_YAML","line":1}` |
+| A hexadecimal integer (§6) | `"x: 0x10"` | | Strict | Error `{"code":"UNSUPPORTED_YAML","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{"x":"0x10"}` | `{"x":16}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| A key that holds a space is the key YAML reads, in non-strict mode (§3) | `"long name: x"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{}` | `{"long name":"x"}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| A key that starts with a slash (§3) | `"see:\n  /docs/a/: A"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":2}` | Error `{"code":"UNSUPPORTED_YAML","line":2}` | |
+| | | | Non-strict | `{"see":null}` | `{"see":{"/docs/a/":"A"}}` | `{"code":"UNSUPPORTED_YAML","line":2}` |
+| Such a key after a dash starts an object item (§5.2) | `"s:\n  - long name: x"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":2}` | Error `{"code":"UNSUPPORTED_YAML","line":2}` | |
+| | | | Non-strict | `{"s":["long name: x"]}` | `{"s":[{"long name":"x"}]}` | `{"code":"UNSUPPORTED_YAML","line":2}` |
+| In a flow mapping (§4.2) | `"x: {a b: 1}"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{"x":{}}` | `{"x":{"a b":1}}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| In the key of an implicit pair, which strict mode refuses as before (§4.2) | `"x: [a b: 1]"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | |
+| | | | Non-strict | `{"x":["a b: 1"]}` | `{"x":[{"a b":1}]}` | `{"code":"INVALID_FLOW_SYNTAX","line":1}`, `{"code":"UNSUPPORTED_YAML","line":1}` |
+| A leading zero stays text, where YAML processors read 7 (§6) | `"x: 007"` | | Strict | Error `{"code":"UNSUPPORTED_YAML","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{"x":"007"}` | `{"x":"007"}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| The merge key stays malformed (§3) | `"<<: x"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |
+| | | | Non-strict | `{}` | `{}` | `{"code":"UNRECOGNIZED_LINE","line":1}` |
+| A key that YAML refuses stays malformed (§3) | `"@type: x"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |
+| | | | Non-strict | `{}` | `{}` | `{"code":"UNRECOGNIZED_LINE","line":1}` |
+| An error of both modes takes the place of a recovery (§4.2) | `"x: {x.y: [1], b: 2}"` | | Strict | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{"x":{"b":2}}` | Error `{"code":"INVALID_FLOW_SYNTAX","line":1}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| A key that starts with a digit, a sign or a point and passes the test of a plain key candidate (§3) | `"1.2.3: a\n-a1: b\n.v2: c"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | `{}` | `{"1.2.3":"a","-a1":"b",".v2":"c"}` | `{"code":"UNSUPPORTED_YAML","line":1}`, `{"code":"UNSUPPORTED_YAML","line":2}`, `{"code":"UNSUPPORTED_YAML","line":3}` |
+| A key that a YAML processor reads as a number stays malformed (§3) | `"-1: a\n1:30.5: b"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |
+| | | | Non-strict | `{}` | `{}` | `{"code":"UNRECOGNIZED_LINE","line":1}`, `{"code":"UNRECOGNIZED_LINE","line":2}` |
+| An entry with such a key decides the kind of its block (§5.1) | `"p:\n  a.b: 1\n  - item"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":2}` | Error `{"code":"UNSUPPORTED_YAML","line":2}` | |
+| | | | Non-strict | `{"p":["item"]}` | `{"p":{"a.b":1}}` | `{"code":"UNSUPPORTED_YAML","line":2}`, `{"code":"INVALID_INDENTATION","line":3}` |
+| A later line of a quoted key that does not close holds a key of its own (§3) | `"\"a\nc\": 1"` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | |
+| | | | Non-strict | `{}` | `{"c\"":1}` | `{"code":"UNRECOGNIZED_LINE","line":1}`, `{"code":"UNSUPPORTED_YAML","line":2}` |
+| A hexadecimal integer has no bound on its spelling (§6) | `"x: 0x" + "0".repeat(16384) + "1"` | | Strict | Error `{"code":"UNSUPPORTED_YAML","line":1}` | Error `{"code":"UNSUPPORTED_YAML","line":1}` | |
+| | | | Non-strict | Error `{"code":"RESOURCE_LIMIT","line":1}` | `{"x":1}` | `{"code":"UNSUPPORTED_YAML","line":1}` |
+| Such a key counts among the top-level entries (§2) | `"long name: 1\n" + "k: 1\n".repeat(128)` | | Strict | Error `{"code":"UNRECOGNIZED_LINE","line":1}` | Error `{"code":"RESOURCE_LIMIT","line":1}` | |
+| | | | Non-strict | `{"k":1}` | Error `{"code":"RESOURCE_LIMIT","line":1}` | |
 
 <!-- /examples -->
 

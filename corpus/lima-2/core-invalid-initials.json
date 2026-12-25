@@ -1,12 +1,26 @@
 {
   "id": "core-invalid-initials",
   "specVersion": "2.4",
-  "rules": ["3/step-2.2/the-remaining-candidate-must", "3/step-2.8/on-recovery-a-malformed"],
+  "rules": [
+    "3/step-2.2/the-remaining-candidate-must",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2",
+    "10/core-38/unquoted-key-requiring-quotes",
+    "3/step-2.8/on-recovery-a-malformed"
+  ],
   "from": ["core.keys.invalid-initials-non-strict"],
   "api": "parseCore",
   "input": "́mark: no\n*star: no\n·middle: no\nvalid: yes\n",
   "expect": {
-    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
-    "nonStrict": {"result": {"valid": "yes"}, "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "1"}, {"code": "UNRECOGNIZED_LINE", "line": "2"}, {"code": "UNRECOGNIZED_LINE", "line": "3"}]}
-  }
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"́mark": "no", "·middle": "no", "valid": "yes"},
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNRECOGNIZED_LINE", "line": "2"},
+        {"code": "UNSUPPORTED_YAML", "line": "3"}
+      ]
+    }
+  },
+  "rewritten": true
 }

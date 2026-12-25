@@ -1,0 +1,44 @@
+{
+  "id": "plain-key-string-test-refuses",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.5/the-candidate-must-be",
+    "6/yaml-typed-key",
+    "6/sixty",
+    "6/short-clock",
+    "3/step-2.8/on-recovery-a-malformed",
+    "5.1/step-5.2/an-other-line-or"
+  ],
+  "notes": "No plain key candidates: a candidate that matches yaml-typed-key once its underscores are removed, and the merge key. A YAML processor reads each as a number or a date, or fails on it, and another reads a string. A negative integer; a decimal, also before an exponent, and a fraction that an underscore hid from §3 step 3; a base prefix after a sign, in lowercase and in uppercase; a sign after the prefix of base two and of base eight; a prefix of base two and of base sixteen before an underscore alone; base sixty as an integer and as a float; and a date before a short clock: after a space, after t with a numeric zone, after T with a fraction and Z, and after two spaces with a comma before the fraction. Each line is skipped.",
+  "input": "-1: a\n1_0.5: b\n1_0.5e9: c\n+1_000: d\n.1_0: e\n-0b1: f\n-0o17: g\n+0x10: h\n+0B1: i\n-0O7: j\n+0XFF: k\n0b+1: l\n0o+7: m\n-0b_: n\n-0x_: o\n-1:30: p\n1:30.5: q\n2024-1-1 1:2:3: r\n2024-1-1t1:2:3+01:00: s\n2024-1-2T1:2:3.5Z: t\n2024-1-1  1:2:3,5: u\n<<: v\nok: 1",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
+    "nonStrict": {
+      "result": {"ok": {"$type": "int", "value": "1"}},
+      "warnings": [
+        {"code": "UNRECOGNIZED_LINE", "line": "1"},
+        {"code": "UNRECOGNIZED_LINE", "line": "2"},
+        {"code": "UNRECOGNIZED_LINE", "line": "3"},
+        {"code": "UNRECOGNIZED_LINE", "line": "4"},
+        {"code": "UNRECOGNIZED_LINE", "line": "5"},
+        {"code": "UNRECOGNIZED_LINE", "line": "6"},
+        {"code": "UNRECOGNIZED_LINE", "line": "7"},
+        {"code": "UNRECOGNIZED_LINE", "line": "8"},
+        {"code": "UNRECOGNIZED_LINE", "line": "9"},
+        {"code": "UNRECOGNIZED_LINE", "line": "10"},
+        {"code": "UNRECOGNIZED_LINE", "line": "11"},
+        {"code": "UNRECOGNIZED_LINE", "line": "12"},
+        {"code": "UNRECOGNIZED_LINE", "line": "13"},
+        {"code": "UNRECOGNIZED_LINE", "line": "14"},
+        {"code": "UNRECOGNIZED_LINE", "line": "15"},
+        {"code": "UNRECOGNIZED_LINE", "line": "16"},
+        {"code": "UNRECOGNIZED_LINE", "line": "17"},
+        {"code": "UNRECOGNIZED_LINE", "line": "18"},
+        {"code": "UNRECOGNIZED_LINE", "line": "19"},
+        {"code": "UNRECOGNIZED_LINE", "line": "20"},
+        {"code": "UNRECOGNIZED_LINE", "line": "21"},
+        {"code": "UNRECOGNIZED_LINE", "line": "22"}
+      ]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "example-plain-key-yaml-typed",
+  "specVersion": "2.4",
+  "rules": ["3/step-4.5/the-candidate-must-be", "6/yaml-typed-key", "3/step-2.8/on-recovery-a-malformed"],
+  "examples": [
+    {
+      "at": "12.5/example-27",
+      "change": "A key that a YAML processor reads as a number stays malformed (§3)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{}`"}
+    }
+  ],
+  "input": "-1: a\n1:30.5: b",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
+    "nonStrict": {
+      "result": {},
+      "warnings": [{"code": "UNRECOGNIZED_LINE", "line": "1"}, {"code": "UNRECOGNIZED_LINE", "line": "2"}]
+    }
+  }
+}

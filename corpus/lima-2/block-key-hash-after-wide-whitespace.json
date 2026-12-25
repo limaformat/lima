@@ -9,11 +9,28 @@
     "3/step-2.10/for-recognised-keys-retain",
     "10/core-39/whitespace-other-than-padding"
   ],
-  "notes": "After leading wide whitespace a quote is ordinary, so a hash in the key is outside a quoted region. A recognised key reports the wide whitespace before it. A malformed candidate is skipped without that check.",
+  "notes": "After leading wide whitespace a quote is ordinary, so a hash in the key is outside a quoted region. A recognised key reports the wide whitespace before it. The last line is a plain key candidate: it reports the wide whitespace before its hash as every recognised key does, and then its key.",
   "api": "parseCore",
   "input": "\u00a0\"a\u2009#b\": 1\nm:\n  \u3000'c\u00a0#d'\u2000: 2\ns:\n  - \u00a0\"e\u2009#f\": 3\n    g\u00a0#h: 4\n",
   "expect": {
     "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
-    "nonStrict": {"result": {"\u00a0\"a\u2009#b\"": {"$type": "int", "value": "1"}, "m": {"\u3000'c\u00a0#d'\u2000": {"$type": "int", "value": "2"}}, "s": [{"\u00a0\"e\u2009#f\"": {"$type": "int", "value": "3"}}]}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "3"}, {"code": "UNSUPPORTED_YAML", "line": "3"}, {"code": "UNSUPPORTED_YAML", "line": "3"}, {"code": "UNSUPPORTED_YAML", "line": "5"}, {"code": "UNSUPPORTED_YAML", "line": "5"}, {"code": "UNRECOGNIZED_LINE", "line": "6"}]}
+    "nonStrict": {
+      "result": {
+        "\u00a0\"a\u2009#b\"": {"$type": "int", "value": "1"},
+        "m": {"\u3000'c\u00a0#d'\u2000": {"$type": "int", "value": "2"}},
+        "s": [{"\u00a0\"e\u2009#f\"": {"$type": "int", "value": "3"}, "g\u00a0#h": {"$type": "int", "value": "4"}}]
+      },
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "3"},
+        {"code": "UNSUPPORTED_YAML", "line": "3"},
+        {"code": "UNSUPPORTED_YAML", "line": "3"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "6"},
+        {"code": "UNSUPPORTED_YAML", "line": "6"}
+      ]
+    }
   }
 }

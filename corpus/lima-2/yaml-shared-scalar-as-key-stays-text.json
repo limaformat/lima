@@ -1,0 +1,22 @@
+{
+  "id": "yaml-shared-scalar-as-key-stays-text",
+  "specVersion": "2.4",
+  "rules": ["3/step-3.2/for-an-unquoted-candidate", "10/core-38/unquoted-key-requiring-quotes"],
+  "notes": "A key is text: a spelling that §6 step 6 reads as a YAML value is a typed scalar candidate as a key, and keeps its spelling.",
+  "input": "True: a\n+3: b\n0x10: c\n1.: d\nNULL: e\nm: {FALSE: f, +1.5: g}",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"True": "a", "+3": "b", "0x10": "c", "1.": "d", "NULL": "e", "m": {"FALSE": "f", "+1.5": "g"}},
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "2"},
+        {"code": "UNSUPPORTED_YAML", "line": "3"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "6"},
+        {"code": "UNSUPPORTED_YAML", "line": "6"}
+      ]
+    }
+  }
+}

@@ -4,8 +4,9 @@
 import type { InspectedScalar } from '../src/inspect.ts'
 import { floatText } from '../src/scalars.ts'
 
-// What the reader's number grammar accepts (Lima §6), and what a number prints as.
-const DECIMAL = /^-?([0-9]*)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?$/
+// What the reader's number grammar accepts (Lima §6 step 3), what a number prints as, and the floats of YAML that
+// non-strict mode reads (§6 step 6): one with a plus sign, and one with a point and no digit after it.
+const DECIMAL = /^[+-]?([0-9]*)(?:\.([0-9]*))?(?:[eE]([+-]?[0-9]+))?$/
 
 /**
  * The exact decimal that a spelling denotes, without its sign, in one notation: its digits without zeros at either

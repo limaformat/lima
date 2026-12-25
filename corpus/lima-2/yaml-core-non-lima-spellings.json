@@ -2,25 +2,28 @@
   "id": "yaml-core-non-lima-spellings",
   "specVersion": "2.4",
   "rules": [
-    "6/step-6/for-a-remaining-spelling"
+    "6/step-6.1/for-a-remaining-spelling",
+    "6/step-6.2/on-recovery-a-spelling",
+    "6/step-6.3/with-a-plus-sign",
+    "6/step-6.4/with-a-final-point",
+    "6/step-6.5/with-the-prefix-0x",
+    "6/step-6.8/return-every-other-spelling",
+    "6/yaml-core-scalar",
+    "6/yaml-shared-scalar",
+    "6/octal"
   ],
   "input": "v: [True, TRUE, False, FALSE, Null, NULL, .inf, -.Inf, +.INF, .NaN, .nan, .NAN, 0o17, 0x1F, +1, 007, 1., -0., +.5, 01.2e-3]",
   "expect": {
-    "strict": {
-      "error": {
-        "code": "UNSUPPORTED_YAML",
-        "line": "1"
-      }
-    },
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
     "nonStrict": {
       "result": {
         "v": [
-          "True",
-          "TRUE",
-          "False",
-          "FALSE",
-          "Null",
-          "NULL",
+          true,
+          true,
+          false,
+          false,
+          null,
+          null,
           ".inf",
           "-.Inf",
           "+.INF",
@@ -28,96 +31,36 @@
           ".nan",
           ".NAN",
           "0o17",
-          "0x1F",
-          "+1",
+          {"$type": "int", "value": "31"},
+          {"$type": "int", "value": "1"},
           "007",
-          "1.",
-          "-0.",
+          {"$type": "float", "value": "1.0"},
+          {"$type": "float", "value": "0.0"},
           "+.5",
           "01.2e-3"
         ]
       },
       "warnings": [
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "1"
-        }
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"}
       ]
     }
   }

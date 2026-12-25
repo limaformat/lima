@@ -1,0 +1,30 @@
+{
+  "id": "example-plain-key-implicit-pair",
+  "specVersion": "2.4",
+  "rules": [
+    "4.2/step-5.3/the-item-is-an",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2",
+    "10/core-38/unquoted-key-requiring-quotes",
+    "10/core-35/implicit-mapping-in-flow",
+    "4.2/step-5.5/report-in-this-order"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-21",
+      "change": "In the key of an implicit pair, which strict mode refuses as before (§4.2)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"INVALID_FLOW_SYNTAX\",\"line\":1}`",
+        "nonStrict": "`{\"x\":[\"a b: 1\"]}`"
+      }
+    }
+  ],
+  "input": "x: [a b: 1]",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {
+      "result": {"x": [{"a b": {"$type": "int", "value": "1"}}]},
+      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "1"}]
+    }
+  }
+}

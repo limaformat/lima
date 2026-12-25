@@ -3,7 +3,10 @@
   "specVersion": "2.4",
   "rules": [
     "6/step-2/read-null-word-as",
-    "6/boolean"
+    "6/boolean",
+    "6/step-6.1/for-a-remaining-spelling",
+    "6/step-6.2/on-recovery-a-spelling",
+    "6/yaml-shared-scalar"
   ],
   "from": [
     "core.boolean.case-sensitive"
@@ -11,31 +14,10 @@
   "api": "parseCore",
   "input": "a: true\nb: false\nc: True\nd: TRUE\ne: yes\nf: no\n",
   "expect": {
-    "strict": {
-      "error": {
-        "code": "UNSUPPORTED_YAML",
-        "line": "3"
-      }
-    },
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "3"}},
     "nonStrict": {
-      "result": {
-        "a": true,
-        "b": false,
-        "c": "True",
-        "d": "TRUE",
-        "e": "yes",
-        "f": "no"
-      },
-      "warnings": [
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "3"
-        },
-        {
-          "code": "UNSUPPORTED_YAML",
-          "line": "4"
-        }
-      ]
+      "result": {"a": true, "b": false, "c": true, "d": true, "e": "yes", "f": "no"},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "3"}, {"code": "UNSUPPORTED_YAML", "line": "4"}]
     }
   },
   "rewritten": true

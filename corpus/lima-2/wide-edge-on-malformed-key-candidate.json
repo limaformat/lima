@@ -1,0 +1,25 @@
+{
+  "id": "wide-edge-on-malformed-key-candidate",
+  "specVersion": "2.4",
+  "rules": [
+    "10/core-39/whitespace-other-than-padding",
+    "3/step-2.7/apply-the-1-diagnostic",
+    "3/step-2.8/on-recovery-a-malformed"
+  ],
+  "notes": "Wide whitespace at the edge of a malformed key candidate is diagnosed before the candidate, in a block line, a flow mapping and a sequence item.",
+  "input": "@na\u00a0: hill\nmap: {@na\u00a0: hill, ok: yes}\nseq:\n  - @na\u00a0: hill\na: ok",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"map": {"ok": "yes"}, "seq": ["@na\u00a0: hill"], "a": "ok"},
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNRECOGNIZED_LINE", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "2"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "2"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"},
+        {"code": "UNRECOGNIZED_LINE", "line": "4"}
+      ]
+    }
+  }
+}

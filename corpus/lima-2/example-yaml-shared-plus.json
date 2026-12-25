@@ -1,0 +1,28 @@
+{
+  "id": "example-yaml-shared-plus",
+  "specVersion": "2.4",
+  "rules": [
+    "6/step-6.1/for-a-remaining-spelling",
+    "6/step-6.3/with-a-plus-sign",
+    "6/yaml-shared-scalar",
+    "10/core-33/yaml-core-scalar-spelling"
+  ],
+  "examples": [
+    {
+      "at": "12.5/example-14",
+      "change": "A number after a plus sign (§6)",
+      "earlier": {
+        "strict": "Error `{\"code\":\"UNSUPPORTED_YAML\",\"line\":1}`",
+        "nonStrict": "`{\"x\":[\"+3\",\"+1.5\"]}`"
+      }
+    }
+  ],
+  "input": "x: [+3, +1.5]",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"x": [{"$type": "int", "value": "3"}, {"$type": "float", "value": "1.5"}]},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "1"}]
+    }
+  }
+}

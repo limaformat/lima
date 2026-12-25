@@ -1,0 +1,65 @@
+{
+  "id": "plain-key-digit-first-positions",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.5/the-candidate-must-be",
+    "5.1/step-5.1/at-b-an-entry",
+    "5.2/step-3.2/if-there-is-a",
+    "4.2/step-5.11/process-a-valid-key",
+    "4.2/step-5.3/the-item-is-an",
+    "3/step-3.2/for-an-unquoted-candidate"
+  ],
+  "notes": "A candidate that starts with a digit, a sign, a point or the characters of a document marker, in every position of a key: a nested block entry (---x, ...x, 2 words), a flow mapping (2 words, 1.2.3, -a1, .v2, +version2, ...x, ---x, 1.0.0, 12 Monkeys), the first key of an object item (2 words, 1.2.3, ---x) and an implicit pair (2 words, 1.2.3).",
+  "input": "m:\n  ---x: 1\n  ...x: 2\n  2 words: 3\nf: {2 words: 1, 1.2.3: 2, -a1: 3, .v2: 4, +version2: 5, ...x: 6, ---x: 7, 1.0.0: 8, 12 Monkeys: 9}\ns:\n  - 2 words: 1\n  - 1.2.3: 2\n  - ---x: 3\np: [2 words: 1]\nq: [1.2.3: 2]",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "2"}},
+    "nonStrict": {
+      "result": {
+        "m": {
+          "---x": {"$type": "int", "value": "1"},
+          "...x": {"$type": "int", "value": "2"},
+          "2 words": {"$type": "int", "value": "3"}
+        },
+        "f": {
+          "2 words": {"$type": "int", "value": "1"},
+          "1.2.3": {"$type": "int", "value": "2"},
+          "-a1": {"$type": "int", "value": "3"},
+          ".v2": {"$type": "int", "value": "4"},
+          "+version2": {"$type": "int", "value": "5"},
+          "...x": {"$type": "int", "value": "6"},
+          "---x": {"$type": "int", "value": "7"},
+          "1.0.0": {"$type": "int", "value": "8"},
+          "12 Monkeys": {"$type": "int", "value": "9"}
+        },
+        "s": [
+          {"2 words": {"$type": "int", "value": "1"}},
+          {"1.2.3": {"$type": "int", "value": "2"}},
+          {"---x": {"$type": "int", "value": "3"}}
+        ],
+        "p": [{"2 words": {"$type": "int", "value": "1"}}],
+        "q": [{"1.2.3": {"$type": "int", "value": "2"}}]
+      },
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "2"},
+        {"code": "UNSUPPORTED_YAML", "line": "3"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "7"},
+        {"code": "UNSUPPORTED_YAML", "line": "8"},
+        {"code": "UNSUPPORTED_YAML", "line": "9"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "10"},
+        {"code": "UNSUPPORTED_YAML", "line": "10"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "11"},
+        {"code": "UNSUPPORTED_YAML", "line": "11"}
+      ]
+    }
+  }
+}

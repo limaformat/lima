@@ -47,3 +47,21 @@ export function findingRanges(
   }
   return ranges;
 }
+
+/**
+ * Maps the spans of edits, given by offsets in UTF-16 code units of the Lima text, to ranges of the document. The
+ * edits are in the order of the text and `lineStarts` holds the offset at which each line of that text starts, so the
+ * lines are passed once.
+ */
+export function editRanges(
+  edits: readonly { start: number; end: number }[],
+  lineOffset: number,
+  lineStarts: readonly number[],
+): RangeLike[] {
+  let line = 0;
+  const position = (offset: number) => {
+    while (line + 1 < lineStarts.length && lineStarts[line + 1] <= offset) line++;
+    return { line: line + lineOffset, character: offset - lineStarts[line] };
+  };
+  return edits.map(({ start, end }) => ({ start: position(start), end: position(end) }));
+}

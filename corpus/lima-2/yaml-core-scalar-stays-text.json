@@ -1,0 +1,52 @@
+{
+  "id": "yaml-core-scalar-stays-text",
+  "specVersion": "2.4",
+  "rules": [
+    "6/step-6.1/for-a-remaining-spelling",
+    "6/step-6.8/return-every-other-spelling",
+    "6/yaml-core-scalar",
+    "6/step-7/return-all-remaining-text",
+    "10/core-33/yaml-core-scalar-spelling"
+  ],
+  "notes": "The first line holds spellings of yaml-core-scalar outside yaml-shared-scalar: each warns and stays a string, also where YAML processors agree on a value, as for 007 and 1.e+3. Lima reads -.5e1, which is a number. The second line holds no yaml-core-scalar: no warning, and each is a string.",
+  "input": "v: [007, +007, 017, 09, +.5, -.5e1, 1.e3, 1.e+3, +1e3, +1.5e+3, 0o17, .inf, -.Inf, .nan]\nw: [0X10, -0x10, +0x10, 0x1F_00, 0x, 0xG, +, 1.5., TRUE_, null.]",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {
+        "v": [
+          "007",
+          "+007",
+          "017",
+          "09",
+          "+.5",
+          {"$type": "float", "value": "-5.0"},
+          "1.e3",
+          "1.e+3",
+          "+1e3",
+          "+1.5e+3",
+          "0o17",
+          ".inf",
+          "-.Inf",
+          ".nan"
+        ],
+        "w": ["0X10", "-0x10", "+0x10", "0x1F_00", "0x", "0xG", "+", "1.5.", "TRUE_", "null."]
+      },
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "1"}
+      ]
+    }
+  }
+}

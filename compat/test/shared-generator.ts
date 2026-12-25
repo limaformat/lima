@@ -1,11 +1,11 @@
 // Documents inside the grammar that non-strict Lima and YAML share. Each is built from forms both readers take to the
 // same value, so every document is compared and none is filtered: block mappings and sequences, flow collections,
 // literal and folded block scalars, loose date-times, implicit pairs in flow sequences, quoted values that close on a
-// later line, and wide whitespace wherever it is text in both languages. The same seed gives the same documents on
-// every machine.
+// later line, the scalars of YAML that non-strict Lima reads with YAML's value, plain key candidates, and wide
+// whitespace wherever it is text in both languages. The same seed gives the same documents on every machine.
 //
 // Left out, because the languages differ there by intent: wide whitespace after a dash or as a whole line, a key
-// candidate outside Lima's key grammar, a pair without padding after its colon, plain text continued on the next line,
+// candidate that is no plain key candidate, a pair without padding after its colon, plain text continued on the next line,
 // a join marker in a literal body, and in a quoted value over several lines an escape that §3.1 refuses. Also left
 // out is where js-yaml parts from YAML 1.2.2, which Lima follows: a folded `>` body whose last line ends the input
 // without a line break, where js-yaml supplies a final break, and in a quoted value over several lines an empty line
@@ -20,11 +20,15 @@ export interface SharedDocument {
 	 * which the YAML 1.1 timestamp type reads as text and Lima as Jekyll does (§11), has the colon.
 	 */
 	yaml: string
-	/** The warnings non-strict Lima owes for the four forms it reads as YAML does. */
+	/** The warnings non-strict Lima owes for the six forms it reads as YAML does. */
 	folded: number
 	loose: number
 	pairs: number
 	quoted: number
+	scalars: number
+	plainKeys: number
+	/** Those of the plain keys that are the first key of an object item, where the fixer leaves the choice to the author. */
+	plainItemKeys: number
 	/** The reports of wide whitespace Lima owes: one for each edge of a key, value or item, and for each hash after it. */
 	whitespace: number
 	/** Loose date-times whose offset has no colon. */
@@ -33,8 +37,17 @@ export interface SharedDocument {
 
 // Lima §1 wide whitespace that YAML accepts in a scalar. U+FEFF comes last: it never starts a document.
 const WIDE = [' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', '　', ' ', ' ', '﻿']
+// §3 step 4.3. A YAML reader takes U+2028 and U+2029 for line breaks, so neither is at an edge of a plain key candidate.
+const PLAIN_KEY_EDGES = WIDE.filter(character => character !== '\u2028' && character !== '\u2029')
 
 const WORDS = ['red kite', 'lake', 'north-west', 'x#y', 'a:b', '樹と山', 'end.', "pilot's map", 'two  spaces']
+// §6 step 6. Spellings of YAML with the value that the YAML readers agree on.
+const YAML_SCALARS = ['True', 'TRUE', 'False', 'FALSE', 'Null', 'NULL', '+3', '+0', '+10', '+1.5', '+0.5', '1.', '-1.', '+1.', '0.',
+	'10.', '0x10', '0x1F', '-0.', '+0.0000001', '1000000000000000000000.']
+const NAMES = ['k', 'name', '山', 'k_2', 'x-y', 'a/b']
+// §3 step 4. Plain key candidates, each one in a block and in a flow collection, also where a digit, a sign or a point
+// comes first.
+const PLAIN_KEYS = ['long name', '/docs/a', 'a.b', 'Autor+in', 'x@y', 'a#b', 'é!', '2 words', '1.2.', '-a', '.v', '+v', '0x+5']
 const TYPED = ['1', '-18', '2.5', '4e-3', 'true', 'false', 'null', '~', '2032-02-29', '2032-08-03T08:45:14Z', '2032-08-03T08:45:14+02:30']
 const QUOTED = ['"quoted"', '"a #b"', "'single'", "'it''s'", '"a: b, c]"', '""', '"tab\\there"', '"\\u00e9 \\"q\\""']
 const BODY_LINES = ['red kite', 'over water', '# no comment', 'k: v', '- item', '"quoted" text', 'ends with spaces  ', 'tab\there', 'x']
@@ -62,18 +75,18 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 	const sometimes = (chance: number, text: string) => random() < chance ? text : ''
 	const digits = (length: number) => Array.from({ length }, () => Math.floor(random() * 10)).join('')
 	const two = (limit: number) => String(Math.floor(random() * limit)).padStart(2, '0')
-	let folded = 0, loose = 0, pairs = 0, quoted = 0, compactOffsets = 0, whitespace = 0
+	let folded = 0, loose = 0, pairs = 0, quoted = 0, scalars = 0, plainKeys = 0, plainItemKeys = 0, compactOffsets = 0, whitespace = 0
 	// The first character of a document is never wide: js-yaml drops a leading U+FEFF, and a line of wide whitespace
 	// is left out.
 	let started = false
 	// The last content line of the last folded clip body, which must not be the last line of the input.
 	let clipContent = -1
-	const wide = () => pick(started ? WIDE : WIDE.slice(0, -1))
+	const wide = (among = WIDE) => pick(started ? among : among.slice(0, -1))
 	// Wide whitespace where Lima reports it once (§1): at an edge of a key, a value or an item.
-	const reported = (chance: number, after = '') => {
+	const reported = (chance: number, after = '', among = WIDE) => {
 		if (random() >= chance) return ''
 		whitespace++
-		return wide() + after
+		return wide(among) + after
 	}
 
 	// §6 step 5. Valid components, with each liberty of a loose date-time on its own or together.
@@ -99,11 +112,16 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 		const roll = random()
 		if (roll < 0.2) return pick(QUOTED)
 		if (roll < 0.35) return looseDateTime()
-		const text = roll < 0.6 ? pick(TYPED) : pick(WORDS).replace(' ', () => random() < 0.2 ? wide() : ' ')
+		const yamlScalar = roll >= 0.6 && roll < 0.7
+		const text = roll < 0.6 ? pick(TYPED) : yamlScalar ? pick(YAML_SCALARS)
+			: pick(WORDS).replace(' ', () => random() < 0.2 ? wide() : ' ')
 		// A hash after wide whitespace starts no comment in either language, and that whitespace is reported. Wide
 		// whitespace before such a tail is inside the text. Without a tail it is the trailing edge.
 		const tail = reported(0.06, '#tail')
-		return reported(0.12) + text + (tail === '' ? reported(0.12) : sometimes(0.12, wide())) + tail
+		const spelling = reported(0.12) + text + (tail === '' ? reported(0.12) : sometimes(0.12, wide())) + tail
+		// A spelling of YAML alone has YAML's value and its warning (§6 step 6).
+		if (yamlScalar && spelling === text) scalars++
+		return spelling
 	}
 
 	// Padding, a comment or the line end follows a value.
@@ -135,11 +153,17 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 	// Unique names keep duplicate keys, which YAML refuses, out of every mapping. A later member of an object item
 	// starts at its key, so that it stands under the first.
 	function key(index: number, leadingEdge = true): string {
-		const name = pick(['k', 'name', '山', 'k_2', 'x-y', 'a/b']) + index
 		const roll = random()
+		const plain = roll >= 0.8
+		const name = pick(plain ? PLAIN_KEYS : NAMES) + index
 		if (roll < 0.15) return `"${name} q"`
 		if (roll < 0.2) return `'${name}''s'`
-		return (leadingEdge ? reported(0.08, pick(['', '', ' '])) : '') + name + reported(0.08)
+		const edges = plain ? PLAIN_KEY_EDGES : WIDE
+		const spelling = (leadingEdge ? reported(0.08, pick(['', '', ' ']), edges) : '') + name + reported(0.08, '', edges)
+		// A plain key candidate warns as one (§3 step 4). With wide whitespace at an edge it has the report of that
+		// edge alone (§3 step 3).
+		if (plain && spelling === name) plainKeys++
+		return spelling
 	}
 
 	function flow(): string {
@@ -201,7 +225,9 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 					const member = () => random() < 0.15 ? quotedLines(indent.length + 4) : [tail(scalar())]
 					if (kind < 0.25) {
 						const [first, ...rest] = member()
+						const before = plainKeys
 						lines.push(dash + key(0) + ': ' + first, ...rest)
+						plainItemKeys += plainKeys - before
 						const [second, ...others] = member()
 						lines.push(indent + '    ' + key(1, false) + ': ' + second, ...others)
 					} else if (kind < 0.35) lines.push(dash + reported(0.3) + pick(WORDS))
@@ -227,7 +253,7 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 	}
 
 	for (let n = 0; n < count; n++) {
-		folded = loose = pairs = quoted = compactOffsets = whitespace = 0
+		folded = loose = pairs = quoted = scalars = plainKeys = plainItemKeys = compactOffsets = whitespace = 0
 		started = false
 		clipContent = -1
 		const lines: string[] = []
@@ -235,6 +261,7 @@ export function* sharedDocuments(seed: number, count: number): Generator<SharedD
 		const newline = pick(['\n', '\n', '\r\n'])
 		const ending = pick(['', newline])
 		const source = lines.join(newline) + (clipContent === lines.length - 1 ? newline : ending)
-		yield { source, yaml: source.replace(COMPACT_OFFSET, '$1:$2'), folded, loose, pairs, quoted, compactOffsets, whitespace }
+		yield { source, yaml: source.replace(COMPACT_OFFSET, '$1:$2'), folded, loose, pairs, quoted, scalars, plainKeys,
+			plainItemKeys, compactOffsets, whitespace }
 	}
 }

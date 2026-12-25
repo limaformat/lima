@@ -127,7 +127,8 @@ test("Lima reads some values as gray-matter's YAML engine does and refuses other
 	assert.throws(() => matter(differs, lima()), { name: 'LimaError', code: 'UNSUPPORTED_YAML', line: 1 })
 	const warnings: Diagnostic[] = []
 	const recovered = matter(differs, lima({ strict: false, onWarning: warning => warnings.push(warning) }))
-	assert.deepEqual(recovered.data, { __proto__: null, draft: 'True', color: '0x1F' })
+	// Non-strict mode reads both as the YAML engine does, with a warning each (§6 step 6).
+	assert.deepEqual(recovered.data, { __proto__: null, draft: true, color: 31 })
 	assert.deepEqual(warnings.map(({ code, line }) => [code, line]), [['UNSUPPORTED_YAML', 1], ['UNSUPPORTED_YAML', 2]])
 
 	const date = { published: new Date('2026-12-07T00:00:00Z') }

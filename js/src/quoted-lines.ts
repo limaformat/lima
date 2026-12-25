@@ -55,7 +55,7 @@ export function quotedLines(cursor: Cursor, p: number, opening: Line, start: num
 	if (after < line.text.length && (line.text[after] !== '#' || after === close + 1)) return
 	pieces.push({ line, before, end: close, separator })
 	recover(ctx, 'INVALID_QUOTE', opening.number, start, `quoted value over several lines: ${quotePreview(opening.text.slice(start).trim())}`,
-		{ hint: 'Use a literal block where the value fits, or write one line with \\n for line breaks in double quotes' })
+		{ hint: 'Use a literal block where the value fits, or write one line with \\n for line breaks in double quotes', form: 'quoted' })
 	const tokens: Token[] = []
 	let offset = 0
 	const read: QuotedLine[] = pieces.map(({ line, before, end, separator }) => {

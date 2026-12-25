@@ -1,20 +1,22 @@
 // Recompute the finding and its edit from the current text. The client's diagnostic may predate an edit.
-import { inspectCore, type InspectedDiagnostic } from "../../js/src/inspect.ts";
-import { applyEdits, FixVerification, yamlFixes } from "../../js/tooling/yaml-fixes.ts";
+import { inspectForms, strictCoreError, type InspectedDiagnostic } from "../../js/src/inspect.ts";
+import { DOCUMENT_BYTES, STRING_LENGTH } from "../../js/src/limits.ts";
+import { applyEdits, lineStarts, throughEdits } from "../../js/tooling/text-edits.ts";
+import { FixVerification, separateYamlFixes, type YamlFix } from "../../js/tooling/yaml-fixes.ts";
 import { check, type LimaFinding, type CheckOptions } from "./diagnostics.js";
 import { limaDocumentText } from "./document-text.js";
-import { findingRanges, type RangeLike } from "./finding-range.js";
+import { editRanges, findingRanges, type RangeLike } from "./finding-range.js";
 
 function compare(a: RangeLike["start"], b: RangeLike["start"]): number {
   return a.line - b.line || a.character - b.character;
 }
 
+/** One action for one finding. Its edits are against the current text, in the order of that text, none inside another. */
 interface QuickFix {
   finding: LimaFinding;
   range: RangeLike;
-  editRange: RangeLike;
-  replacement: string;
   title: string;
+  edits: { range: RangeLike; newText: string }[];
 }
 
 export function quickFixes(languageId: string, text: string, selection: RangeLike,
@@ -23,11 +25,16 @@ export function quickFixes(languageId: string, text: string, selection: RangeLik
   if (target?.kind !== "lima") return [];
   // The request starts with a Core inspection and one diagnostic parse before trying any edits.
   const verification = new FixVerification();
-  const inspection = verification.read(() => inspectCore(target.text))!;
+  const inspection = verification.read(() => inspectForms(target.text))!;
   const findings = verification.read(() => check(target.text, config, inspection))!;
   const ranges = findingRanges(findings, target.lineOffset, lineText);
   const actions: QuickFix[] = [];
   const selected = new Map<InspectedDiagnostic, { finding: LimaFinding; range: RangeLike }>();
+  // In quotes a float is the string of its spelling wherever it stands: digits, a sign, a point and an exponent are
+  // text there, and nothing else. The document is two bytes longer, and the limits of a document and of a string are
+  // all that the change can cross, so they are checked here, without a read.
+  const room = DOCUMENT_BYTES - Buffer.byteLength(target.text);
+  const quotable = (quoted: string) => room >= 2 && quoted.length - 2 <= STRING_LENGTH;
   findings.forEach((finding, i) => {
     const range = ranges[i];
     // Include a cursor at the start of the diagnostic and exclude one at its end.
@@ -35,19 +42,33 @@ export function quickFixes(languageId: string, text: string, selection: RangeLik
       (compare(range.start, selection.end) < 0 || compare(range.start, selection.start) === 0);
     if (!intersects) return;
     if (finding.replacement !== undefined) {
-      actions.push({ finding, range, title: "Quote the value", editRange: range, replacement: finding.replacement });
+      if (quotable(finding.replacement))
+        actions.push({ finding, range, title: "Quote the value", edits: [{ range, newText: finding.replacement }] });
     } else if (finding.yamlDiagnostic) {
       selected.set(finding.yamlDiagnostic, { finding, range });
     }
   });
 
   if (selected.size === 0) return actions;
-  const fixes = yamlFixes(target.text, { select: fix => selected.has(fix.diagnostic), verification, inspection });
-  const ends = findingRanges(fixes.map(fix => fix.span.end), target.lineOffset, lineText);
-  fixes.forEach(({ diagnostic, title, span, edits }, i) => {
-    const replacement = applyEdits(target.text, edits, span.start.offset, span.end.offset);
-    const { finding, range } = selected.get(diagnostic)!;
-    actions.push({ finding, range, title, replacement, editRange: { start: range.start, end: ends[i].start } });
-  });
+  // The client applies one action, so each is read back by itself: an edit that keeps the reading only together
+  // with another is no action. The reads of the request are shared, and a fix that they do not reach is not offered.
+  const fixes = separateYamlFixes(target.text, { select: fix => selected.has(fix.diagnostic), verification, reading: { inspection } });
+  // The action at the error of strict mode ends that error: with it made, strict mode reads the document, or its
+  // first error has another code or another place. What lies behind the first error is not promised. One more read
+  // tells, and where none is left there is no action.
+  const ends = ({ diagnostic, edits }: YamlFix) => {
+    const error = selected.get(diagnostic)!.finding.strictError;
+    if (!error) return true;
+    const after = verification.read(() => ({ error: strictCoreError(applyEdits(target.text, edits)) }));
+    if (!after) return false;
+    const place = after.error?.position;
+    return after.error?.code !== error.code || place === "document" || place?.offset !== throughEdits(error.offset, edits);
+  };
+  const starts = lineStarts(target.text);
+  for (const fix of fixes.filter(ends)) {
+    const spans = editRanges(fix.edits, target.lineOffset, starts);
+    actions.push({ ...selected.get(fix.diagnostic)!, title: fix.title,
+      edits: fix.edits.map((edit, i) => ({ range: spans[i], newText: edit.replacement })) });
+  }
   return actions;
 }

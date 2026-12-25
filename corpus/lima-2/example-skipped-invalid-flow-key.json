@@ -9,7 +9,7 @@
     "4.2/step-6.1/check-nesting-only-on"
   ],
   "examples": [{"at": "4.2/example-14"}],
-  "input": "x: {x.y: [1], b: 2}",
+  "input": "x: {@y: [1], b: 2}",
   "expect": {
     "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
     "nonStrict": {

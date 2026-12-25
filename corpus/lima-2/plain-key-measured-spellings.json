@@ -1,0 +1,69 @@
+{
+  "id": "plain-key-measured-spellings",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-2.2/the-remaining-candidate-must",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2",
+    "3/step-4.2/a-space-is-yaml",
+    "3/step-4.5/the-candidate-must-be",
+    "10/core-38/unquoted-key-requiring-quotes"
+  ],
+  "notes": "Each key that the YAML processors measured read alike as a string and that is no name. Non-strict mode reads the key of that spelling with one warning.",
+  "input": "/docs/a/: A\ncustom link!: x\nlong name: x\na b c: d\na.b: x\na+b: x\n$schema: x\n-a: x\n.hidden: x\na#b: x\na :b: x\n日本語 キー: x\n?x: y\na,b: x\n=: x\nx y z: 1\na/b c: 1\na.b.c: 1\na:b c: 1\na -b: 1\na - b: 1\na ? b: 1\na b: x",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {
+        "/docs/a/": "A",
+        "custom link!": "x",
+        "long name": "x",
+        "a b c": "d",
+        "a.b": "x",
+        "a+b": "x",
+        "$schema": "x",
+        "-a": "x",
+        ".hidden": "x",
+        "a#b": "x",
+        "a :b": "x",
+        "日本語 キー": "x",
+        "?x": "y",
+        "a,b": "x",
+        "=": "x",
+        "x y z": {"$type": "int", "value": "1"},
+        "a/b c": {"$type": "int", "value": "1"},
+        "a.b.c": {"$type": "int", "value": "1"},
+        "a:b c": {"$type": "int", "value": "1"},
+        "a -b": {"$type": "int", "value": "1"},
+        "a - b": {"$type": "int", "value": "1"},
+        "a ? b": {"$type": "int", "value": "1"},
+        "a b": "x"
+      },
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNSUPPORTED_YAML", "line": "2"},
+        {"code": "UNSUPPORTED_YAML", "line": "3"},
+        {"code": "UNSUPPORTED_YAML", "line": "4"},
+        {"code": "UNSUPPORTED_YAML", "line": "5"},
+        {"code": "UNSUPPORTED_YAML", "line": "6"},
+        {"code": "UNSUPPORTED_YAML", "line": "7"},
+        {"code": "UNSUPPORTED_YAML", "line": "8"},
+        {"code": "UNSUPPORTED_YAML", "line": "9"},
+        {"code": "UNSUPPORTED_YAML", "line": "10"},
+        {"code": "UNSUPPORTED_YAML", "line": "11"},
+        {"code": "UNSUPPORTED_YAML", "line": "12"},
+        {"code": "UNSUPPORTED_YAML", "line": "13"},
+        {"code": "UNSUPPORTED_YAML", "line": "14"},
+        {"code": "UNSUPPORTED_YAML", "line": "15"},
+        {"code": "UNSUPPORTED_YAML", "line": "16"},
+        {"code": "UNSUPPORTED_YAML", "line": "17"},
+        {"code": "UNSUPPORTED_YAML", "line": "18"},
+        {"code": "UNSUPPORTED_YAML", "line": "19"},
+        {"code": "UNSUPPORTED_YAML", "line": "20"},
+        {"code": "UNSUPPORTED_YAML", "line": "21"},
+        {"code": "UNSUPPORTED_YAML", "line": "22"},
+        {"code": "UNSUPPORTED_YAML", "line": "23"}
+      ]
+    }
+  }
+}

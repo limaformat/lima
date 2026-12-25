@@ -4,7 +4,7 @@
 import { argumentError } from './api.ts'
 import { readDocument } from './block.ts'
 import type { Line } from './document.ts'
-import { LimaError, type Diagnostic } from './errors.ts'
+import { LimaError, type Diagnostic, type YamlForm } from './errors.ts'
 import { codePointCount } from './limits.ts'
 import { reader, type InspectionEvents, type QuotedLine } from './reader.ts'
 import { compareSites, withColumns, type Site } from './result.ts'
@@ -84,6 +84,17 @@ export interface CoreInspection<T extends Record<string, unknown> = Record<strin
 	readonly scalars: readonly InspectedScalar[]
 }
 
+/**
+ * A diagnostic with the form of YAML that the reader named with it: of a recovery that a tool of this repository
+ * repairs, or of the error that strict mode has in its place. It is no part of the package's interface.
+ */
+export type FormedDiagnostic = InspectedDiagnostic & { readonly form: YamlForm | undefined }
+
+/** The inspection with the form of each diagnostic. It is no part of the package's interface. */
+export interface FormedInspection extends CoreInspection {
+	readonly diagnostics: readonly FormedDiagnostic[]
+}
+
 // A place runs from the offset start of its line to the offset end of the line last.
 type Place = { line: Line; start: number; last: Line; end: number }
 
@@ -92,8 +103,34 @@ type Place = { line: Line; start: number; last: Line; end: number }
  * and scalars of the value with their places. It stops at the first error, where `parseCore` throws.
  */
 export function inspectCore<T extends Record<string, unknown> = Record<string, unknown>>(input: string): CoreInspection<T> {
+	return inspect(input, false, diagnostic => diagnostic)
+}
+
+/**
+ * What `inspectCore` returns, each diagnostic with its form: a tool that repairs a form asks the reader which it is.
+ * It is no part of the package's interface.
+ */
+export function inspectForms(input: string): FormedInspection {
+	return inspect(input, false, withForm)
+}
+
+/**
+ * The error at which strict `parseCore` stops, with its place and its form, or nothing where it returns. A tool that
+ * shows this one error finds the recovery of that form at that place in the inspection of the same text. It is no
+ * part of the package's interface.
+ */
+export function strictCoreError(input: string): FormedDiagnostic | undefined {
+	return inspect(input, true, withForm).diagnostics[0]
+}
+
+const withForm = (diagnostic: InspectedDiagnostic, form: YamlForm | undefined): FormedDiagnostic => ({ ...diagnostic, form })
+
+// `finish` makes of a diagnostic what the caller returns: for a tool the diagnostic with its form, and for the package
+// the diagnostic itself, which is built without a form and is not copied.
+function inspect<T extends Record<string, unknown>, D extends InspectedDiagnostic>(input: string, strict: boolean,
+	finish: (diagnostic: InspectedDiagnostic, form: YamlForm | undefined) => D): CoreInspection<T> & { readonly diagnostics: readonly D[] } {
 	if (typeof input !== 'string') throw argumentError('input must be a string')
-	const diagnostics: InspectedDiagnostic[] = []
+	const diagnostics: D[] = []
 	// The place of a scalar, and the place of a member's key by the value of the member. A value that a later
 	// duplicate replaces is no longer in the tree, and its places with it.
 	const scalarPlaces = new Map<Scalar, Place>()
@@ -101,7 +138,7 @@ export function inspectCore<T extends Record<string, unknown> = Record<string, u
 	const keyPlaces = new Map<Value, Place>()
 	const sites: (Site & { position: { column: number } })[] = []
 	let lines: Line[] = []
-	let failure: { error: LimaError; detail: string; position: InspectedDiagnostic['position'] } | undefined
+	let failure: { error: LimaError; detail: string; position: InspectedDiagnostic['position']; form: YamlForm | undefined } | undefined
 
 	// A column counts code points (§1). It is filled in with all the others once the reading ends, so that each line
 	// is counted once.
@@ -111,22 +148,22 @@ export function inspectCore<T extends Record<string, unknown> = Record<string, u
 		return pending
 	}
 	function report(severity: InspectedDiagnostic['severity'], diagnostic: Diagnostic, detail: string,
-		place: InspectedDiagnostic['position'], hint?: string) {
-		diagnostics.push({ ...diagnostic, severity, position: place, detail, ...(hint === undefined ? {} : { hint }) })
+		place: InspectedDiagnostic['position'], hint?: string, form?: YamlForm) {
+		diagnostics.push(finish({ ...diagnostic, severity, position: place, detail, ...(hint === undefined ? {} : { hint }) }, form))
 	}
 	const inspection: InspectionEvents = {
 		lines(split) { lines = split },
-		warning(diagnostic, detail, at, hint) {
-			report('warning', diagnostic, detail, position(lines[diagnostic.line - 1], at), hint)
+		warning(diagnostic, detail, at, hint, form) {
+			report('warning', diagnostic, detail, position(lines[diagnostic.line - 1], at), hint, form)
 		},
-		error(error, detail, at) { failure = { error, detail, position: position(lines[error.line! - 1], at) } },
-		documentLimit(error, detail) { failure = { error, detail, position: 'document' } },
+		error(error, detail, at, form) { failure = { error, detail, position: position(lines[error.line! - 1], at), form } },
+		documentLimit(error, detail) { failure = { error, detail, position: 'document', form: undefined } },
 		// The reader refuses ill-formed text before it splits the lines (§2 step 3). The line of the offset starts after
 		// the last line break before it.
 		illFormed(error, detail, offset) {
 			const start = Math.max(input.lastIndexOf('\n', offset), input.lastIndexOf('\r', offset)) + 1
 			const column = codePointCount(input.slice(start, offset)) + 1
-			failure = { error, detail, position: { line: error.line!, column, offset } }
+			failure = { error, detail, position: { line: error.line!, column, offset }, form: undefined }
 		},
 		scalar(scalar, line, start, end) { scalarPlaces.set(scalar, { line, start, last: line, end }) },
 		// The body ends at the start of the line that follows it, or at the end of the input, where the last line ends.
@@ -144,13 +181,14 @@ export function inspectCore<T extends Record<string, unknown> = Record<string, u
 
 	let root: Mapping | undefined
 	try {
-		root = readDocument(input, reader({ strict: false, references: false, inspection })).root
+		root = readDocument(input, reader({ strict, references: false, inspection })).root
 	} catch (error) {
 		if (!(error instanceof LimaError)) throw error
 		// An error that non-strict Core throws carries its code, its line and its message, and no other field (§10).
+		// What strict Core adds to one of its own, the key of a duplicate, is not reported.
 		const diagnostic: Diagnostic = { code: error.code, line: error.line!, message: error.message }
 		if (failure?.error !== error) throw new Error('Expected the detail and the place of a Core error', { cause: error })
-		report('error', diagnostic, failure.detail, failure.position)
+		report('error', diagnostic, failure.detail, failure.position, undefined, failure.form)
 	}
 
 	const keys: InspectedKey[] = []

@@ -1,0 +1,18 @@
+{
+  "id": "plain-key-length",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-3.3/check-every-decoded-key",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "10/core-5/decoded-key-length"
+  ],
+  "notes": "A plain key candidate is measured as the key of its spelling: 128 code points are a key, and 129 exceed the key length after the warning of the key.",
+  "input": "a kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk: 1\nb kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk: 2",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "error": {"code": "RESOURCE_LIMIT", "line": "2"},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "2"}]
+    }
+  }
+}

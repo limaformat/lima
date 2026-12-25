@@ -7,10 +7,10 @@ Lima diagnostics and reference rejections. It runs under Bun and Node in the gat
 
 A second test reads, with non-strict `parseCore`, generated documents built inside the grammar that non-strict
 Lima shares with YAML: block and flow collections, literal and folded block scalars, loose date-times, implicit
-pairs in flow sequences, quoted values that close on a later line, and whitespace other than space and tab wherever
-it is text in both languages. Every
+pairs in flow sequences, quoted values that close on a later line, the scalars of YAML that Lima reads with YAML's
+value, plain keys, and whitespace other than space and tab wherever it is text in both languages. Every
 document counts, and value equality is claimed for this grammar only. Lima must report exactly the warnings the
-generator expects, those of its four forms and one for each reported whitespace character, js-yaml must accept the
+generator expects, those of its six forms and one for each reported whitespace character, js-yaml must accept the
 document, and the values must agree. An instant has whole seconds, so the comparison drops js-yaml's fraction.
 js-yaml's timestamp type reads an offset without its colon (`+0100`) as text, so the reference reads that document
 with the colon inserted. A folded `>` body whose last line ends the input without a line break is left out:
