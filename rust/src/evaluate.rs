@@ -75,6 +75,10 @@ struct Evaluation<'a, 'r> {
     unfinished_values: HashSet<u32>,
     /// The completions by remaining budget.
     completed: Vec<HashMap<u32, Completion<'a>>>,
+    /// Whether an exposed array contains a collection, by node number and remaining budget.
+    shapes: HashMap<(u32, usize), bool>,
+    /// The rendered text and its length in code points, by completed backing array.
+    array_texts: HashMap<u32, (String, usize)>,
     /// The resolved text of an interpolated string, by the number of its source. Every budget that resolves the
     /// string builds the same text, so all of them hold the first one built and its copies share it.
     texts: HashMap<u32, Arc<str>>,
@@ -125,6 +129,7 @@ fn expose<'a>(state: &mut Evaluation<'a, '_>, selection: Selection<'a>) -> Optio
 }
 
 /// §9.3 steps 1–2. A later element can decide shape after an unresolved one.
+/// The shape depends on the array and the budget left after exposing it.
 fn invalid_shape<'a>(state: &mut Evaluation<'a, '_>, selection: Selection<'a>) -> bool {
     let Some(outer) = expose(state, selection) else {
         return false;
@@ -132,34 +137,52 @@ fn invalid_shape<'a>(state: &mut Evaluation<'a, '_>, selection: Selection<'a>) -
     let Kind::Array(items) = &outer.value.kind else {
         return outer.value.is_collection();
     };
-    items.iter().any(|item| {
+    let key = (outer.value.id, outer.budget);
+    if let Some(&known) = state.shapes.get(&key) {
+        return known;
+    }
+    #[cfg(test)]
+    tests::SHAPE_SCANS.set(tests::SHAPE_SCANS.get() + 1);
+    let invalid = items.iter().any(|item| {
         let element = expose(state, Selection { value: item.clone(), budget: outer.budget, via: None });
         element.is_some_and(|element| element.value.is_collection())
-    })
+    });
+    state.shapes.insert(key, invalid);
+    invalid
 }
 
-/// §9.3 step 3. Shape and completeness have established a scalar or an array of scalars. Stop before joining an
-/// oversized replacement. Returns the text and its length in code points.
-fn as_text<'n>(value: &'n Node<'_>) -> (Cow<'n, str>, usize) {
+/// §9.3 step 3. Shape and completeness have established a scalar or an array of scalars.
+fn as_text<'s>(state: &'s mut Evaluation<'_, '_>, value: &'s Node<'_>) -> (Cow<'s, str>, usize) {
     let Kind::Array(items) = &value.kind else {
         let text = scalar_text(value);
         let size = code_point_count(&text);
         return (text, size);
     };
+    // An array copy and its insertion source share the same items. The source's ID keys the cache without
+    // borrowing the items from the node or taking ownership of their allocation.
+    let backing = state.insertions.get(&value.id).map_or(value.id, |insertion| insertion.source.id);
+    let (text, size) = state.array_texts.entry(backing).or_insert_with(|| render(items));
+    (Cow::Borrowed(text), *size)
+}
+
+/// Stop before joining an oversized replacement. Returns the text and its length in code points.
+fn render(items: &[NodeRef<'_>]) -> (String, usize) {
+    #[cfg(test)]
+    tests::RENDERS.set(tests::RENDERS.get() + 1);
     let mut text = String::new();
     let mut size = 0;
     for (i, element) in items.iter().enumerate() {
         let part = scalar_text(element);
         size += code_point_count(&part) + if i > 0 { 2 } else { 0 };
         if size > STRING_LENGTH {
-            return (Cow::Borrowed(""), size);
+            return (String::new(), size);
         }
         if i > 0 {
             text.push_str(", ");
         }
         text.push_str(&part);
     }
-    (Cow::Owned(text), size)
+    (text, size)
 }
 
 /// An interpolated string while it is put together. §9.4 step 1 checks the length before the string grows: every
@@ -247,7 +270,7 @@ fn substitute<'a>(
                 return Completion { value: copy, resolved: true };
             }
             (Some(result), _) => {
-                let (replacement, size) = as_text(&result.value);
+                let (replacement, size) = as_text(state, &result.value);
                 success.get_or_insert(token.site);
                 draft.replacement(&replacement, size);
             }
@@ -464,6 +487,8 @@ pub(crate) fn evaluate<'a>(
         unfinished_kinds: HashSet::new(),
         unfinished_values: HashSet::new(),
         completed: (0..=EDGES).map(|_| HashMap::new()).collect(),
+        shapes: HashMap::new(),
+        array_texts: HashMap::new(),
         texts: HashMap::new(),
         demands: Demands::default(),
     };
@@ -481,4 +506,32 @@ pub(crate) fn evaluate<'a>(
         }
     }
     Ok(result.value)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::fmt::Write as _;
+
+    use crate::{parse, ParseMode, ParseOptions, Value};
+
+    thread_local! {
+        pub(super) static SHAPE_SCANS: Cell<usize> = const { Cell::new(0) };
+        pub(super) static RENDERS: Cell<usize> = const { Cell::new(0) };
+    }
+
+    #[test]
+    fn repeated_interpolation_caches_shape_and_text() {
+        let mut input = "tags: [red, blue]\nalias: ${tags}\nother: ${tags}\n".to_owned();
+        for i in 0..32 {
+            writeln!(input, "label{i}: Tags ${{tags}} / ${{alias}} / ${{other}}").unwrap();
+        }
+        SHAPE_SCANS.set(0);
+        RENDERS.set(0);
+        let options = ParseOptions { mode: ParseMode::References { partials: None }, ..Default::default() };
+        let result = parse(&input, options).unwrap();
+        assert_eq!(result.get("label31").and_then(Value::as_str), Some("Tags red, blue / red, blue / red, blue"));
+        // A direct use and a use through an alias have different budgets. Both aliases share their completed items.
+        assert_eq!((SHAPE_SCANS.get(), RENDERS.get()), (2, 2));
+    }
 }

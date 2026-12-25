@@ -8,6 +8,35 @@ import { evaluate } from '../src/evaluate.ts'
 import { reader } from '../src/reader.ts'
 import type { Value } from '../src/value.ts'
 
+test('repeated interpolation scans each array and budget and renders each backing array once', () => {
+	const label = 'Tags ${tags} / ${alias} / ${other}'
+	const input = ['tags: [red, blue]', 'alias: ${tags}', 'other: ${tags}',
+		...Array.from({ length: 32 }, (_, i) => 'label' + i + ': ' + label)].join('\n')
+	const ctx = reader({ strict: true, references: true })
+	const { root } = readDocument(input, ctx)
+	const tags = root.entries.tags
+	assert.equal(tags.kind, 'array')
+	let scans = 0, renders = 0
+	const some = tags.items.some.bind(tags.items)
+	tags.items.some = (...args) => {
+		scans++
+		return some(...args)
+	}
+	// Each render reads the spelling of the first element, which has no references of its own.
+	const first = tags.items[0]
+	assert.equal(first.kind, 'string')
+	const spelling = first.value
+	Object.defineProperty(first, 'value', { get() { renders++; return spelling } })
+
+	const result = evaluate(root, copyPartials(ctx, {}), ctx)
+	assert.equal(result.kind, 'mapping')
+	const last = result.entries.label31
+	assert.equal(last.kind, 'string')
+	assert.equal(last.value, 'Tags red, blue / red, blue / red, blue')
+	// A direct use and a use through an alias have different budgets. Both aliases share their completed items.
+	assert.deepEqual({ scans, renders }, { scans: 2, renders: 2 })
+})
+
 test('a cycle still examines required siblings for a blocking hard failure', () => {
 	for (const prefix of ['', 'copy: ${c}\n']) {
 		const input = prefix + 'c: ${d} ${m}\nd: ${c}\nm: {}'

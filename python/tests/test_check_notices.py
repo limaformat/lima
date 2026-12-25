@@ -207,12 +207,24 @@ def test_a_module_zip_needs_the_module_of_the_package(tmp_path):
     # What Go does not read as a go.mod names no module, and the problem carries Go's message of the line.
     (directory / 'go.mod').write_text('module example.com/lima/go/v2\nmodule example.com/lima/go/v3\n', 'utf-8')
     [unread] = check_notices.problems(directory, [module])
-    assert unread.startswith('could not read lima/go.mod: ') and 'go.mod:2: ' in unread
+    assert unread.startswith('could not read lima/go.mod: ')
+    assert unread.endswith('go.mod:2: repeated module statement')
     absent = ['v2.1.0.zip is a module zip, but lima has no go.mod that names a module']
     (directory / 'go.mod').write_text('go 1.22\n', 'utf-8')
     assert check_notices.problems(directory, [module]) == absent
     (directory / 'go.mod').unlink()
     assert check_notices.problems(directory, [module]) == absent
+
+
+def test_a_module_zip_reports_why_go_could_not_start(tmp_path, monkeypatch):
+    directory = package(tmp_path)
+    module = zip_(tmp_path, 'v2.1.0.zip', notices('example.com/lima/go/v2@v2.1.0/', 'LICENSE', None))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('PATH', '')
+    # Use the platform's message for a missing program.
+    with pytest.raises(FileNotFoundError) as missing:
+        subprocess.run(['go', 'version'], check=True, timeout=120)
+    assert check_notices.problems(directory, [module]) == [f'could not read lima/go.mod: {missing.value}']
 
 
 @needs_go

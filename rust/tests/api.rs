@@ -103,6 +103,13 @@ fn a_string_is_built_from_text_and_shared_by_its_clones() {
     assert!(same_text(&value, &value.clone()));
 }
 
+#[test]
+fn a_string_built_from_an_arc_shares_the_callers_text() {
+    let text: Arc<str> = Arc::from("shared text");
+    let caller = Value::String(text.clone());
+    assert!(same_text(&Value::from(text), &caller));
+}
+
 /// Whether two strings are one allocation.
 fn same_text(a: &Value, b: &Value) -> bool {
     match (a, b) {

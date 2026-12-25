@@ -38,6 +38,8 @@ and [Lima References
   reports `RESOURCE_LIMIT`.
 - The hint of a dotted key offers the nested form only where strict mode reads each part as a key: `a.01` has the
   hint to quote the key alone, and so has a key with a part beyond the key length.
+- Repeated interpolation of an array reuses its shape check and rendered text, including through aliases.
+- `Value::from` accepts an `Arc<str>` and reuses its allocation.
 
 ## [2.5.0] — 2026-12-18
 

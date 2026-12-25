@@ -8,6 +8,7 @@ import { mapping, nil, sequence, type Mapping, type Nodes, type Scalar, type Val
 type Selection = { value: Value; budget: number; via?: Token }
 type Completion = { value: Value; resolved: boolean }
 type Missing = { site: Token; target?: number }
+type Replacement = { text: string; size: number }
 
 // An incomplete value at its own site. Keep the required children and selected
 // targets so a hard failure can block its callers even across a cycle.
@@ -28,6 +29,8 @@ interface Evaluation {
 	unfinishedKinds: Set<number>
 	unfinishedValues: Set<number>
 	completed: Map<number, Completion>[]
+	shapes: Map<number, boolean>[]
+	texts: Map<Value | Value[], Replacement>
 	demands: Map<number, Demand>
 }
 
@@ -68,20 +71,37 @@ function expose(state: Evaluation, selection: Selection): Selection | undefined 
 }
 
 // §9.3 steps 1–2. A later element can decide shape after an unresolved one.
+// The shape depends on the array and the budget left after exposing it.
 function invalidShape(state: Evaluation, selection: Selection): boolean {
 	const outer = expose(state, selection)
 	if (!outer) return false
 	const { value, budget } = outer
 	if (value.kind !== 'array') return value.kind === 'mapping'
-	return value.items.some(item => {
+	// Made on first use: most documents never interpolate an array, and a small one pays for every map built ahead.
+	const cache = state.shapes[budget] ??= new Map()
+	const known = cache.get(value.id)
+	if (known !== undefined) return known
+	const invalid = value.items.some(item => {
 		const kind = expose(state, { value: item, budget })?.value.kind
 		return kind === 'array' || kind === 'mapping'
 	})
+	cache.set(value.id, invalid)
+	return invalid
 }
 
 // §9.3 step 3. Shape and completeness have established a scalar or an
-// array of scalars. Stop before joining an oversized replacement.
-function asText(value: Value): { text: string; size: number } {
+// array of scalars. Copies of a completed array share its items.
+function asText(state: Evaluation, value: Value): Replacement {
+	const backing = value.kind === 'array' ? value.items : value
+	const known = state.texts.get(backing)
+	if (known) return known
+	const replacement = render(value)
+	state.texts.set(backing, replacement)
+	return replacement
+}
+
+// Stop before joining an oversized replacement.
+function render(value: Value): Replacement {
 	if (value.kind !== 'array') {
 		const text = scalarText(value as Scalar)
 		return { text, size: codePointCount(text) }
@@ -136,7 +156,7 @@ function substitute(state: Evaluation, source: Extract<Value, { kind: 'string' }
 				state.insertions.set(copy.id, { source: prior?.source ?? result.value, site: token, participant })
 			return { value: copy, resolved: true }
 		} else {
-			const replacement = asText(result.value)
+			const replacement = asText(state, result.value)
 			success ??= token
 			size += replacement.size
 			if (size + retained <= STRING_LENGTH) parts.push(replacement.text)
@@ -276,7 +296,7 @@ function diagnose(state: Evaluation): Failure | undefined {
 function evaluation(document: Mapping, partials: Mapping, ctx: Nodes & { strict: boolean }): Evaluation {
 	return { document, partials, ids: ctx, strict: ctx.strict, insertions: new Map(),
 		unfinishedKinds: new Set(), unfinishedValues: new Set(), demands: new Map(),
-		completed: Array.from({ length: EDGES + 1 }, () => new Map()) }
+		completed: Array.from({ length: EDGES + 1 }, () => new Map()), shapes: [], texts: new Map() }
 }
 
 export function evaluate(document: Mapping, partials: Mapping, ctx: Nodes & Context): Value {

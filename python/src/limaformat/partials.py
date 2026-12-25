@@ -38,13 +38,15 @@ def _valid_text(text: str, maximum: int) -> bool:
 
 
 # Python orders strings by code point, shorter prefix first, comparing a lone surrogate by its value (step 1).
-def _names(mapping_value: dict[Any, Any], partial: str | None = None, path: str | None = None) -> list[str]:
+def _names(mapping_value: dict[Any, Any], partial: str | None = None, path: str | None = None, *,
+           reach: int | None = None) -> list[str]:
     if partial is None and len(mapping_value) > PARTIAL_COUNT:
         _invalid(f'partial count exceeds {PARTIAL_COUNT}')
     for key in mapping_value:
         if type(key) is not str:
             _invalid('non-string partial key', partial, path)
-    return sorted(mapping_value)
+    ordered = sorted(mapping_value)
+    return ordered if reach is None else ordered[:reach]
 
 
 class _PartialReader:
@@ -104,7 +106,9 @@ def _member(state: _PartialReader, parent_is_list: bool, value: Any, partial: st
             collection.items.append(_member(state, True, element, partial, f'{path}[{i}]', level + 1))
     else:
         collection = mapping(ids)
-        for k in _names(value, partial, path):
+        # A key is validated before its member spends a node, so include the first key past the remaining budget.
+        reach = PARTIAL_NODES - state.count + 1
+        for k in _names(value, partial, path, reach=reach):
             if not _valid_text(k, KEY_LENGTH):
                 _invalid(f'invalid key (maximum {KEY_LENGTH} characters): {quote_preview(k)}', partial, path)
             collection.entries[k] = _member(state, False, value[k], partial, path + '.' + k, level + 1)

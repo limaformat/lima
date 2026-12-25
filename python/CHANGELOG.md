@@ -33,6 +33,7 @@ The package's major version follows the Lima language's major version.
   reports `RESOURCE_LIMIT`.
 - The hint of a dotted key offers the nested form only where strict mode reads each part as a key: `a.01` has the
   hint to quote the key alone, and so has a key with a part beyond the key length.
+- Validation of a wide partial mapping keeps only the reachable prefix of its sorted keys while copying values.
 
 ## [2.5.0] — 2026-12-18
 

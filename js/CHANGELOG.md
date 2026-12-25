@@ -35,6 +35,7 @@ The package's major version follows the Lima language's major version.
   hint to quote the key alone, and so has a key with a part beyond the key length.
 - `inspectCore` gives a scalar of YAML the kind of the value read, and lists a plain key with the span of its
   spelling. `outline` lists such a key.
+- Repeated interpolation of an array reuses its shape check and rendered text, including through aliases.
 
 ## [2.5.0] — 2026-12-18
 

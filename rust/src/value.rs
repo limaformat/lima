@@ -22,7 +22,7 @@ pub enum Value {
     Mapping(Mapping),
     Sequence(Vec<Value>),
     /// Text, which a clone shares. In a result, a string and the copies that references made of it (§9.3) are one
-    /// allocation. `Value::from` builds a string from a `&str` or a `String`.
+    /// allocation. `Value::from` builds a string from a `&str` or a `String`, or takes an existing `Arc<str>`.
     String(Arc<str>),
     /// An integer of the safe range, −(2⁵³ − 1) through 2⁵³ − 1.
     Integer(i64),
@@ -70,6 +70,12 @@ impl From<&str> for Value {
 impl From<String> for Value {
     fn from(text: String) -> Self {
         Self::String(text.into())
+    }
+}
+
+impl From<Arc<str>> for Value {
+    fn from(text: Arc<str>) -> Self {
+        Self::String(text)
     }
 }
 

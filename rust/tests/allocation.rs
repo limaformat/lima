@@ -1,6 +1,6 @@
 //! What a call asks the allocator for. Two bounds of §7 hold before memory is taken, which no value or diagnostic
 //! shows: a supplied sequence is copied element by element as each passes (§8.1), and an interpolated string is
-//! measured past its bound but not built past it (§9.4 step 1).
+//! measured past its bound but not built past it (§9.4 step 1). A supplied string is measured without a copy.
 //!
 //! The recorder replaces the allocator of this test program and sees the requests of every thread, so the program
 //! has one test, which runs alone. Implementing an allocator is the one use of `unsafe` in the crate's tests; the
@@ -101,8 +101,20 @@ fn an_interpolated_string_is_not_built_past_its_bound() {
     }
 }
 
+/// A supplied string at the bound, after one more character, takes the string past it. The call is refused, and the
+/// supplied string, which exists already, is measured where it lies and never copied.
+fn a_scalar_that_would_overflow_is_not_copied() {
+    const LENGTH: usize = 16_384;
+    let partials = one("p", Value::from("z".repeat(LENGTH)));
+    let (outcome, largest) = largest_request(|| read("x: a$(p)", &partials, true));
+    let error = outcome.unwrap_err();
+    assert_eq!(error.code, LimaDiagnosticCode::ResourceLimit);
+    assert!(largest < LENGTH, "a request of {largest} bytes for a scalar of {LENGTH} characters");
+}
+
 #[test]
 fn a_call_takes_no_memory_for_what_it_refuses() {
     a_refused_sequence_is_given_no_room_for_its_length();
     an_interpolated_string_is_not_built_past_its_bound();
+    a_scalar_that_would_overflow_is_not_copied();
 }

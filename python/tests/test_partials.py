@@ -1,6 +1,7 @@
 """§8.1 with Python host values: exact built-in types, numeric kinds, instants, order, budgets and paths."""
 import enum
 import math
+import tracemalloc
 from collections import OrderedDict
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -197,6 +198,8 @@ def test_paths_keep_keys_verbatim():
 def test_invalid_keys_and_strings_are_refused():
     assert refused({'p': {'k': {'\ud800': 0}}}) == ('p', 'p.k')
     assert refused({'p': {'k' * 129: 0}}) == ('p', 'p')
+    # The first member of p is over budget, but its key still comes first.
+    assert refused({'a': [None] * 4094, 'p': {'z': 0, '!' * 129: 0}}) == ('p', 'p')
     assert refused({'p': ['x', 'y\udc00']}) == ('p', 'p[1]')
     assert refused({'p': 'x' * 16385}) == ('p', 'p')
     assert parse('x: $(p)', partials={'p': 'x' * 16384, 'q': {'k' * 128: ''}}) == {'x': 'x' * 16384}
@@ -224,6 +227,30 @@ def test_shared_values_count_once_per_occurrence():
     assert parse('', partials={'p': {'a': fits, 'b': fits}}) == {}
     assert refused({'p': {'a': exceeds, 'b': exceeds}}) == (None, None)
     assert parse('x: $(p)', partials={'p': [{'s': 1}] * 2}) == {'x': [{'s': 1}, {'s': 1}]}
+
+
+def test_wide_partial_mappings_release_unreachable_keys_before_copying_values():
+    if tracemalloc.is_tracing():
+        pytest.skip('this test measures a separate trace for each call')
+
+    def peak_for(size):
+        partials = {'p': {f'k{i:05d}': None for i in range(size)}}
+        tracemalloc.start()
+        try:
+            with pytest.raises(LimaError) as raised:
+                parse('', partials=partials)
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        error = raised.value
+        assert (error.code, error.message, error.partial, error.path) == (
+            'INVALID_PARTIAL', 'partial nodes exceed 4096', None, None)
+        return peak
+
+    # Both walks visit the same prefix. Keeping the full sorted list during the walk would hold 57,344 extra keys.
+    peak_small = peak_for(8192)
+    peak_large = peak_for(65536)
+    assert peak_large < peak_small + 128 * 1024
 
 
 def test_the_partial_count_is_limited_and_unused_partials_are_validated():

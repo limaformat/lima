@@ -1,0 +1,10 @@
+{
+  "id": "interpolation-shape-budget-reverse",
+  "specVersion": "2.4",
+  "rules": ["9.3/step-2/for-an-array-examine"],
+  "input": "p: ${q}\nt: [x, ${c1}]\nc1: ${c2}\nc2: ${c3}\nc3: ${c4}\nc4: ${c5}\nc5: ${c6}\nc6: {k: 1}\nd1: ${d2}\nd2: ${t}\nb: \"${d1}\"\nq: \"${t}\"\n",
+  "expect": {
+    "strict": {"error": {"code": "UNRESOLVED_REFERENCE", "line": "11", "column": "5", "token": "${d1}"}},
+    "nonStrict": {"error": {"code": "INVALID_INTERPOLATION", "line": "12", "column": "5", "token": "${t}"}}
+  }
+}

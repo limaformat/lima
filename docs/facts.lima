@@ -103,15 +103,15 @@ front_matter_survey:
   different_value_in_words: "no value"
 typescript_2:
   corpus:
-    cases: 1286
+    cases: 1288
     rules: 489
     examples: 284
   limits:
     document_bytes: 65536
     reference_edges: 8
   implementation_words:
-    code: 15232
-    comments: 5326
+    code: 15307
+    comments: 5370
   reader_words:
     lima_core:
       code: 8750
@@ -127,8 +127,8 @@ typescript_2:
       code: 8621
       comments: 3657
   package_sizes:
-    lima_npm_tarball_bytes: 78119
-    lima_npm_tarball_kilobytes_decimal: 78.1
+    lima_npm_tarball_bytes: 78344
+    lima_npm_tarball_kilobytes_decimal: 78.3
     js_yaml_npm_tarball_bytes: 338050
     js_yaml_npm_tarball_kilobytes_decimal: 338
     js_yaml_ratio_to_lima: 4.3

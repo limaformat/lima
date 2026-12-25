@@ -16,6 +16,16 @@ type completion struct {
 	resolved bool
 }
 
+type shapeKey struct {
+	id     int
+	budget int
+}
+
+type replacement struct {
+	text string
+	size int
+}
+
 // An unresolved token, and the value it selected when it selected one.
 type missing struct {
 	site   *token
@@ -41,6 +51,10 @@ type evaluation struct {
 	unfinishedKinds  map[int]bool
 	unfinishedValues map[int]bool
 	completed        [maxEdges + 1]map[int]completion
+	shapes           map[shapeKey]bool
+	texts            map[*value]replacement
+	shapeScans       int
+	renders          int
 	// The demands by the identifier of their value, and those identifiers in the order the demands arose.
 	demands  map[int]*demand
 	demanded []int
@@ -116,6 +130,7 @@ func expose(state *evaluation, selected *selection) *selection {
 }
 
 // §9.3 steps 1–2. A later element can decide shape after an unresolved one.
+// The shape depends on the array and the budget left after exposing it.
 func invalidShape(state *evaluation, selected *selection) bool {
 	outer := expose(state, selected)
 	if outer == nil {
@@ -124,6 +139,17 @@ func invalidShape(state *evaluation, selected *selection) bool {
 	if outer.value.kind != kindArray {
 		return outer.value.kind == kindMapping
 	}
+	key := shapeKey{id: outer.value.id, budget: outer.budget}
+	if known, found := state.shapes[key]; found {
+		return known
+	}
+	invalid := scanShape(state, outer)
+	state.shapes[key] = invalid
+	return invalid
+}
+
+func scanShape(state *evaluation, outer *selection) bool {
+	state.shapeScans++
 	for _, item := range outer.value.items {
 		element := expose(state, &selection{value: item, budget: outer.budget})
 		if element != nil && (element.value.kind == kindArray || element.value.kind == kindMapping) {
@@ -133,9 +159,25 @@ func invalidShape(state *evaluation, selected *selection) bool {
 	return false
 }
 
-// §9.3 step 3. Shape and completeness have established a scalar or an array of scalars. Stop before joining an
-// oversized replacement.
-func asText(value *value) (text string, size int) {
+// §9.3 step 3. Shape and completeness have established a scalar or an array of scalars.
+func asText(state *evaluation, value *value) (string, int) {
+	// A slice cannot be a map key. Each array copy's insertion points to the completed node whose slice it shares.
+	backing := value
+	if inserted := state.insertions[value.id]; inserted != nil {
+		backing = inserted.source
+	}
+	known, found := state.texts[backing]
+	if !found {
+		text, size := render(state, backing)
+		known = replacement{text, size}
+		state.texts[backing] = known
+	}
+	return known.text, known.size
+}
+
+// Stop before joining an oversized replacement.
+func render(state *evaluation, value *value) (text string, size int) {
+	state.renders++
 	if value.kind != kindArray {
 		text = scalarText(value)
 		return text, codePointCount(text)
@@ -212,7 +254,7 @@ func substitute(state *evaluation, source *value, budget int) completion {
 			}
 			return completion{value: &copied, resolved: true}
 		} else {
-			replacement, length := asText(result.value)
+			replacement, length := asText(state, result.value)
 			if success == nil {
 				success = token
 			}
@@ -421,14 +463,19 @@ func diagnose(state *evaluation) *failure {
 	return selected
 }
 
-// §9. Resolve the references of a document against it and the partials. ctx supplies the identifiers of new nodes.
-func evaluate(document, partials *value, ctx *reader) *value {
+func newEvaluation(document, partials *value, ctx *reader) *evaluation {
 	state := &evaluation{document: document, partials: partials, ids: &ctx.nodes, strict: ctx.strict,
 		insertions: map[int]*insertion{}, unfinishedKinds: map[int]bool{}, unfinishedValues: map[int]bool{},
-		demands: map[int]*demand{}}
+		shapes: map[shapeKey]bool{}, texts: map[*value]replacement{}, demands: map[int]*demand{}}
 	for budget := range state.completed {
 		state.completed[budget] = map[int]completion{}
 	}
+	return state
+}
+
+// §9. Resolve the references of a document against it and the partials. ctx supplies the identifiers of new nodes.
+func evaluate(document, partials *value, ctx *reader) *value {
+	state := newEvaluation(document, partials, ctx)
 	result := complete(state, state.document, maxEdges)
 	var initial *failure
 	if !result.resolved {
