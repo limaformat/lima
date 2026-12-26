@@ -52,7 +52,8 @@
   library or a rewrite by the same author. Otherwise it is a small implementation written from the specification
   alone, by another provider than the implementation's, sharing no code with it. A reference proves itself first:
   faults written by hand fail it, and its generator gives every distinction of the procedure a case that makes a
-  wrong decision observable.
+  wrong decision observable. It promises to read right what its generator produces, not every input: an input the
+  generator cannot produce is no finding against it, and the reference needs no filter that refuses one.
 - **When fixes keep growing in one place, the design is wrong.** A second round of findings in the same place, or a fix
   that only works around a cause (a compatibility promise kept by a workaround is one), means stop, step back, and
   prefer the redesign that deletes code.
