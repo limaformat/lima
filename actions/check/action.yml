@@ -24,6 +24,10 @@ inputs:
       The files and directories to leave out, one on each line, as `paths` takes them. A directory is left out with
       all that is under it. A line is one literal path: no pattern is expanded.
     default: ''
+  reader:
+    description: >-
+      Who reads the front matter, `yaml` (the default) or `lima`. A skill is always checked for a YAML reader.
+    default: ''
   profile:
     description: >-
       `skills` checks every file as an Agent Skills SKILL.md, and `none` no file. Without a profile, each file named

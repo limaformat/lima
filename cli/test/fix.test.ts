@@ -9,7 +9,7 @@ import { FixVerification, MAX_FIX_READS } from '../../js/tooling/yaml-fixes.ts'
 import { fixFrontMatter } from '../src/check.ts'
 import { MAXIMUM_FILE_BYTES, readText } from '../src/read.ts'
 import { replaceFile } from '../src/write.ts'
-import { findingsOf, inTree, lima, page, refusedLink } from './run.ts'
+import { findingsOf, inTree, lima, native, page, refusedLink } from './run.ts'
 
 const source = '\uFEFF--- \r\n# note\r\nsummary: >-  \r\n  red  \r\n  kite\r\n\r\n  returns\r\n' +
 	"date: 2020-03-01 02:00:00 -0700  # here\r\ntags: ['😀', key: value, a: 007]\r\n---\t\r\nbody: [k: v]"
@@ -22,11 +22,19 @@ const fold = (key: string, joins: number, blank: string) =>
 	[key + ': >-', '      one', ...Array(joins).fill('      aa'), blank, '      bb'].join('\n')
 const nearLimit = page([fold('a', 1, '   '), fold('b', 3, ''), fold('c', 1, '    '), fold('d', 10, ''), '#'].join('\n').padEnd(65534, ' '))
 
+function fixAndCheck(root: string, ...options: string[]) {
+	const fix = lima(root, 'check', '--fix', ...options)
+	const fresh = lima(root, 'check', ...options)
+	assert.deepEqual([fix.status, fix.stdout], [fresh.status, fresh.stdout])
+	return fix
+}
+
 // What --fix writes into each file of a tree, once Git has applied the preview of --diff to a second tree of the
 // same files and both trees hold the same bytes.
-function fixedAsPreviewed(files: Record<string, string>) {
+function fixedAsPreviewed(files: Record<string, string>, ...options: string[]) {
 	return inTree(files, root => inTree(files, target => {
-		const diff = lima(root, 'check', '--diff')
+		const diff = lima(root, 'check', '--diff', ...options)
+		for (const [name, before] of Object.entries(files)) assert.equal(readFileSync(join(root, name), 'utf8'), before, name)
 		if (diff.stdout !== '') {
 			// Git for Windows defaults to core.autocrlf=true and would write the patched lines with CRLF.
 			const patch = spawnSync('git', ['-c', 'core.autocrlf=false', 'apply', '--whitespace=nowarn', '-'], {
@@ -35,7 +43,7 @@ function fixedAsPreviewed(files: Record<string, string>) {
 			if (patch.error) throw patch.error
 			assert.equal(patch.status, 0, patch.stderr)
 		}
-		const fix = lima(root, 'check', '--fix', '--format', 'json')
+		const fix = fixAndCheck(root, '--format', 'json', ...options)
 		for (const name of Object.keys(files)) assert.deepEqual(readFileSync(join(target, name)), readFileSync(join(root, name)), name)
 		return { diff, fix, texts: Object.fromEntries(Object.keys(files).map(name => [name, readFileSync(join(root, name), 'utf8')])) }
 	}))
@@ -47,38 +55,187 @@ test('--diff previews and --fix edits the header spans, with no writes on a seco
 		const plain = join(root, 'plain.md')
 		const stamp = new Date('2001-01-01T00:00:00Z')
 		utimesSync(plain, stamp, stamp)
-		const preview = lima(root, 'check', '--diff')
+		const preview = lima(root, 'check', '--reader', 'lima', '--diff')
 		assert.equal(preview.status, 1)
 		assert.equal(preview.stderr, '')
 		assert.match(preview.stdout, /\+summary: \|-  \r\n   red  \r\n-  kite\r\n/)
 		assert.equal(readFileSync(file, 'utf8'), source)
-		const first = lima(root, 'check', '--fix', '--format', 'json', '--fail-on-warnings')
+		const first = fixAndCheck(root, '--reader', 'lima', '--format', 'json', '--fail-on-warnings')
 		assert.equal(first.status, 1)
 		assert.equal(first.stderr, '')
 		// The spelling that stays a string keeps its finding inside the braces of its pair.
 		assert.deepEqual(findingsOf(first).map(f => [f.ruleId, f.line]), [['UNSUPPORTED_YAML', 8]])
 		assert.deepEqual(readFileSync(file), Buffer.from(expected))
 		utimesSync(file, stamp, stamp)
-		assert.equal(lima(root, 'check', '--fix').status, 0)
+		assert.equal(fixAndCheck(root, '--reader', 'lima').status, 0)
 		for (const path of [file, plain]) assert.equal(statSync(path).mtimeMs, stamp.getTime())
 	})
 })
 
+const folded = page('name: demo', 'description: >', '  red', '  kite')
+const joined = page('name: demo', 'description: |', '  red', '  ^^kite')
+const foldedHint = 'Keep the folded block or quote its folded text to preserve the value for YAML. lima check --fix writes a literal block when it preserves that value'
+const compactOffsetHint = 'Keep the compact offset or quote the original text to preserve the YAML string. A colon offset can make YAML read a timestamp'
+
+for (const [file, options, joins] of [
+	['demo/page.md', [], false],
+	['demo/page.md', ['--reader', 'yaml'], false],
+	['demo/page.md', ['--reader', 'lima'], true],
+	['demo/SKILL.md', ['--profile', 'none'], false],
+	['demo/SKILL.md', ['--profile', 'none', '--reader', 'yaml'], false],
+	['demo/SKILL.md', ['--profile', 'none', '--reader', 'lima'], false],
+	['demo/SKILL.md', [], false],
+	['demo/SKILL.md', ['--reader', 'lima'], false],
+	['demo/SKILL.md', ['--profile', 'skills'], false],
+	['demo/page.md', ['--profile', 'skills'], false],
+] as const) {
+	test(`folded block in ${file} with ${options.join(' ') || 'default options'}`, () => {
+		const { diff, fix, texts } = fixedAsPreviewed({ [file]: folded }, '--fail-on-warnings', ...options)
+		assert.deepEqual([diff.status, diff.stderr, fix.status, fix.stderr], [Number(joins), '', Number(!joins), ''])
+		assert.equal(texts[file], joins ? joined : folded)
+		if (joins) {
+			assert.match(diff.stdout, /^\+  \^\^kite$/m)
+			assert.deepEqual(findingsOf(fix), [])
+			inTree(texts, root => {
+				const yaml = lima(root, 'check', '--format', 'json', '--fail-on-warnings')
+				assert.equal(yaml.status, 1)
+				assert.deepEqual(findingsOf(yaml).map(({ ruleId }) => ruleId), ['lint/caret-join'])
+			})
+		} else {
+			assert.equal(diff.stdout, '')
+			assert.deepEqual(findingsOf(fix).map(({ ruleId, hint }) => [ruleId, hint]), [['UNSUPPORTED_YAML', foldedHint]])
+		}
+	})
+}
+
+test('one run previews and writes a Lima page beside a YAML skill', () => {
+	for (const profile of [[], ['--profile', 'none']]) {
+		const { diff, fix, texts } = fixedAsPreviewed({ 'page.md': folded, 'demo/SKILL.md': folded },
+			'--reader', 'lima', ...profile, '--fail-on-warnings', 'page.md', 'demo')
+		assert.deepEqual([diff.status, diff.stderr, fix.status, fix.stderr], [1, '', 1, ''])
+		assert.deepEqual(texts, { 'page.md': joined, 'demo/SKILL.md': folded })
+		assert.deepEqual(findingsOf(fix).map(({ ruleId }) => ruleId), ['UNSUPPORTED_YAML'])
+	}
+})
+
+test('a folded block migrated to Lima keeps the library hint before fixing and reports each join to YAML after', () => {
+	const before = page('summary: >', '  first', '  second', '  third', '  fourth')
+	const after = page('summary: |', '  first', '  ^^second', '  ^^third', '  ^^fourth')
+	inTree({ 'page.md': before }, root => {
+		const report = lima(root, 'check', '--reader', 'lima', '--format', 'json', '--fail-on-warnings')
+		assert.equal(report.status, 1)
+		assert.deepEqual(findingsOf(report).map(({ hint }) => hint), [
+			'Use a mapping key with | or |- for multiline text and ^^ to join lines, or quote a one-line string',
+		])
+		assert.deepEqual(fixAndCheck(root, '--reader', 'lima', '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })
+		assert.equal(readFileSync(join(root, 'page.md'), 'utf8'), after)
+		const yaml = lima(root, 'check', '--format', 'json', '--fail-on-warnings')
+		assert.equal(yaml.status, 1)
+		assert.deepEqual(findingsOf(yaml).map(({ ruleId, line }) => [ruleId, line]), [
+			['lint/caret-join', 4], ['lint/caret-join', 5], ['lint/caret-join', 6],
+		])
+	})
+})
+
+test('unsupported block scalar forms get advice for the selected reader', () => {
+	const text = page('a: >+', '  x', 'b: >2', '   y', 'c: | # note', '  z', 'd: [|]')
+	const messages = [
+		'unsupported YAML spelling: ">+"',
+		'unsupported YAML spelling: ">2"',
+		'comment after block scalar header',
+		'block scalar header in flow collection',
+	]
+	inTree({ 'page.md': text }, root => {
+		for (const [reader, hint] of [
+			['yaml', 'Quote the intended text, or use | or |- under a mapping key when a literal block preserves the same value'],
+			['lima', 'Use a mapping key with | or |- for multiline text and ^^ to join lines, or quote a one-line string'],
+		]) {
+			const run = lima(root, 'check', '--reader', reader, '--format', 'json', '--fail-on-warnings')
+			assert.deepEqual([run.status, run.stderr], [1, ''])
+			assert.deepEqual(findingsOf(run).filter(finding => finding.ruleId === 'UNSUPPORTED_YAML')
+				.map(finding => [finding.message, finding.hint]), messages.map(message => [message, hint]))
+		}
+	})
+})
+
+test('--profile skills and --reader lima conflict for checking, previewing and fixing', () => {
+	inTree({ 'page.md': folded }, root => {
+		for (const mode of [[], ['--diff'], ['--fix']]) {
+			assert.deepEqual(lima(root, 'check', ...mode, '--profile', 'skills', '--reader', 'lima'), {
+				status: 2, stdout: '', stderr: 'lima: --profile skills cannot be used with --reader lima because skills are read as YAML\nSee lima --help\n',
+			})
+			assert.equal(readFileSync(join(root, 'page.md'), 'utf8'), folded)
+		}
+	})
+})
+
 test('the selected Skills profile reports its findings and excludes the file from migration', () => {
-	const text = page('name: demo', 'description: >', '  a', '  skill')
-	inTree({ 'demo/sKiLl.Md': text, 'demo/page.md': text }, root => {
-		for (const [file, ...profile] of [['demo/sKiLl.Md'], ['demo/page.md', '--profile', 'skills']]) {
-			const check = ['check', file, ...profile, '--format', 'json', '--fail-on-warnings']
+	const singleLine = page('name: demo', 'description: >', '  a skill')
+	const files = { 'demo/sKiLl.Md': singleLine, 'demo/page.md': singleLine }
+	inTree(files, root => {
+		for (const options of [['demo/sKiLl.Md'], ['--profile', 'skills', 'demo']]) {
+			const check = ['check', ...options, '--format', 'json', '--fail-on-warnings']
 			const report = lima(root, ...check)
 			assert.equal(report.status, 1)
 			assert.deepEqual(lima(root, ...check, '--fix'), report)
 			assert.deepEqual(lima(root, ...check, '--diff'), { status: 0, stdout: '', stderr: '' })
-			assert.equal(readFileSync(join(root, file), 'utf8'), text)
+			for (const file of Object.keys(files)) assert.equal(readFileSync(join(root, file), 'utf8'), singleLine, file)
 		}
-		assert.equal(lima(root, 'check', '--diff', '--profile', 'none', 'demo/sKiLl.Md').status, 1)
-		assert.equal(lima(root, 'check', '--fix', '--profile', 'none', 'demo/sKiLl.Md').status, 0)
-		assert.equal(readFileSync(join(root, 'demo/sKiLl.Md'), 'utf8'), text.replace('>', '|').replace('  skill', '  ^^skill'))
 	})
+	const literal = singleLine.replace('>', '|')
+	for (const [file, ...profile] of [['demo/page.md'], ['demo/sKiLl.Md', '--profile', 'none']]) {
+		const { diff, fix, texts } = fixedAsPreviewed({ [file]: singleLine }, '--reader', 'yaml', '--fail-on-warnings', ...profile)
+		assert.deepEqual([diff.status, diff.stderr, fix.status, fix.stderr], [1, '', 0, ''])
+		assert.deepEqual(findingsOf(fix), [])
+		assert.equal(texts[file], literal)
+	}
+})
+
+test('YAML keeps compact date offsets as text and Lima admits both offset spellings', () => {
+	const compact = '2026-01-01 10:00:00 +0800'
+	const colon = '2026-01-01 10:00:00 +08:00'
+	const negative = '2026-01-01 10:00:00 -0530'
+	const source = page(`when: ${compact} # note`, `later: ${colon}`, `extra: {date: ${negative}, note: x}`,
+		`k: [${compact}]`, `m: {d: ${negative}}`)
+	const yamlText = source.replace(colon, '2026-01-01T10:00:00+08:00')
+	const limaText = yamlText.replaceAll(compact, '2026-01-01T10:00:00+08:00').replaceAll(negative, '2026-01-01T10:00:00-05:30')
+	const positiveSpelling = "Lima's spelling is 2026-01-01T10:00:00+08:00"
+	const negativeSpelling = "Lima's spelling is 2026-01-01T10:00:00-05:30"
+	inTree({ 'page.md': source }, root => {
+		for (const reader of ['yaml', 'lima']) {
+			const run = lima(root, 'check', '--reader', reader, '--format', 'json', '--fail-on-warnings')
+			assert.equal(run.status, 1)
+			assert.deepEqual(findingsOf(run).map(finding => finding.hint), reader === 'yaml'
+				? [compactOffsetHint, positiveSpelling, compactOffsetHint, compactOffsetHint, compactOffsetHint]
+				: [positiveSpelling, positiveSpelling, negativeSpelling, positiveSpelling, negativeSpelling])
+		}
+	})
+	for (const [reader, expected] of [['yaml', yamlText], ['lima', limaText]]) {
+		const { diff, fix, texts } = fixedAsPreviewed({ 'page.md': source }, '--reader', reader, '--fail-on-warnings')
+		assert.deepEqual([diff.status, diff.stderr, fix.status, fix.stderr], [1, '', Number(reader === 'yaml'), ''])
+		assert.equal(texts['page.md'], expected)
+		assert.deepEqual(findingsOf(fix).map(({ ruleId, hint }) => [ruleId, hint]), reader === 'yaml'
+			? Array.from({ length: 4 }, () => ['INVALID_DATE', compactOffsetHint]) : [])
+	}
+})
+
+test('YAML replaces compact-offset date advice only when Lima gives a colon spelling', () => {
+	const source = page('fraction: 2026-01-01 10:00:00.5 +0800', 'hour: 2026-01-01 25:00:00 +0800',
+		'minutes: 2026-01-01 10:00 +0800')
+	const sameHints = [
+		'A component of the date, time or offset is out of range. Correct it, or quote the value',
+		'Use T and a zone such as Z or +01:00. Add seconds (:00) if omitted, or quote the value',
+	]
+	for (const [reader, hint] of [
+		['yaml', compactOffsetHint],
+		['lima', "Lima's spelling is 2026-01-01T10:00:00+08:00, in whole seconds: the fraction is dropped"],
+	]) {
+		const { diff, fix, texts } = fixedAsPreviewed({ 'page.md': source }, '--reader', reader, '--fail-on-warnings')
+		assert.deepEqual(diff, { status: 0, stdout: '', stderr: '' })
+		assert.deepEqual([fix.status, fix.stderr], [1, ''])
+		assert.deepEqual(findingsOf(fix).map(finding => finding.hint), [hint, ...sameHints])
+		assert.equal(texts['page.md'], source)
+	}
 })
 
 test('the fixed file must fit the byte limit even when the original fits', () => {
@@ -96,7 +253,8 @@ test('the fixed file must fit the byte limit even when the original fits', () =>
 })
 
 test('a selected skill also protects its contents when a hard link has an ordinary Markdown name', () => {
-	const text = page('name: demo', 'description: >', '  a', '  skill')
+	// This fold can be fixed for YAML, so the hard-link protection still has work to do.
+	const text = page('name: demo', 'description: >', '  a skill')
 	inTree({ 'demo/SKILL.md': text }, root => {
 		const skill = join(root, 'demo/SKILL.md')
 		linkSync(skill, join(root, 'alias.md'))
@@ -105,6 +263,43 @@ test('a selected skill also protects its contents when a hard link has an ordina
 		assert.deepEqual(lima(root, ...check, '--diff'), { status: 0, stdout: '', stderr: '' })
 		assert.deepEqual(lima(root, ...check, '--fix'), report)
 		assert.equal(readFileSync(skill, 'utf8'), text)
+	})
+})
+
+test('a hard link to a selected skill uses the YAML reader even with the profile disabled', () => {
+	inTree({ 'demo/SKILL.md': folded }, root => {
+		const skill = join(root, 'demo/SKILL.md')
+		const alias = join(root, 'page.md')
+		linkSync(skill, alias)
+		const options = ['--profile', 'none', '--format', 'json', '--fail-on-warnings']
+		const yaml = lima(root, 'check', ...options, '--reader', 'yaml')
+		assert.deepEqual([yaml.status, yaml.stderr], [1, ''])
+		assert.deepEqual(findingsOf(yaml).map(({ file, ruleId }) => [file, ruleId]), [
+			[native('demo/SKILL.md'), 'UNSUPPORTED_YAML'], ['page.md', 'UNSUPPORTED_YAML'],
+		])
+		const limaReader = [...options, '--reader', 'lima']
+		assert.deepEqual(lima(root, 'check', ...limaReader), yaml)
+		assert.deepEqual(lima(root, 'check', '--diff', ...limaReader), { status: 0, stdout: '', stderr: '' })
+		assert.deepEqual(fixAndCheck(root, ...limaReader), yaml)
+		for (const path of [skill, alias]) assert.equal(readFileSync(path, 'utf8'), folded)
+	})
+})
+
+test('--profile none allows a YAML-preserving edit through a skill and its hard link', () => {
+	const before = page('name: zdemo', 'description: >', '  a skill')
+	const after = page('name: zdemo', 'description: |', '  a skill')
+	inTree({ 'zdemo/SKILL.md': before }, root => {
+		const skill = join(root, 'zdemo/SKILL.md')
+		const alias = join(root, 'a.md')
+		linkSync(skill, alias)
+		const options = ['--profile', 'none', '--reader', 'lima', '--fail-on-warnings']
+		const diff = lima(root, 'check', '--diff', ...options)
+		assert.deepEqual([diff.status, diff.stderr], [1, ''])
+		assert.deepEqual(diff.stdout.match(/^--- a\/.*$/gm), ['--- a/a.md', '--- a/zdemo/SKILL.md'])
+		for (const path of [skill, alias]) assert.equal(readFileSync(path, 'utf8'), before)
+		// The alias sorts first. If it cannot write, it reports a warning before the skill fixes the shared file.
+		assert.deepEqual(fixAndCheck(root, ...options), { status: 0, stdout: '', stderr: '' })
+		for (const path of [skill, alias]) assert.equal(readFileSync(path, 'utf8'), after)
 	})
 })
 
@@ -122,7 +317,7 @@ test('--fix writes through hard links in a read-only directory as an ordinary fi
 		try {
 			const original = statSync(file)
 			writeFileSync(control, literal)
-			assert.equal(lima(root, 'check', '--fix', 'docs/page.md').status, 0)
+			assert.equal(fixAndCheck(root, 'docs/page.md').status, 0)
 			assert.equal(readFileSync(other, 'utf8'), literal)
 			const written = statSync(file)
 			assert.deepEqual([written.ino, written.uid, written.gid, written.mode],
@@ -143,7 +338,8 @@ test('--diff prints a patch, preserves CRLF and missing final newline, and uses 
 		assert.equal(readFileSync(join(root, 'one.md'), 'utf8'), header)
 		assert.deepEqual(lima(root, 'check', '--diff', '--fail-on-warnings', 'two.md'), { status: 0, stdout: '', stderr: '' })
 		assert.deepEqual(lima(root, 'check', '--diff'), { status: 2, stdout: diff, stderr: 'lima: bad.md: is not valid UTF-8\n' })
-		assert.equal(lima(root, 'check', '--fix', 'one.md').status, 0)
+		assert.equal(fixAndCheck(root, 'one.md').status, 0)
+		assert.equal(readFileSync(join(root, 'one.md'), 'utf8'), header.replace('a: b', '{a: b}'))
 		assert.equal(lima(root, 'check', '--diff', 'one.md').status, 0)
 	})
 })
@@ -161,7 +357,7 @@ test('--diff and --fix together are a usage error before writing', () => {
 test('hunks keep duplicate text at its edited occurrence and delimit a spaced path with a tab', () => {
 	const text = page('a: >', '  one', '  two', 'b: |', '  two')
 	inTree({ 'with space.md': text }, root => {
-		const diff = lima(root, 'check', '--diff')
+		const diff = lima(root, 'check', '--reader', 'lima', '--diff')
 		assert.equal(diff.stdout, '--- a/with space.md\t\n+++ b/with space.md\t\n@@ -1,7 +1,7 @@\n' +
 			' ---\n-a: >\n+a: |\n   one\n-  two\n+  ^^two\n b: |\n   two\n ---\n')
 	})
@@ -178,7 +374,7 @@ test('a diff outside the working directory names the relative path directly', ()
 test('--fix writes the braces of a pair with the fix of its value', () => {
 	const text = page('x: [day: 2024-01-01 09:00:00 Z]')
 	inTree({ 'a.md': text }, root => {
-		assert.deepEqual(lima(root, 'check', '--fix', '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })
+		assert.deepEqual(fixAndCheck(root, '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })
 		assert.equal(readFileSync(join(root, 'a.md'), 'utf8'), page('x: [{day: 2024-01-01T09:00:00Z}]'))
 	})
 })
@@ -187,7 +383,7 @@ test('later fix passes use what remains of the same verification budget', () => 
 	const split = splitFrontMatter(nearLimit)
 	assert.ok(split.kind === 'present')
 	const whole = new FixVerification()
-	assert.deepEqual(fixFrontMatter(split, whole)?.passes.map(edits => edits.length), [6, 5])
+	assert.deepEqual(fixFrontMatter(split, whole, 'lima')?.passes.map(edits => edits.length), [6, 5])
 	// The first pass reads the document, then the four folds, their halves and each of them: eight reads. The second
 	// starts from the reading of the first and tries the two folds that are left, together and one by one. The third
 	// tries the fourth fold in the text that the second left.
@@ -197,30 +393,30 @@ test('later fix passes use what remains of the same verification budget', () => 
 	// room, so nothing has checked it in the text that is written. The fourth was refused in that text.
 	const spent = new FixVerification()
 	spent.remaining = 8
-	assert.deepEqual(fixFrontMatter(split, spent)?.passes.map(edits => edits.length), [6])
+	assert.deepEqual(fixFrontMatter(split, spent, 'lima')?.passes.map(edits => edits.length), [6])
 	assert.equal(spent.remaining, 0)
 	assert.equal(spent.unchecked, 1)
 })
 
-test('a spent verification budget reports only forms unchecked in the final document', () => {
+test('a spent verification budget reports only admitted forms unchecked in the final document', () => {
 	const dates = Array.from({ length: 8 }, (_, i) => `d${i}: 2024-01-01 10:00:00Z\ns${i}: on \${d${i}}`)
 	const pair = 'item: [p: q]'
-	const plural = page(...dates, pair) // Seven dates are individually refused before reads run out.
-	const singular = page(dates[0], pair, ...dates.slice(1, 7)) // Only the first date was checked before the pair changed.
-	for (const [source, fixed, count, findings] of [
-		[plural, plural, '2 forms', 9],
-		[singular, singular.replace('p: q', '{p: q}'), '1 form', 7],
-	] as const) {
-		inTree({ 'page.md': source }, root => {
-			for (const mode of ['--diff', '--fix']) {
-				const run = lima(root, 'check', mode, '--format', 'json')
-				assert.equal(run.status, mode === '--diff' && source !== fixed ? 1 : 0)
-				assert.equal(run.stderr, `lima: page.md: verification budget spent, ${count} not checked\n`)
-				if (mode === '--diff') assert.equal(run.stdout === '', source === fixed)
-				else assert.equal(findingsOf(run).length, findings)
-				assert.equal(readFileSync(join(root, 'page.md'), 'utf8'), mode === '--diff' ? source : fixed)
-			}
-		})
+	for (const reader of ['yaml', 'lima']) {
+		// Only Lima can try these forms. In YAML mode the count, and the reads to get there, are the same without them.
+		const withheld = reader === 'yaml' ? ['compact: 2026-01-01 10:00:00 +0800', 'summary: >', '  a', '  b'] : []
+		const plural = page(...dates, pair, ...withheld) // Seven dates are individually refused before reads run out.
+		const singular = page(dates[0], pair, ...dates.slice(1, 7), ...withheld) // The pair changes after the first date is refused.
+		for (const [source, fixed, count, findings] of [
+			[plural, plural, '2 forms', 9],
+			[singular, singular.replace('p: q', '{p: q}'), '1 form', 7],
+		] as const) {
+			const { diff, fix, texts } = fixedAsPreviewed({ 'page.md': source }, '--reader', reader)
+			const notice = `lima: page.md: verification budget spent, ${count} not checked\n`
+			assert.deepEqual([diff.status, diff.stderr, fix.status, fix.stderr], [Number(source !== fixed), notice, 0, notice])
+			assert.equal(diff.stdout === '', source === fixed)
+			assert.equal(findingsOf(fix).length, findings + (withheld.length ? 2 : 0))
+			assert.equal(texts['page.md'], fixed)
+		}
 	}
 })
 
@@ -232,7 +428,7 @@ test('each document receives its own budget for previewing and writing', () => {
 		assert.equal(diff.status, 1)
 		assert.equal(diff.stderr, '')
 		assert.equal(diff.stdout.match(/^@@ /gm)?.length, names.length)
-		assert.deepEqual(lima(root, 'check', '--fix', '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })
+		assert.deepEqual(fixAndCheck(root, '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })
 		for (const name of names) assert.equal(readFileSync(join(root, name), 'utf8'), page('last: [{p: q}]'))
 	})
 })
@@ -245,7 +441,7 @@ test('--fix reports an unwritable file, continues with other files and exits inc
 			let writable = true
 			try { accessSync(path, constants.W_OK) } catch { writable = false }
 			if (writable) return t.skip('this system lets the test write a read-only file')
-			const run = lima(root, 'check', '--fix', '--fail-on-warnings')
+			const run = lima(root, 'check', '--reader', 'lima', '--fix', '--fail-on-warnings')
 			assert.equal(run.status, 2)
 			assert.match(run.stderr, /^lima: a\.md: [^\n]+\n$/)
 			assert.doesNotMatch(run.stderr, /partly written/)
@@ -259,16 +455,19 @@ test('--fix reports an unwritable file, continues with other files and exits inc
 test('Git applies a multi-file, multi-hunk preview to the exact bytes that --fix writes', () => {
 	const spaced = '---\nk: [a: x]\n' + '# unchanged\n'.repeat(12) + 'd: >\n  aa\n  bb\n---\nend'
 	// The document near the limit takes two passes, whose edits the preview shows as one.
-	const { diff, fix } = fixedAsPreviewed({ 'shifted.md': nearLimit, 'with space.md': spaced, 'nested/b.md': source,
+	const files = { 'shifted.md': nearLimit, 'with space.md': spaced, 'nested/b.md': source,
 		'old.md': spaced.replaceAll('\n', '\r'),
 		// A fold that loses a line above a pair with a date, whose braces and whose spelling are one hunk.
 		'pair.md': page('k: >', '  one', '', '  two', 'x: [day: 2024-01-01 09:00:00 Z]'),
 		// A quoted value that loses a line, a multiline literal beside such a pair, and a fold that loses a line.
 		'quoted.md': page("a: 'one", "  two'", ...Array<string>(8).fill('# unchanged'), 'b: "one', '', '  two\\nthree', '  four"',
-			'x: [day: 2024-01-01 09:00:00 Z]', ...Array<string>(8).fill('# unchanged'), 'c: >', '  one', '', '  two') })
-	assert.equal(diff.status, 1)
-	assert.equal(diff.stdout.match(/^@@ /gm)?.length, 9)
-	assert.equal(fix.status, 0)
+			'x: [day: 2024-01-01 09:00:00 Z]', ...Array<string>(8).fill('# unchanged'), 'c: >', '  one', '', '  two') }
+	for (const [reader, hunks] of [['lima', 9], ['yaml', 7]] as const) {
+		const { diff, fix } = fixedAsPreviewed(files, '--reader', reader)
+		assert.equal(diff.status, 1)
+		assert.equal(diff.stdout.match(/^@@ /gm)?.length, hunks)
+		assert.equal(fix.status, 0)
+	}
 })
 
 test('a write compares the open file with the original text, whatever its identity or modification time', async () => {
@@ -363,7 +562,7 @@ test('References blockers name the physical file line for folded, pair, scalar a
 	}, root => {
 		const invalid = 'blocked by References INVALID_INTERPOLATION: cannot interpolate this collection: "${m}"'
 		for (const mode of ['--diff', '--fix']) {
-			const run = lima(root, 'check', mode)
+			const run = mode === '--diff' ? lima(root, 'check', '--reader', 'lima', mode) : fixAndCheck(root, '--reader', 'lima')
 			assert.equal(run.status, mode === '--diff' ? 1 : 0)
 			const line = mode === '--diff' ? 7 : 6 // The literal edit removes the blank line above the token.
 			assert.deepEqual(run.stderr.trimEnd().split('\n'), [
@@ -396,7 +595,7 @@ test('quoted values become folded sentences or literal paragraphs, in the previe
 			' steps:\r\n-  - "one \\\r\n-    two"\r\n-about: "First line\r\n-  second line.\r\n-\r\n-  Second paragraph."\r\n' +
 			'+  - "one two"\r\n+about: |-\r\n+  First line second line.\r\n+  Second paragraph.\r\n ---\r\n')
 		assert.equal(readFileSync(file, 'utf8'), text)
-		assert.deepEqual(lima(root, 'check', '--fix', '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })
+		assert.deepEqual(fixAndCheck(root, '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })
 		assert.equal(readFileSync(file, 'utf8'), fixed)
 		assert.deepEqual(lima(root, 'check', '--diff'), { status: 0, stdout: '', stderr: '' })
 	})
@@ -405,7 +604,7 @@ test('quoted values become folded sentences or literal paragraphs, in the previe
 test('--fix keeps a quoted fallback ahead of the next literal block', () => {
 	const text = page('intro: "First paragraph.', '', '  Second paragraph."', '  # a note', 'summary: "One.', '', '  Two."')
 	inTree({ 'page.md': text }, root => {
-		assert.deepEqual(lima(root, 'check', '--fix', '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })
+		assert.deepEqual(fixAndCheck(root, '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })
 		assert.equal(readFileSync(join(root, 'page.md'), 'utf8'),
 			page('intro: "First paragraph.\\nSecond paragraph."', '  # a note', 'summary: |-', '  One.', '  Two.'))
 	})
@@ -414,7 +613,7 @@ test('--fix keeps a quoted fallback ahead of the next literal block', () => {
 test('--fix removes the multiline quote finding and preserves a refused escape with or without a dollar', () => {
 	const text = page('a: "a \\q b', '', '  c"', 'b: "a \\q $ b', '', '  c"')
 	inTree({ 'page.md': text }, root => {
-		const run = lima(root, 'check', '--fix', '--format', 'json', '--fail-on-warnings')
+		const run = fixAndCheck(root, '--format', 'json', '--fail-on-warnings')
 		assert.equal(run.status, 1)
 		assert.equal(run.stderr, '')
 		assert.deepEqual(findingsOf(run).map(f => [f.ruleId, f.line]), [['INVALID_ESCAPE', 2], ['INVALID_ESCAPE', 3]])
@@ -438,7 +637,7 @@ test('multiline quote fixes preserve escape spellings, comments and references',
 		'partial.md': [['other: $(absent)', 'k: "a $(p)', '', '  b"'], ['other: $(absent)', 'k: |-', '  a $(p)', '  b']],
 	}
 	inTree(Object.fromEntries(Object.entries(fixes).map(([name, [before]]) => [name, page(...before)])), root => {
-		assert.deepEqual(lima(root, 'check', '--fix', '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })
+		assert.deepEqual(fixAndCheck(root, '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })
 		for (const [name, [, after]] of Object.entries(fixes)) assert.equal(readFileSync(join(root, name), 'utf8'), page(...after), name)
 		assert.deepEqual(lima(root, 'check', '--diff'), { status: 0, stdout: '', stderr: '' })
 	})
@@ -455,7 +654,8 @@ test('a References blocker keeps its line where a fix above it joins lines', () 
 		'limit.md': page('k: "a', '  b"', 'd: ' + compact, long),
 	}, root => {
 		for (const [mode, joined, limit] of [['--diff', 6, 5], ['--fix', 4, 4]] as const) {
-			const notices = lima(root, 'check', mode).stderr.trimEnd().split('\n')
+			const run = mode === '--diff' ? lima(root, 'check', '--reader', 'lima', mode) : fixAndCheck(root, '--reader', 'lima')
+			const notices = run.stderr.trimEnd().split('\n')
 			assert.equal(notices.length, 2)
 			assert.equal(notices[0],
 				`lima: joined.md:${joined}: date fix blocked by References UNRESOLVED_REFERENCE: unresolved reference: "$(unknown)"`)
@@ -471,7 +671,7 @@ test('a References error on the proposed date spelling also explains its refusal
 	const text = page('d: ' + date, 's: ' + 'a'.repeat(16384 - date.length) + '${d}')
 	inTree({ 'limit.md': text }, root => {
 		for (const mode of ['--diff', '--fix']) {
-			const run = lima(root, 'check', mode)
+			const run = lima(root, 'check', '--reader', 'lima', mode)
 			assert.equal(run.status, 0)
 			assert.match(run.stderr, /^lima: limit\.md:3: date fix blocked by References RESOURCE_LIMIT: [^\n]+\n$/)
 			assert.equal(readFileSync(join(root, 'limit.md'), 'utf8'), text)
@@ -494,7 +694,7 @@ test('--fix writes Lima\'s spelling of a scalar of YAML and quotes a plain key, 
 			'-/docs/a/: {seo.title: y}', '+"/docs/a/": {"seo.title": y}', '-    Step two: bake', '+    "Step two": bake'])
 			assert.ok(diff.stdout.split('\n').includes(line), line)
 		assert.equal(readFileSync(file, 'utf8'), before)
-		const fix = lima(root, 'check', '--fix', '--format', 'json')
+		const fix = fixAndCheck(root, '--format', 'json')
 		assert.deepEqual([fix.status, fix.stderr], [0, ''])
 		assert.equal(readFileSync(file, 'utf8'), after)
 		// What remains: the spelling that stays a string, the first key of the item with both ways in its hint, and
@@ -518,14 +718,14 @@ test('a pair takes its braces in the pass that quotes its key and respells its v
 		const verification = new FixVerification()
 		const split = splitFrontMatter(before)
 		assert.equal(split.kind, 'present')
-		const edit = split.kind === 'present' ? fixFrontMatter(split, verification) : undefined
+		const edit = split.kind === 'present' ? fixFrontMatter(split, verification, 'yaml') : undefined
 		assert.deepEqual(edit?.passes.map(pass => pass.map(({ replacement }) => replacement)), [['{', '"a b"', '}', '{', 'true', '}']])
 		// One read of the document and one of the text with the six edits. The reading of that text shows that nothing
 		// is left to fix.
 		assert.equal(MAX_FIX_READS - verification.remaining, 2)
 		const diff = '--- a/page.md\n+++ b/page.md\n@@ -1,3 +1,3 @@\n ---\n-x: [a b: 1, c: True]\n+x: [{"a b": 1}, {c: true}]\n ---\n'
 		assert.deepEqual(lima(root, 'check', '--diff'), { status: 1, stdout: diff, stderr: '' })
-		assert.deepEqual(lima(root, 'check', '--fix', '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })
+		assert.deepEqual(fixAndCheck(root, '--fail-on-warnings'), { status: 0, stdout: '', stderr: '' })
 		assert.equal(readFileSync(join(root, 'page.md'), 'utf8'), after)
 	})
 })
@@ -561,14 +761,17 @@ test('a pair takes its braces whatever its key and its value take, and a referen
 		'moving.md': [['x: "\\u0024{x}$"', 'k: "$\\', '  $$(p) | $\\', '  {x}$\\', '  $(p)"'],
 			['x: "\\u0024{x}$"', 'k: "$\\', '  $$(p) | $\\', '  {x}$\\', '  $(p)"'], ['INVALID_QUOTE']],
 	}
-	const { diff, fix, texts } = fixedAsPreviewed(Object.fromEntries(Object.entries(documents).map(([name, [before]]) => [name, page(...before)])))
-	assert.equal(diff.status, 1)
-	assert.equal(fix.status, 0)
-	// The one notice is that of the partial. No document spends its reads.
-	assert.equal(fix.stderr, 'lima: partial.md:2: fixes blocked by References UNRESOLVED_REFERENCE: unresolved reference: "$(p)"\n')
-	assert.equal(diff.stderr, fix.stderr)
-	for (const [name, [, after, findings]] of Object.entries(documents)) {
-		assert.equal(texts[name], page(...after), name)
-		assert.deepEqual(findingsOf(fix).filter(finding => finding.file === name).map(finding => finding.ruleId), findings, name)
+	const files = Object.fromEntries(Object.entries(documents).map(([name, [before]]) => [name, page(...before)]))
+	for (const reader of ['yaml', 'lima']) {
+		const { diff, fix, texts } = fixedAsPreviewed(files, '--reader', reader)
+		assert.equal(diff.status, 1)
+		assert.equal(fix.status, 0)
+		// The one notice is that of the partial. No document spends its reads.
+		assert.equal(fix.stderr, 'lima: partial.md:2: fixes blocked by References UNRESOLVED_REFERENCE: unresolved reference: "$(p)"\n')
+		assert.equal(diff.stderr, fix.stderr)
+		for (const [name, [, after, findings]] of Object.entries(documents)) {
+			assert.equal(texts[name], page(...after), name)
+			assert.deepEqual(findingsOf(fix).filter(finding => finding.file === name).map(finding => finding.ruleId), findings, name)
+		}
 	}
 })

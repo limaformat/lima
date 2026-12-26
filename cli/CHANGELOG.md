@@ -32,6 +32,11 @@ The package's major version follows the Lima language's major version.
   once a partial `$(name)` is supplied, and a key that would be longer in quotes than the 1024 characters YAML allows
   a key on one line.
 - `lint/float-spelling` reads the floats of YAML that Lima now converts, `+1.5` and `1.`, by its rule.
+- `--reader yaml|lima` selects the expected reader for `lima check` and defaults to `yaml`. The GitHub Action takes
+  the same choice as its `reader` input.
+- Three lint warnings apply only to files using the `yaml` reader. They report plain text YAML refuses
+  (`lint/yaml-refused-plain`), literal block lines where Lima interprets `^^` as a join (`lint/caret-join`), and
+  unquoted text keys that YAML gives another type (`lint/typed-key`).
 - A pair in a flow sequence takes its braces in the pass that fixes its key and its value, whatever they take:
   `[a b: True]` becomes `[{"a b": true}]`, `[a: 1.]` becomes `[{a: 1.0}]`, and `[a: +1.50]` becomes `[{a: +1.50}]`
   with the findings of its value. An item that is no pair, such as `bare:`, keeps its reading and its finding.
@@ -41,6 +46,13 @@ The package's major version follows the Lima language's major version.
 - A pass starts from the text and the reading that the pass before verified, so a file takes fewer reads of its
   budget. A literal block of more than twice the UTF-8 bytes of the quoted value it replaces is not written: the
   value goes onto one line.
+
+### Changed
+
+- `lima check --reader lima --fix` migrates a page to Lima. Checking, previewing and fixing use the same reader
+  for each file, so a migration report agrees with a fresh check of the written file. YAML always applies to skills,
+  and `--profile skills --reader lima` exits with status 2. In YAML mode the fixer keeps folded blocks that would
+  need `^^` joins and date-times with compact offsets as written, preserving what the YAML reader sees.
 
 ## [2.5.0] — 2026-12-18
 

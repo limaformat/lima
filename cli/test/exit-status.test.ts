@@ -178,6 +178,7 @@ describe('the exit status', () => {
 				[['a.md'], 'unknown command "a.md"'],
 				[['fmt', 'a.md'], 'unknown command "fmt"'],
 				[['check', '--format', 'sarif'], '--format takes text|github|json, not "sarif"'],
+				[['check', '--reader', 'auto'], '--reader takes yaml|lima, not "auto"'],
 				[['check', '--profile', 'auto'], '--profile takes skills|none, not "auto"'],
 				[['check', ''], 'a path must not be empty'],
 				[['check', '--exclude', ''], 'an excluded path must not be empty'],
@@ -188,7 +189,7 @@ describe('the exit status', () => {
 			// Node and Bun word what parseArgs refuses for themselves.
 			// An excluded path that starts with a hyphen is written with `=`, as the action writes each of its own.
 			for (const args of [['check', '--strict'], ['check', '-x'], ['check', '--format'], ['check', '--fail-on-warnings=yes'], ['check', '--help=all'],
-				['check', '--exclude'], ['check', '--exclude', '-a.md'], ['check', '--exclude', '--', 'a.md']]) {
+				['check', '--reader'], ['check', '--exclude'], ['check', '--exclude', '-a.md'], ['check', '--exclude', '--', 'a.md']]) {
 				const run = lima(root, ...args)
 				assert.deepStrictEqual([run.status, run.stdout], [2, ''], args.join(' '))
 				assert.match(run.stderr, /^lima: [^\n]+\nSee lima --help\n$/, args.join(' '))
@@ -307,7 +308,7 @@ describe('the command line', () => {
 	})
 
 	test('the usage names every option and every exit status, in lines of at most 80 characters', () => {
-		for (const part of ['lima check', '--exclude <path>', '--format text|github|json', '--profile skills|none', '--fail-on-warnings', '--help', '--version',
+		for (const part of ['lima check', '--exclude <path>', '--format text|github|json', '--reader yaml|lima', '--profile skills|none', '--fail-on-warnings', '--help', '--version',
 			'  0  ', '  1  ', '  2  '])
 			assert.ok(HELP.includes(part), part)
 		for (const line of HELP.split('\n')) assert.ok(line.length <= 80, line)

@@ -98,13 +98,19 @@ async function check(command: CheckCommand, program: Program, complain: (message
 	let changed = false
 	let checked = 0
 	const files = (await selectFiles(command.paths, excluded.paths, problem))
-		.map(file => ({ ...file, skill: skillDirectory(file, command.profile),
-			protectedSkill: command.profile === 'skills' || command.profile === undefined && file.hasSkillName }))
-	// Writing in place also changes hard links. An ordinary name can reach a skill later in output order.
+		.map(file => {
+			const skill = skillDirectory(file, command.profile)
+			const isSkill = file.hasSkillName || skill !== undefined
+			const reader = isSkill ? 'yaml' : command.reader
+			return { ...file, skill, isSkill, reader, protectedSkill: isSkill && command.profile !== 'none' }
+		})
+	// An ordinary name can reach a skill later in output order. Discover the skill identities first, then look
+	// up ordinary paths only if a skill has another link and the result could affect reading or editing.
+	const protectSkillLinks = command.mode !== 'check' && command.profile !== 'none'
 	const linkedSkills = new Set<string>()
-	if (command.mode !== 'check' && files.some(file => !file.protectedSkill)) {
+	if (files.some(file => file.reader === 'lima' || protectSkillLinks && !file.protectedSkill)) {
 		for (const file of files) {
-			if (!file.protectedSkill) continue
+			if (!file.isSkill) continue
 			try {
 				const info = await stat(file.path, { bigint: true })
 				if (info.nlink > 1n) linkedSkills.add(fileIdentity(info))
@@ -114,10 +120,15 @@ async function check(command: CheckCommand, program: Program, complain: (message
 		}
 	}
 	for (const file of files) {
+		let { reader } = file
 		let editable = command.mode !== 'check' && !file.protectedSkill
 		let source
 		try {
-			if (editable && linkedSkills.size) editable = !linkedSkills.has(fileIdentity(await stat(file.path, { bigint: true })))
+			if (linkedSkills.size && (reader === 'lima' || protectSkillLinks && editable) &&
+				linkedSkills.has(fileIdentity(await stat(file.path, { bigint: true })))) {
+				reader = 'yaml'
+				if (protectSkillLinks) editable = false
+			}
 			source = await readText(file.path)
 		} catch (error) {
 			problem(file.name, reasonOf(error))
@@ -127,7 +138,7 @@ async function check(command: CheckCommand, program: Program, complain: (message
 		const split = editable ? splitFrontMatter(source) : undefined
 		if (split?.kind === 'present') {
 			const verification = new FixVerification()
-			const edit = fixFrontMatter(split, verification)
+			const edit = fixFrontMatter(split, verification, reader)
 			let written = false
 			let failure: string | undefined
 			if (edit) {
@@ -157,7 +168,7 @@ async function check(command: CheckCommand, program: Program, complain: (message
 			}
 		}
 		if (command.mode === 'diff') continue
-		for (const finding of checkText(source, file.skill)) findings.push({ file: file.name, ...finding })
+		for (const finding of checkText(source, file.skill, reader)) findings.push({ file: file.name, ...finding })
 	}
 	// What a run says beside its findings is said once the files are known, so that a usage error is all that its run
 	// says. Two of it leave the exit status as it is, an excluded path that names nothing and a run without a file: a

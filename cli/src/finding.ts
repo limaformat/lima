@@ -7,7 +7,7 @@ export interface Finding {
 	/** One-based column in Unicode code points. A condition of the whole document has none. */
 	readonly column?: number
 	readonly severity: 'error' | 'warning'
-	/** A Core code such as `DUPLICATE_KEY`, or the id of a rule of the checker such as `lint/float-spelling`. */
+	/** A Core code such as `DUPLICATE_KEY`, or the id of a checker rule such as `lint/yaml-refused-plain`. */
 	readonly ruleId: string
 	/** What was found. It may hold any text of the file, so each output format escapes it for itself. */
 	readonly message: string

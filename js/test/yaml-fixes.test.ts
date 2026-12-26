@@ -4,7 +4,45 @@ import { inspectCore, LimaError, parse, parseCore, type SourcePosition } from '.
 import { inspectForms, type FormedInspection } from '../src/inspect.ts'
 import { readReferences } from '../tooling/references-reading.ts'
 import { applyEdits, throughEdits } from '../tooling/text-edits.ts'
-import { FixVerification, MAX_FIX_READS, quotedWriters, sameCoreValue, separateYamlFixes, yamlFixes } from '../tooling/yaml-fixes.ts'
+import { fixKeepsValue, FixVerification, MAX_FIX_READS, quotedWriters, sameCoreValue, separateYamlFixes, yamlFixes, type YamlFix } from '../tooling/yaml-fixes.ts'
+
+const readerCases = [
+	['folded', 'k: >\n  red\n  kite\n', false],
+	['folded', 'k: >\n  red kite\n', true],
+	['date', 'k: 2026-01-01 10:00:00 +0800 # note', false],
+	['date', 'k: 2026-01-01 10:00:00 -0530', false],
+	['date', 'k: 2026-01-01 10:00:00 +08:00', true],
+	['quoted', 'k: "red\n  kite"', true],
+	['quoted', 'k: "red\n\n  kite"', true],
+	['pair', 'k: [a: b]', true],
+	['scalar', 'k: 1.', true],
+	['key', 'a b: x', true],
+] as const
+
+for (const [form, source, keepsYaml] of readerCases) {
+	test(`reader admission for ${form} in ${JSON.stringify(source)}`, () => {
+		const [fix, ...others] = yamlFixes(source).fixes
+		assert.equal(fix.diagnostic.form, form)
+		assert.deepEqual(others, [])
+		assert.equal(fixKeepsValue(fix, source, 'lima'), true)
+		assert.equal(fixKeepsValue(fix, source, 'yaml'), keepsYaml)
+	})
+}
+
+test('counts only reader-admitted candidates before and after the last read', () => {
+	const source = 'd: 2026-01-01 10:00:00 +0800\nk: >\n  red\n  kite\nflag: True\n'
+	for (const [reader, pending] of [['yaml', 1], ['lima', 3]] as const) {
+		const select = (fix: YamlFix, text: string) => fixKeepsValue(fix, text, reader)
+		const verification = new FixVerification()
+		verification.remaining = 1
+		assert.deepEqual(yamlFixes(source, { select, verification }).fixes, [])
+		assert.equal(verification.unchecked, pending)
+		verification.remaining = 2
+		assert.equal(yamlFixes(source, { select, verification }).fixes.length, pending)
+		assert.equal(verification.remaining, 0)
+		assert.equal(verification.unchecked, 0)
+	}
+})
 
 // What a document reads as: the Core value with its kinds and the order of its keys, and what References makes of it
 // with the partials given.

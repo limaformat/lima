@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { inTree, type Run } from './run.ts'
+import { inTree, page, type Run } from './run.ts'
 
 const REPOSITORY = join(import.meta.dirname, '..', '..')
 const PROGRAM = 'actions/check/main.mjs'
@@ -20,7 +20,7 @@ const STEP = Object.fromEntries(Object.entries(process.env)
 	.filter(([name]) => !name.startsWith('INPUT_') && name !== 'GITHUB_OUTPUT')) as Record<string, string>
 
 /** The inputs as the runner hands them where a workflow sets none: each by its name, with the default of action.yml. */
-const DEFAULTS = { INPUT_PATHS: '', INPUT_EXCLUDE: '', INPUT_PROFILE: '', 'INPUT_FAIL-ON-WARNINGS': 'false' }
+const DEFAULTS = { INPUT_PATHS: '', INPUT_EXCLUDE: '', INPUT_READER: '', INPUT_PROFILE: '', 'INPUT_FAIL-ON-WARNINGS': 'false' }
 
 /** Runs the program of the action in a checkout, from a working directory, in an environment. */
 function program(checkout: string, env: Record<string, string>, cwd: string): Run {
@@ -113,6 +113,23 @@ describe('the command that the action runs', () => {
 		// The command says which profiles there are, so the action hands on what it is given, as one argument.
 		for (const profile of ['none', 'other', '--help', 'a b'])
 			assert.deepStrictEqual(argumentsFor({ INPUT_PROFILE: profile }), ['check', '--format=github', `--profile=${profile}`, '--'], profile)
+	})
+
+	test('hands the reader input to the command as a single option before the paths', () => {
+		for (const reader of ['yaml', 'lima', 'other', '--help', 'a b'])
+			assert.deepStrictEqual(argumentsFor({ INPUT_READER: reader, INPUT_PATHS: 'docs' }),
+				['check', '--format=github', `--reader=${reader}`, '--', 'docs'], reader)
+	})
+
+	test('checks the workspace for the reader named by the action input', () => {
+		inTree({ 'page.md': page('title: @home') }, cwd => {
+			const inputs = { 'INPUT_FAIL-ON-WARNINGS': 'true' }
+			const yaml = action(REPOSITORY, { ...inputs, INPUT_READER: 'yaml' }, { cwd })
+			assert.deepEqual([yaml.status, yaml.stderr, yaml.outputs], [1, '', 'exit-status=1\n'])
+			assert.match(yaml.stdout, /title=lint\/yaml-refused-plain::/)
+			assert.deepEqual(action(REPOSITORY, { ...inputs, INPUT_READER: 'lima' }, { cwd }),
+				{ status: 0, stdout: '', stderr: '', outputs: 'exit-status=0\n' })
+		})
 	})
 
 	// The runner names an input of a JavaScript action as @actions/core reads it: a hyphen stays, a space becomes `_`.

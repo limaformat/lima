@@ -23,7 +23,7 @@ as with `lima check`.
 
 ## YAML migration quick fixes
 
-For a file moving to a Lima reader, six quick fixes make the same edits as `lima check --fix`:
+For a file moving to a Lima reader, six quick fixes make the same edits as `lima check --reader lima --fix`:
 
 - **Use a literal block scalar** writes a folded body or a multiline quoted mapping value as `|` or `|-`.
   The folded-body fix uses `^^` on joined lines.

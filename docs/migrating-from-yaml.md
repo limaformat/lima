@@ -128,13 +128,14 @@ its spelling and warns. With References, a quoted value interpolates each source
 ## Converting a site
 
 ```sh
-lima check --diff content
-lima check --fix content
+lima check --reader lima --diff content
+lima check --reader lima --fix content
 ```
 
-The first command shows the fixes as a unified diff, the second writes them and reports what remains. Run `--fix`
-when you switch to a Lima reader: the folded fix writes `^^`, which a YAML reader reads as text. Skill files are
-never edited.
+The first command shows the fixes as a unified diff, and the second writes the same edits and reports what remains
+for a Lima reader. Without `--reader lima`, the fixes preserve the reading for YAML. The folded fix may write `^^`
+on joined lines for Lima. A YAML reader reads those markers as text. Skills always use YAML and are protected from
+edits by default.
 
 Each fix is read back before it is shown or written and must give the same value, including key order, scalar kinds
 and, where the document uses references, the value with references evaluated. The Core warnings that no fix ends
@@ -155,7 +156,7 @@ keeps its quotes unless it needs double quotes to write a line break as `\n`.
 A scalar of YAML takes Lima's spelling of the value that was read, `True` becoming `true`, `+3` becoming `3`, `1.`
 becoming `1.0` and `0x10` becoming `16`, and a plain key of a mapping takes quotes. A number keeps its digits, so
 that a YAML reader reads the type and the zero it read before: `+0.0000001` becomes `0.0000001` and `-0.` becomes
-`-0.0`. A pair takes its braces whatever its key and its value take: `lima check --fix` writes `[a b: True]` as
+`-0.0`. A pair takes its braces whatever its key and its value take: `lima check --reader lima --fix` writes `[a b: True]` as
 `[{"a b": true}]` in one pass. In an editor a quick fix makes the edit of one diagnostic, and each is checked by
 itself. Strict mode reports the first error alone: the pair, whose quick fix is its braces, then the key and then the
 value, each with its own. An error without a fix, such as `007`, stays the one that strict mode shows until you have
@@ -170,7 +171,7 @@ complete escape, the first key of a sequence item, where you choose between a ma
 spelling a reference inserts into text or could insert once a partial `$(name)` is supplied, a key that would be
 longer in quotes than the 1024 characters YAML allows a key on one line, and other forms in the table above, such as `007`, a number YAML
 reads differently, a duplicate key or a quoted value that YAML does not read over its lines. Choose the meaning of each
-yourself. `lima check --fail-on-warnings` then shows whether anything remains.
+yourself. `lima check --reader lima --fail-on-warnings` checks the resulting files with the same reader as the migration.
 [CLI usage](../cli/README.md#preview-and-apply-fixes)
 
 ## Measured front matter

@@ -35,12 +35,13 @@ const action = load(repository('actions/check/action.yml')) as Action
 const manifest = JSON.parse(repository('cli/package.json')) as { version: string; engines: { node: string } }
 
 describe('the action of the command-line checker', () => {
-	test('takes the paths, the excluded paths, the profile and fail-on-warnings, with the defaults of the command', () => {
+	test('takes the paths, the excluded paths, the reader, the profile and fail-on-warnings, with the defaults of the command', () => {
 		// An empty input is one that the command line does without: the working directory, no excluded path, and the
-		// profile by the name of a file.
+		// default reader and profile.
 		assert.deepStrictEqual(Object.entries(action.inputs).map(([name, input]) => [name, input.default, input.required]), [
 			['paths', '', undefined],
 			['exclude', '', undefined],
+			['reader', '', undefined],
 			['profile', '', undefined],
 			['fail-on-warnings', 'false', undefined],
 		])

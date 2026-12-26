@@ -89,7 +89,7 @@ export function explicitKey(text: string, start: number, end: number, ctx: Conte
 }
 
 // YAML 1.2.2 §5.3. No plain scalar starts with one of these, apart from the three that isPlainKey admits.
-const yamlIndicators = '-?:,[]{}#&*!|>\'"%@`'
+export const yamlIndicators = '-?:,[]{}#&*!|>\'"%@`'
 // §6 `yaml-typed-key`, for a candidate without its underscores: a superset of what a YAML reader types as a number
 // or as a date and keyRequiresQuotes does not take. A number, also after a base prefix or in base sixty, and a date
 // with a clock whose minutes or seconds have one digit.

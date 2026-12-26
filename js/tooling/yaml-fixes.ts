@@ -18,6 +18,24 @@ export interface YamlFix {
 	readonly title: string
 }
 
+export const FRONT_MATTER_READERS = ['yaml', 'lima'] as const
+export type FrontMatterReader = typeof FRONT_MATTER_READERS[number]
+
+/** An offset with four digits at the end of a date-time spelling. */
+export const compactDateOffset = /([+-]\d\d)(\d\d)$/
+const joinMarker = '^^'
+
+/** Whether a candidate can keep the value for the reader, before the usual read-back. */
+export function fixKeepsValue(fix: YamlFix, text: string, reader: FrontMatterReader): boolean {
+	if (reader === 'lima') return true
+	if (fix.diagnostic.form === 'folded') return !fix.edits.some(edit => edit.replacement === joinMarker)
+	if (fix.diagnostic.form === 'date') {
+		const [edit] = fix.edits
+		return !compactDateOffset.test(text.slice(edit.start, edit.end))
+	}
+	return true
+}
+
 // Follow the folded value between successive pieces of source text. The only body edits are a join before
 // content and the removal of blank lines where the literal needs fewer physical breaks.
 function literalEdits(text: string, scalar: InspectedScalar, value: string): TextEdit[] | undefined {
@@ -48,7 +66,7 @@ function literalEdits(text: string, scalar: InspectedScalar, value: string): Tex
 			blanks.push(lineStart)
 			continue
 		}
-		if (content.startsWith('^^')) return
+		if (content.startsWith(joinMarker)) return
 		const from = at
 		while (value[at] === '\n') at++
 		const breaks = at - from
@@ -62,7 +80,7 @@ function literalEdits(text: string, scalar: InspectedScalar, value: string): Tex
 		// After the first piece, the preceding physical line already supplies one break.
 		const blankLines = from === 0 ? breaks : Math.max(0, breaks - 1)
 		if (blankLines < blanks.length) edits.push({ start: blanks[blankLines], end: lineStart, replacement: '' })
-		if (join) edits.push({ start: lineStart + indent, end: lineStart + indent, replacement: '^^' })
+		if (join) edits.push({ start: lineStart + indent, end: lineStart + indent, replacement: joinMarker })
 		blanks = []
 	}
 	return edits
@@ -159,7 +177,7 @@ function candidates(text: string, inspection: FormedInspection, writers: typeof 
 		if (form === 'date' && scalar?.kind === 'instant' && spelling !== undefined && !spelling.includes('.')) {
 			// The reader already checked the calendar and the zone. Keep the author's clock and offset.
 			const replacement = spelling.slice(0, 10) + 'T' + spelling.slice(11).replace(' ', '')
-				.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')
+				.replace(compactDateOffset, '$1:$2')
 			const edits = [{ start: position.offset, end: scalar.span.end.offset, replacement }]
 			fixes.push([{ diagnostic, edits, title: 'Use the ISO date-time' }])
 		} else if (form === 'folded' && scalar?.kind === 'string') {
@@ -273,7 +291,8 @@ export interface YamlPatch {
 }
 
 interface FixOptions {
-	select?: (fix: YamlFix) => boolean
+	/** Select candidates against the text of the current pass, including when counting those left unchecked. */
+	select?: (fix: YamlFix, text: string) => boolean
 	/** What the text reads as, where the caller knows: from the patch of the pass before, or from its own inspection. */
 	reading?: Reading
 	verification?: FixVerification
@@ -294,9 +313,11 @@ function trials(text: string, { select, reading, verification = new FixVerificat
 	references: readBack = readReferences, writers = quotedWriters }: FixOptions) {
 	const before = reading?.inspection ?? verification.read(() => inspect(text))
 	if (!before) return
-	const candidatesOf = (edited: string, inspection: FormedInspection) => candidates(edited, inspection, writers)
+	const candidatesOf = (edited: string, inspection: FormedInspection) => {
+		const groups = candidates(edited, inspection, writers)
+		return select ? groups.map(group => group.filter(fix => select(fix, edited))).filter(group => group.length) : groups
+	}
 	let proposed = candidatesOf(text, before)
-	if (select) proposed = proposed.map(group => group.filter(select)).filter(group => group.length)
 	// An edit can put an opener or a dollar pair into the text for the first time: in what it writes, or where that
 	// meets the text beside it, as the join of two quoted lines does.
 	const opener = /\$[$({]/
@@ -382,7 +403,7 @@ export function yamlFixes(text: string, options: FixOptions = {}): YamlPatch {
 	const { patch, refused } = trial.together(trial.proposed)
 	// The CLI can expose another candidate on its next pass. Count it from the last successful read-back when no
 	// read remains for that pass.
-	if (!options.select && !verification.remaining && trial.proposed.length) {
+	if (!verification.remaining && trial.proposed.length) {
 		const left = patch ? trial.candidatesOf(patch.text, patch.reading!.inspection).filter(trial.allowed).length : trial.proposed.length
 		verification.unchecked = left - refused
 	}

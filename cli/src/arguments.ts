@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util'
+import { FRONT_MATTER_READERS, type FrontMatterReader } from '../../js/tooling/yaml-fixes.ts'
 
 export const HELP = `Usage: lima check [options] [--] [path...]
        lima --help | --version
@@ -17,6 +18,7 @@ Options:
                              under it. The path is literal, and the option
                              can be repeated
   --format text|github|json  How the findings are written (default: text)
+  --reader yaml|lima         Who reads the front matter (default: yaml)
   --profile skills|none      Check every file as an Agent Skills SKILL.md, or
                              none (default: each file named SKILL.md)
   --fix                      Write the fixes, then report what remains
@@ -25,10 +27,11 @@ Options:
   -h, --help                 Show this help
   --version                  Show the version
 
-Use --fix when moving to a Lima reader: a YAML reader reads the ^^ that a
-folded fix writes as text. Skill files (SKILL.md, or every file with
---profile skills) are never edited. --diff ignores --format and
---fail-on-warnings.
+Check, --diff and --fix use the same reader for each file. To migrate a
+page to Lima, use --reader lima --fix. A SKILL.md always uses YAML, even
+with --profile none. --profile skills also uses YAML for every file and
+cannot be combined with --reader lima. By default, skills are protected
+from edits. --diff ignores --format and --fail-on-warnings.
 
 Exit status:
   0  Check or --fix: no remaining error (or warning with --fail-on-warnings)
@@ -46,6 +49,8 @@ export type Format = typeof FORMATS[number]
 export interface CheckCommand {
 	readonly kind: 'check'
 	readonly format: Format
+	/** The reader for ordinary files. Skills use YAML. */
+	readonly reader: FrontMatterReader
 	/** The profile for every file, or for none. Without one, the name of a file selects its profile. */
 	readonly profile: typeof PROFILES[number] | undefined
 	readonly mode: 'check' | 'fix' | 'diff'
@@ -74,6 +79,7 @@ function parse(args: string[]) {
 			options: {
 				exclude: { type: 'string', multiple: true, default: [] },
 				format: { type: 'string', default: 'text' },
+				reader: { type: 'string', default: 'yaml' },
 				profile: { type: 'string' },
 				fix: { type: 'boolean' },
 				diff: { type: 'boolean' },
@@ -96,13 +102,17 @@ export function parseCommand(args: string[]): Command {
 	if (values.version) return { kind: 'version' }
 	if (command !== 'check') throw new UsageError(command === undefined ? 'expected the command check' : `unknown command ${JSON.stringify(command)}`)
 	if (values.fix && values.diff) throw new UsageError('--diff and --fix cannot be used together')
+	const reader = choice('reader', FRONT_MATTER_READERS, values.reader)
+	const profile = values.profile === undefined ? undefined : choice('profile', PROFILES, values.profile)
+	if (reader === 'lima' && profile === 'skills') throw new UsageError('--profile skills cannot be used with --reader lima because skills are read as YAML')
 	if (paths.includes('')) throw new UsageError('a path must not be empty')
 	// An empty path would be the working directory, and the run would leave out everything.
 	if (values.exclude.includes('')) throw new UsageError('an excluded path must not be empty')
 	return {
 		kind: 'check',
 		format: choice('format', FORMATS, values.format),
-		profile: values.profile === undefined ? undefined : choice('profile', PROFILES, values.profile),
+		reader,
+		profile,
 		mode: values.fix ? 'fix' : values.diff ? 'diff' : 'check',
 		failOnWarnings: values['fail-on-warnings'],
 		paths: paths.length ? paths : ['.'],

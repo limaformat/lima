@@ -63,7 +63,7 @@ export function cliFloatWarnings(document: FloatDocument, text = document.text) 
   const standalone = document.languageId === "lima";
   const source = standalone ? `---\n${text}---\n` : text;
   const lines = text.split(/\r\n|\r|\n/);
-  return checkText(source, undefined).filter(({ ruleId }) => ruleId === FLOAT_SPELLING_CODE)
+  return checkText(source, undefined, standalone ? "lima" : "yaml").filter(({ ruleId }) => ruleId === FLOAT_SPELLING_CODE)
     .map(({ line, column, message, hint, ruleId, severity }) => {
       deepStrictEqual(severity, "warning");
       ok(column !== undefined && hint !== undefined);

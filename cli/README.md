@@ -2,7 +2,8 @@
 
 `lima check` reads the front matter of Markdown files as [Lima](https://github.com/limaformat/lima#readme) reads it
 and reports, with the file, the line, the column and a hint, what Lima rejects and what Lima reads differently from
-what the author likely meant. Run it without options to check a site that still uses a YAML reader. Use `--fix` when moving to Lima.
+what the author likely meant. The default reader is YAML for both checking and fixing. Use `--reader lima --fix`
+when moving to Lima and `--reader lima` for later checks. Skill files always use YAML.
 
 ```sh
 npx @limaformat/cli check docs
@@ -31,6 +32,7 @@ Options:
                              under it. The path is literal, and the option
                              can be repeated
   --format text|github|json  How the findings are written (default: text)
+  --reader yaml|lima         Who reads the front matter (default: yaml)
   --profile skills|none      Check every file as an Agent Skills SKILL.md, or
                              none (default: each file named SKILL.md)
   --fix                      Write the fixes, then report what remains
@@ -39,10 +41,11 @@ Options:
   -h, --help                 Show this help
   --version                  Show the version
 
-Use --fix when moving to a Lima reader: a YAML reader reads the ^^ that a
-folded fix writes as text. Skill files (SKILL.md, or every file with
---profile skills) are never edited. --diff ignores --format and
---fail-on-warnings.
+Check, --diff and --fix use the same reader for each file. To migrate a
+page to Lima, use --reader lima --fix. A SKILL.md always uses YAML, even
+with --profile none. --profile skills also uses YAML for every file and
+cannot be combined with --reader lima. By default, skills are protected
+from edits. --diff ignores --format and --fail-on-warnings.
 
 Exit status:
   0  Check or --fix: no remaining error (or warning with --fail-on-warnings)
@@ -55,12 +58,13 @@ Exit status:
 ## Preview and apply fixes
 
 ```sh
-lima check --diff docs
-lima check --fix docs
+lima check --reader lima --diff docs
+lima check --reader lima --fix docs
 ```
 
-`--diff` shows the fixes as a unified diff and writes nothing. `--fix` writes them and then reports what remains.
-Six YAML forms that Lima reads as YAML does have a fix:
+`--diff` shows the fixes as a unified diff and writes nothing. `--fix` writes the same edits and reports the findings
+a fresh check with the same reader and profile would report. Both use the reader selected for each file.
+Six forms have a fix for Lima:
 
 | Form | Fix |
 | --- | --- |
@@ -93,15 +97,17 @@ tries the one-line quote and reads it back too.
 On one line a double-quoted value keeps the author's escapes, including a refused escape such as `\q` and its
 warning. A single-quoted value keeps its quotes unless it needs double quotes to write a line break as `\n`.
 
-Use `--fix` when moving to a Lima reader. A YAML reader reads `^^` as text, so the folded fix changes the value for
-it. Both fixes for a quoted value (one quoted line or a literal block), the pair fix, the scalar fix and the key fix
-keep the value for YAML too.
-Under the YAML 1.2 core schema with the YAML 1.1 timestamp type, the date fix also keeps the value except for a
-date-time with a compact offset such as `+0800`. YAML reads that date-time as text until its offset is written
-`+08:00`. Lima reads both spellings as the same instant.
+For files read by YAML, the checker can apply both quoted-value fixes, the pair fix, the scalar fix and the key fix.
+It also converts a folded block when the literal needs no `^^` joins. YAML reads those markers as text.
+With `--reader yaml`, the checker writes a date fix for `Z` or any offset with a colon when the fix passes verification.
+These edits preserve the value under the YAML 1.2 core schema with the YAML 1.1 timestamp type.
+A date-time with a compact offset such as `+0800` stays as written for YAML. YAML reads it as text
+and reads a timestamp once the offset is written `+08:00`. Lima reads both spellings as the same instant.
+Use `--reader lima --fix` to apply the joining folded fix and the compact-offset date fix when moving to Lima.
 
-**Every fix keeps the value.** Before a fix is shown or written, the checker reads the edited front matter again and
-requires the same value: key order, scalar kinds and exact values, and where the document uses references, the same
+**Every fix keeps the value.** The checker selects fixes that can keep the value for the file's reader. Before a
+selected fix is shown or written, the checker reads the edited front matter again and requires the same Lima
+value: key order, scalar kinds and exact values, and where the document uses references, the same
 references at the same places of each text and the value with them evaluated. The Core warnings that no fix ends
 must remain too, each at the place where the edits leave it; a reference is compared by its position in the decoded
 string, so the line and column of a References finding can move, as in a value that becomes a block. A fix edits
@@ -127,17 +133,20 @@ there too, since it inserts nothing in either spelling.
 **A budget bounds the checking.** Each document has a fixed number of verification reads. For an individual value,
 trying a block that Core refuses costs one extra read before the one-line fix. If Core accepts the block and
 References refuses it, both readings count. A page with many such values can spend its budget. The checker reports
-how many forms are still unchecked on standard error. Each further `--fix` run gets a fresh budget and continues
+how many forms admitted by the reader are still unchecked on standard error. Each further `--fix` run gets a fresh budget and continues
 where the last one stopped.
 
-**Skills are never edited.** Agents read skills as YAML. A file whose real or selected name is `SKILL.md`, in any
-letter case, gets no edit, and with `--profile skills` no file does; `--profile none` allows edits. The checker
+**Skills are protected from edits by default.** Agents read skills as YAML. A file whose real or selected name is
+`SKILL.md`, in any letter case, gets no edit by default, and with `--profile skills` no file does. `--profile none`
+allows YAML-preserving edits to a file named `SKILL.md` even in a run with `--reader lima`. The checker
 cannot see a `SKILL.md` name the run neither selects nor resolves, such as a hard link elsewhere or a symbolic link
 that a directory walk passes over.
 
 **`--fix` writes into the file itself,** so hard links see the change. Before writing, it reads the file again
 through the open handle and writes only if nothing changed. A write that fails midway can leave the file partly
-written; the run says so and is incomplete.
+written; the run says so and is incomplete. When a run selects a skill and another hard link to the same file,
+both paths use YAML for checking, previewing and fixing, including with `--profile none`. A protected skill also
+protects its selected hard links from edits.
 
 Use one of `--diff` and `--fix` per run. With `--diff`, the exit status says whether a file would change.
 
@@ -236,13 +245,28 @@ non-strict Lima Core reads it, by [`inspectCore`](https://github.com/limaformat/
 | A Core code such as `INVALID_FLOW_SYNTAX` | error | What Lima does not read. The reader stops at the first error of a file. |
 | `frontmatter/unclosed` | error | An opening `---` that no line closes. |
 | `lint/float-spelling` | warning | A float whose spelling its number does not keep. |
+| `lint/yaml-refused-plain` | warning | Plain text in a block value or item that YAML refuses. |
+| `lint/caret-join` | warning | A line in a literal block that begins with Lima's `^^` join marker. |
+| `lint/typed-key` | warning | An unquoted key that Lima reads as text and YAML gives another type. |
 | `skills/…` | error, or warning | The [Agent Skills profile](#agent-skills-profile). |
 
 A finding has the line of the file and the column in Unicode code points, both from 1. A condition of a whole
 document, such as its size limit, has a line and no column. The findings of a file come in this order: those of Core
-as the reader delivers them, then the floats, then the profile. A rule id is stable across releases.
+as the reader delivers them, then the lint rules in table order, then the profile. A rule id is stable across releases.
 
 Warnings are advisory. They are written, and the exit status stays 0 unless `--fail-on-warnings` is given.
+
+### Reader
+
+`--reader yaml` is the default. It checks for `lint/yaml-refused-plain`, `lint/caret-join` and `lint/typed-key`.
+Use `--reader lima` for files read only by Lima. The file's reader decides which fixes can be previewed or written
+as well as which compatibility warnings and hints are reported. Both settings report Core diagnostics,
+`lint/float-spelling` and any Agent Skills findings. Files named `SKILL.md` always use YAML, including with
+`--profile none`. `--profile skills` requires YAML for every file and `--profile skills --reader lima` is a usage error.
+
+In YAML mode the CLI adapts hints for folded blocks, unsupported block-scalar headers and compact-offset dates whose
+Core hint suggests a colon. Other Core hints can suggest a Lima spelling that YAML reads differently, such as adding
+a zone to a date-time or putting continued text in a literal block that keeps the line break.
 
 ### `lint/float-spelling`
 
@@ -256,6 +280,32 @@ Another notation of the same decimal is fine: `0.5`, `.5`, `1e03`. A float of YA
 read by the same rule: `+1.50` gets this warning too, and `+1.5` and `1.` do not. A quoted string, a key, a comment
 and the text of a block scalar are no floats. The rule knows no field names, so it also warns of a price such as `2.50`, where the
 number is what is meant: quote a value only if its spelling matters.
+
+### `lint/yaml-refused-plain`
+
+For files read by YAML, the checker warns once at each unquoted block value or sequence item that Lima reads as text
+without a diagnostic and YAML 1.2.2 refuses, such as `title: @home` or `title: part: one`. It checks printable
+characters (§5.1, production 1), which characters can start a plain scalar (§7.3.3, production 126), a colon
+followed by space, tab or line end (production 130), and malformed block scalar headers (§8.1.1, production 162).
+Lima already ends a plain value at a comment boundary. In `a: b: x`, Lima reads `a` as the key and the checker
+marks the value `b: x`. Flow members and a tab between a sequence dash and a key are outside this rule. Quote the
+text so both readers accept it, as in `title: "@home"`. Use double quotes and escapes for non-printable characters.
+
+### `lint/caret-join`
+
+In a literal block (`|` or `|-`), Lima treats `^^` at the start of a dedented line as a join. YAML keeps the
+carets and the line break. For files read by YAML, the checker warns once at each line that starts with the marker
+after removing the block's indentation. A folded fix can introduce those joins in files read by Lima. Use a quoted
+value if both readers need to see the same text.
+
+### `lint/typed-key`
+
+For files read by YAML, the checker warns at unquoted `true`, `false`, `null` and decimal integers from `0` to
+`9007199254740991` without a leading zero. Lima reads these keys as text. The YAML 1.2 core schema gives the keys
+boolean, null and integer types, which a reader using that schema and typed mappings can preserve. A JavaScript
+object uses string keys. Lima already reports other typed key spellings such as `007`,
+`True` and `1.5`. YAML 1.2 reads `yes`, `no`, `on` and `off` as text. Quote a key such as `"2024"` to keep
+its text in both readers.
 
 ## Agent Skills profile
 
@@ -393,6 +443,7 @@ status `2`.
 | --- | --- | --- |
 | `paths` | The workspace | The files and directories to check, one on each line. A line is one path as it is written, whatever it holds: nothing splits it, expands it or reads it as an option. |
 | `exclude` | Nothing | The files and directories to leave out, one on each line, as [`--exclude`](#which-files-are-checked) takes them. A line is one path as it is written, as a line of `paths` is: the command gets it as one argument `--exclude=<line>`. |
+| `reader` | `yaml` | `yaml` or `lima`, as [`--reader`](#reader) takes them. Skills use YAML. `profile: skills` requires `yaml`. |
 | `profile` | Each file named `SKILL.md` | `skills` or `none`, as [`--profile`](#agent-skills-profile) takes them. |
 | `fail-on-warnings` | `false` | `true` fails the step for a warning too. |
 
@@ -458,15 +509,17 @@ hook of Node.js from its `additional_dependencies` alone.
 `lima check` selects files as yamllint does, uses the exit statuses of markdownlint-cli2, writes annotations as
 yamllint's `github` format does, and names its rules by stable ids as ESLint does. It excludes under the option name
 of Ruff, leaves out an excluded file that a path names without a word, as yamllint does with a file that it ignores,
-and says of a run that it checked no file, as Ruff does. Its action is a JavaScript action that leaves the job's
-Node.js alone, as the actions of markdownlint-cli2, Vale and Biome are. Its pre-commit hook has a repository of its
-own, whose tags are the versions of the command, as the hook of Ruff has.
+and says of a run that it checked no file, as Ruff does. `--reader` names who reads the files, as Ruff's
+`--target-version` names the Python version and ShellCheck's `--shell` names the interpreter. Its action is a
+JavaScript action that leaves the job's Node.js alone, as the actions of markdownlint-cli2, Vale and Biome are.
+Its pre-commit hook has a repository of its own, whose tags are the versions of the command, as the hook of Ruff has.
 
 | Difference | What users gain | What it costs |
 | --- | --- | --- |
 | The format is `text` unless `--format` says otherwise. yamllint chooses its `github` format by itself when it runs in GitHub Actions. | The same command writes the same output on a desk and in CI. | A workflow passes `--format github`, as the action does. |
 | Status `2` means an incomplete run and nothing else. yamllint also exits with 2 for a warning in its strict mode. | A pipeline tells a file that was not checked from a file with findings. | None. |
-| Paths are literal, and no configuration or ignore file is read. markdownlint-cli2 takes glob patterns and both tools read configuration files. | One behaviour in every shell and on every system, with nothing to quote. | A run cannot turn a rule off. |
+| Paths are literal, and no configuration or ignore file is read. markdownlint-cli2 takes glob patterns and both tools read configuration files. | One behaviour in every shell and on every system, with nothing to quote. | A run cannot turn a rule off by id. `--reader` selects the reader for findings and fixes. |
+| A skill uses YAML whatever `--reader` says. ShellCheck's `--shell` overrides the file's shell. | The checker follows the YAML reader that agents use for skills. | A skill can receive only YAML-preserving fixes, and `--profile skills` requires the YAML reader. |
 | An excluded path is literal too, and it is an option of the command line. yamllint ignores by patterns in its configuration, written as those of a `.gitignore`, and Ruff's `--exclude` takes glob patterns. | A path that names nothing can be told and is said, and a link leads to the same excluded entry, as another case of a name does where the system resolves it. | Each excluded directory is named: no pattern leaves out every `drafts`. |
 | An excluded directory always holds for a file in it that a path names. Ruff checks such a file unless `--force-exclude` is given, and ESLint warns of each. | A hook that names every file of a commit and a walk in CI leave out the same files where no path, excluded or checked, is a link or leads through one, and a commit has no line for a file that is left out. | An excluded file is checked only by a run without its `--exclude`. |
 | A walk passes a link by. yamllint checks a linked file that a walk finds. A path of the command line that is a link is followed by both. | A walk ends, and it checks nothing outside the tree that a path names. | A linked file or directory is checked by naming it, or under its own path. |
