@@ -65,7 +65,7 @@ corpus:
     references_cases: 156
 word_counts:
   specifications:
-    lima_2: 28867
+    lima_2: 28943
     lima_core: 12293
     lima_references: 3290
     json_rfc_8259: 3998
@@ -103,7 +103,7 @@ front_matter_survey:
   different_value_in_words: "no value"
 typescript_2:
   corpus:
-    cases: 1290
+    cases: 1292
     rules: 489
     examples: 286
   limits:
