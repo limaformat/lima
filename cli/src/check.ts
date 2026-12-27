@@ -1,32 +1,12 @@
 // The check of one file: its front matter as `splitFrontMatter` finds it and as `inspectCore` reads it, and what the
 // rules of the checker say of that reading.
 import { splitFrontMatter, type FrontMatterSplit, type SourcePosition } from '../../js/src/index.ts'
-import { inspectForms, type FormedDiagnostic } from '../../js/src/inspect.ts'
-import { blockScalarHint } from '../../js/src/scalars.ts'
-import { caretJoinFindings } from '../../js/tooling/caret-join.ts'
-import { floatSpellingFinding } from '../../js/tooling/float-spelling.ts'
+import { inspectForms } from '../../js/src/inspect.ts'
+import { frontMatterHint, frontMatterLintFindings } from '../../js/tooling/front-matter-check.ts'
 import { lineStarts, throughEdits, type TextEdit } from '../../js/tooling/text-edits.ts'
-import { typedKeyFindings } from '../../js/tooling/typed-key.ts'
-import { compactDateOffset, fixKeepsValue, type FixVerification, type FrontMatterReader, type Reading, type YamlFix, yamlFixes } from '../../js/tooling/yaml-fixes.ts'
-import { yamlRefusedPlainFindings } from '../../js/tooling/yaml-refused-plain.ts'
+import { fixKeepsValue, type FixVerification, type FrontMatterReader, type Reading, type YamlFix, yamlFixes } from '../../js/tooling/yaml-fixes.ts'
 import type { FileFinding } from './finding.ts'
 import { skillFindings } from './skills.ts'
-
-function yamlHint({ form, hint, position }: FormedDiagnostic, text: string): string | undefined {
-	if (form === 'folded')
-		return 'Keep the folded block or quote its folded text to preserve the value for YAML. lima check --fix writes a literal block when it preserves that value'
-	if (hint === blockScalarHint)
-		return 'Quote the intended text, or use | or |- under a mapping key when a literal block preserves the same value'
-	if (form === 'date' && hint?.startsWith("Lima's spelling is ") && position !== 'document') {
-		// Even a diagnostic for an overwritten value has its start. A timestamp can only run up to the
-		// next comment, flow delimiter or line break.
-		const spelling = /[^#,\]}\r\n]*/y
-		spelling.lastIndex = position.offset
-		if (compactDateOffset.test(spelling.exec(text)![0].trimEnd()))
-			return 'Keep the compact offset or quote the original text to preserve the YAML string. A colon offset can make YAML read a timestamp'
-	}
-	return hint
-}
 
 /**
  * The findings of a file with this text, in the order: what Core reports as the reader delivers it, then the lint rules,
@@ -51,7 +31,7 @@ export function checkText(source: string, skillDirectory: string | undefined, re
 	// The message of a diagnostic names the line of the document. Its detail is the condition alone, and the finding
 	// has the line of the file.
 	const findings: FileFinding[] = inspection.diagnostics.map(diagnostic => {
-		const hint = reader === 'yaml' ? yamlHint(diagnostic, split.document) : diagnostic.hint
+		const hint = frontMatterHint(diagnostic, split.document, reader)
 		return {
 			...(diagnostic.position === 'document' ? { line: split.documentStartLine + diagnostic.line - 1 } : inFile(diagnostic.position)),
 			severity: diagnostic.severity,
@@ -60,20 +40,8 @@ export function checkText(source: string, skillDirectory: string | undefined, re
 			...(hint === undefined ? {} : { hint }),
 		}
 	})
-	// The scalars of the inspection are those of the value: no quoted string, key, comment or block text is a float.
-	for (const scalar of inspection.scalars) {
-		const warning = floatSpellingFinding(scalar)
-		if (warning) findings.push({ ...inFile(scalar.span.start), ...warning })
-	}
-	if (reader === 'yaml') {
-		for (const { position, ...warning } of yamlRefusedPlainFindings(inspection, split.document))
-			findings.push({ ...inFile(position), ...warning })
-		for (const scalar of inspection.scalars) {
-			for (const { position, ...warning } of caretJoinFindings(scalar)) findings.push({ ...inFile(position), ...warning })
-		}
-		for (const { position, ...warning } of typedKeyFindings(inspection, split.document))
-			findings.push({ ...inFile(position), ...warning })
-	}
+	for (const { position, finding } of frontMatterLintFindings(inspection, split.document, reader))
+		findings.push({ ...inFile(position), ...finding })
 	if (skillDirectory !== undefined && inspection.value) {
 		// The opening fence is the first line, after a byte order mark if the file starts with one.
 		const openingFence = { line: 1, column: source.startsWith('\uFEFF') ? 2 : 1 }

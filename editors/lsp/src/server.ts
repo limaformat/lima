@@ -13,9 +13,10 @@ import {
   TextEdit,
 } from "vscode-languageserver/node.js";
 import type { TextDocument } from "vscode-languageserver-textdocument";
+import { FRONT_MATTER_READERS } from "../../../js/tooling/yaml-fixes.ts";
 import { DEBOUNCE_MS } from "../../shared/constants.js";
-import { check, type CheckOptions, type LimaFinding } from "../../shared/diagnostics.js";
-import { limaDocumentText } from "../../shared/document-text.js";
+import { check, type LimaFinding } from "../../shared/diagnostics.js";
+import { DEFAULT_DIAGNOSTIC_SETTINGS, limaDocumentText, type DiagnosticSettings } from "../../shared/document-text.js";
 import { findingRanges, type RangeLike } from "../../shared/finding-range.js";
 import { quickFixes } from "../../shared/quick-fixes.js";
 import { ReferenceResolver } from "../../shared/references.js";
@@ -24,11 +25,6 @@ import {
   SemanticTokenCache,
 } from "../../shared/semantic-tokens.js";
 import { DocumentStore } from "./document-store.js";
-
-const DEFAULT_CONFIG: Required<CheckOptions> = {
-  strict: true,
-  ignoreUnresolvedReferences: true,
-};
 
 /**
  * The published package's own version, read from package.json at startup
@@ -54,7 +50,7 @@ export function createLimaLanguageServer(
   options: ServerOptions = {},
 ) {
   const connection = createConnection(input, output);
-  let config = DEFAULT_CONFIG;
+  let config: DiagnosticSettings = DEFAULT_DIAGNOSTIC_SETTINGS;
   const references = new ReferenceResolver();
   const semanticTokens = new SemanticTokenCache();
 
@@ -106,7 +102,8 @@ export function createLimaLanguageServer(
     const next = readConfig(settings, config);
     if (
       next.strict !== config.strict ||
-      next.ignoreUnresolvedReferences !== config.ignoreUnresolvedReferences
+      next.ignoreUnresolvedReferences !== config.ignoreUnresolvedReferences ||
+      next.configuredReader !== config.configuredReader
     ) {
       config = next;
       documents.refreshAll();
@@ -118,7 +115,7 @@ export function createLimaLanguageServer(
     if (!document || (context.only && !context.only.includes(CodeActionKind.QuickFix))) return [];
 
     const fixes = quickFixes(
-      document.languageId, document.getText(), range, (line) => lspLineText(document, line), config,
+      readingOf(document, config), range, (line) => lspLineText(document, line), config.ignoreUnresolvedReferences,
     );
     return fixes.map(({ finding, range, title, edits }) => ({
       title,
@@ -132,11 +129,7 @@ export function createLimaLanguageServer(
   connection.onHover(({ textDocument, position }) => {
     const document = documents.documents.get(textDocument.uri);
     if (!document) return null;
-    const reference = references.referenceAt(
-      document,
-      position,
-      config.strict,
-    );
+    const reference = references.referenceAt(document, position, readingOf(document, config));
     return reference
       ? {
           contents: { kind: MarkupKind.Markdown, value: reference.hover },
@@ -148,11 +141,7 @@ export function createLimaLanguageServer(
   connection.onDefinition(({ textDocument, position }) => {
     const document = documents.documents.get(textDocument.uri);
     if (!document) return null;
-    const definition = references.referenceAt(
-      document,
-      position,
-      config.strict,
-    )?.definition;
+    const definition = references.referenceAt(document, position, readingOf(document, config))?.definition;
     return definition ? { uri: document.uri, range: definition } : null;
   });
 
@@ -165,8 +154,7 @@ export function createLimaLanguageServer(
     const tokens = semanticTokens.tokens(
       document.uri,
       document.version,
-      document.languageId,
-      () => document.getText(),
+      () => readingOf(document, config),
     );
     for (const token of tokens) {
       builder.push(
@@ -203,16 +191,20 @@ export function createLimaLanguageServer(
 
 function diagnosticsOf(
   document: TextDocument,
-  config: Required<CheckOptions>,
+  config: DiagnosticSettings,
 ): Diagnostic[] {
-  const target = limaDocumentText(document.languageId, document.getText());
+  const target = readingOf(document, config);
   if (!target) return [];
   const findings =
-    target.kind === "lima" ? check(target.text, config) : [target.finding];
+    target.kind === "lima" ? check(target, config.ignoreUnresolvedReferences) : [target.finding];
   const ranges = findingRanges(findings, target.lineOffset, (line) =>
     lspLineText(document, line),
   );
   return findings.map((finding, index) => toDiagnostic(finding, ranges[index]));
+}
+
+function readingOf(document: TextDocument, config: DiagnosticSettings) {
+  return limaDocumentText(document.languageId, document.getText(), document.uri, config);
 }
 
 function toDiagnostic(finding: LimaFinding, range: RangeLike): Diagnostic {
@@ -244,10 +236,11 @@ function lspLineText(document: TextDocument, line: number): string {
 
 function readConfig(
   settings: unknown,
-  base: Required<CheckOptions> = DEFAULT_CONFIG,
-): Required<CheckOptions> {
+  base: DiagnosticSettings = DEFAULT_DIAGNOSTIC_SETTINGS,
+): DiagnosticSettings {
   const diagnostics = nestedDiagnostics(settings);
   return {
+    configuredReader: FRONT_MATTER_READERS.find(reader => reader === diagnostics?.reader) ?? base.configuredReader,
     strict:
       typeof diagnostics?.strict === "boolean"
         ? diagnostics.strict

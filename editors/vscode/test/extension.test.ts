@@ -1,4 +1,6 @@
-import { expect, mock, test } from "bun:test";
+import { afterEach, expect, mock, test } from "bun:test";
+import { DEFAULT_FRONT_MATTER_READER, FRONT_MATTER_READERS } from "../../../js/tooling/yaml-fixes.ts";
+import manifest from "../package.json";
 import type { RangeLike } from "../../shared/finding-range.js";
 import {
   assertQuotedFloats,
@@ -8,6 +10,7 @@ import {
   wholeDocument,
 } from "../../shared/test-fixtures/float-spelling.js";
 import { acceptancePages, offered, yamlPages } from "../../shared/test-fixtures/yaml-fixes.js";
+import { foldedWithLaterRecovery, frontMatterPage, readerCases, referenceAfterRecovery } from "../../shared/test-fixtures/readers.js";
 
 type Provider = Record<string, (...args: unknown[]) => unknown>;
 
@@ -21,9 +24,13 @@ let semanticTokensSelector: unknown;
 let semanticTokensLegend: unknown;
 let codeActionsSelector: unknown;
 let codeActionsMetadata: unknown;
-let strict = true;
+let strict: unknown;
 let enabled = true;
+let reader: unknown;
+let ignoreUnresolvedReferences: unknown;
 let openDocument: ((document: unknown) => void) | undefined;
+let changeConfiguration: ((event: { affectsConfiguration(section: string): boolean }) => void) | undefined;
+const openDocuments: unknown[] = [];
 const published = new Map<string, unknown[]>();
 
 const disposable = { dispose() {} };
@@ -136,23 +143,43 @@ mock.module("vscode", () => ({
     },
   },
   workspace: {
-    textDocuments: [],
+    textDocuments: openDocuments,
     onDidChangeTextDocument: () => disposable,
     onDidOpenTextDocument: (listener: (document: unknown) => void) => {
       openDocument = listener;
       return disposable;
     },
     onDidCloseTextDocument: () => disposable,
-    onDidChangeConfiguration: () => disposable,
+    onDidChangeConfiguration: (listener: typeof changeConfiguration) => {
+      changeConfiguration = listener;
+      return disposable;
+    },
     getConfiguration: () => ({
-      get: (setting: string, fallback: boolean) => {
-        if (setting === "diagnostics.strict") return strict;
+      get: (setting: string, fallback: unknown) => {
+        if (setting === "diagnostics.strict") return strict ?? fallback;
         if (setting === "diagnostics.enable") return enabled;
+        if (setting === "diagnostics.reader") return reader ?? fallback;
+        if (setting === "diagnostics.ignoreUnresolvedReferences") return ignoreUnresolvedReferences ?? fallback;
         return fallback;
       },
     }),
   },
 }));
+
+afterEach(() => {
+  reader = undefined;
+  strict = undefined;
+  ignoreUnresolvedReferences = undefined;
+  openDocuments.length = 0;
+});
+
+test("the VS Code reader setting declares the checker's choices and default", () => {
+  expect(manifest.contributes.configuration.properties["lima.diagnostics.reader"]).toMatchObject({
+    type: "string",
+    enum: [...FRONT_MATTER_READERS],
+    default: DEFAULT_FRONT_MATTER_READER,
+  });
+});
 
 test("activate registers hover, definition, code action and semantic token providers", async () => {
   const { activate } = await import("../src/extension.js");
@@ -219,6 +246,39 @@ function textDocument(uri: string, languageId: string, text: string) {
   };
 }
 
+test("VS Code hover and definition follow the reader, including YAML skill front matter", async () => {
+  const { activate } = await import("../src/extension.js");
+  activate({ subscriptions: [] } as never);
+
+  const page = frontMatterPage(referenceAfterRecovery);
+  const post = textDocument("file:///dir/page.md", "markdown", page);
+  const standalone = textDocument("file:///dir/page.lima", "lima", referenceAfterRecovery);
+  const skill = textDocument("myfs://workspace:main/SKILL.md", "markdown", page);
+  const position = { line: 6, character: 7 };
+  const expectYamlTarget = (document: typeof post) => {
+    expect(hoverProvider!.provideHover(document, position)).toMatchObject({
+      contents: { value: expect.stringContaining("Target `title` (string), defined on line 2.") },
+    });
+    expect(definitionProvider!.provideDefinition(document, position)).toEqual({
+      uri: document.uri,
+      range: new Range(1, 0, 1, 0),
+    });
+  };
+  const expectStrictError = (document: typeof post, at: typeof position) => {
+    expect(hoverProvider!.provideHover(document, at)).toMatchObject({
+      contents: { value: expect.stringContaining("configured strict mode") },
+    });
+    expect(definitionProvider!.provideDefinition(document, at)).toBeNull();
+  };
+
+  expectYamlTarget(post);
+  expectStrictError(standalone, { line: 5, character: 7 });
+
+  reader = "lima";
+  expectStrictError(post, position);
+  expectYamlTarget(skill);
+});
+
 test("Lima diagnostics reach the editor with code, line and hint", async () => {
   strict = true;
   const { activate } = await import("../src/extension.js");
@@ -281,7 +341,7 @@ test.each([true, false])("VS Code float diagnostics and quick fixes with strict 
     );
     if (coreCode) {
       expect(diagnostics.find(({ code }) => code === coreCode)?.severity).toBe(
-        coreCode === "DUPLICATE_KEY" && !strict ? 1 : 0,
+        coreCode === "DUPLICATE_KEY" ? 1 : 0,
       );
     }
 
@@ -318,6 +378,7 @@ test.each([true, false])("VS Code float diagnostics and quick fixes with strict 
 
 test.each([true, false])("VS Code associates each YAML fix with its published diagnostic and edits its full span, strict = %s", async (setting) => {
   strict = setting;
+  reader = "lima";
   const { activate } = await import("../src/extension.js");
   activate({ subscriptions: [] } as never);
   for (const [i, { page, edits }] of yamlPages.entries()) {
@@ -346,6 +407,102 @@ test.each([true, false])("VS Code associates each YAML fix with its published di
     const received = result.map(({ title, edit }) => ({ title, edits: edit.replacements }));
     expect(offered(page, received)).toEqual(setting ? expected.strict : expected.nonStrict);
   }
+});
+
+test("VS Code uses the configured reader for diagnostics and actions, with YAML as the default", async () => {
+  strict = false;
+  const { activate } = await import("../src/extension.js");
+  activate({ subscriptions: [] } as never);
+
+  for (const setting of [undefined, "lima"] as const) {
+    reader = setting;
+    for (const [index, fixture] of readerCases.entries()) {
+      const { text, code, yaml, lima, fix } = fixture;
+      const documents = [
+        { uri: `file:///reader-${index}.md`, language: "markdown", source: frontMatterPage(text), effective: setting ?? "yaml" },
+        { uri: `file:///reader-${index}.lima`, language: "lima", source: text, effective: "lima" },
+        { uri: `file:///reader-${index}/sKiLl.md`, language: "markdown", source: frontMatterPage(text), effective: "yaml" },
+      ];
+      for (const { uri, language, source, effective } of documents) {
+        const document = textDocument(uri, language, source);
+        openDocument!(document);
+        const diagnostics = published.get(uri) as { code: string; message: string }[];
+        const message = effective === "yaml" ? yaml : lima;
+        expect(diagnostics.map(({ code, message }) => ({ code, message }))).toEqual(
+          message ? [{ code, message: expect.stringContaining(message) }] : [],
+        );
+        const actions = codeActionsProvider!.provideCodeActions(document, wholeDocument(source), { diagnostics }) as
+          { title: string; edit: WorkspaceEdit }[];
+        const received = actions.map(({ title, edit }) => ({ title, edits: edit.replacements }));
+        expect(offered(source, received)).toEqual(effective === "lima" && fix ?
+          [[fix.title, language === "lima" ? fix.text : frontMatterPage(fix.text)]] : []);
+      }
+    }
+  }
+});
+
+test("VS Code refreshes when the reader changes and uses defaults for missing or unknown settings", async () => {
+  const page = frontMatterPage(foldedWithLaterRecovery);
+  const documents = ["file://server.1/share/notes.md", "file:///dir/other.md"]
+    .map(uri => textDocument(uri, "markdown", page));
+  openDocuments.push(...documents);
+  const { activate } = await import("../src/extension.js");
+  activate({ subscriptions: [] } as never);
+
+  const assertCheck = (effective: "yaml" | "lima") => {
+    for (const document of documents) {
+      const diagnostics = published.get(document.uri.toString()) as { severity: number }[];
+      expect(diagnostics.map(({ severity }) => severity)).toEqual(effective === "yaml" ? [1, 1] : [0]);
+      const actions = codeActionsProvider!.provideCodeActions(document, wholeDocument(page), { diagnostics });
+      expect(actions).toMatchObject([effective === "yaml"
+        ? { title: "Use Lima's spelling", diagnostics: [diagnostics[1]] }
+        : { title: "Use a literal block scalar", diagnostics: [diagnostics[0]] }]);
+    }
+  };
+  const changeReader = (value: unknown) => {
+    reader = value;
+    const changed = "lima.diagnostics.reader";
+    changeConfiguration!({ affectsConfiguration: (section) => section === changed || changed.startsWith(section + ".") });
+  };
+
+  assertCheck("yaml");
+  for (const value of ["unknown", undefined]) {
+    changeReader("lima");
+    assertCheck("lima");
+    changeReader(value);
+    assertCheck("yaml");
+  }
+});
+
+test.each(["unknown", 0, undefined])("VS Code uses the strict default with %s as the strict setting", async (value) => {
+  strict = value;
+  const { activate } = await import("../src/extension.js");
+  activate({ subscriptions: [] } as never);
+
+  const uri = "file:///strict-default.lima";
+  const document = textDocument(uri, "lima", referenceAfterRecovery);
+  openDocument!(document);
+  expect(published.get(uri)).toMatchObject([{ code: "UNSUPPORTED_YAML", severity: 0 }]);
+  const position = { line: 5, character: 7 };
+  expect(hoverProvider!.provideHover(document, position)).toMatchObject({
+    contents: { value: expect.stringContaining("configured strict mode") },
+  });
+  expect(definitionProvider!.provideDefinition(document, position)).toBeNull();
+});
+
+test.each([
+  [undefined, true],
+  [0, true],
+  [false, false],
+] as const)("VS Code with ignoreUnresolvedReferences set to %s suppresses unresolved references: %s", async (value, ignored) => {
+  ignoreUnresolvedReferences = value;
+  const { activate } = await import("../src/extension.js");
+  activate({ subscriptions: [] } as never);
+
+  const uri = "file:///unresolved.lima";
+  openDocument!(textDocument(uri, "lima", "ref: ${missing}\n"));
+  const diagnostics = published.get(uri) as { code: string }[];
+  expect(diagnostics.map(({ code }) => code)).toEqual(ignored ? [] : ["UNRESOLVED_REFERENCE"]);
 });
 
 test("semantic tokens mark keys, comments and dollar escapes in front matter at the document's lines", async () => {

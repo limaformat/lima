@@ -5,8 +5,8 @@ import type { Dirent, Stats } from 'node:fs'
 import { lstat, readdir, realpath, stat } from 'node:fs/promises'
 import systemPath, { basename, dirname, join, resolve, sep, type PlatformPath } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
+import { SKILL_FILE } from '../../js/tooling/front-matter-check.ts'
 import { UsageError } from './arguments.ts'
-import { SKILL_FILE } from './skills.ts'
 
 export interface SelectedFile {
 	/**

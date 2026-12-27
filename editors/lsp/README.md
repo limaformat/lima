@@ -8,6 +8,22 @@ client on standard input and output. It has no programmatic API.
 
 Document and partial references in plain, quoted and block values have semantic highlighting and hover information.
 
+## Front matter reader
+
+Set `lima.diagnostics.reader` to `yaml` (the default) or `lima` for Markdown and MDX front matter.
+Put `{ "lima": { "diagnostics": { "reader": "lima" } } }` in `initializationOptions` or in the `settings`
+of a `workspace/didChangeConfiguration` notification.
+Standalone `.lima` files always use Lima. Files named `SKILL.md`, regardless of case, always use YAML.
+The server checks YAML non-strictly, as `lima check` does, with the same hints and compatibility warnings
+`lint/yaml-refused-plain`, `lint/caret-join` and `lint/typed-key`. Hover and Go to Definition use the same reading
+as diagnostics. For text read as Lima with strict mode enabled, a Core error prevents resolving a reference target.
+
+| Setting | Default | Description |
+|---|---|---|
+| `lima.diagnostics.reader` | `yaml` | Select `yaml` or `lima` for Markdown and MDX front matter. |
+| `lima.diagnostics.strict` | `true` | Use strict reading for diagnostics and reference navigation in text read as Lima. YAML always uses non-strict mode. |
+| `lima.diagnostics.ignoreUnresolvedReferences` | `true` | Suppress unresolved-document-reference and partial diagnostics. Partial values need caller-provided context. |
+
 ## Float spelling
 
 In `.lima` files and Markdown or MDX front matter, `lint/float-spelling`
@@ -23,7 +39,10 @@ as with `lima check`.
 
 ## YAML migration quick fixes
 
-For a file moving to a Lima reader, six quick fixes make the same edits as `lima check --reader lima --fix`:
+The six quick fixes below make the edits of `lima check --reader <reader> --fix` for the file's reader.
+Select `lima` to enable folded-block fixes that insert `^^` and date fixes that add a colon to a compact offset.
+With `yaml`, a folded block can still become a literal block when it needs no joins, and a date fix can still
+normalize a date-time with a colon offset or `Z`.
 
 - **Use a literal block scalar** writes a folded body or a multiline quoted mapping value as `|` or `|-`.
   The folded-body fix uses `^^` on joined lines.
@@ -32,7 +51,7 @@ For a file moving to a Lima reader, six quick fixes make the same edits as `lima
   value, from its opening quote to its closing one, without the spaces or tabs that follow it. It
   preserves the escape spellings and warnings of a double-quoted value.
   A single-quoted value keeps its quotes unless it needs double quotes to write a line break as `\n`.
-- **Use the ISO date-time** writes `2024-01-01 10:00:00 +0100` as `2024-01-01T10:00:00+01:00`.
+- **Use the ISO date-time** writes `2024-01-01 10:00:00 +01:00` as `2024-01-01T10:00:00+01:00`.
 - **Write the item as a flow mapping** writes `[part: one]` as `[{part: one}]`.
 - **Use Lima's spelling** writes a `yaml-shared-scalar` (Lima §6), which YAML readers read alike, as the value that
   was read: `True` as `true`, `NULL` as `null`, `+3` as `3`, `1.` as `1.0` and `0x10` as `16`. A number keeps its

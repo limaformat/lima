@@ -506,7 +506,7 @@ test("the injection opens front matter where the diagnostics adapter does, after
     const t = await scopesFor(markdown, "lima.frontmatter.injection");
     opened.push([
       t.some(([text, scopes]) => text === "title" && carries(scopes, "meta.embedded.block.lima")),
-      limaDocumentText("markdown", markdown)?.kind === "lima",
+      limaDocumentText("markdown", markdown, undefined, { configuredReader: "yaml", strict: true })?.kind === "lima",
     ]);
   }
   expect(opened).toEqual([[true, true], [true, true], [false, false]]);

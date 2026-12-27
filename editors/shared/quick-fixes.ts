@@ -2,9 +2,9 @@
 import { inspectForms, strictCoreError, type InspectedDiagnostic } from "../../js/src/inspect.ts";
 import { DOCUMENT_BYTES, STRING_LENGTH } from "../../js/src/limits.ts";
 import { applyEdits, lineStarts, throughEdits } from "../../js/tooling/text-edits.ts";
-import { FixVerification, separateYamlFixes, type YamlFix } from "../../js/tooling/yaml-fixes.ts";
-import { check, type LimaFinding, type CheckOptions } from "./diagnostics.js";
-import { limaDocumentText } from "./document-text.js";
+import { fixKeepsValue, FixVerification, separateYamlFixes, type YamlFix } from "../../js/tooling/yaml-fixes.ts";
+import { check, type LimaFinding } from "./diagnostics.js";
+import type { LimaDocumentText } from "./document-text.js";
 import { editRanges, findingRanges, type RangeLike } from "./finding-range.js";
 
 function compare(a: RangeLike["start"], b: RangeLike["start"]): number {
@@ -19,14 +19,13 @@ interface QuickFix {
   edits: { range: RangeLike; newText: string }[];
 }
 
-export function quickFixes(languageId: string, text: string, selection: RangeLike,
-  lineText: (line: number) => string, config: CheckOptions): QuickFix[] {
-  const target = limaDocumentText(languageId, text);
+export function quickFixes(target: LimaDocumentText | null, selection: RangeLike,
+  lineText: (line: number) => string, ignoreUnresolvedReferences?: boolean): QuickFix[] {
   if (target?.kind !== "lima") return [];
   // The request starts with a Core inspection and one diagnostic parse before trying any edits.
   const verification = new FixVerification();
   const inspection = verification.read(() => inspectForms(target.text))!;
-  const findings = verification.read(() => check(target.text, config, inspection))!;
+  const findings = verification.read(() => check(target, ignoreUnresolvedReferences, inspection))!;
   const ranges = findingRanges(findings, target.lineOffset, lineText);
   const actions: QuickFix[] = [];
   const selected = new Map<InspectedDiagnostic, { finding: LimaFinding; range: RangeLike }>();
@@ -52,7 +51,11 @@ export function quickFixes(languageId: string, text: string, selection: RangeLik
   if (selected.size === 0) return actions;
   // The client applies one action, so each is read back by itself: an edit that keeps the reading only together
   // with another is no action. The reads of the request are shared, and a fix that they do not reach is not offered.
-  const fixes = separateYamlFixes(target.text, { select: fix => selected.has(fix.diagnostic), verification, reading: { inspection } });
+  const fixes = separateYamlFixes(target.text, {
+    select: (fix, text) => selected.has(fix.diagnostic) && fixKeepsValue(fix, text, target.reader),
+    verification,
+    reading: { inspection },
+  });
   // The action at the error of strict mode ends that error: with it made, strict mode reads the document, or its
   // first error has another code or another place. What lies behind the first error is not promised. One more read
   // tells, and where none is left there is no action.

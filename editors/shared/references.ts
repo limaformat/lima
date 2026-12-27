@@ -1,5 +1,5 @@
 import { outline, type LimaOutlineReference } from "../../js/src/index.ts";
-import { limaDocumentText } from "./document-text.js";
+import type { LimaDocumentText, LimaText } from "./document-text.js";
 import type { RangeLike } from "./finding-range.js";
 
 export interface PositionLike {
@@ -17,17 +17,10 @@ export interface LimaReference {
   definition?: RangeLike;
 }
 
-export interface ReferenceOptions {
-  lineOffset?: number;
-  /** Must match the document's diagnostic strictness. Default: `true`. */
-  strict?: boolean;
-}
-
 export interface ReferenceDocument {
   uri: string | { toString(): string };
   languageId: string;
   version: number;
-  getText(): string;
 }
 
 const valueKinds = { array: "sequence", bool: "boolean", int: "integer", float: "float",
@@ -43,12 +36,12 @@ type CachedDocument = {
   version: number;
   languageId: string;
   strict: boolean;
-  source: { index: ReferenceIndex; lineOffset: number } | null;
+  index: ReferenceIndex;
 };
 
 /**
  * Version-keyed navigation cache shared by direct and LSP editor adapters.
- * Hover followed by definition therefore parses a document only once.
+ * Hover and definition reuse the outline for the same version and strictness.
  */
 export class ReferenceResolver {
   private readonly documents = new Map<string, CachedDocument>();
@@ -56,12 +49,10 @@ export class ReferenceResolver {
   referenceAt(
     document: ReferenceDocument,
     position: PositionLike,
-    strict = true,
+    target: LimaDocumentText | null,
   ): LimaReference | null {
-    const source = this.sourceFor(document, strict);
-    return source
-      ? referenceFromIndex(source.index, position, source.lineOffset)
-      : null;
+    if (target?.kind !== "lima") return null;
+    return referenceFromIndex(this.indexFor(document, target), position, target.lineOffset);
   }
 
   delete(uri: string): void {
@@ -72,10 +63,10 @@ export class ReferenceResolver {
     this.documents.clear();
   }
 
-  private sourceFor(
+  private indexFor(
     document: ReferenceDocument,
-    strict: boolean,
-  ): CachedDocument["source"] {
+    { strict, text }: LimaText,
+  ): ReferenceIndex {
     const uri = document.uri.toString();
     const cached = this.documents.get(uri);
     if (
@@ -83,34 +74,18 @@ export class ReferenceResolver {
       cached.languageId === document.languageId &&
       cached.strict === strict
     ) {
-      return cached.source;
+      return cached.index;
     }
 
-    const selected = limaDocumentText(document.languageId, document.getText());
-    const source = selected?.kind === "lima"
-      ? {
-          index: createReferenceIndex(selected.text, strict),
-          lineOffset: selected.lineOffset,
-        }
-      : null;
+    const index = createReferenceIndex(text, strict);
     this.documents.set(uri, {
       version: document.version,
       languageId: document.languageId,
       strict,
-      source,
+      index,
     });
-    return source;
+    return index;
   }
-}
-
-/** Pure, uncached entry point used by unit tests and non-document callers. */
-export function referenceAtPosition(
-  text: string,
-  position: PositionLike,
-  options: ReferenceOptions = {},
-): LimaReference | null {
-  const index = createReferenceIndex(text, options.strict ?? true);
-  return referenceFromIndex(index, position, options.lineOffset ?? 0);
 }
 
 function createReferenceIndex(

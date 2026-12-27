@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- `lima.diagnostics.reader` selects `yaml` (the default) or `lima` for Markdown and MDX front matter. The default adds
+  `lint/yaml-refused-plain`, `lint/caret-join` and `lint/typed-key` and withholds fixes that insert `^^` in a folded
+  block or add a colon to a compact date-time offset. YAML diagnostics are always non-strict, as in `lima check`.
+  `lima.diagnostics.strict` applies to Lima. Standalone `.lima` files use Lima and `SKILL.md` files use YAML.
+  Hover and Go to Definition resolve document references in YAML-read front matter even when Core reports a
+  recoverable condition.
 - Lima 2.4 interpolates source references in quoted values as text. `$$` gives a literal dollar and a dollar
   decoded from an escape stays literal.
 - Highlight and navigate quoted references. The quick fix uses a literal block for eligible multiline mapping values.

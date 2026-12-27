@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util'
-import { FRONT_MATTER_READERS, type FrontMatterReader } from '../../js/tooling/yaml-fixes.ts'
+import { DEFAULT_FRONT_MATTER_READER, FRONT_MATTER_READERS, type FrontMatterReader } from '../../js/tooling/yaml-fixes.ts'
 
 export const HELP = `Usage: lima check [options] [--] [path...]
        lima --help | --version
@@ -79,7 +79,7 @@ function parse(args: string[]) {
 			options: {
 				exclude: { type: 'string', multiple: true, default: [] },
 				format: { type: 'string', default: 'text' },
-				reader: { type: 'string', default: 'yaml' },
+				reader: { type: 'string', default: DEFAULT_FRONT_MATTER_READER },
 				profile: { type: 'string' },
 				fix: { type: 'boolean' },
 				diff: { type: 'boolean' },

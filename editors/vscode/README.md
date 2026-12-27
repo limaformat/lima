@@ -32,6 +32,12 @@ unterminated strings, bad flow syntax, resource-limit violations, and the
 rest, each with its diagnostic code. Front matter that opens with `---` and
 never closes is reported as `frontmatter/unclosed` at its opening fence.
 
+`lima.diagnostics.reader` selects `yaml` (the default) or `lima` for Markdown and MDX front matter.
+Standalone `.lima` files always use Lima. Files named `SKILL.md`, regardless of case, always use YAML.
+The extension checks YAML non-strictly, as `lima check` does, with the same hints and compatibility warnings
+`lint/yaml-refused-plain`, `lint/caret-join` and `lint/typed-key`. Diagnostics and reference navigation use the
+same reader and strictness.
+
 The `lint/float-spelling` warning matches `lima check`. For example,
 `version: 1.10` reads as the number 1.1. The preferred quick fix **Quote the
 value** replaces `1.10` with `"1.10"` to keep its spelling as a string.
@@ -42,7 +48,10 @@ the inspected value still receive warnings. If Core cannot read the document
 even in non-strict mode, it returns no value and there are no float warnings,
 as with `lima check`.
 
-For a file moving to a Lima reader, six quick fixes make the same edits as `lima check --reader lima --fix`:
+The six quick fixes below make the edits of `lima check --reader <reader> --fix` for the file's reader.
+Select `lima` to enable folded-block fixes that insert `^^` and date fixes that add a colon to a compact offset.
+With `yaml`, a folded block can still become a literal block when it needs no joins, and a date fix can still
+normalize a date-time with a colon offset or `Z`.
 
 - **Use a literal block scalar** writes a folded body or a multiline quoted mapping value as `|` or `|-`.
   The folded-body fix uses `^^` on joined lines.
@@ -51,7 +60,7 @@ For a file moving to a Lima reader, six quick fixes make the same edits as `lima
   value, from its opening quote to its closing one, without the spaces or tabs that follow it. It
   preserves the escape spellings and warnings of a double-quoted value.
   A single-quoted value keeps its quotes unless it needs double quotes to write a line break as `\n`.
-- **Use the ISO date-time** writes `2024-01-01 10:00:00 +0100` as `2024-01-01T10:00:00+01:00`.
+- **Use the ISO date-time** writes `2024-01-01 10:00:00 +01:00` as `2024-01-01T10:00:00+01:00`.
 - **Write the item as a flow mapping** writes `[part: one]` as `[{part: one}]`.
 - **Use Lima's spelling** writes a `yaml-shared-scalar` (Lima §6), which YAML readers read alike, as the value that
   was read: `True` as `true`, `NULL` as `null`, `+3` as `3`, `1.` as `1.0` and `0x10` as `16`. A number keeps its
@@ -97,13 +106,13 @@ line ends in a no-break space, it stops at that space as well. Non-strict mode o
 the quick fix of that value, each under the read-back above: a value whose lines would join to a reference, as `$\`
 at the end of one line and `{missing}` at the start of the next, has no quick fix in either mode.
 
-Checking is **strict by default** (an editor is where you want that
-feedback). Settings:
+Text read as Lima is **checked strictly by default**.
 
 | Setting | Default | |
 |---|---|---|
 | `lima.diagnostics.enable` | `true` | Turn diagnostics on/off. |
-| `lima.diagnostics.strict` | `true` | Strict mode. Off checks as a non-strict reader does: each specified recovery is a warning. Hard errors still apply. |
+| `lima.diagnostics.reader` | `yaml` | Select `yaml` or `lima` for Markdown and MDX front matter. |
+| `lima.diagnostics.strict` | `true` | Use strict reading for diagnostics and reference navigation in text read as Lima. With this off, recoveries are warnings and hard errors still apply. YAML always uses non-strict mode. |
 | `lima.diagnostics.ignoreUnresolvedReferences` | `true` | Suppress unresolved-document-reference and partial findings. Partial values need caller-provided context; document paths can be checked locally but share this conservative default. |
 
 ### Reference navigation
@@ -112,34 +121,33 @@ Hover an active `${key}` or `${nested.path}` document reference to see its
 target, then use Go to Definition to jump to the target key's line. Hovering
 over `$(key)` instead explains that the partial value is supplied by the
 caller; partial references have no definition target. The same behavior is
-available in Lima frontmatter in Markdown and MDX.
+available in Markdown and MDX front matter. For text read as Lima with
+strict mode enabled, a Core error prevents resolving a reference target.
 
 ## Read in non-strict mode only (and not highlighted)
 
+Diagnostics use non-strict mode for YAML and for Lima with `lima.diagnostics.strict` off.
+
 - `>` and `>-` folded block scalars under a key. Strict mode refuses the
-  header — use `|` or `|-`, where `^^` joins lines. With
-  `lima.diagnostics.strict` off, the diagnostics follow non-strict mode,
-  which reads such a scalar as YAML 1.2.2 defines it and warns at its
-  header. The grammar has no scope for the header and colours the lines
+  header. With a Lima reader, use `|` or `|-`, where `^^` joins lines.
+  Non-strict mode reads such a scalar as YAML 1.2.2 defines it and warns at
+  its header. The grammar has no scope for the header and colours the lines
   under it as any other lines.
 - A quoted value that continues on later lines, as the value of a key or
   of a sequence item. Strict mode refuses the opening line. Use a literal
-  block where the value fits, or write one quoted line. With
-  `lima.diagnostics.strict` off, the diagnostics follow non-strict mode,
-  which reads such a value with the extent and the line folding of
+  block where the value fits, or write one quoted line. Non-strict mode
+  reads such a value with the extent and the line folding of
   YAML 1.2.2 and warns at its opening quote. The grammar ends a quoted
   string with its line and colours the later lines as any other lines.
 - A scalar that YAML readers read alike and Lima spells otherwise
   (`yaml-shared-scalar`, Lima §6), such as `True`, `NULL`, `+3`, `1.` or
   `0x10`. Strict mode refuses it. Write
-  Lima's spelling, or quote the text. With `lima.diagnostics.strict` off,
-  the diagnostics follow non-strict mode, which reads YAML's value and
+  Lima's spelling, or quote the text. Non-strict mode reads YAML's value and
   warns. The grammar colours the spelling as plain text.
 - An unquoted key that YAML reads as a plain scalar, such as `long name`,
   `seo.title`, `/docs/a/` or `2 words` (a plain key candidate, Lima §3
-  step 4). Strict mode refuses it. Quote the key. With
-  `lima.diagnostics.strict` off, the diagnostics follow non-strict mode,
-  which reads the key with that spelling and warns. Its test admits no key
+  step 4). Strict mode refuses it. Quote the key. Non-strict mode reads the
+  key with that spelling and warns. Its test admits no key
   that a YAML reader reads as anything other than that string, so `-1`
   stays malformed in both modes, and it refuses more than it must, so
   `_1.5` does too. The grammar has no

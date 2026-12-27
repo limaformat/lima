@@ -67,10 +67,16 @@
           "default": true,
           "description": "Report Lima parse diagnostics in .lima files and Markdown/MDX frontmatter."
         },
+        "lima.diagnostics.reader": {
+          "type": "string",
+          "enum": ["yaml", "lima"],
+          "default": "yaml",
+          "description": "Reader for Markdown and MDX front matter. YAML checks compatibility in non-strict mode and offers fixes that preserve the YAML value. Standalone .lima files use Lima, and SKILL.md always uses YAML."
+        },
         "lima.diagnostics.strict": {
           "type": "boolean",
           "default": true,
-          "description": "Check in strict mode (recommended in an editor): duplicate keys, invalid dates, unknown escape sequences, and unterminated strings are reported as errors. Turn this off to check as a non-strict reader does: it applies the specified recoveries, such as reading a folded block scalar (> or >-) under a key as YAML does, and each one is reported as a warning."
+          "description": "Use strict reading for diagnostics and reference navigation in text read as Lima. Turn this off to report recoveries as warnings. Hard errors still apply. YAML always uses non-strict mode."
         },
         "lima.diagnostics.ignoreUnresolvedReferences": {
           "type": "boolean",

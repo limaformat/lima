@@ -52,7 +52,7 @@ test("converts codepoint columns to UTF-16 around astral characters", () => {
 
 test("an unresolved token with an astral letter ends at its closing brace", () => {
   const text = "a: 😀 ${𐐀} tail";
-  const [unresolved] = check(text, { ignoreUnresolvedReferences: false });
+  const [unresolved] = check({ text, reader: "lima", strict: true }, false);
   expect(unresolved.message).toBe('Lima: unresolved reference: "${𐐀}" at line 1');
   expect(findingRanges([unresolved], 1, () => text)).toEqual([{
     start: { line: 1, character: 6 },
@@ -73,7 +73,7 @@ test("a line with many findings is fetched once, and each finding keeps its plac
     // Every token is unresolved; an astral letter before each keeps columns and UTF-16 offsets apart.
     const tokens = Array.from({ length: count }, (_, index) => `𐐀 \${k${index}}`);
     const lines = ["first: ${missing}", `many: ${tokens.join(" ")}`, "last: ${absent} and ${gone}"];
-    const findings = check(lines.join("\n"), { strict: false, ignoreUnresolvedReferences: false });
+    const findings = check({ text: lines.join("\n"), reader: "lima", strict: false }, false);
     expect(findings.map((found) => found.code)).toEqual(new Array(count + 3).fill("UNRESOLVED_REFERENCE"));
 
     // Not in the order of their columns, as a reader is free to report them.

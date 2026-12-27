@@ -7,8 +7,11 @@
  */
 
 import { parse, LimaError, type LimaDiagnostic, type InspectedDiagnostic, type SourcePosition } from "../../js/src/index.ts";
+import { lineMessage } from "../../js/src/errors.ts";
 import { inspectForms, strictCoreError, type FormedDiagnostic, type FormedInspection } from "../../js/src/inspect.ts";
-import { floatSpellingFindings } from "./float-spelling.js";
+import { frontMatterHint, frontMatterLintFindings } from "../../js/tooling/front-matter-check.ts";
+import type { FrontMatterReader } from "../../js/tooling/yaml-fixes.ts";
+import type { LimaText } from "./document-text.js";
 
 export type Severity = "error" | "warning";
 
@@ -29,37 +32,26 @@ export interface LimaFinding {
   message: string;
 }
 
-export interface CheckOptions {
-  /** Default `true` — an editor wants strict feedback, not runtime coercion. */
-  strict?: boolean;
-  /**
-   * Suppress `UNRESOLVED_REFERENCE` and partial-related findings — the
-   * editor has no cross-file document or `partials` context, so these are
-   * usually false positives. Default `true`.
-   */
-  ignoreUnresolvedReferences?: boolean;
-}
-
 const REFERENCE_CODES = new Set(["UNRESOLVED_REFERENCE", "INVALID_PARTIAL"]);
 
 /**
- * Check Lima syntax, references and float spellings. Never throws.
+ * Check Lima syntax, references and the front matter rules for the selected reading. Never throws.
  */
-export function check(text: string, options: CheckOptions = {}, inspection?: FormedInspection): LimaFinding[] {
-  const ignoreRefs = options.ignoreUnresolvedReferences ?? true;
+export function check({ text, reader, strict }: Pick<LimaText, "text" | "reader" | "strict">,
+  ignoreUnresolvedReferences = true, inspection?: FormedInspection): LimaFinding[] {
   const findings: LimaFinding[] = [];
 
   try {
     inspection ??= inspectForms(text);
     // Strict Core stops where non-strict Core has its first diagnostic, or before it. So the inspection tells that
     // strict mode has a Core error, and a strict reading of Core where: the error is the one that `parse` throws.
-    const stopped = (options.strict ?? true) && inspection.diagnostics.length ? strictCoreError(text) : undefined;
+    const stopped = strict && inspection.diagnostics.length ? strictCoreError(text) : undefined;
     if (stopped) {
       findings.push(toFinding("error", stopped));
     } else {
       try {
         parse(text, {
-          strict: options.strict ?? true,
+          strict,
           onWarning: (d) => findings.push(toFinding("warning", d)),
         });
       } catch (e) {
@@ -67,8 +59,20 @@ export function check(text: string, options: CheckOptions = {}, inspection?: For
         findings.push(toFinding("error", e));
       }
     }
-    locateYamlFindings(text, inspection, findings, stopped);
-    for (const finding of floatSpellingFindings(inspection)) findings.push(finding);
+    locateYamlFindings(text, inspection, findings, reader, stopped);
+    for (const { position, finding, scalar } of frontMatterLintFindings(inspection, text, reader)) {
+      findings.push({
+        severity: finding.severity,
+        code: finding.ruleId,
+        message: `${finding.message}. ${finding.hint}`,
+        line: position.line,
+        column: position.column,
+        ...(scalar && {
+          length: scalar.span.end.offset - position.offset,
+          replacement: `"${scalar.spelling}"`,
+        }),
+      });
+    }
   } catch (e) {
     findings.push({
       severity: "error",
@@ -79,7 +83,7 @@ export function check(text: string, options: CheckOptions = {}, inspection?: For
     });
   }
 
-  return findings.filter((f) => !(ignoreRefs && REFERENCE_CODES.has(f.code)));
+  return findings.filter((f) => !(ignoreUnresolvedReferences && REFERENCE_CODES.has(f.code)));
 }
 
 function toFinding(
@@ -104,7 +108,8 @@ function toFinding(
 // form that starts where the error stands. An error without a form is none, whatever stands at its place: a place
 // tells where the strict reading stopped, and not what it stopped in. Two recoveries where the rule expects one are
 // none either. A request reads the repair back: it has to end `strictError`.
-function locateYamlFindings(text: string, inspection: FormedInspection, findings: LimaFinding[], stopped?: FormedDiagnostic) {
+function locateYamlFindings(text: string, inspection: FormedInspection, findings: LimaFinding[],
+  reader: FrontMatterReader, stopped?: FormedDiagnostic) {
   const spans = new Map(inspection.keys.map(({ span }) => [span.start.offset, span]));
   // A quoted value over several lines is marked on its opening line, from the quote to the end of its text there.
   for (const { span, lines } of inspection.scalars) {
@@ -120,8 +125,11 @@ function locateYamlFindings(text: string, inspection: FormedInspection, findings
   if (!stopped) {
     inspection.diagnostics.forEach((diagnostic, i) => {
       const finding = findings.at(i);
-      const { position } = diagnostic;
-      if (finding?.line === diagnostic.line && diagnostic.form && position !== "document") show(finding, diagnostic, position);
+      if (!finding) return;
+      const { position, hint } = diagnostic;
+      const readerHint = frontMatterHint(diagnostic, text, reader);
+      if (readerHint !== hint) finding.message = lineMessage(diagnostic.line, diagnostic.detail, readerHint);
+      if (finding.line === diagnostic.line && diagnostic.form && position !== "document") show(finding, diagnostic, position);
     });
     return;
   }

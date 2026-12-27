@@ -11,9 +11,14 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  DidOpenTextDocumentNotification,
+  DiagnosticSeverity,
   ExitNotification,
   InitializeRequest,
+  InitializedNotification,
+  PublishDiagnosticsNotification,
   ShutdownRequest,
+  type PublishDiagnosticsParams,
   createProtocolConnection,
 } from "vscode-languageserver/node.js";
 import { bundledPackages } from "../../shared/third-party-notices.js";
@@ -67,7 +72,7 @@ test("the packed manifest names the licenses of the parser and the bundled npm p
   expect(licenseOf(join(unpacked, "package")).split(" AND ").sort()).toEqual([...licenses].sort());
 });
 
-test("the command answers initialize and exits with status 0 after shutdown and exit", async () => {
+test("the command publishes diagnostics for refused URIs and exits with status 0 after shutdown and exit", async () => {
   const { version } = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));
   const server = spawn("node", [command, "--stdio"], { cwd: unpacked, stdio: "pipe" });
   let stderr = "";
@@ -80,6 +85,8 @@ test("the command answers initialize and exits with status 0 after shutdown and 
     throw new Error(`the command exited with status ${status} before it answered\n${stderr}`);
   });
   const client = createProtocolConnection(server.stdout, server.stdin);
+  const pending: Array<(params: PublishDiagnosticsParams) => void> = [];
+  client.onNotification(PublishDiagnosticsNotification.type, (params) => pending.shift()?.(params));
   client.listen();
   try {
     const initialized = await Promise.race([
@@ -87,12 +94,24 @@ test("the command answers initialize and exits with status 0 after shutdown and 
       endedEarly,
     ]);
     expect(initialized.serverInfo).toEqual({ name: "lima-language-server", version });
+    await client.sendNotification(InitializedNotification.type, {});
+    for (const uri of ["file://server.1/share/notes.md", "file:///dir/100%.md", "page.md"]) {
+      const report = new Promise<PublishDiagnosticsParams>((resolve) => pending.push(resolve));
+      await client.sendNotification(DidOpenTextDocumentNotification.type, {
+        textDocument: { uri, languageId: "markdown", version: 1, text: "---\ndraft: True\n---\n" },
+      });
+      expect(await Promise.race([report, endedEarly])).toMatchObject({
+        uri,
+        diagnostics: [{ code: "UNSUPPORTED_YAML", severity: DiagnosticSeverity.Warning }],
+      });
+    }
     await Promise.race([client.sendRequest(ShutdownRequest.type), endedEarly]);
     await client.sendNotification(ExitNotification.type);
     expect(await exited, stderr).toBe(0);
   } finally {
     client.dispose();
     server.kill();
+    await exited;
   }
 }, TIMEOUT_MS);
 

@@ -25,6 +25,7 @@ import {
   wholeDocument,
 } from "../../shared/test-fixtures/float-spelling.js";
 import { acceptancePages, offered, yamlPages } from "../../shared/test-fixtures/yaml-fixes.js";
+import { frontMatterPage, readerCases, referenceAfterRecovery } from "../../shared/test-fixtures/readers.js";
 import { createLimaLanguageServer } from "../src/server.js";
 
 function duplexPair(): [Duplex, Duplex] {
@@ -319,6 +320,68 @@ test("diagnostics and references survive the LSP round trip", async () => {
   }
 });
 
+test("LSP hover and definition follow the reader, including YAML skill front matter", async () => {
+  const [clientStream, serverStream] = duplexPair();
+  const server = createLimaLanguageServer(serverStream, serverStream, { debounceMs: 0 });
+  const client = createProtocolConnection(clientStream, clientStream);
+  const pending: Array<(params: PublishDiagnosticsParams) => void> = [];
+  client.onNotification(PublishDiagnosticsNotification.type, (params) => pending.shift()?.(params));
+  client.listen();
+
+  const open = async (uri: string, languageId: string, text: string) => {
+    const report = new Promise<PublishDiagnosticsParams>((resolve) => pending.push(resolve));
+    await client.sendNotification(DidOpenTextDocumentNotification.type, {
+      textDocument: { uri, languageId, text, version: 1 },
+    });
+    return report;
+  };
+  const navigate = async (uri: string, line: number) => {
+    const at = { textDocument: { uri }, position: { line, character: 7 } };
+    return {
+      hover: await client.sendRequest(HoverRequest.type, at),
+      definition: await client.sendRequest(DefinitionRequest.type, at),
+    };
+  };
+  const page = frontMatterPage(referenceAfterRecovery);
+  const expectYamlTarget = async (uri: string) => {
+    const { hover, definition } = await navigate(uri, 6);
+    expect(hover?.contents).toMatchObject({ value: expect.stringContaining("Target `title` (string), defined on line 2.") });
+    const point = { line: 1, character: 0 };
+    expect(definition).toEqual({ uri, range: { start: point, end: point } });
+  };
+  const expectStrictError = async (uri: string, line: number) => {
+    const { hover, definition } = await navigate(uri, line);
+    expect(hover?.contents).toMatchObject({ value: expect.stringContaining("configured strict mode") });
+    expect(definition).toBeNull();
+  };
+
+  try {
+    await client.sendRequest(InitializeRequest.type, { processId: null, rootUri: null, capabilities: {} });
+    await client.sendNotification(InitializedNotification.type, {});
+    const post = "file:///dir/page.md";
+    const { diagnostics } = await open(post, "markdown", page);
+    expect(diagnostics.map(({ code, severity }) => [code, severity])).toEqual([
+      ["UNSUPPORTED_YAML", DiagnosticSeverity.Warning], ["UNSUPPORTED_YAML", DiagnosticSeverity.Warning],
+    ]);
+    await expectYamlTarget(post);
+    const standalone = "file:///dir/page.lima";
+    await open(standalone, "lima", referenceAfterRecovery);
+    await expectStrictError(standalone, 5);
+
+    await client.sendNotification(DidChangeConfigurationNotification.type, {
+      settings: { lima: { diagnostics: { reader: "lima" } } },
+    });
+    await expectStrictError(post, 6);
+    const skill = "file://srv.2024/share/SKILL.md";
+    await open(skill, "markdown", page);
+    await expectYamlTarget(skill);
+    await client.sendRequest(ShutdownRequest.type);
+  } finally {
+    client.dispose();
+    server.dispose();
+  }
+});
+
 test("semantic tokens mark keys, comments and quoted references as outline() reads them", async () => {
   const [clientStream, serverStream] = duplexPair();
   const server = createLimaLanguageServer(serverStream, serverStream, { debounceMs: 0 });
@@ -466,7 +529,7 @@ test.each([true, false])("diagnostics and quick fixes over LSP with strict = %s"
       capabilities: {
         textDocument: { codeAction: { codeActionLiteralSupport: { codeActionKind: { valueSet: ["quickfix"] } } } },
       },
-      initializationOptions: { lima: { diagnostics: { strict } } },
+      initializationOptions: { lima: { diagnostics: { strict, reader: "lima" } } },
     });
     expect(initialized.capabilities.codeActionProvider).toEqual({ codeActionKinds: ["quickfix"] });
     await client.sendNotification(InitializedNotification.type, {});
@@ -562,6 +625,72 @@ test.each([true, false])("diagnostics and quick fixes over LSP with strict = %s"
       expect(offered(page, received)).toEqual(strict ? expected.strict : expected.nonStrict);
     }
 
+    await client.sendRequest(ShutdownRequest.type);
+  } finally {
+    client.dispose();
+    server.dispose();
+  }
+});
+
+test("the LSP publishes YAML by default and refreshes diagnostics and actions when the reader changes", async () => {
+  const [clientStream, serverStream] = duplexPair();
+  const server = createLimaLanguageServer(serverStream, serverStream, { debounceMs: 0 });
+  const client = createProtocolConnection(clientStream, clientStream);
+  const published = new Map<string, PublishDiagnosticsParams["diagnostics"]>();
+  const pending: (() => void)[] = [];
+  client.onNotification(PublishDiagnosticsNotification.type, ({ uri, diagnostics }) => {
+    published.set(uri, diagnostics);
+    pending.shift()?.();
+  });
+  client.listen();
+
+  const documents = readerCases.flatMap((fixture, index) => {
+    const page = frontMatterPage(fixture.text);
+    return [
+      { uri: `file:///reader-${index}.mdx`, languageId: "mdx", text: page, fixture },
+      { uri: `file:///reader-${index}.lima`, languageId: "lima", text: fixture.text, fixture },
+      { uri: `file:///reader-${index}/%53kIlL.md`, languageId: "markdown", text: page, fixture },
+    ];
+  });
+  try {
+    await client.sendRequest(InitializeRequest.type, {
+      processId: null,
+      rootUri: null,
+      capabilities: {},
+    });
+    await client.sendNotification(InitializedNotification.type, {});
+    for (const { uri, languageId, text } of documents) {
+      const opened = new Promise<void>(resolve => pending.push(resolve));
+      await client.sendNotification(DidOpenTextDocumentNotification.type, { textDocument: { uri, languageId, text, version: 1 } });
+      await opened;
+    }
+    for (const { reader, strict, change } of [
+      { reader: "yaml", strict: true },
+      { reader: "lima", strict: true, change: { reader: "lima" } },
+      { reader: "lima", strict: false, change: { strict: false } },
+      { reader: "lima", strict: false, change: { reader: "unknown", strict: "unknown" } },
+      { reader: "lima", strict: false, change: {} },
+    ]) {
+      if (change) {
+        await client.sendNotification(DidChangeConfigurationNotification.type, { settings: { lima: { diagnostics: change } } });
+      }
+      for (const { uri, languageId, text, fixture: { code, yaml, lima, fix } } of documents) {
+        const effective = languageId === "lima" ? "lima" : languageId === "markdown" ? "yaml" : reader;
+        const actions = await client.sendRequest(CodeActionRequest.type, {
+          textDocument: { uri }, range: wholeDocument(text), context: { diagnostics: [] },
+        });
+        const message = effective === "yaml" ? yaml : lima;
+        const severity = effective === "lima" && strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
+        const diagnostics = published.get(uri);
+        expect(diagnostics?.map(({ code, message, severity }) => ({ code, message, severity }))).toEqual(
+          message ? [{ code, message: expect.stringContaining(message), severity }] : [],
+        );
+        for (const action of actions!) expect(action).toMatchObject({ diagnostics });
+        const received = actions!.map(action => ({ title: action.title, edits: "edit" in action ? action.edit!.changes![uri] : [] }));
+        expect(offered(text, received)).toEqual(effective === "lima" && fix ?
+          [[fix.title, languageId === "lima" ? fix.text : frontMatterPage(fix.text)]] : []);
+      }
+    }
     await client.sendRequest(ShutdownRequest.type);
   } finally {
     client.dispose();

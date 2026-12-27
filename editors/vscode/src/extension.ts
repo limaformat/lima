@@ -11,10 +11,11 @@
  */
 
 import * as vscode from "vscode";
+import { FRONT_MATTER_READERS } from "../../../js/tooling/yaml-fixes.ts";
 import { DEBOUNCE_MS, MARKDOWN_LANGS } from "../../shared/constants.js";
 import { KeyedDebouncer } from "../../shared/debounce.js";
 import { check, type LimaFinding } from "../../shared/diagnostics.js";
-import { limaDocumentText } from "../../shared/document-text.js";
+import { DEFAULT_DIAGNOSTIC_SETTINGS, limaDocumentText, type DiagnosticSettings } from "../../shared/document-text.js";
 import { findingRanges, type RangeLike } from "../../shared/finding-range.js";
 import { quickFixes } from "../../shared/quick-fixes.js";
 import { ReferenceResolver } from "../../shared/references.js";
@@ -69,10 +70,9 @@ export function activate(context: vscode.ExtensionContext): void {
         const cfg = vscode.workspace.getConfiguration("lima", document);
         if (!cfg.get<boolean>("diagnostics.enable", true)) return [];
 
-        const fixes = quickFixes(
-          document.languageId, document.getText(), range,
-          (line) => safeLineText(document, line), { strict: documentStrict(document) },
-        );
+        const settings = diagnosticSettings(cfg);
+        const fixes = quickFixes(readingOf(document, settings), range,
+          (line) => safeLineText(document, line), settings.ignoreUnresolvedReferences);
         return fixes.map(({ finding, range, title, edits }) => {
           const diagnostic = toVscode(finding, range);
           const action = new vscode.CodeAction(title, quickFix);
@@ -87,11 +87,8 @@ export function activate(context: vscode.ExtensionContext): void {
     }, { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }),
     vscode.languages.registerHoverProvider(documentSelector, {
       provideHover(document, position) {
-        const reference = references.referenceAt(
-          document,
-          position,
-          documentStrict(document),
-        );
+        const settings = diagnosticSettings(vscode.workspace.getConfiguration("lima", document));
+        const reference = references.referenceAt(document, position, readingOf(document, settings));
         return reference
           ? new vscode.Hover(
               new vscode.MarkdownString(reference.hover),
@@ -102,11 +99,8 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.languages.registerDefinitionProvider(documentSelector, {
       provideDefinition(document, position) {
-        const definition = references.referenceAt(
-          document,
-          position,
-          documentStrict(document),
-        )?.definition;
+        const settings = diagnosticSettings(vscode.workspace.getConfiguration("lima", document));
+        const definition = references.referenceAt(document, position, readingOf(document, settings))?.definition;
         return definition
           ? new vscode.Location(document.uri, toVscodeRange(definition))
           : null;
@@ -124,8 +118,7 @@ export function activate(context: vscode.ExtensionContext): void {
           const tokens = semanticTokens.tokens(
             document.uri.toString(),
             document.version,
-            document.languageId,
-            () => document.getText(),
+            () => readingOf(document, diagnosticSettings(vscode.workspace.getConfiguration("lima", document))),
           );
           for (const token of tokens) {
             builder.push(
@@ -159,7 +152,8 @@ function refresh(
     return;
   }
 
-  const target = limaDocumentText(document.languageId, document.getText());
+  const settings = diagnosticSettings(cfg);
+  const target = readingOf(document, settings);
   if (!target) {
     collection.delete(document.uri);
     return;
@@ -167,13 +161,7 @@ function refresh(
 
   const findings =
     target.kind === "lima"
-      ? check(target.text, {
-          strict: documentStrict(document),
-          ignoreUnresolvedReferences: cfg.get<boolean>(
-            "diagnostics.ignoreUnresolvedReferences",
-            true,
-          ),
-        })
+      ? check(target, settings.ignoreUnresolvedReferences)
       : [target.finding];
 
   const ranges = findingRanges(findings, target.lineOffset, (line) =>
@@ -185,10 +173,19 @@ function refresh(
   );
 }
 
-function documentStrict(document: vscode.TextDocument): boolean {
-  return vscode.workspace
-    .getConfiguration("lima", document)
-    .get<boolean>("diagnostics.strict", true);
+function readingOf(document: vscode.TextDocument, settings: DiagnosticSettings) {
+  return limaDocumentText(document.languageId, document.getText(), document.uri.toString(), settings);
+}
+
+function diagnosticSettings(cfg: vscode.WorkspaceConfiguration): DiagnosticSettings {
+  const reader = cfg.get("diagnostics.reader");
+  const strict = cfg.get("diagnostics.strict");
+  const ignoreUnresolvedReferences = cfg.get("diagnostics.ignoreUnresolvedReferences");
+  return {
+    strict: typeof strict === "boolean" ? strict : DEFAULT_DIAGNOSTIC_SETTINGS.strict,
+    ignoreUnresolvedReferences: typeof ignoreUnresolvedReferences === "boolean" ? ignoreUnresolvedReferences : undefined,
+    configuredReader: FRONT_MATTER_READERS.find(candidate => candidate === reader) ?? DEFAULT_DIAGNOSTIC_SETTINGS.configuredReader,
+  };
 }
 
 function toVscode(f: LimaFinding, range: RangeLike): vscode.Diagnostic {

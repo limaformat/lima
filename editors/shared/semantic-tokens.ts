@@ -5,7 +5,7 @@
  */
 
 import { outline, type LimaOutline, type LimaSpan } from "../../js/src/index.ts";
-import { limaDocumentText } from "./document-text.js";
+import type { LimaDocumentText } from "./document-text.js";
 
 /**
  * Standard token types of the Language Server Protocol and VS Code, so that
@@ -60,12 +60,9 @@ export function outlineTokens(
 /**
  * The tokens of a `.lima` document, or of the front matter of a Markdown or
  * MDX document at its lines in that document; none for any other document.
+ * The recovering outline supplies the same spans in either reading mode.
  */
-export function documentSemanticTokens(
-  languageId: string,
-  text: string,
-): SemanticToken[] {
-  const target = limaDocumentText(languageId, text);
+export function documentSemanticTokens(target: LimaDocumentText | null): SemanticToken[] {
   if (target?.kind !== "lima") return [];
   const byteOrderMark = target.text.startsWith("\uFEFF") ? 1 : 0;
   return outlineTokens(outline(target.text), target.lineOffset, byteOrderMark);
@@ -84,12 +81,11 @@ export class SemanticTokenCache {
   tokens(
     uri: string,
     version: number,
-    languageId: string,
-    text: () => string,
+    select: () => LimaDocumentText | null,
   ): readonly SemanticToken[] {
     const cached = this.entries.get(uri);
     if (cached?.version === version) return cached.tokens;
-    const tokens = documentSemanticTokens(languageId, text());
+    const tokens = documentSemanticTokens(select());
     this.entries.set(uri, { version, tokens });
     return tokens;
   }

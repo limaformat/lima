@@ -20,6 +20,7 @@ export interface YamlFix {
 
 export const FRONT_MATTER_READERS = ['yaml', 'lima'] as const
 export type FrontMatterReader = typeof FRONT_MATTER_READERS[number]
+export const DEFAULT_FRONT_MATTER_READER: FrontMatterReader = 'yaml'
 
 /** An offset with four digits at the end of a date-time spelling. */
 export const compactDateOffset = /([+-]\d\d)(\d\d)$/
