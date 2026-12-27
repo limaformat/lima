@@ -3,6 +3,6 @@
   "specVersion": "2.4",
   "rules": ["4.1/step-2.6/outside-a-flow-collection"],
   "api": "parseCore",
-  "input": "a: x, 'y'\nb: Chapter 1: \"Start\"\nc: x] 'y'\n",
-  "expect": {"both": {"result": {"a": "x, 'y'", "b": "Chapter 1: \"Start\"", "c": "x] 'y'"}}}
+  "input": "a: x, 'y # z'\nb: Chapter 1: \"Start # z\"\nc: x] 'y # z'\n",
+  "expect": {"both": {"result": {"a": "x, 'y", "b": "Chapter 1: \"Start", "c": "x] 'y"}}}
 }
