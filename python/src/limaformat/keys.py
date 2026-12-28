@@ -217,9 +217,8 @@ def block_key(text: str, start: int, raw_start: int | None = None) -> Key | None
         if close == end:
             return None
         from_ = close + 1
-    wide_before_hash: list[int] | None = None
+    wide_before_hash: list[int] = []
     if '#' in text:
-        wide_before_hash = []
         end = comment_start(text, CommentScan(raw_start, on_wide=wide_before_hash.append), from_)
     i = text.find(':', from_, end)
     while i >= 0:

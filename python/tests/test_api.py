@@ -104,6 +104,15 @@ def test_inline_values_keep_literal_hashes_and_strip_comments():
     assert parse_core(source) == {'plain': 'item#part', 'quoted': '# inside', 'flow': ['one', 'two']}
 
 
+def test_a_comment_right_after_the_separator_leaves_the_value_empty():
+    assert parse_core('a: # note') == {'a': None}
+
+
+def test_wide_whitespace_before_a_hash_in_a_key_is_reported():
+    with pytest.raises(LimaError, match='U\\+00A0 in structural whitespace'):
+        parse_core('a\u00a0#b: 1')
+
+
 def test_lima_error_is_a_value_error_with_the_diagnostic_fields():
     with pytest.raises(LimaError) as raised:
         parse('a: ${missing}')
