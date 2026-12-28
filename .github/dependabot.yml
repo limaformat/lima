@@ -1,0 +1,41 @@
+version: 2
+updates:
+  # Bun 1.1.39 or later with the text lockfile bun.lock; version updates only (Bun security updates: not documented).
+  - package-ecosystem: bun
+    directories: ["/js", "/cli", "/compat", "/corpus/runner", "/editors/lsp", "/editors/vscode"]
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      # yaml is pinned exactly in cli, editors/lsp and editors/vscode and vendored in cli/vendor/yaml; the gate wants
+      # all three pins equal, so one pull request moves them together. It stays red until bun scripts/vendor-yaml.ts
+      # copies the new version.
+      yaml: { applies-to: version-updates, patterns: ["yaml"], group-by: dependency-name }
+      minor-and-patch: { applies-to: version-updates, patterns: ["*"], exclude-patterns: ["yaml"], update-types: [minor, patch] }
+
+  - package-ecosystem: cargo
+    directory: /rust
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      minor-and-patch: { applies-to: version-updates, patterns: ["*"], update-types: [minor, patch] }
+
+  - package-ecosystem: gomod
+    directories: ["/go", "/go/bench"]
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      minor-and-patch: { applies-to: version-updates, patterns: ["*"], update-types: [minor, patch] }
+
+  # Pinned by full SHA with a version comment. The routine actions come together; the actions of the release
+  # (artifacts, attestation, the registries' publishing actions) each in a pull request of their own.
+  # The two directories beyond "/" are not confirmed by the documentation: watch the first run.
+  - package-ecosystem: github-actions
+    directories: ["/", "/actions/check", "/.github/actions/tools"]
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    ignore:
+      - dependency-name: "limaformat/lima*"
+    groups:
+      routine: { patterns: ["actions/checkout", "jdx/mise-action"] }
+
+# Not covered: python/pylock.build.toml (PEP 751 is not a supported lockfile); it stays a manual update.
