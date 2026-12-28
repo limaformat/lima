@@ -25,7 +25,7 @@ const options = {
   outfile: "dist/extension.js",
   platform: "node",
   format: "cjs",
-  target: "node18",
+  target: "node20",
   // `vscode` is provided by the host at runtime and must not be bundled.
   external: ["vscode"],
   sourcemap: !production,

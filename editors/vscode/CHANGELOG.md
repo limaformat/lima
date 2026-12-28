@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- The minimum is now VS Code 1.90 (May 2024). Its extension host runs Node.js 20, which provides
+  `String.prototype.isWellFormed()` for the bundled parser also where VS Code runs extensions outside Electron, on a
+  remote host such as WSL, SSH or a dev container. See the official [VS Code 1.90 release notes][vscode-1.90].
 - Under the YAML reader, the extension reports `yaml/syntax` for errors from the bundled YAML 1.2 parser and for aliases
   without an earlier anchor of the same name. The same front matter can now fail `lima check` in CI where it previously passed.
 - `lima.diagnostics.reader` selects `yaml` (the default) or `lima` for Markdown and MDX front matter. The default adds
@@ -38,6 +41,8 @@
   lines. Non-strict mode offers the braces of such a pair. Strict mode shows its first error alone, so an error
   without a quick fix, such as `007`, stays until its author has decided, and the six migration quick fixes of what
   follows come then.
+
+[vscode-1.90]: https://code.visualstudio.com/updates/v1_90
 
 ## [2.5.0] — 2026-12-18
 

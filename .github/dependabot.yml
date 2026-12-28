@@ -9,7 +9,9 @@ updates:
       # The Node.js types follow the oldest Node.js a package supports (engines.node, or the Node.js of the oldest
       # VS Code in engines.vscode), not the newest; they move by hand with that minimum.
       - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The VS Code types are pinned to engines.vscode and move with it.
+      - dependency-name: "@types/vscode"
       # The Bun types are pinned to the Bun in mise.toml and move with it.
       - dependency-name: "@types/bun"
     groups:
