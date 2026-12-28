@@ -28,9 +28,7 @@ test('finds every refused spelling in a block value, item and apparent key', () 
 	}
 })
 
-test('agrees with js-yaml on printable ASCII in eight positions, subject to the YAML productions', () => {
-	// YAML 1.2.2 [126] ns-plain-first excludes the [22] c-indicators in this set. js-yaml accepts them in blocks.
-	const forbiddenInitial = new Set([',a', ',', ', a', ']a', ']', '] a', '}a', '}', '} a'])
+test('agrees with js-yaml on printable ASCII in eight positions', () => {
 	// These apparent keys are whole-line comments. load expects one document and throws on an empty stream.
 	const emptyStream = new Set(['#a', '#', '# a'])
 	for (let code = 32; code <= 126; code++) {
@@ -50,10 +48,7 @@ test('agrees with js-yaml on printable ASCII in eight positions, subject to the 
 				}
 				const example = JSON.stringify(source)
 				let refused = yamlRefuses
-				if (place !== 'key' && forbiddenInitial.has(spelling)) {
-					assert.equal(yamlRefuses, false, example)
-					refused = true
-				} else if (place === 'key' && emptyStream.has(spelling)) {
+				if (place === 'key' && emptyStream.has(spelling)) {
 					assert.equal(yamlRefuses, true, example)
 					refused = false
 				}

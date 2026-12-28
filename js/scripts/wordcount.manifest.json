@@ -120,9 +120,11 @@
       "entries": [
         { "file": "dump.ts" },
         { "file": "ast/from_js.ts" },
-        { "file": "ast/nodes.ts" },
         { "file": "ast/visit.ts" },
         { "file": "ast/presenter.ts" },
+        { "file": "ast/scalar_styler.ts" },
+        { "file": "ast/styler_defaults.ts" },
+        { "file": "parser/events.ts" },
         { "file": "common/exception.ts" },
         { "file": "common/object.ts" },
         { "file": "common/snippet.ts" },

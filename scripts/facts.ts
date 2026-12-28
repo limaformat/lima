@@ -135,6 +135,12 @@ const jsYamlVersion = (): string => {
 	return pkg.version
 }
 
+// The tag modules on js-yaml's load path; js/test/wordcount.test.ts holds the bucket to the import graph.
+const jsYamlTagImplementations = (): number => {
+	const manifest = JSON.parse(read('js/scripts/wordcount.manifest.json')) as { buckets: Record<string, { entries: { file: string }[] }> }
+	return manifest.buckets['js-yaml-load']!.entries.filter(({ file }) => file.startsWith('tag/')).length
+}
+
 const countCaseFiles = (directory: string): number =>
 	readdirSync(join(repoRoot, 'corpus', directory), { withFileTypes: true })
 		.filter((entry) => entry.isFile() && entry.name.endsWith('.json')).length
@@ -228,6 +234,7 @@ interface Measurements {
 	suite: { cases: number; rules: number; examples: number }
 	tarballBytes: TarballByteCounts
 	jsYamlVersion: string
+	jsYamlTagImplementations: number
 	compatibility: Awaited<ReturnType<typeof compatibilityFacts>>
 	frontMatterSurvey: ReturnType<typeof frontMatterSurveyFacts>
 	editors: ReturnType<typeof editorFacts>
@@ -271,6 +278,7 @@ const measure = async (): Promise<Measurements> => {
 		writerWords: { lima_core: limaWriter, js_yaml_dump: jsYamlDump },
 		tarballBytes,
 		jsYamlVersion: jsYamlVersion(),
+		jsYamlTagImplementations: jsYamlTagImplementations(),
 		compatibility,
 		frontMatterSurvey: frontMatterSurveyFacts(read(FRONT_MATTER_SURVEY_PATH)),
 		editors: editorFacts(),
@@ -320,11 +328,8 @@ const toFacts = (m: Measurements): FactTree => ({
 			lima_core_comment_percentage: round(100 * release.core.comments / (release.core.code + release.core.comments)),
 			lima_references_code: release.references.code,
 			lima_references_comments: release.references.comments,
-			js_yaml_code: 11787,
-			js_yaml_comments: 2144,
 			js_yaml_version: m.jsYamlVersion,
-			js_yaml_tag_implementations: 21,
-			js_yaml_exposed_schemas: 4,
+			js_yaml_tag_implementations: m.jsYamlTagImplementations,
 		},
 	},
 	package_sizes: packageSizeFacts(release.tarballBytes),

@@ -80,11 +80,8 @@ word_counts:
     lima_core_comment_percentage: 38.6
     lima_references_code: 4359
     lima_references_comments: 1582
-    js_yaml_code: 11787
-    js_yaml_comments: 2144
-    js_yaml_version: "5.2.3"
+    js_yaml_version: "5.6.1"
     js_yaml_tag_implementations: 21
-    js_yaml_exposed_schemas: 4
 package_sizes:
   lima_npm_tarball_bytes: 84279
   lima_npm_tarball_kilobytes_decimal: 84.3
@@ -117,21 +114,21 @@ typescript_2:
       code: 8751
       comments: 3079
     js_yaml_load:
-      code: 11787
-      comments: 2144
+      code: 12201
+      comments: 4061
   writer_words:
     lima_core:
       code: 1701
       comments: 134
     js_yaml_dump:
-      code: 8621
-      comments: 3657
+      code: 9081
+      comments: 5123
   package_sizes:
-    lima_npm_tarball_bytes: 78394
+    lima_npm_tarball_bytes: 78392
     lima_npm_tarball_kilobytes_decimal: 78.4
-    js_yaml_npm_tarball_bytes: 338050
-    js_yaml_npm_tarball_kilobytes_decimal: 338
-    js_yaml_ratio_to_lima: 4.3
+    js_yaml_npm_tarball_bytes: 401060
+    js_yaml_npm_tarball_kilobytes_decimal: 401
+    js_yaml_ratio_to_lima: 5.1
   compatibility_samples:
     samples: 16
     matching: 15
