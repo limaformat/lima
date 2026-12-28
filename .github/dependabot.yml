@@ -5,12 +5,20 @@ updates:
     directories: ["/js", "/cli", "/compat", "/corpus/runner", "/editors/lsp", "/editors/vscode"]
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
+    ignore:
+      # The Node.js types follow the oldest Node.js a package supports (engines.node, or the Node.js of the oldest
+      # VS Code in engines.vscode), not the newest; they move by hand with that minimum.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       # yaml is pinned exactly in cli, editors/lsp and editors/vscode and vendored in cli/vendor/yaml; the gate wants
       # all three pins equal, so one pull request moves them together. It stays red until bun scripts/vendor-yaml.ts
       # copies the new version.
       yaml: { applies-to: version-updates, patterns: ["yaml"], group-by: dependency-name }
-      minor-and-patch: { applies-to: version-updates, patterns: ["*"], exclude-patterns: ["yaml"], update-types: [minor, patch] }
+      # js-yaml is the baseline of the published comparison (js/scripts/wordcount.md, docs/facts.lima) and of the
+      # agreement tests. Its pull request stays red until the word-count manifest, the facts and those tests move.
+      js-yaml: { applies-to: version-updates, patterns: ["js-yaml"], group-by: dependency-name }
+      minor-and-patch: { applies-to: version-updates, patterns: ["*"], exclude-patterns: ["yaml", "js-yaml"], update-types: [minor, patch] }
 
   - package-ecosystem: cargo
     directory: /rust
