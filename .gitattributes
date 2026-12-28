@@ -1,2 +1,4 @@
 # Keep checkout bytes for text files independent of core.autocrlf, including the hashed JSON fixtures.
 * text=auto eol=lf
+# Keep the published bytes of the vendored package, including its line endings and trailing spaces.
+cli/vendor/yaml/** -text whitespace=-blank-at-eol

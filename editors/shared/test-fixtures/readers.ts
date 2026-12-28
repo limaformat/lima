@@ -5,6 +5,7 @@ interface ReaderCase {
   text: string;
   code: string;
   yaml: string;
+  yamlSyntax?: string;
   lima?: string;
   fix?: { title: string; text: string };
 }
@@ -38,6 +39,7 @@ export const readerCases: readonly ReaderCase[] = [
     text: "value: a: b\n",
     code: "lint/yaml-refused-plain",
     yaml: 'YAML refuses the plain value "a: b". Quote the value so Lima and YAML both read it as text',
+    yamlSyntax: "Nested mappings are not allowed in compact mappings",
   },
   {
     name: "lint/caret-join",

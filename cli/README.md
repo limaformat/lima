@@ -9,8 +9,8 @@ when moving to Lima and `--reader lima` for later checks. Skill files always use
 npx @limaformat/cli check docs
 ```
 
-The package provides the command `lima`. It runs on Node.js <!-- facts:packages.cli_node_minimum_version -->24.18.0<!-- /facts --> or later and on Bun, and it has no
-dependency: it bundles the Lima reader. It has no programmatic API.
+The package provides the command `lima`. It runs on Node.js <!-- facts:packages.cli_node_minimum_version -->24.18.0<!-- /facts --> or later and on Bun. It bundles
+the Lima reader and the `yaml` parser, so the command needs no npm dependencies at runtime. It has no programmatic API.
 
 ## Usage
 
@@ -248,17 +248,28 @@ non-strict Lima Core reads it, by [`inspectCore`](https://github.com/limaformat/
 | `lint/yaml-refused-plain` | warning | Plain text in a block value or item that YAML refuses. |
 | `lint/caret-join` | warning | A line in a literal block that begins with Lima's `^^` join marker. |
 | `lint/typed-key` | warning | An unquoted key that Lima reads as text and YAML gives another type. |
+| `yaml/syntax` | error | An error reported by the YAML parser, or an alias without an earlier anchor of its name, under the YAML reader. |
 | `skills/…` | error, or warning | The [Agent Skills profile](#agent-skills-profile). |
 
 A finding has the line of the file and the column in Unicode code points, both from 1. A condition of a whole
 document, such as its size limit, has a line and no column. The findings of a file come in this order: those of Core
-as the reader delivers them, then the lint rules in table order, then the profile. A rule id is stable across releases.
+as the reader delivers them, then the lint rules in table order, then the YAML parser's errors in parser order and
+unresolved aliases in document order, then the profile. A rule id is stable across releases.
 
 Warnings are advisory. They are written, and the exit status stays 0 unless `--fail-on-warnings` is given.
 
 ### Reader
 
 `--reader yaml` is the default. It checks for `lint/yaml-refused-plain`, `lint/caret-join` and `lint/typed-key`.
+It also asks Eemeli Aro's `yaml` parser to read the front matter as one YAML 1.2 document. Each parser error, including
+a duplicate key, is reported as `yaml/syntax`. The check also reports aliases without an earlier anchor of the same
+name. Parser warnings are omitted. The same text can receive a Lima warning and a `yaml/syntax` error. The YAML
+syntax check runs up to and including Lima's document byte limit (`DOCUMENT_BYTES`, 65,536 bytes).
+
+The parser compares keys by their JavaScript value. It reports `1` and `1.0` as duplicate keys, and it does the same
+for distinct integers above `2^53` that round to the same number. YAML 1.2.2 distinguishes those keys. js-yaml also
+reports those duplicates.
+
 Use `--reader lima` for files read only by Lima. The file's reader decides which fixes can be previewed or written
 as well as which compatibility warnings and hints are reported. Both settings report Core diagnostics,
 `lint/float-spelling` and any Agent Skills findings. Files named `SKILL.md` always use YAML, including with
@@ -531,4 +542,5 @@ Its pre-commit hook has a repository of its own, whose tags are the versions of 
 
 ISC — see [LICENSE](https://github.com/limaformat/lima/blob/main/cli/LICENSE). The bundle in `dist/` also holds the
 Lima parser's tables of the key grammar, generated from the Unicode Character Database under the Unicode License v3
-([LICENSE-UNICODE](https://github.com/limaformat/lima/blob/main/cli/LICENSE-UNICODE)). Both files are in the package.
+([LICENSE-UNICODE](https://github.com/limaformat/lima/blob/main/cli/LICENSE-UNICODE)) and the `yaml` parser under its
+own ISC license ([THIRD-PARTY-NOTICES.txt](https://github.com/limaformat/lima/blob/main/cli/THIRD-PARTY-NOTICES.txt)).

@@ -19,7 +19,7 @@
   "bin": {
     "lima": "dist/lima.js"
   },
-  "files": ["dist/lima.js", "README.md", "CHANGELOG.md", "LICENSE", "LICENSE-UNICODE"],
+  "files": ["dist/lima.js", "README.md", "CHANGELOG.md", "LICENSE", "LICENSE-UNICODE", "THIRD-PARTY-NOTICES.txt"],
   "engines": { "node": ">=24.18.0" },
   "scripts": {
     "build": "bun build --target=node --format=esm --outfile=dist/lima.js --banner='#!/usr/bin/env node' src/main.ts",
@@ -34,6 +34,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "yaml": "2.9.1"
   }
 }

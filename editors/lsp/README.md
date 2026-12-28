@@ -14,14 +14,17 @@ Set `lima.diagnostics.reader` to `yaml` (the default) or `lima` for Markdown and
 Put `{ "lima": { "diagnostics": { "reader": "lima" } } }` in `initializationOptions` or in the `settings`
 of a `workspace/didChangeConfiguration` notification.
 Standalone `.lima` files always use Lima. Files named `SKILL.md`, regardless of case, always use YAML.
-The server checks YAML non-strictly, as `lima check` does, with the same hints and compatibility warnings
-`lint/yaml-refused-plain`, `lint/caret-join` and `lint/typed-key`. Hover and Go to Definition use the same reading
-as diagnostics. For text read as Lima with strict mode enabled, a Core error prevents resolving a reference target.
+The server reads front matter under the YAML setting with non-strict Lima, as `lima check` does, with the same hints
+and compatibility warnings `lint/yaml-refused-plain`, `lint/caret-join` and `lint/typed-key`. Up to Lima's document
+byte limit, it also reports `yaml/syntax` for errors from Eemeli Aro's YAML 1.2 parser and for aliases without an
+earlier anchor of the same name. A line can have both a Lima warning and a `yaml/syntax` error. Hover and Go to
+Definition use the same reading as diagnostics. For text read as Lima with strict mode enabled, a Core error
+prevents resolving a reference target.
 
 | Setting | Default | Description |
 |---|---|---|
 | `lima.diagnostics.reader` | `yaml` | Select `yaml` or `lima` for Markdown and MDX front matter. |
-| `lima.diagnostics.strict` | `true` | Use strict reading for diagnostics and reference navigation in text read as Lima. YAML always uses non-strict mode. |
+| `lima.diagnostics.strict` | `true` | Use strict reading for diagnostics and reference navigation in text read as Lima. The YAML reader runs Lima in non-strict mode. |
 | `lima.diagnostics.ignoreUnresolvedReferences` | `true` | Suppress unresolved-document-reference and partial diagnostics. Partial values need caller-provided context. |
 
 ## Float spelling
@@ -103,7 +106,7 @@ ISC — see [LICENSE](https://github.com/limaformat/lima/blob/main/editors/lsp/L
 holds the Lima parser's tables of the key grammar, generated from the Unicode
 Character Database under the Unicode License v3
 ([LICENSE-UNICODE](https://github.com/limaformat/lima/blob/main/editors/lsp/LICENSE-UNICODE)),
-and the code of `vscode-languageserver`, `vscode-languageserver-textdocument`
+and the code of `yaml`, `vscode-languageserver`, `vscode-languageserver-textdocument`
 and the packages they need, each under its own license
 ([THIRD-PARTY-NOTICES.txt](https://github.com/limaformat/lima/blob/main/editors/lsp/THIRD-PARTY-NOTICES.txt)).
 All three files are in the package.

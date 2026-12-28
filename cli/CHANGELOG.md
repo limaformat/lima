@@ -7,6 +7,9 @@ The package's major version follows the Lima language's major version.
 
 ## [Unreleased]
 
+- The default YAML reader reports `yaml/syntax` for errors from the bundled YAML 1.2 parser and for aliases without
+  an earlier anchor of the same name. The YAML syntax check runs up to Lima's document byte limit. The check and
+  the GitHub Action can now fail in CI for front matter that previously passed with warnings.
 - Lima 2.4 interpolates source references in quoted values as text. `$$` gives a literal dollar and a dollar
   decoded from an escape stays literal. Strict References mode now refuses malformed or unresolved references
   in quotes that Lima 2.3 read as text.

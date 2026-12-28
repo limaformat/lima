@@ -4,11 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bundledPackages, thirdPartyNotices } from "./third-party-notices.js";
 
-test("a bundle's packages are the innermost node_modules directories of its inputs", () => {
+test("a bundle's packages are the innermost node_modules or vendor directories of its inputs", () => {
   expect(
     bundledPackages([
       "src/server.ts",
       "../shared/frontmatter.ts",
+      "../../cli/vendor/yaml/browser/dist/index.js",
       "../../js/src/unicode-key-table.ts",
       "node_modules/vscode-jsonrpc/lib/node/main.js",
       "node_modules/vscode-jsonrpc/lib/common/is.js",
@@ -17,6 +18,7 @@ test("a bundle's packages are the innermost node_modules directories of its inpu
       "node_modules\\windows\\index.js",
     ]),
   ).toEqual([
+    "../../cli/vendor/yaml",
     "node_modules/@scope/name",
     "node_modules/outer/node_modules/inner",
     "node_modules/vscode-jsonrpc",

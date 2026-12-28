@@ -70,6 +70,7 @@ test("the VSIX holds the listed files and what vsce adds, with and without an ea
       "extension.vsixmanifest",
       "extension/LICENSE-UNICODE",
       "extension/LICENSE.txt",
+      "extension/THIRD-PARTY-NOTICES.txt",
       "extension/changelog.md",
       "extension/dist/extension.js",
       "extension/icon.png",

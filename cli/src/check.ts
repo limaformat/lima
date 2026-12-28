@@ -5,12 +5,13 @@ import { inspectForms } from '../../js/src/inspect.ts'
 import { frontMatterHint, frontMatterLintFindings } from '../../js/tooling/front-matter-check.ts'
 import { lineStarts, throughEdits, type TextEdit } from '../../js/tooling/text-edits.ts'
 import { fixKeepsValue, type FixVerification, type FrontMatterReader, type Reading, type YamlFix, yamlFixes } from '../../js/tooling/yaml-fixes.ts'
+import { yamlSyntaxFindings } from '../../js/tooling/yaml-syntax.ts'
 import type { FileFinding } from './finding.ts'
 import { skillFindings } from './skills.ts'
 
 /**
  * The findings of a file with this text, in the order: what Core reports as the reader delivers it, then the lint rules,
- * then the Agent Skills profile, if the file is a skill in the directory of the name given.
+ * then YAML syntax errors for the YAML reader, then the Agent Skills profile for a skill.
  */
 export function checkText(source: string, skillDirectory: string | undefined, reader: FrontMatterReader): FileFinding[] {
 	const split = splitFrontMatter(source)
@@ -26,7 +27,7 @@ export function checkText(source: string, skillDirectory: string | undefined, re
 	}
 
 	// The document holds whole lines of the file, so a column stays what it is (front matter fences §4).
-	const inFile = ({ line, column }: SourcePosition) => ({ line: split.documentStartLine + line - 1, column })
+	const inFile = ({ line, column }: Pick<SourcePosition, 'line' | 'column'>) => ({ line: split.documentStartLine + line - 1, column })
 	const inspection = inspectForms(split.document)
 	// The message of a diagnostic names the line of the document. Its detail is the condition alone, and the finding
 	// has the line of the file.
@@ -42,6 +43,8 @@ export function checkText(source: string, skillDirectory: string | undefined, re
 	})
 	for (const { position, finding } of frontMatterLintFindings(inspection, split.document, reader))
 		findings.push({ ...inFile(position), ...finding })
+	for (const finding of yamlSyntaxFindings(split.document, reader))
+		findings.push({ ...finding, ...inFile(finding) })
 	if (skillDirectory !== undefined && inspection.value) {
 		// The opening fence is the first line, after a byte order mark if the file starts with one.
 		const openingFence = { line: 1, column: source.startsWith('\uFEFF') ? 2 : 1 }

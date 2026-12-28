@@ -72,26 +72,31 @@ test("the packed manifest names the licenses of the parser and the bundled npm p
   expect(licenseOf(join(unpacked, "package")).split(" AND ").sort()).toEqual([...licenses].sort());
 });
 
-test("the command publishes diagnostics for refused URIs and exits with status 0 after shutdown and exit", async () => {
+test("the command publishes diagnostics over stdio even with YAML parser logging variables set", async () => {
   const { version } = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));
-  const server = spawn("node", [command, "--stdio"], { cwd: unpacked, stdio: "pipe" });
+  const server = spawn("node", [command, "--stdio"], {
+    cwd: unpacked, stdio: "pipe", env: { ...process.env, LOG_STREAM: "1", LOG_TOKENS: "1" }, timeout: 120_000,
+  });
+  const stdout: Buffer[] = [];
+  server.stdout.on("data", (chunk: Buffer) => stdout.push(chunk));
   let stderr = "";
   server.stderr.on("data", (chunk) => {
     stderr += chunk;
   });
-  const exited = new Promise<number | null>((resolve) => server.once("exit", resolve));
-  // A command that ends before it answers fails the test at once, with what it wrote.
-  const endedEarly = exited.then((status) => {
-    throw new Error(`the command exited with status ${status} before it answered\n${stderr}`);
-  });
+  const exited = new Promise<number | null>((resolve) => server.once("close", resolve));
   const client = createProtocolConnection(server.stdout, server.stdin);
+  // Invalid protocol traffic or an early exit should fail the test before it waits for another message.
+  const failed = Promise.race([
+    new Promise<never>((_, reject) => client.onError(([error]) => reject(error))),
+    exited.then((status) => { throw new Error(`the command exited with status ${status} before it answered\n${stderr}`); }),
+  ]);
   const pending: Array<(params: PublishDiagnosticsParams) => void> = [];
   client.onNotification(PublishDiagnosticsNotification.type, (params) => pending.shift()?.(params));
   client.listen();
   try {
     const initialized = await Promise.race([
       client.sendRequest(InitializeRequest.type, { processId: null, rootUri: null, capabilities: {} }),
-      endedEarly,
+      failed,
     ]);
     expect(initialized.serverInfo).toEqual({ name: "lima-language-server", version });
     await client.sendNotification(InitializedNotification.type, {});
@@ -100,14 +105,37 @@ test("the command publishes diagnostics for refused URIs and exits with status 0
       await client.sendNotification(DidOpenTextDocumentNotification.type, {
         textDocument: { uri, languageId: "markdown", version: 1, text: "---\ndraft: True\n---\n" },
       });
-      expect(await Promise.race([report, endedEarly])).toMatchObject({
+      expect(await Promise.race([report, failed])).toMatchObject({
         uri,
         diagnostics: [{ code: "UNSUPPORTED_YAML", severity: DiagnosticSeverity.Warning }],
       });
     }
-    await Promise.race([client.sendRequest(ShutdownRequest.type), endedEarly]);
+    const report = new Promise<PublishDiagnosticsParams>((resolve) => pending.push(resolve));
+    await client.sendNotification(DidOpenTextDocumentNotification.type, {
+      textDocument: { uri: "file:///page.md", languageId: "markdown", version: 1, text: "---\nhead: Fine\nx: {😀: a, 😀: b}\n---\n" },
+    });
+    const { diagnostics } = await Promise.race([report, failed]);
+    expect(diagnostics.filter(({ code }) => code === "yaml/syntax")).toMatchObject([{
+      severity: DiagnosticSeverity.Error, range: { start: { line: 2, character: 11 } },
+    }]);
+    await Promise.race([client.sendRequest(ShutdownRequest.type), failed]);
     await client.sendNotification(ExitNotification.type);
     expect(await exited, stderr).toBe(0);
+    // Account for every byte, including output that a protocol client might discard as an unknown header.
+    const output = Buffer.concat(stdout);
+    let start = 0;
+    while (start < output.length) {
+      const end = output.indexOf("\r\n\r\n", start);
+      expect(end).toBeGreaterThan(start);
+      const header = output.toString("utf8", start, end);
+      const length = /^Content-Length: (\d+)$/.exec(header);
+      if (!length) throw new Error(`Expected a protocol header, got ${JSON.stringify(header)}`);
+      start = end + 4;
+      const next = start + Number(length[1]);
+      expect(next).toBeLessThanOrEqual(output.length);
+      expect(JSON.parse(output.toString("utf8", start, next))).toMatchObject({ jsonrpc: "2.0" });
+      start = next;
+    }
   } finally {
     client.dispose();
     server.kill();

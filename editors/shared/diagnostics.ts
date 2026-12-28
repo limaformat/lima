@@ -11,6 +11,7 @@ import { lineMessage } from "../../js/src/errors.ts";
 import { inspectForms, strictCoreError, type FormedDiagnostic, type FormedInspection } from "../../js/src/inspect.ts";
 import { frontMatterHint, frontMatterLintFindings } from "../../js/tooling/front-matter-check.ts";
 import type { FrontMatterReader } from "../../js/tooling/yaml-fixes.ts";
+import { yamlSyntaxFindings } from "../../js/tooling/yaml-syntax.ts";
 import type { LimaText } from "./document-text.js";
 
 export type Severity = "error" | "warning";
@@ -72,6 +73,9 @@ export function check({ text, reader, strict }: Pick<LimaText, "text" | "reader"
           replacement: `"${scalar.spelling}"`,
         }),
       });
+    }
+    for (const { ruleId, ...finding } of yamlSyntaxFindings(text, reader)) {
+      findings.push({ code: ruleId, ...finding });
     }
   } catch (e) {
     findings.push({

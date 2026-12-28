@@ -616,7 +616,9 @@ test('--fix removes the multiline quote finding and preserves a refused escape w
 		const run = fixAndCheck(root, '--format', 'json', '--fail-on-warnings')
 		assert.equal(run.status, 1)
 		assert.equal(run.stderr, '')
-		assert.deepEqual(findingsOf(run).map(f => [f.ruleId, f.line]), [['INVALID_ESCAPE', 2], ['INVALID_ESCAPE', 3]])
+		assert.deepEqual(findingsOf(run).map(f => [f.ruleId, f.line]), [
+			['INVALID_ESCAPE', 2], ['INVALID_ESCAPE', 3], ['yaml/syntax', 2], ['yaml/syntax', 3],
+		])
 		assert.equal(readFileSync(join(root, 'page.md'), 'utf8'), page('a: "a \\q b\\nc"', 'b: "a \\q $ b\\nc"'))
 	})
 })

@@ -1,8 +1,7 @@
 /**
  * The licenses of the npm packages whose code a bundle holds, for the
  * THIRD-PARTY-NOTICES.txt that is shipped beside the bundle. The bundler's
- * metafile names every file a bundle takes in; a file under `node_modules`
- * belongs to the package whose directory holds it.
+ * metafile names every file a bundle takes in. Packages live under `node_modules` or `vendor`.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -12,7 +11,7 @@ import { join } from "node:path";
 const NOTICE_FILE = /^(?:licen[cs]e|notice|thirdpartynotices)/i;
 const LICENSE_FILE = /^licen[cs]e/i;
 /** The directory of the innermost package of a path, with a scope where the package has one. */
-const PACKAGE_DIRECTORY = /^(?:.*\/)?node_modules\/(?:@[^/]+\/)?[^/]+(?=\/)/;
+const PACKAGE_DIRECTORY = /^(?:.*\/)?(?:node_modules|vendor)\/(?:@[^/]+\/)?[^/]+(?=\/)/;
 const RULE = "=".repeat(78);
 
 /** The package directories among the inputs of a bundle, each once, in code unit order. */

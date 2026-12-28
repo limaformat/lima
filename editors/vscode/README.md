@@ -34,9 +34,11 @@ never closes is reported as `frontmatter/unclosed` at its opening fence.
 
 `lima.diagnostics.reader` selects `yaml` (the default) or `lima` for Markdown and MDX front matter.
 Standalone `.lima` files always use Lima. Files named `SKILL.md`, regardless of case, always use YAML.
-The extension checks YAML non-strictly, as `lima check` does, with the same hints and compatibility warnings
-`lint/yaml-refused-plain`, `lint/caret-join` and `lint/typed-key`. Diagnostics and reference navigation use the
-same reader and strictness.
+The extension reads front matter under the YAML setting with non-strict Lima, as `lima check` does, with the same hints
+and compatibility warnings `lint/yaml-refused-plain`, `lint/caret-join` and `lint/typed-key`. Up to Lima's document
+byte limit, it also reports `yaml/syntax` for errors from Eemeli Aro's YAML 1.2 parser and for aliases without an
+earlier anchor of the same name. A line can have both a Lima warning and a `yaml/syntax` error. Diagnostics and
+reference navigation use the same reader and strictness.
 
 The `lint/float-spelling` warning matches `lima check`. For example,
 `version: 1.10` reads as the number 1.1. The preferred quick fix **Quote the
@@ -112,7 +114,7 @@ Text read as Lima is **checked strictly by default**.
 |---|---|---|
 | `lima.diagnostics.enable` | `true` | Turn diagnostics on/off. |
 | `lima.diagnostics.reader` | `yaml` | Select `yaml` or `lima` for Markdown and MDX front matter. |
-| `lima.diagnostics.strict` | `true` | Use strict reading for diagnostics and reference navigation in text read as Lima. With this off, recoveries are warnings and hard errors still apply. YAML always uses non-strict mode. |
+| `lima.diagnostics.strict` | `true` | Use strict reading for diagnostics and reference navigation in text read as Lima. With this off, recoveries are warnings and hard errors still apply. The YAML reader runs Lima in non-strict mode. |
 | `lima.diagnostics.ignoreUnresolvedReferences` | `true` | Suppress unresolved-document-reference and partial findings. Partial values need caller-provided context; document paths can be checked locally but share this conservative default. |
 
 ### Reference navigation
@@ -191,6 +193,7 @@ newly assigned code points.
 
 ISC — see [LICENSE](./LICENSE). The bundled parser's tables of the key grammar
 are generated from the Unicode Character Database, which is under the Unicode
-License v3 — see [LICENSE-UNICODE](./LICENSE-UNICODE). Part of the
+License v3 — see [LICENSE-UNICODE](./LICENSE-UNICODE). The extension includes the `yaml` parser under its own ISC
+license — see [THIRD-PARTY-NOTICES.txt](./THIRD-PARTY-NOTICES.txt). Part of the
 [limaformat/lima](https://github.com/limaformat/lima) monorepo
 (`editors/vscode`).

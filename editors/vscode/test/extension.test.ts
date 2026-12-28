@@ -417,7 +417,7 @@ test("VS Code uses the configured reader for diagnostics and actions, with YAML 
   for (const setting of [undefined, "lima"] as const) {
     reader = setting;
     for (const [index, fixture] of readerCases.entries()) {
-      const { text, code, yaml, lima, fix } = fixture;
+      const { text, code, yaml, lima, fix, yamlSyntax } = fixture;
       const documents = [
         { uri: `file:///reader-${index}.md`, language: "markdown", source: frontMatterPage(text), effective: setting ?? "yaml" },
         { uri: `file:///reader-${index}.lima`, language: "lima", source: text, effective: "lima" },
@@ -426,10 +426,13 @@ test("VS Code uses the configured reader for diagnostics and actions, with YAML 
       for (const { uri, language, source, effective } of documents) {
         const document = textDocument(uri, language, source);
         openDocument!(document);
-        const diagnostics = published.get(uri) as { code: string; message: string }[];
+        const diagnostics = published.get(uri) as { code: string; message: string; severity: number }[];
         const message = effective === "yaml" ? yaml : lima;
-        expect(diagnostics.map(({ code, message }) => ({ code, message }))).toEqual(
-          message ? [{ code, message: expect.stringContaining(message) }] : [],
+        expect(diagnostics.map(({ code, message, severity }) => ({ code, message, severity }))).toEqual(
+          [
+            ...(message ? [{ code, message: expect.stringContaining(message), severity: 1 }] : []),
+            ...(effective === "yaml" && yamlSyntax ? [{ code: "yaml/syntax", message: yamlSyntax, severity: 0 }] : []),
+          ],
         );
         const actions = codeActionsProvider!.provideCodeActions(document, wholeDocument(source), { diagnostics }) as
           { title: string; edit: WorkspaceEdit }[];

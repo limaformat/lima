@@ -123,11 +123,11 @@ describe('the command that the action runs', () => {
 
 	test('checks the workspace for the reader named by the action input', () => {
 		inTree({ 'page.md': page('title: @home') }, cwd => {
-			const inputs = { 'INPUT_FAIL-ON-WARNINGS': 'true' }
-			const yaml = action(REPOSITORY, { ...inputs, INPUT_READER: 'yaml' }, { cwd })
+			const yaml = action(REPOSITORY, { INPUT_READER: 'yaml' }, { cwd })
 			assert.deepEqual([yaml.status, yaml.stderr, yaml.outputs], [1, '', 'exit-status=1\n'])
 			assert.match(yaml.stdout, /title=lint\/yaml-refused-plain::/)
-			assert.deepEqual(action(REPOSITORY, { ...inputs, INPUT_READER: 'lima' }, { cwd }),
+			assert.match(yaml.stdout, /^::error file=page\.md,line=2,col=8,title=yaml\/syntax::Plain value cannot start with reserved character @$/m)
+			assert.deepEqual(action(REPOSITORY, { INPUT_READER: 'lima' }, { cwd }),
 				{ status: 0, stdout: '', stderr: '', outputs: 'exit-status=0\n' })
 		})
 	})

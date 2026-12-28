@@ -674,7 +674,7 @@ test("the LSP publishes YAML by default and refreshes diagnostics and actions wh
       if (change) {
         await client.sendNotification(DidChangeConfigurationNotification.type, { settings: { lima: { diagnostics: change } } });
       }
-      for (const { uri, languageId, text, fixture: { code, yaml, lima, fix } } of documents) {
+      for (const { uri, languageId, text, fixture: { code, yaml, lima, fix, yamlSyntax } } of documents) {
         const effective = languageId === "lima" ? "lima" : languageId === "markdown" ? "yaml" : reader;
         const actions = await client.sendRequest(CodeActionRequest.type, {
           textDocument: { uri }, range: wholeDocument(text), context: { diagnostics: [] },
@@ -683,7 +683,10 @@ test("the LSP publishes YAML by default and refreshes diagnostics and actions wh
         const severity = effective === "lima" && strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
         const diagnostics = published.get(uri);
         expect(diagnostics?.map(({ code, message, severity }) => ({ code, message, severity }))).toEqual(
-          message ? [{ code, message: expect.stringContaining(message), severity }] : [],
+          [
+            ...(message ? [{ code, message: expect.stringContaining(message), severity }] : []),
+            ...(effective === "yaml" && yamlSyntax ? [{ code: "yaml/syntax", message: yamlSyntax, severity: DiagnosticSeverity.Error }] : []),
+          ],
         );
         for (const action of actions!) expect(action).toMatchObject({ diagnostics });
         const received = actions!.map(action => ({ title: action.title, edits: "edit" in action ? action.edit!.changes![uri] : [] }));

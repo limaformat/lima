@@ -2,9 +2,11 @@
 
 ## Unreleased
 
+- Under the YAML reader, the server reports `yaml/syntax` for errors from the bundled YAML 1.2 parser and for aliases
+  without an earlier anchor of the same name. The same front matter can now fail `lima check` in CI where it previously passed.
 - `lima.diagnostics.reader` selects `yaml` (the default) or `lima` for Markdown and MDX front matter. The default adds
   `lint/yaml-refused-plain`, `lint/caret-join` and `lint/typed-key` and withholds fixes that insert `^^` in a folded
-  block or add a colon to a compact date-time offset. YAML diagnostics are always non-strict, as in `lima check`.
+  block or add a colon to a compact date-time offset. The YAML reader runs Lima in non-strict mode, as `lima check` does.
   `lima.diagnostics.strict` applies to Lima. Standalone `.lima` files use Lima and `SKILL.md` files use YAML.
   Hover and Go to Definition resolve document references in YAML-read front matter even when Core reports a
   recoverable condition.

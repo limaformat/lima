@@ -106,7 +106,7 @@ test("Comments, separators and flow collections follow Lima 2.0", () => {
   ]);
 });
 
-for (const { name, text, code, yaml, lima, fix } of readerCases) {
+for (const { name, text, code, yaml, lima, fix, yamlSyntax } of readerCases) {
   test(`${name} follows the selected reader`, () => {
     const page = frontMatterPage(text);
     for (const strict of [true, false]) {
@@ -116,9 +116,10 @@ for (const { name, text, code, yaml, lima, fix } of readerCases) {
         const findings = checkDocument(target);
         const message = reader === "lima" ? lima : yaml;
         const severity = strict && reader === "lima" ? "error" : "warning";
-        expect(findings.map(({ code, message, severity }) => ({ code, message, severity }))).toEqual(
-          message ? [{ code, message: expect.stringContaining(message), severity }] : [],
-        );
+        const actual = findings.map(({ code, message, severity }) => ({ code, message, severity }));
+        const expected: typeof actual = message ? [{ code, message: expect.stringContaining(message), severity }] : [];
+        if (reader === "yaml" && yamlSyntax) expected.push({ code: "yaml/syntax", message: yamlSyntax, severity: "error" });
+        expect(actual).toEqual(expected);
       }
     }
   });
@@ -156,7 +157,8 @@ test.each([
       code: ruleId,
       line,
       severity,
-      message: ruleId.startsWith("lint/") ? `${message}. ${hint}` : lineMessage(line - target.lineOffset, message, hint),
+      message: ruleId === "yaml/syntax" ? message
+        : ruleId.startsWith("lint/") ? `${message}. ${hint}` : lineMessage(line - target.lineOffset, message, hint),
     }));
     expect(checkDocument(target).map(({ code, line, severity, message }) => ({
       code, line: line + target.lineOffset, severity, message,

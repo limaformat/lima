@@ -47,7 +47,7 @@ describe('the package', () => {
 			succeed('tar', ['-xzf', archives[0]], unpacked)
 			const held = readdirSync(join(unpacked, 'package'), { recursive: true, withFileTypes: true })
 				.filter(entry => entry.isFile()).map(entry => entry.name).sort()
-			assert.deepStrictEqual(held, ['CHANGELOG.md', 'LICENSE', 'LICENSE-UNICODE', 'README.md', 'lima.js', 'package.json'])
+			assert.deepStrictEqual(held, ['CHANGELOG.md', 'LICENSE', 'LICENSE-UNICODE', 'README.md', 'THIRD-PARTY-NOTICES.txt', 'lima.js', 'package.json'])
 			const command = join(unpacked, 'package', manifest.bin.lima)
 			assert.ok(readFileSync(command, 'utf8').startsWith('#!/usr/bin/env node\n'))
 			assert.deepStrictEqual(readFileSync(command), readFileSync(COMMAND))

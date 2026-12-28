@@ -149,6 +149,12 @@ notices() {
 # package scripts name the same one, and Node has none.
 bun_test_timeout=300000
 if "$js"; then
+    # Check the vendor copy before a test or typecheck can try to load it.
+    (
+        cd cli
+        bun install --frozen-lockfile --ignore-scripts
+        bun ../scripts/vendor-yaml.ts --check
+    )
     (
         cd js
         bun install --frozen-lockfile --ignore-scripts
@@ -203,7 +209,6 @@ if "$js"; then
     )
     (
         cd cli
-        bun install --frozen-lockfile --ignore-scripts
         node node_modules/typescript/bin/tsc --noEmit
         # The tests run the command as it is built, under Bun and under Node.
         bun run build

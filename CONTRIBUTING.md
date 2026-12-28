@@ -253,6 +253,10 @@ has no tag of its own. It runs the command from the source at its ref with the r
 the command that the tag released, and it needs nothing from npm. CI runs the action on Linux, macOS and Windows from
 the checkout ([`ci.yml`](.github/workflows/ci.yml)), so the gate of a release has run the action of the tag.
 
+After updating the `yaml` pin and its lockfiles, run `bun scripts/vendor-yaml.ts` from the repository root to copy the
+installed browser build, declarations and license for the action. Run `bun editors/shared/scripts/generate-third-party-notices.ts`
+to refresh the notices for the packages that bundle it. `./check.sh` checks the vendored files and the notices.
+
 ### pre-commit hook
 
 The pre-commit hook of the command-line checker has a repository of its own, `limaformat/lima-pre-commit`, whose tags
