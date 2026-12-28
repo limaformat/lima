@@ -28,6 +28,12 @@ updates:
     directory: /rust
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
+    ignore:
+      # The benchmark's reference readers are pinned to the versions the tools they stand for read with
+      # (rust/Cargo.toml): yaml-rust2 as gray_matter reads front matter, serde_yaml as Zola does. They move by hand
+      # when those tools move.
+      - dependency-name: "yaml-rust2"
+      - dependency-name: "serde_yaml"
     groups:
       minor-and-patch: { applies-to: version-updates, patterns: ["*"], update-types: [minor, patch] }
 
