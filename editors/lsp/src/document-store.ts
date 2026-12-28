@@ -1,5 +1,5 @@
-import type { Connection } from "vscode-languageserver/node.js";
-import { TextDocuments } from "vscode-languageserver/node.js";
+import type { Connection } from "vscode-languageserver/node";
+import { TextDocuments } from "vscode-languageserver/node";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { DEBOUNCE_MS } from "../../shared/constants.js";
 import { KeyedDebouncer } from "../../shared/debounce.js";

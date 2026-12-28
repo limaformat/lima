@@ -4,6 +4,9 @@
 
 - Require Node.js 24.18.0 or later, the version `@limaformat/lima` and `@limaformat/cli` require and CI tests: the
   server bundles their code.
+- Bundle vscode-languageserver 11.0.2, which handles a repeated cancellation of a request safely, and
+  vscode-languageserver-textdocument 1.0.16, which keeps line offsets right when incremental edits form a CRLF across
+  their boundaries.
 - Under the YAML reader, the server reports `yaml/syntax` for errors from the bundled YAML 1.2 parser and for aliases
   without an earlier anchor of the same name. The same front matter can now fail `lima check` in CI where it previously passed.
 - `lima.diagnostics.reader` selects `yaml` (the default) or `lima` for Markdown and MDX front matter. The default adds

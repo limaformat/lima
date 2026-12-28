@@ -11,7 +11,7 @@ import {
   SemanticTokensBuilder,
   TextDocumentSyncKind,
   TextEdit,
-} from "vscode-languageserver/node.js";
+} from "vscode-languageserver/node";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import { FRONT_MATTER_READERS } from "../../../js/tooling/yaml-fixes.ts";
 import { DEBOUNCE_MS } from "../../shared/constants.js";

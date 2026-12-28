@@ -20,7 +20,7 @@ import {
   ShutdownRequest,
   type PublishDiagnosticsParams,
   createProtocolConnection,
-} from "vscode-languageserver/node.js";
+} from "vscode-languageserver/node";
 import { bundledPackages } from "../../shared/third-party-notices.js";
 
 const PACKAGE = join(import.meta.dir, "..");
