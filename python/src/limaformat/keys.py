@@ -206,23 +206,27 @@ def key_at(text: str, start: int, colon: int, raw_start: int, flow: bool) -> Key
 # diagnostic (§2 step 4), so the search records the wide whitespace it meets before a hash in a recognised key, and
 # check_key reports it. A skipped line needs no such check, and an item kept as text is scanned as a value.
 def block_key(text: str, start: int, raw_start: int | None = None) -> Key | None:
+    if ':' not in text:
+        return None
     if raw_start is None:
         raw_start = start
-    wide_before_hash: list[int] = []
-    scan = CommentScan(raw_start, on_wide=wide_before_hash.append)
+    end = len(text)
     from_ = start
     if quote(look_ahead(text, raw_start)):
-        close = quote_end(text, start, len(text))
-        if close == len(text):
+        close = quote_end(text, start, end)
+        if close == end:
             return None
         from_ = close + 1
-    end = comment_start(text, scan, from_)
+    wide_before_hash: list[int] | None = None
+    if '#' in text:
+        wide_before_hash = []
+        end = comment_start(text, CommentScan(raw_start, on_wide=wide_before_hash.append), from_)
     i = text.find(':', from_, end)
     while i >= 0:
         if i + 1 == len(text) or separator(text, i):
             key = key_at(text, start, i, raw_start, False)
             # A hash after the separator belongs to the value, whose own scan reports it.
-            if key.valid:
+            if key.valid and wide_before_hash:
                 key.wide_before_hash = tuple(offset for offset in wide_before_hash if offset < i)
             return key
         i = text.find(':', i + 1, end)

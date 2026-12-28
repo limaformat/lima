@@ -94,6 +94,16 @@ def test_core_keeps_reference_spellings_as_text():
     assert parse_core('a: 1\nb: ${a} $(p) $$') == {'a': 1, 'b': '${a} $(p) $$'}
 
 
+def test_block_key_search_stops_before_colons_in_comments():
+    source = 'items:\n  - field: value\n  - text # other: value'
+    assert parse_core(source) == {'items': [{'field': 'value'}, 'text']}
+
+
+def test_inline_values_keep_literal_hashes_and_strip_comments():
+    source = 'plain: item#part # comment\nquoted: "# inside" # comment\nflow: [one, two]'
+    assert parse_core(source) == {'plain': 'item#part', 'quoted': '# inside', 'flow': ['one', 'two']}
+
+
 def test_lima_error_is_a_value_error_with_the_diagnostic_fields():
     with pytest.raises(LimaError) as raised:
         parse('a: ${missing}')

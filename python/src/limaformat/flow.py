@@ -61,20 +61,24 @@ def scan_inline(line: Line, start: int, ctx: Reader, checked: int | None = None)
     text = line.text
     if checked is None:
         checked = start
-
-    def on_wide(i: int) -> None:
-        check_padding(text[i], ctx, line.number)
-
-    scan = CommentScan(start, on_wide=on_wide)
     check_padding(text[checked:skip_space(text, checked, len(text))], ctx, line.number)
     opener = look_ahead(text, start)
+    is_flow = opener == '[' or opener == '{'
     flow = None
-    if opener == '[' or opener == '{':
-        flow = _match_collection(text, start, scan, not ctx.strict)
-        end = flow.end
-    else:
-        # An unclosed quote runs to the line end, so no hash follows it.
-        end = comment_start(text, scan, quote_end(text, start, len(text)) + 1 if quote(opener) else start)
+    end = len(text)
+    # Flow matching finds item boundaries even on lines without a hash.
+    if is_flow or text.find('#', start) >= 0:
+        def on_wide(i: int) -> None:
+            check_padding(text[i], ctx, line.number)
+
+        scan = CommentScan(start, on_wide=on_wide)
+        if is_flow:
+            flow = _match_collection(text, start, scan, not ctx.strict)
+            end = flow.end
+        else:
+            # An unclosed quote runs to the line end, so no hash follows it.
+            from_ = quote_end(text, start, end) + 1 if quote(opener) else start
+            end = comment_start(text, scan, from_)
     return Scan(start=start, end=_value_end(text, start, end, ctx, line.number), flow=flow,
                 has_comment=end < len(text))
 
