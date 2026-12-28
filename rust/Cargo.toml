@@ -19,7 +19,7 @@ readme = "README.md"
 [dev-dependencies]
 serde_json = { version = "1", features = ["float_roundtrip"] }
 serde_yaml = "=0.9.34"
-yaml-rust2 = "=0.10.4"
+yaml-rust2 = "=0.13.2"
 
 # The probe's own tests: how it converts the byte offsets of a split to positions, and the results it refuses.
 [[example]]
