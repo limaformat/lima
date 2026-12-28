@@ -10,6 +10,8 @@ updates:
       # VS Code in engines.vscode), not the newest; they move by hand with that minimum.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # The Bun types are pinned to the Bun in mise.toml and move with it.
+      - dependency-name: "@types/bun"
     groups:
       # yaml is pinned exactly in cli, editors/lsp and editors/vscode and vendored in cli/vendor/yaml; the gate wants
       # all three pins equal, so one pull request moves them together. It stays red until bun scripts/vendor-yaml.ts

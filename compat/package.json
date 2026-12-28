@@ -11,8 +11,9 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@types/bun": "latest",
+    "@types/bun": "1.4.5",
     "@types/js-yaml": "latest",
+    "@types/node": "^24.0.0",
     "js-yaml": "latest",
     "typescript": "latest"
   }
