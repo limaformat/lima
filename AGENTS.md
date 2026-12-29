@@ -62,7 +62,7 @@
   `./check.sh` to check the implementations, conformance, the command-line checker, the editors and generated facts
   without writing tracked files.
   It checks the test-file convention on the working tree, including ignored files and excluding `node_modules/`,
-  `.git/` and the top-level `editors/`.
+  `.git/` and the top-level `editors/`. CI and local development use the tool pins in `mise.toml`.
 - **A comparison with the previous release accepts a change;** it is not kept as a permanent gate.
 - **This repository is public and holds nothing private:** no names, paths or texts from outside it, from the material
   a task brings along, or from the sites that use it.
