@@ -34,6 +34,8 @@ The package's major version follows the Lima language's major version.
 - The hint of a dotted key offers the nested form only where strict mode reads each part as a key: `a.01` has the
   hint to quote the key alone, and so has a key with a part beyond the key length.
 - Validation of a wide partial mapping keeps only the reachable prefix of its sorted keys while copying values.
+- Reading is faster: a line without a `:` is not searched for a block key, and a line without a `#` skips the
+  comment scan of its key and of an inline value that is not a flow collection.
 
 ## [2.5.0] — 2026-12-18
 
