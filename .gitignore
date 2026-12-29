@@ -16,3 +16,6 @@ python/dist/
 # OS / editor
 .DS_Store
 *.log
+
+# Reader differential captures
+/records/

@@ -189,7 +189,7 @@ export function compareSplits(probe: readonly string[], seeds: number[], files: 
 }
 
 if (import.meta.main) {
-	const { seeds, count, probe } = differentialArguments(process.argv.slice(2), 'src/front-matter-differential.ts', '--files', GATE_FILES)
+	const { seeds, count, probe } = differentialArguments(process.argv.slice(2), 'src/front-matter-differential.ts', '--files', GATE_FILES, false)
 	const tally = compareSplits(probe, seeds, count)
 	const declined = reportInexpressible(tally.inexpressible)
 	const kinds = [...tally.kinds].sort(([a], [b]) => a < b ? -1 : 1).map(([kind, n]) => `, ${kind} ${n}`).join('')

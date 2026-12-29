@@ -348,17 +348,24 @@ export function checkResponse(call: Call, response: Response): string | undefine
 }
 
 const strictUtf8 = new TextDecoder('utf-8', { fatal: true })
+export const REPLAY_TIMEOUT_MS = 60_000
 
-function spawnProbe(command: readonly string[], lines: unknown[]): unknown[] {
+function spawnProbe(command: readonly string[], lines: unknown[], timeoutMs?: number): unknown[] {
 	// Nothing to ask starts no process.
 	if (lines.length === 0) return []
 	const [program, ...args] = command
+	const timeout = timeoutMs ?? 1_200_000
 	const run = spawnSync(program, args, {
-		input: lines.map(line => JSON.stringify(line) + '\n').join(''), maxBuffer: 1 << 30, timeout: 1_200_000,
+		input: lines.map(line => JSON.stringify(line) + '\n').join(''), maxBuffer: 1 << 30, timeout,
+		// A stalled replay may ignore SIGTERM. Keep the usual termination signal for a batch.
+		killSignal: timeoutMs === undefined ? 'SIGTERM' : 'SIGKILL',
 	})
-	if (run.error) throw run.error
+	if (run.error) {
+		if ('code' in run.error && run.error.code === 'ETIMEDOUT') throw new Error(`probe timed out after ${timeout} ms`)
+		throw run.error
+	}
 	const stderr = run.stderr.toString().trim()
-	if (run.status !== 0) throw new Error(`probe exited with ${run.status ?? run.signal}: ${stderr}`)
+	if (run.status !== 0) throw new Error(`probe exited with ${run.status ?? run.signal}${stderr ? ': ' + stderr : ''}`)
 	const output = strictUtf8.decode(run.stdout).split('\n')
 	if (output.pop() !== '') throw new Error('probe output must end with a line break')
 	if (output.length !== lines.length) throw new Error(`probe answered ${output.length} of ${lines.length} requests: ${stderr}`)
@@ -377,8 +384,8 @@ export function probeCapabilities(command: readonly string[]): Capabilities {
 }
 
 /** Run requests through a probe in one batch. Responses come back in request order, each checked on its own. */
-export function runProbe(command: readonly string[], requests: Request[]): Response[] {
-	return spawnProbe(command, requests.map(wireRequest)).map((value, i) => validResponse(value, requests[i]))
+export function runProbe(command: readonly string[], requests: Request[], timeoutMs?: number): Response[] {
+	return spawnProbe(command, requests.map(wireRequest), timeoutMs).map((value, i) => validResponse(value, requests[i]))
 }
 
 /** Ask a probe for the split of each file in one batch, as runProbe asks for each call. */

@@ -354,7 +354,7 @@ test('the commands of both runs exit with 1 on a failure or a difference, and wi
 })
 
 test('a differential run takes distinct seeds of 32 bits and a positive safe count, and nothing it does not know', () => {
-	const read = (...args: string[]) => differentialArguments(args, 'src/x.ts', '--files', 5000)
+	const read = (...args: string[]) => differentialArguments(args, 'src/x.ts', '--files', 5000, false)
 	assert.deepEqual(read('--probe', 'p', '--seeds', '1'), { seeds: [13, 37, 61, 97], count: 5000, probe: ['p', '--seeds', '1'] })
 	assert.deepEqual(read('--seeds', '0,4294967295', '--files', '9007199254740991', '--probe', 'p'), { seeds: [0, 4294967295], count: 9007199254740991, probe: ['p'] })
 	assert.deepEqual(read('--files', '1', '--probe', 'p').count, 1)
@@ -370,8 +370,11 @@ test('a differential run takes distinct seeds of 32 bits and a positive safe cou
 	assert.throws(() => read('--seeds', '13,37,13', '--probe', 'p'), { message: '--seeds names a seed twice: 13,37,13' })
 	assert.throws(() => read('--seeds', '5'), { message: '--probe needs a command' })
 	assert.throws(() => read('--probe'), { message: '--probe needs a command' })
+	const options = ['--explore', '--seeds', '3', '--probe', 'p']
+	assert.throws(() => differentialArguments(options, 'src/x.ts', '--documents', 2, false), /usage/)
+	assert.equal(differentialArguments(options, 'src/x.ts', '--files', 2, true).explore, true)
 	// The reader's differential reads its command line with the same rules, under its own option.
-	assert.deepEqual(differentialArguments(['--documents', '7', '--probe', 'p'], 'src/x.ts', '--documents', 2000), { seeds: [13, 37, 61, 97], count: 7, probe: ['p'] })
+	assert.deepEqual(differentialArguments(['--documents', '7', '--probe', 'p'], 'src/x.ts', '--documents', 2000, true), { seeds: [13, 37, 61, 97], count: 7, probe: ['p'] })
 })
 
 // What the files of the gate reach, each as a test of a file and its split. A fence line is three hyphens and padding.

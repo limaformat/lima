@@ -3,7 +3,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { comparable, compareProbes, differentialDocuments, requests, TYPESCRIPT_PROBE } from '../src/lima-2/differential.ts'
+import { compareReplies } from '../src/lima-2/reduction.ts'
+import { compareProbes, differentialDocuments, requests, TYPESCRIPT_PROBE } from '../src/lima-2/differential.ts'
 import {
 	caseCalls, checkResponse, fields, probeCapabilities, requirements, responseProblem, runCorpus, runProbe,
 	tagDiagnostic, validResponse, wireRequest, type Request, type Response,
@@ -709,18 +710,35 @@ test('the differential documents are reproducible and exercise references and pa
 })
 
 test('the differential compares outcomes without messages and fails on every difference or exception', () => {
-	assert.deepEqual(comparable({ id: 'x', error: { code: 'C', line: 1, message: 'one' }, warnings: [{ code: 'W', message: 'two' }] }),
-		{ error: { code: 'C', line: 1 }, warnings: [{ code: 'W' }] })
-	assert.deepEqual(comparable({ id: 'x', result: mapping(['b', int(1)], ['a', int(2)]), warnings: [] }),
-		comparable({ id: 'x', result: mapping(['a', int(2)], ['b', int(1)]), warnings: [] }))
-	assert.notDeepEqual(comparable({ id: 'x', result: mapping(['a', int(2)]), warnings: [] }),
-		comparable({ id: 'x', result: mapping(['a', { type: 'float', value: 2 }]), warnings: [] }))
-	assert.deepEqual(compareProbes(TYPESCRIPT_PROBE, [3], 100).differences, [])
+	const path = (a: Response, b: Response) => compareReplies(['probe'], { id: 'x', entry: 'parse', text: '', strict: true }, a, b)?.path
+	const error = (line: number, message: string): Response => ({ id: 'x', error: { code: 'C', line, message }, warnings: [] })
+	assert.equal(path(error(1, 'one'), error(1, 'two')), undefined)
+	assert.deepEqual(path(error(1, 'one'), error(2, 'two')), ['error', 'line'])
+	const result = (value: Tagged, warnings: { code: string; message: string }[] = []): Response => ({ id: 'x', result: value, warnings })
+	const a = result(mapping(['b', int(1)], ['a', int(2)]))
+	const b = result(mapping(['a', int(2)], ['b', int(1)]))
+	assert.equal(path(a, b), undefined)
+	assert.deepEqual(path(a, result(mapping(['a', { type: 'float', value: 2 }]))), ['result', 'a'])
+	const warn = (code: string, message: string) => result(mapping(), [{ code, message }])
+	assert.equal(path(warn('W', 'one'), warn('W', 'two')), undefined)
+	assert.deepEqual(path(warn('W', 'one'), warn('X', 'one')), ['warnings', 0, 'code'])
+	const kind = (a: Response, b: Response) => compareReplies(['probe'], { id: 'x', entry: 'parse' }, a, b)?.signature.kind
+	assert.equal(kind(error(1, 'one'), error(2, 'two')), 'error/line')
+	assert.equal(kind(warn('W', 'one'), warn('X', 'one')), 'warnings/code')
+	const two = result(mapping(), [{ code: 'W', message: '' }, { code: 'X', message: '' }])
+	assert.equal(kind(warn('W', ''), two), 'warnings/missing')
+	assert.equal(kind(result(mapping()), two), 'warnings/missing')
+	const sequence = (value: Tagged[]) => result(mapping(['items', { type: 'sequence', value }]))
+	assert.equal(kind(sequence([int(1)]), sequence([])), 'result/int/missing')
+	assert.equal(kind(sequence([]), sequence([int(1)])), 'result/missing/int')
+	assert.deepEqual(path(sequence([]), sequence([int(1)])), ['result', 'items', 0])
+	assert.equal(kind(sequence([{ type: 'string', value: '1' }]), sequence([int(1)])), 'result/string/int')
+	assert.equal(compareProbes(TYPESCRIPT_PROBE, [3], 100).differences, 0)
 	const tally = compareProbes(faulty(), [3], 100)
-	assert.ok(tally.differences.length > 0 && tally.requests === 1200)
-	assert.equal(compareProbes(faulty('exception'), [3], 10).differences.length, 120)
+	assert.ok(tally.differences > 0 && tally.requests === 1200)
+	assert.equal(compareProbes(faulty('exception'), [3], 10).differences, 120)
 	// Messages stay out of the comparison altogether: a probe that says something else in each agrees.
-	assert.deepEqual(compareProbes(altered('other-messages'), [3], 100).differences, [])
+	assert.equal(compareProbes(altered('other-messages'), [3], 100).differences, 0)
 	// Each response is checked on its own, so the same malformed result on both sides cannot compare equal.
 	assert.throws(() => compareProbes(faulty('malformed-instant'), [3], 10), /result for "3\/0 parse strict"\.m\.d: expected a whole-second/)
 	assert.throws(() => compareProbes(faulty('year-zero'), [3], 10), /years 0001 to 9999/)

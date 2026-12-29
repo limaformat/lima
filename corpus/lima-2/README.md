@@ -136,3 +136,75 @@ The initial 792 files cover 183 rules and 159 example rows. Each section below c
 | 10 · Diagnostics and hints | 52 | 25 | 2 | 58 | 0 |
 | 11 · YAML boundary | | | | | 1 |
 | 12 · Changed readings and calls | | | | | 68 |
+
+## Exploring reader differences
+
+From `corpus/runner`, run the reader differential with `--explore` to choose four fresh 32-bit seeds.
+It prints the seed list before starting either probe. Each seed generates the gate's three sets of documents
+(2,000 per generator by default), then makes one edit to each well-formed text input whose corpus call all bindings
+can express, in case ID order. The suite loader supplies the text from literal inputs, generators and input files.
+A mutation inserts an ASCII byte at a UTF-8 character boundary, deletes a line or duplicates one.
+Line edits include the line ending. Mutations use the case's partials and the same four calls as generated documents.
+The weekly Linux workflow runs Rust, Go and Python on the same seeds and also accepts manual dispatch.
+
+```sh
+bun src/lima-2/differential.ts --explore --output ../../records/python --probe python3 ../../python/tests/probe.py
+```
+
+To repeat a run at the same commit, add the printed `--seeds` argument and keep the same `--documents` count.
+On Linux, build the Rust and Go probes once from `corpus/runner` to keep their build tools out of each replay.
+
+```sh
+cargo build --quiet --locked --manifest-path ../../rust/Cargo.toml --example probe --target-dir ../../rust/target
+bun src/lima-2/differential.ts --explore --output ../../records/rust --probe ../../rust/target/debug/examples/probe
+
+probe_dir=$(mktemp -d)
+go build -C ../../go -mod=readonly -o "$probe_dir/lima-go-probe" ./internal/probe
+bun src/lima-2/differential.ts --explore --output ../../records/go --probe "$probe_dir/lima-go-probe"
+```
+
+Without `--explore`, the four fixed gate seeds and the three generators apply.
+
+One group has the same probe command and arguments, entry point, strictness, two outcome names (including
+each error's code) and kind of first difference. Within a result, the kind gives the two value types at the
+first differing place, with `missing` for an absent member or item. Within an error or warning it gives the
+first differing field, or `warnings/missing` for a missing warning. Other kinds are `outcome`, `exception` and
+the common response check that failed. Mapping keys and diagnostic fields compare in sorted order, sequence items
+and warnings by index, starting at zero. Results and errors compare before warnings. Messages are binding prose.
+
+The report shows each group's count and up to three distinct paths in the order first seen. The ten largest
+groups get a reduction, with ties broken by the signature's JSON text. The others show their shortest original
+document and are marked `not reduced`.
+
+Reduction starts with the group's shortest original in UTF-8 bytes, taking the first on a tie. It tries deleting
+groups of lines and then byte ranges. A kept deletion reproduces the signature, including when it removes the
+final line break. The sweep continues at the same width, halving it after a sweep keeps nothing. Each selected
+group gets at most 512 replay pairs, with 60 seconds per probe call. A timeout, probe exit or unreadable reply
+rejects the deletion. The group's line counts failed replays and names the side and first message line of the
+first failure. During the initial comparison a probe failure ends the run.
+The report gives the shortest text reached and whether the pair limit stopped reduction. A byte sweep at width
+one that keeps no deletion establishes single-byte minimality only if reduction finished within the budget
+and every replay succeeded. Other deletion orders can give shorter texts.
+
+`--output DIRECTORY` creates the output directory before either probe starts, then creates a fresh `run-*`
+inside it on the first difference. Without the option, reporting and reduction use memory alone.
+The weekly workflow keeps its capture directories in the `reader-differences` artifact.
+
+- Each line of `differences.jsonl` holds an original difference, its signature and path, the seed and zero-based document
+  index, the source case ID for a mutation, the partials, the commit when available, the exact probe request
+  and both decoded replies with messages. The request uses the tagged wire format.
+- For each reduced group, `candidate-N.json` holds the document and the provisional TypeScript expectations for both modes.
+  `candidate-N-replies.json` holds the request and both replies for the reduced call, its origin, group count
+  and reduction status, including the first replay failure when one occurred. Review the expectations against
+  the specification and replace the `review-required` rule citation before promoting a case by hand.
+  If a TypeScript reply cannot be a corpus expectation,
+  the candidate names the problem and uses the other reader's reply if expressible. If neither reply fits
+  the case format, that mode needs a human expectation and is left open in the draft.
+
+Replay a single saved call by sending its `request` as one JSON line to either probe, from `corpus/runner`.
+For example, with the path to a downloaded replies file in `REPLIES`:
+
+```sh
+jq -c '.request' "$REPLIES" | bun src/lima-2/typescript-probe.ts
+jq -c '.request' "$REPLIES" | python3 ../../python/tests/probe.py
+```

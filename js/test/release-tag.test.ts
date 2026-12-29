@@ -643,6 +643,7 @@ describe('this repository', { skip: withoutGo }, () => {
 })
 
 interface Step {
+	'timeout-minutes'?: number
 	id?: string
 	name?: string
 	uses?: string
@@ -653,6 +654,7 @@ interface Step {
 }
 
 interface Job {
+	'timeout-minutes'?: number
 	needs?: string | string[]
 	if?: string
 	uses?: string
@@ -709,8 +711,25 @@ describe('the release workflows', () => {
 		assert.deepStrictEqual([...kinds].map(([file, held]) => [file, ...held]),
 			[['release.yml', 'npm'], ['release-python.yml', 'python'], ['release-rust.yml', 'rust'], ['release-go.yml', 'go']])
 		// ci.yml is the gate, which every one of them calls. It publishes nothing: it has no environment and no token.
-		assert.deepStrictEqual(readdirSync(join(root, '.github/workflows')).sort(), ['ci.yml', ...files].sort())
-		assert.doesNotMatch(text('ci.yml').replace(/^\s*#.*$/gm, ''), /environment|id-token|contents: write/)
+		assert.deepStrictEqual(readdirSync(join(root, '.github/workflows')).sort(), ['ci.yml', 'differential.yml', ...files].sort())
+		for (const file of ['ci.yml', 'differential.yml'])
+			assert.doesNotMatch(text(file).replace(/^\s*#.*$/gm, ''), /environment|id-token|contents: write/)
+	})
+
+	test('the reader differential runs weekly and on dispatch with read access', () => {
+		const workflow = load(text('differential.yml')) as Workflow
+		assert.deepStrictEqual(workflow.on, { schedule: [{ cron: '17 3 * * 1' }], workflow_dispatch: null })
+		assert.deepStrictEqual(workflow.permissions, { contents: 'read' })
+		const job = workflow.jobs.explore, steps = job.steps!
+		const seeds = steps.findIndex(step => step.id === 'seeds')
+		assert.ok(seeds >= 0 && seeds < steps.findIndex(step => step.run?.startsWith('rustup toolchain install')))
+		const readers = steps.filter(step => step.run?.includes('bun src/lima-2/differential.ts --explore'))
+		assert.deepEqual(readers.map(step => step.name), ['Rust', 'Go', 'Python'])
+		for (const step of readers.slice(1)) assert.equal(step.if, "${{ !cancelled() && steps.seeds.outcome == 'success' }}", step.name)
+		assert.ok(readers.every(step => (step['timeout-minutes'] ?? 0) > 0))
+		assert.ok(job['timeout-minutes']! >= readers.reduce((sum, step) => sum + step['timeout-minutes']!, 0))
+		const upload = steps.find(step => action(step) === 'actions/upload-artifact')
+		assert.equal(upload?.if, "${{ always() && hashFiles('records/**/differences.jsonl') != '' }}")
 	})
 
 	test('start for the tags of their own packages and for nothing else', () => {
