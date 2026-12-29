@@ -1,0 +1,7 @@
+{
+  "id": "flow-padding-only-is-empty",
+  "specVersion": "2.4",
+  "rules": ["4.2/step-4.2/an-interior-of-only"],
+  "input": "items: [\t]\nfields: { }",
+  "expect": {"both": {"result": {"items": [], "fields": {}}}}
+}

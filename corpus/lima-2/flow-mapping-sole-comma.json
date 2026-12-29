@@ -1,0 +1,13 @@
+{
+  "id": "flow-mapping-sole-comma",
+  "specVersion": "2.4",
+  "rules": ["4.2/step-4.2/an-interior-of-only", "4.2/step-4.3/visit-the-slices-from", "4.2/step-4.4/for-an-empty-trimmed"],
+  "input": "fields: { , }",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {
+      "result": {"fields": {}},
+      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}, {"code": "INVALID_FLOW_SYNTAX", "line": "1"}]
+    }
+  }
+}

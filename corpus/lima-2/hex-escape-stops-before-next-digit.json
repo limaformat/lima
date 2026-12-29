@@ -1,0 +1,7 @@
+{
+  "id": "hex-escape-stops-before-next-digit",
+  "specVersion": "2.4",
+  "rules": ["3.1/step-3/after-x-u-or"],
+  "input": "text: \"\\u0065D\\U0001F332b\"",
+  "expect": {"both": {"result": {"text": "eD🌲b"}}}
+}

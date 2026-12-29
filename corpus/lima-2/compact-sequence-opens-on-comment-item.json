@@ -1,0 +1,7 @@
+{
+  "id": "compact-sequence-opens-on-comment-item",
+  "specVersion": "2.4",
+  "rules": ["5.1/step-2/after-an-entry-whose", "5.2/step-1/after-the-dash-pass", "5.1/step-4/in-any-other-block"],
+  "input": "items:\n- # empty\nnext: ready",
+  "expect": {"both": {"result": {"items": [null], "next": "ready"}}}
+}

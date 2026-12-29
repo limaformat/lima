@@ -1,0 +1,19 @@
+{
+  "id": "implicit-pair-tab-before-quoted-comma",
+  "specVersion": "2.4",
+  "rules": [
+    "4.1/step-2.2/in-non-strict-mode",
+    "4.2/step-5.1/for-each-nonempty-sequence",
+    "4.2/step-5.2/such-an-implicit-mapping",
+    "4.2/step-5.3/the-item-is-an",
+    "4.2/step-5.4/its-key-and-value"
+  ],
+  "input": "routes: [to:\t\"east,west\", home]",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_FLOW_SYNTAX", "line": "1"}},
+    "nonStrict": {
+      "result": {"routes": [{"to": "east,west"}, "home"]},
+      "warnings": [{"code": "INVALID_FLOW_SYNTAX", "line": "1"}]
+    }
+  }
+}

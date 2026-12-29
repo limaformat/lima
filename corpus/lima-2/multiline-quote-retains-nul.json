@@ -1,0 +1,10 @@
+{
+  "id": "multiline-quote-retains-nul",
+  "specVersion": "2.4",
+  "rules": ["5.5/step-3/its-input-is-the"],
+  "input": "text: \"start\n  \u0000\n  end\"",
+  "expect": {
+    "strict": {"error": {"code": "INVALID_QUOTE", "line": "1"}},
+    "nonStrict": {"result": {"text": "start \u0000 end"}, "warnings": [{"code": "INVALID_QUOTE", "line": "1"}]}
+  }
+}

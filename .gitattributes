@@ -2,3 +2,5 @@
 * text=auto eol=lf
 # Keep the published bytes of the vendored package, including its line endings and trailing spaces.
 cli/vendor/yaml/** -text whitespace=-blank-at-eol
+# The YAML test suite supplies its input and expected output as exact bytes.
+compat/yaml-test-suite/** -text whitespace=-blank-at-eol,-blank-at-eof,-space-before-tab

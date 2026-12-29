@@ -1,0 +1,10 @@
+{
+  "id": "folded-body-retains-nul",
+  "specVersion": "2.4",
+  "rules": ["5.3/step-5.5/a-space-and-a"],
+  "input": "text: >-\n  \u0000\n  end",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {"result": {"text": "\u0000 end"}, "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}]}
+  }
+}

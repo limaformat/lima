@@ -1,0 +1,11 @@
+{
+  "id": "float-midpoints-round-to-even",
+  "specVersion": "2.4",
+  "rules": ["6/step-3.2/with-a-fraction-or"],
+  "input": "values: [9007199254740993.0, 9007199254740995.0]",
+  "expect": {
+    "both": {
+      "result": {"values": [{"$type": "float", "value": "9007199254740992.0"}, {"$type": "float", "value": "9007199254740996.0"}]}
+    }
+  }
+}

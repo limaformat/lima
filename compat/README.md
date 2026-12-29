@@ -1,9 +1,37 @@
 # Comparing Lima front matter with YAML
 
+## YAML test suite
+
+The comparison covers 161 cases from the YAML test suite at tag `data-2022-01-17`.
+Select each `test.event` with exactly one `+DOC` whose next event is a block `+MAP` (without `{}`). Exclude
+T833, a malformed flow mapping. Refusals whose events never reach a block `+MAP` fall outside the selection,
+including 9KBC, CXX2, Y79Y/006–009, C2SP and 2CMS. The full selection was checked once against the tag.
+Each selected case or numbered subcase is kept in full under its upstream ID, and the gate checks its event
+stream against the rule.
+[Upstream suite](https://github.com/yaml/yaml-test-suite/tree/data-2022-01-17) · [Local cases and licence](yaml-test-suite/)
+
+The test calls `parseCore` in both modes. An `error` marker takes precedence over `in.json`. The 14 cases with
+neither file are valid YAML with null or collection keys. Lima requires string keys, so it must refuse or warn.
+A Lima instant matches a suite JSON string when the §11 reference schema reads the string as that instant.
+An equal value counts as equal even if Lima warned. A difference counts as diagnosed when Lima refuses the
+document or warns anywhere in it. The gate checks the exact counts in each mode.
+
+Every silent difference must match a named §11 exception and its exact Lima value. Three derived cases isolate
+the value lines of 5U3A, S4GJ and X4QW so a warning elsewhere in the document cannot mask a silent acceptance.
+Seven more test block mapping values starting with colon-space, flow punctuation, a percent sign or a literal
+block scalar indicator.
+Four further cases compare chomping at unterminated end of input. Literal clip follows L24T/01 and literal strip
+follows 96NN/01. The suite has no folded case there. For folded clip and folded strip the comparison follows
+YAML 1.2.2 §8.1.1.2, which supplies no final LF when the input ends without a break.
+[Comparison and exceptions](test/yaml-test-suite.test.ts)
+
+## Reader comparisons
+
 The differential test reads generated and hand-authored documents with strict `parseCore` and
 js-yaml's YAML 1.2 core schema plus the YAML 1.1 timestamp type. Where both readers accept the
 document, their values must agree. Lima `^^` line joins are marked separately. The test records
-Lima diagnostics and reference rejections. It runs under Bun and Node in the gate. [Test](test/frontmatter.test.ts) · [YAML boundary](../docs/lima-spec.md#11-versions-and-the-yaml-boundary)
+Lima diagnostics and js-yaml rejections. A disagreement with js-yaml identifies a candidate to check against
+the suite or the specification. It runs under Bun and Node in the gate. [Test](test/frontmatter.test.ts) · [YAML boundary](../docs/lima-spec.md#11-versions-and-the-yaml-boundary)
 
 A second test reads, with non-strict `parseCore`, generated documents built inside the grammar that non-strict
 Lima shares with YAML: block and flow collections, literal and folded block scalars, loose date-times, implicit

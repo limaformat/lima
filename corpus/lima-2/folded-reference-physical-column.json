@@ -1,0 +1,16 @@
+{
+  "id": "folded-reference-physical-column",
+  "specVersion": "2.4",
+  "rules": ["5.3/step-5.6/each-character-of-the", "9.1/step-1/during-syntactic-reading-associate"],
+  "input": "text: >-\n  path to\n  🐚 ${absent}",
+  "expect": {
+    "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
+    "nonStrict": {
+      "result": {"text": "path to 🐚 ${absent}"},
+      "warnings": [
+        {"code": "UNSUPPORTED_YAML", "line": "1"},
+        {"code": "UNRESOLVED_REFERENCE", "line": "3", "column": "5", "token": "${absent}"}
+      ]
+    }
+  }
+}
