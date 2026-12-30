@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
-import { accessSync, chmodSync, constants, linkSync, readFileSync, readdirSync, renameSync, statSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from 'node:fs'
+import { accessSync, chmodSync, constants, linkSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from 'node:fs'
 import { open } from 'node:fs/promises'
-import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { splitFrontMatter } from '../../js/src/index.ts'
 import { FixVerification, MAX_FIX_READS } from '../../js/tooling/yaml-fixes.ts'
 import { fixFrontMatter } from '../src/check.ts'
@@ -36,12 +37,22 @@ function fixedAsPreviewed(files: Record<string, string>, ...options: string[]) {
 		const diff = lima(root, 'check', '--diff', ...options)
 		for (const [name, before] of Object.entries(files)) assert.equal(readFileSync(join(root, name), 'utf8'), before, name)
 		if (diff.stdout !== '') {
-			// Git for Windows defaults to core.autocrlf=true and would write the patched lines with CRLF.
-			const patch = spawnSync('git', ['-c', 'core.autocrlf=false', 'apply', '--whitespace=nowarn', '-'], {
-				cwd: target, input: diff.stdout, encoding: 'utf8', timeout: 120_000,
-			})
-			if (patch.error) throw patch.error
-			assert.equal(patch.status, 0, patch.stderr)
+			// Git reads the preview from a file: a piped input of spawnSync was seen never to end on macOS
+			// (corpus/runner/src/lima-2/protocol.ts). Git for Windows defaults to core.autocrlf=true and would write the
+			// patched lines with CRLF.
+			const directory = mkdtempSync(join(tmpdir(), 'lima-preview-'))
+			try {
+				// Git runs in the target, so a relative TMPDIR must not reach it as a relative path.
+				const file = resolve(directory, 'preview.patch')
+				writeFileSync(file, diff.stdout)
+				const patch = spawnSync('git', ['-c', 'core.autocrlf=false', 'apply', '--whitespace=nowarn', file], {
+					cwd: target, encoding: 'utf8', timeout: 120_000,
+				})
+				if (patch.error) throw patch.error
+				assert.equal(patch.status, 0, patch.stderr)
+			} finally {
+				rmSync(directory, { recursive: true, force: true })
+			}
 		}
 		const fix = fixAndCheck(root, '--format', 'json', ...options)
 		for (const name of Object.keys(files)) assert.deepEqual(readFileSync(join(target, name)), readFileSync(join(root, name)), name)

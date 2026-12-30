@@ -5,7 +5,8 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MARKDOWN } from '../src/files.ts'
 import { inTree, lima, native, NO_FILE, page } from './run.ts'
@@ -35,9 +36,24 @@ const SEARCH = 'import json, re, sys\npattern = re.compile(sys.argv[1])\nprint(j
 
 /** The paths that pre-commit hands a hook whose `files` is this pattern. */
 function searched(pattern: string, paths: string[]): string[] {
-	// Isolated from the directory and the environment, with UTF-8 on its streams whatever the system has.
-	const { error, status, stdout, stderr } = spawnSync(python!, ['-I', '-X', 'utf8', '-c', SEARCH, pattern],
-		{ input: JSON.stringify(paths), encoding: 'utf8', timeout: 60_000 })
+	// Isolated from the directory and the environment, with UTF-8 on its streams whatever the system has. The paths
+	// come from a file as its standard input: a piped input of spawnSync was seen never to end on macOS
+	// (corpus/runner/src/lima-2/protocol.ts).
+	const directory = mkdtempSync(join(tmpdir(), 'lima-paths-'))
+	let run
+	try {
+		const file = join(directory, 'paths.json')
+		writeFileSync(file, JSON.stringify(paths))
+		const input = openSync(file, 'r')
+		try {
+			run = spawnSync(python!, ['-I', '-X', 'utf8', '-c', SEARCH, pattern], { stdio: [input, 'pipe', 'pipe'], encoding: 'utf8', timeout: 60_000 })
+		} finally {
+			closeSync(input)
+		}
+	} finally {
+		rmSync(directory, { recursive: true, force: true })
+	}
+	const { error, status, stdout, stderr } = run
 	if (error) throw error
 	assert.strictEqual(status, 0, stderr)
 	return JSON.parse(stdout)

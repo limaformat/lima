@@ -2,7 +2,10 @@
  * The probe protocol: the runner executes each case through a small program of any implementation, speaking JSON
  * lines over standard input and output. [Protocol](../../../lima-2/protocol.md)
  */
-import { spawnSync } from 'node:child_process'
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
+import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import type { Expected, FrontMatterCase, Position } from '../front-matter.ts'
 import { declaredOptions, modeName, modes } from './execute.ts'
@@ -355,11 +358,26 @@ function spawnProbe(command: readonly string[], lines: unknown[], timeoutMs?: nu
 	if (lines.length === 0) return []
 	const [program, ...args] = command
 	const timeout = timeoutMs ?? 1_200_000
-	const run = spawnSync(program, args, {
-		input: lines.map(line => JSON.stringify(line) + '\n').join(''), maxBuffer: 1 << 30, timeout,
-		// A stalled replay may ignore SIGTERM. Keep the usual termination signal for a batch.
-		killSignal: timeoutMs === undefined ? 'SIGTERM' : 'SIGKILL',
-	})
+	// The probe reads its requests from a file as its standard input, as LLVM's lit passes `< file`: on macOS, a probe
+	// given them through a pipe of spawnSync now and then waited for their end until the timeout.
+	const directory = mkdtempSync(join(tmpdir(), 'lima-probe-'))
+	let run: SpawnSyncReturns<Buffer>
+	try {
+		const requests = join(directory, 'requests.jsonl')
+		writeFileSync(requests, lines.map(line => JSON.stringify(line) + '\n').join(''))
+		const input = openSync(requests, 'r')
+		try {
+			run = spawnSync(program, args, {
+				stdio: [input, 'pipe', 'pipe'], maxBuffer: 1 << 30, timeout,
+				// A stalled replay may ignore SIGTERM. Keep the usual termination signal for a batch.
+				killSignal: timeoutMs === undefined ? 'SIGTERM' : 'SIGKILL',
+			})
+		} finally {
+			closeSync(input)
+		}
+	} finally {
+		rmSync(directory, { recursive: true, force: true })
+	}
 	if (run.error) {
 		if ('code' in run.error && run.error.code === 'ETIMEDOUT') throw new Error(`probe timed out after ${timeout} ms`)
 		throw run.error
