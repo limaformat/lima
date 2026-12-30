@@ -14,20 +14,26 @@
   Standalone `.lima` files use Lima and `SKILL.md` files use YAML. Hover and Go to Definition resolve document
   references in YAML-read front matter even when Core reports a recoverable condition.
 - Lima 2.4 interpolates source references in quoted values as text. `$$` gives a literal dollar and a dollar
-  decoded from an escape stays literal.
+  decoded from an escape stays literal. A reference in quotes now has the diagnostics of a reference inside
+  unquoted text: a mapping inserted into text is an error, a malformed reference is an error in strict mode and a
+  warning otherwise, and so is an unresolved one where `lima.diagnostics.ignoreUnresolvedReferences`, on by default,
+  is off.
 - Highlight references as variables, quoted or not, and navigate quoted references. The quick fix uses a literal
   block for eligible multiline mapping values. On one line it preserves double-quoted escapes and their warnings.
   Single quotes switch to double quotes when a line break needs `\n`.
-- Diagnostics follow Lima 2.4's non-strict reading of two more YAML forms: a `yaml-shared-scalar` (Lima §6) such as
-  `True`, `+3` or `0x10` has the value that YAML readers give it, and a plain key candidate (Lima §3 step 4), an
-  unquoted key that YAML reads as a plain scalar and that does not start as a number or a date does, such as
-  `long name` or `/docs/a/`, is that key. Strict mode reports such a key as `UNSUPPORTED_YAML`. Two
-  quick fixes follow: **Use Lima's spelling**, which keeps the digits of a number, and **Quote the key**. Semantic
-  tokens mark such a key as a property.
+- Diagnostics follow Lima 2.4's non-strict reading of two more YAML forms (Lima §12.5): a scalar such as `True`,
+  `+3` or `0x10` has the value of YAML 1.1 and the YAML 1.2 core schema where its number is in Lima's range, and an
+  unquoted key such as `long name` or `/docs/a/` is that key. Such a key counts against the key length, the
+  top-level entries and duplicates as any key does, so a document can now report `RESOURCE_LIMIT` or
+  `DUPLICATE_KEY` there. Strict mode reports such a key as `UNSUPPORTED_YAML`. Two quick fixes follow: **Use Lima's
+  spelling**, which keeps the digits of a decimal number and writes `0x10` as `16`, and **Quote the key**, which is
+  not offered for the first key of a sequence item, nor where the quoted key and the spaces before its colon would
+  be longer than 1,024 UTF-16 code units. Semantic tokens mark such a key as a property.
 - An implicit pair has its braces as its own quick fix, whatever its key and its value need. Strict mode offers them
   at the pair, and then the fix of the key and that of the value at their own errors. Non-strict mode offers each at
   its own diagnostic. The braces turn `[a: 1.]` into `[{a: 1.}]`, and **Use Lima's spelling** then gives
-  `[{a: 1.0}]`. `[a: +1.50]` becomes `[{a: +1.50}]` with the diagnostics of its value.
+  `[{a: 1.0}]`, at which `lint/float-spelling` warns as at any such float. `[a: +1.50]` becomes `[{a: +1.50}]`
+  with the diagnostics of its value.
 - Each of the six YAML migration quick fixes is read back by itself, as the editor applies it, and is offered only
   when the document with that one fix reads as before: the same value, and the same references at the same places
   of each text. **Quote the value** changes the value by intent, and is offered where the quoted spelling fits the

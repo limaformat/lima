@@ -16,31 +16,28 @@ The package's major version follows the Lima language's major version.
 - `--fix` and `--diff` use a literal block for a multiline quoted mapping value when both readings are preserved.
   On one line a double-quoted value keeps its escape spellings, including refused escapes and their warnings.
   A single-quoted value takes double quotes only when it needs to write a line break as `\n`.
-- The check reads two more YAML forms, each with an `UNSUPPORTED_YAML` warning. A `yaml-shared-scalar` (Lima §6),
-  which YAML readers read alike, such as `True`, `NULL`, `+3`, `1.` or `0x10`, has YAML's value where its number is
-  in Lima's range. A plain key candidate (Lima §3 step 4), an unquoted key that YAML reads as a plain scalar, such
-  as `long name`, `seo.title`, `/docs/a/` or `-a1`, is the key of that spelling. Such a key was an
-  `UNRECOGNIZED_LINE` or `INVALID_FLOW_SYNTAX` warning before, and its line, member or pair was not read. A key that
-  starts as a number or a date does, with a digit or a point after any signs, underscores and commas, such as `-1`,
-  `2000-1-2 2:3:4 Z` or `+-5`, stays malformed, as do `2 words` and `.v2`, which the test does not look past. So does
-  one with a tab, a control character, U+0085, U+2028 or U+2029, one whose colon stands more than 1024 characters
-  beyond its start, and one at the start of a line that starts with `---`. A sequence item such as
-  `- Step one: Preheat` is now the mapping that YAML reads, where it was a string. A nested collection under such a
-  key in an inline mapping, `{a.b: [1]}`, is now the error it is under any other key. Such a key is measured
-  against the key length of 128 code points, its second occurrence in a mapping is a `DUPLICATE_KEY`, and under `p:`
-  the lines `a.b: 1` and `- item` are now a mapping. A number has no bound on its spelling, so `0x` with enough zeros
-  before its digits to pass the string bound is now that number, where it was a `RESOURCE_LIMIT`.
-- The Skills profile checks the value that YAML gives a field, now also for the two forms above: `description: True`
-  is a boolean, and the skill fails `skills/description`.
+- The check reads two more YAML forms as Lima 2.4 does in non-strict mode (Lima §12.5), each with an `UNSUPPORTED_YAML`
+  warning. A scalar such as `True`, `Null`, `+3`, `1.` or `0x10` has the value of YAML 1.1 and the YAML 1.2 core schema
+  where its number is in Lima's range, where it kept its spelling as a string. An unquoted key such as `long name`,
+  `seo.title` or `/docs/a/` is the key of its spelling, also as the first key of a sequence item, as in `- Step one:
+  Preheat`, where its line was malformed. A key that is no Lima name or typed key and starts like a number, such as
+  `-1`, `2 words` or `+-5`, stays malformed. A key read so counts as any key does: against the key length of 128 code
+  points, the 128 top-level entries and duplicates, and a nested collection under it in an inline mapping, `{a.b: [1]}`,
+  is an error. So a file can now fail with `RESOURCE_LIMIT` or that error, or report `DUPLICATE_KEY`, where it reported
+  a malformed line. A number has no bound on its spelling, so `0x` with enough zeros before its digits to pass the
+  string bound is now that number, where it was a `RESOURCE_LIMIT`.
+- The Skills profile checks the value that Lima reads for a field, which is now YAML's value for the scalars above:
+  `description: True` is a boolean, and the skill fails `skills/description`.
 - `--fix` and `--diff` fix both forms: the scalar takes Lima's spelling of the value read (`true`, `null`, `3`, `1.0`,
-  `16`), and a key of a mapping takes double quotes. A number keeps its digits, so that a YAML reader reads the type
-  and the zero it read: `+0.0000001` becomes `0.0000001` and `-0.` becomes `-0.0`. The first key of a sequence item
-  has no fix, and its hint names both ways to write it. These keep their finding: a float such as `+1.50`, at which
-  `lint/float-spelling` warns, a boolean or number whose spelling a reference inserts into text, or could insert
-  once a partial `$(name)` is supplied, and a key that with its quotes and padding would be longer than the 1,024
-  UTF-16 code units the bundled YAML parser allows a key on one line. Where References cannot read the file, as with
-  an unresolved reference, no fix of these forms is written, and `--fix` names the reason:
-  `fixes blocked by References UNRESOLVED_REFERENCE`.
+  `16`), and a key of a mapping takes double quotes. A decimal number keeps its digits, so that a YAML reader reads
+  the type and the zero it read: `+0.0000001` becomes `0.0000001` and `-0.` becomes `-0.0`; `lint/float-spelling`
+  then warns at `1.0` as at any such float. The first key of a sequence item has no fix, and its hint names both
+  ways to write it. These keep their finding: a float such as `+1.50`, at which `lint/float-spelling` warns, a
+  boolean or number whose spelling a reference inserts into text, and a key that with its quotes and the spaces
+  before its colon would be longer than 1,024 UTF-16 code units. A hard error of References, such as a mapping
+  inserted into text, blocks every fix of these forms, and a partial `$(name)` that is not supplied blocks the fixes
+  of booleans, numbers and dates, whose spelling it could insert; `--fix` names the reason, as in
+  `fixes blocked by References INVALID_INTERPOLATION`.
 - `lint/float-spelling` reads the floats of YAML that Lima now converts, `+1.5` and `1.`, by its rule.
 - `--reader yaml|lima` selects the expected reader for `lima check` and defaults to `yaml`. The GitHub Action takes
   the same choice as its `reader` input.
@@ -61,7 +58,8 @@ The package's major version follows the Lima language's major version.
 ### Changed
 
 - `lima check --reader lima --fix` migrates a page to Lima. Checking, previewing and fixing use the same reader
-  for each file, so a migration report agrees with a fresh check of the written file. YAML always applies to skills,
+  for each file, so a migration report agrees with a fresh check of the written file where no file is selected
+  twice, also not through a hard link. YAML always applies to skills,
   and `--profile skills --reader lima` exits with status 2. In YAML mode the fixer keeps folded blocks that would
   need `^^` joins and date-times with compact offsets as written, preserving what the YAML reader sees, and their
   hints say how to keep that value. A file that is a hard link to a selected skill is read as YAML, as the skill is.

@@ -8,9 +8,11 @@ The package's major version follows the Lima language's major version.
 ## [Unreleased]
 
 - Lima 2.4 interpolates source references in quoted values as text. `$$` gives a literal dollar and a dollar
-  decoded from an escape stays literal. Strict References mode now refuses malformed or unresolved references
-  in quotes that Lima 2.3 read as text. A complete reference in quotes brings its lookup, conversion and resource
-  errors to quoted values in both modes: under `record: {}`, the value `"${record}"` is `INVALID_INTERPOLATION`.
+  decoded from an escape stays literal. A reference in quotes now reports what a reference inside unquoted
+  text reports, where Lima 2.3 read it as text: an unresolved or malformed one is an error in strict mode and a
+  warning that keeps its text in non-strict mode, and a mapping inserted into text is `INVALID_INTERPOLATION` in both
+  modes. Under `record: {}`, `"${record}"` is that error, as `got ${record}` is, while `${record}` alone copies the
+  mapping.
 - In non-strict mode, Lima 2.4 reads two more YAML forms, each with an `UNSUPPORTED_YAML` warning. A scalar of the
   production `yaml-shared-scalar` (§6), which YAML 1.1 and the YAML 1.2 core schema read alike, has YAML's value
   where its number is in Lima's range: `True` and `FALSE` are booleans, `Null` is null, and `+3`, `+1.5`, `1.` and
@@ -32,7 +34,9 @@ The package's major version follows the Lima language's major version.
   key. Such a key is measured against the key length, so one of more than 128 code points reports
   `RESOURCE_LIMIT`, and its second occurrence in a mapping is a `DUPLICATE_KEY` that keeps the later value. An entry
   with such a key decides the kind of an undecided block: under `p:` the lines `a.b: 1` and `- item` are a mapping
-  whose item is skipped, where 2.3 skipped the entry and read the sequence.
+  whose item is skipped, where 2.3 skipped the entry and read the sequence. A quoted key that its line leaves open
+  can now be followed by such a key: of the lines `"a` and `c": 1`, the second gives the key `c"` with the value 1,
+  where 2.3 read no entry.
 - These two forms change no document that strict mode accepts or refuses. Strict mode reports such a key as
   `UNSUPPORTED_YAML`, where 2.3 reported `UNRECOGNIZED_LINE` in a block and `INVALID_FLOW_SYNTAX` in a flow mapping,
   and the message says to quote the key. An implicit pair with such a key, `[a b: 1]`, is still reported as the
@@ -40,6 +44,9 @@ The package's major version follows the Lima language's major version.
   reports `RESOURCE_LIMIT`.
 - The hint of a dotted key offers the nested form only where strict mode reads each part as a key: `a.01` has the
   hint to quote the key alone, and so has a key with a part beyond the key length.
+- In non-strict mode, a quoted value over several lines has the hint to use a literal block where the value fits, or one
+  line with `\n` in double quotes. A plain key in a sequence item, as in `- Step one: Preheat`, has the hint to quote
+  the key for a mapping or the whole item for a string.
 - `inspectCore` gives a scalar of YAML the kind of the value read, and lists a plain key with the span of its
   spelling. `outline` lists such a key, and a reference in a quoted value with its span and its target.
 - Repeated interpolation of an array reuses its shape check and rendered text, including through aliases.
