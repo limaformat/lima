@@ -253,9 +253,9 @@ fn an_eight_digit_escape_hint_is_only_for_surrogate_values() {
     }
 }
 
-/// A malformed key: none that §3 step 4 reads as a plain key candidate. A YAML reader types it as a number, it
-/// starts with an indicator of YAML or with a document marker, it holds a tab or a character that YAML does not
-/// print, or it is the merge key.
+/// A malformed key: none that §3 step 4 reads as a plain key candidate. It starts as a number does, with an
+/// indicator of YAML or with a document marker, it holds a tab or a character that YAML does not print, or it is
+/// the merge key.
 #[test]
 fn a_malformed_key_gets_the_applicable_hint() {
     // The preview writes a character that YAML does not print as an escape of its own.
@@ -263,6 +263,16 @@ fn a_malformed_key_gets_the_applicable_hint() {
     assert_eq!(unprintable.message, "unrecognised line: \"a🌱\\u0085in: x\" at line 1. Quote a key containing \"🌱\"");
     let cases = [
         ("+1_000: x", "Quote a key containing \"+\""),
+        ("2 words: x", "Quote a key containing whitespace"),
+        ("1,000: x", "Quote a key containing \",\""),
+        (".v2: x", "Quote a key containing \".\""),
+        ("-.v2: x", "Quote a key containing \".\""),
+        ("-01:30: x", "Quote a key starting with \"-\""),
+        ("+-5: x", "Quote a key containing \"+\""),
+        ("---x: x", "Quote a key starting with \"-\""),
+        ("1.b: x", "Write \"1:\" with \"b:\" indented below it"),
+        ("...: x", "YAML document marker. Strip surrounding front matter delimiters"),
+        ("---: x", "YAML document marker. Strip surrounding front matter delimiters"),
         ("*a+b: 1", "Quote a key containing \"+\""),
         ("-1: 1", "Quote a key starting with \"-\""),
         ("*a: 1", "Quote a key starting with \"*\""),
@@ -346,10 +356,8 @@ fn a_plain_key_is_read_with_its_hint() {
         // it out.
         ("a.01: x", "a.01", quote_key),
         ("a.1e3: x", "a.1e3", quote_key),
-        ("1.b: x", "1.b", "Quote the key to keep its spelling, or write \"1:\" with \"b:\" indented below it"),
-        ("2 words: x", "2 words", quote_key),
         ("-a1: 1", "-a1", quote_key),
-        ("...: x", "...", quote_key),
+        ("+version2: 1", "+version2", quote_key),
         ("m: {a.b: 1}", "a.b", nested),
         ("l:\n  - k: 1\n    bad key: x", "bad key", quote_key),
     ];

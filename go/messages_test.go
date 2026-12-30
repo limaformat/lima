@@ -182,12 +182,21 @@ func TestADiagnosticWithoutAHintEndsAtItsLine(t *testing.T) {
 	}
 }
 
-// A malformed key: none that §3 step 4 reads as a plain key candidate. A YAML reader types it as a number, it starts
-// with an indicator of YAML or with a document marker, it holds a tab or a character that YAML does not print, or it
-// is the merge key.
+// A malformed key: none that §3 step 4 reads as a plain key candidate. It starts as a number does, with an indicator
+// of YAML or with a document marker, it holds a tab or a character that YAML does not print, or it is the merge key.
 func TestAMalformedKeyGetsTheApplicableHint(t *testing.T) {
 	cases := []struct{ document, hint string }{
 		{"+1_000: x", `Quote a key containing "+"`},
+		{"2 words: x", "Quote a key containing whitespace"},
+		{"1,000: x", `Quote a key containing ","`},
+		{".v2: x", `Quote a key containing "."`},
+		{"-.v2: x", `Quote a key containing "."`},
+		{"-01:30: x", `Quote a key starting with "-"`},
+		{"+-5: x", `Quote a key containing "+"`},
+		{"---x: x", `Quote a key starting with "-"`},
+		{"1.b: x", `Write "1:" with "b:" indented below it`},
+		{"...: x", "YAML document marker. Strip surrounding front matter delimiters"},
+		{"---: x", "YAML document marker. Strip surrounding front matter delimiters"},
 		{"a🌱\u0085in: x", `Quote a key containing "🌱"`},
 		{"*a+b: 1", `Quote a key containing "+"`},
 		{"-1: 1", `Quote a key starting with "-"`},
@@ -265,10 +274,8 @@ func TestAPlainKeyIsReadWithItsHint(t *testing.T) {
 		// Strict mode refuses the nested form of a component that it reads as a typed scalar, so the hint leaves it out.
 		{"a.01: x", `plain YAML key: "a.01"`, quoteKey, map[string]any{"a.01": "x"}},
 		{"a.1e3: x", `plain YAML key: "a.1e3"`, quoteKey, map[string]any{"a.1e3": "x"}},
-		{"1.b: x", `plain YAML key: "1.b"`, quoteKey + `, or write "1:" with "b:" indented below it`, map[string]any{"1.b": "x"}},
-		{"2 words: x", `plain YAML key: "2 words"`, quoteKey, map[string]any{"2 words": "x"}},
 		{"-a1: 1", `plain YAML key: "-a1"`, quoteKey, map[string]any{"-a1": int64(1)}},
-		{"...: x", `plain YAML key: "..."`, quoteKey, map[string]any{"...": "x"}},
+		{"+version2: 1", `plain YAML key: "+version2"`, quoteKey, map[string]any{"+version2": int64(1)}},
 		{"m: {a.b: 1}", `plain YAML key: "a.b"`, nested, map[string]any{"m": map[string]any{"a.b": int64(1)}}},
 		{"l:\n  - k: 1\n    bad key: x", `plain YAML key: "bad key"`, quoteKey,
 			map[string]any{"l": []any{map[string]any{"k": int64(1), "bad key": "x"}}}},

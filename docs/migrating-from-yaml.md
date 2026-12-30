@@ -31,7 +31,7 @@ spelling. The hints below also cover common mistakes at the YAML boundary. [Diag
 | A sequence directly inside a sequence, or a collection nested in a flow mapping | Rejects the collection shape. The only flow child collection allowed is a mapping in an outer flow sequence. | Use block mappings for nested fields. Give a nested list its own mapping key. |
 | `&anchor`, `*alias`, `!tag` or `!!str` on a value | Reports `UNSUPPORTED_YAML`. | Write the value explicitly. Quote a literal leading `&`, `*` or `!`. For reuse, opt in to Lima references. |
 | YAML merge key `<<` | Rejects the unquoted key. | Write the resulting members explicitly. Quoting `"<<"` gives an ordinary key. |
-| Spaced key, dotted key, or another key containing a character outside `key-char` (§3), or starting with one outside `initial`, such as `/` or `-` | Reports `UNSUPPORTED_YAML` for a plain key candidate (§3 step 4), which YAML reads as a plain scalar and no YAML reader as anything other than the string of its spelling, as for `long name`, `seo.title`, `R&D` or `/docs/a/`: in a block entry, an inline mapping, an entry-like sequence item or a pair. Non-strict mode reads that key with a warning (below). Any other candidate is rejected as malformed in both modes, and the hint names the character, as in `Quote a key containing "@"` or `Quote a key starting with "*"`: one that a YAML reader takes for a number or a date (`-1`, `1_0.5`), one that starts with a YAML indicator (`@type`, `*a`), one that holds a tab or a control character, and in an inline collection one that holds `?` or starts with `:`. A slash after the first character is a key character: `Autor/in: x` reads as in YAML, and `${Autor/in}` reaches it (§8). | Quote the whole key to keep it, as in `"R&D": x`. Neither `$(…)` nor `${…}` can reach a quoted key that `name` (§3) does not match, such as `"R&D"` or `"/a"`. For a path like `seo.title`, write `seo:` with `title:` indented below it. Quote the whole item if `- Step one: Preheat` is meant as text. |
+| Spaced key, dotted key, or another key containing a character outside `key-char` (§3), or starting with one outside `initial`, such as `/` or `-` | Reports `UNSUPPORTED_YAML` for a plain key candidate (§3 step 4), which YAML reads as a plain scalar and which does not start as a number or a date does (§3 step 4.5), as for `long name`, `seo.title`, `R&D` or `/docs/a/`: in a block entry, an inline mapping, an entry-like sequence item or a pair. Non-strict mode reads that key with a warning (below). Any other candidate is rejected as malformed in both modes, and the hint names the character, as in `Quote a key containing "@"` or `Quote a key starting with "*"`: one that starts as a number or a date does (`-1`, `1_0.5`, `2 words`), one that starts with a YAML indicator (`@type`, `*a`), one that holds a tab or a control character, and in an inline collection one that holds `?` or starts with `:`. A slash after the first character is a key character: `Autor/in: x` reads as in YAML, and `${Autor/in}` reaches it (§8). | Quote the whole key to keep it, as in `"R&D": x`. Neither `$(…)` nor `${…}` can reach a quoted key that `name` (§3) does not match, such as `"R&D"` or `"/a"`. For a path like `seo.title`, write `seo:` with `title:` indented below it. Quote the whole item if `- Step one: Preheat` is meant as text. |
 | Explicit key (`?` alone or followed by space or tab), including `- ? key` and `[? key]` | Reports `UNSUPPORTED_YAML`. | Choose a string key and write an ordinary mapping entry. Quote the whole item if the question mark belongs to its text. |
 | Implicit flow mapping such as `[part: one]` or `[part:]` | Reports `INVALID_FLOW_SYNTAX`. | Use `[{part: one}]` or `[{part: null}]` for a mapping, or quote the whole item for text. |
 | Unquoted scalar key such as `01`, `0x1F`, `1e3`, `True`, `NULL`, a float or a date | Reports `UNSUPPORTED_YAML` and asks for quotes. Keys such as `2024`, `true` and `null` keep their spelling as text. A scalar spelling Lima refuses as a value, such as an out-of-range integer, also needs quotes as a key. | Quote the desired key name, including any leading zeroes. |
@@ -71,7 +71,7 @@ mode. It reads six YAML forms that strict mode refuses, each with a warning that
 | A pair in an inline list, `[part: one]` | The mapping `{part: one}` as that item | `[{part: one}]` |
 | A quoted value of a key or of a sequence item whose closing quote stands on a later line | The text as YAML 1.2.2 folds it: a line break between two lines of text becomes a space, each empty line a line break, and a `\` that ends a line in double quotes joins the next line directly | A literal block where the value fits, or one line with `\n` for line breaks in double quotes |
 | A `yaml-shared-scalar` (§6), which YAML 1.1 and the YAML 1.2 core schema read alike and Lima spells otherwise: `True`, `TRUE`, `False`, `FALSE`, `Null`, `NULL`, a number of Lima after a plus sign (`+3`, `+1.5`), a whole number that ends in its point (`1.`, `-1.`) and a hexadecimal integer (`0x10`) | YAML's value: the boolean, the null or the number | Lima's spelling, `true`, `false`, `null`, `3`, `1.5`, `1.0` and `16`, or quotes for text |
-| A plain key candidate (§3 step 4), an unquoted key that YAML reads as a plain scalar and no YAML reader as anything other than the string of its spelling, such as `long name`, `seo.title`, `/docs/a/` or `2 words`, in a block entry, a sequence item, an inline mapping or a pair | The key with exactly that spelling | Quotes around the key, `"long name"`. For the first key of a sequence item, as in `- Step one: Preheat`: quotes around the key for a mapping, or around the whole item for a string |
+| A plain key candidate (§3 step 4), an unquoted key that YAML reads as a plain scalar and that does not start as a number or a date does (§3 step 4.5), such as `long name`, `seo.title`, `/docs/a/` or `-a1`, in a block entry, a sequence item, an inline mapping or a pair | The key with exactly that spelling | Quotes around the key, `"long name"`. For the first key of a sequence item, as in `- Step one: Preheat`: quotes around the key for a mapping, or around the whole item for a string |
 
 Other unsupported forms can give a different value in non-strict mode or stop the read. A folded body that YAML
 rejects, where an empty line before the first line of text has more spaces than that line, is not read: the header
@@ -92,17 +92,20 @@ of its source (`True`, `+3`), as every boolean and number of a document does. A 
 spelled.
 
 A key is read this way only where it passes the test of a plain key candidate (§3 step 4). The test promises one
-direction: it admits no key that one of the YAML readers measured reads as anything other than the string of its
-spelling. It does not promise to admit every key that they read as that string. A key that starts with a digit, a
-sign or a point passes, such as `2 words`, `1.2.3`, `-a1` or `.v2`. A candidate that one of the readers reads as a
-number or a date stays malformed, as `-1`, `1_0.5`, `-0x10` and `1:30.5` do. The production that decides this,
-`yaml-typed-key` (§6), is a superset of what the readers type: it looks at the candidate without its underscores and
-checks no range and no calendar, so `_1.5`, `-0x` and `2024-2-30 1:2:3` stay malformed although every reader reads a
-string. The merge key `<<` stays malformed too, and so does a candidate that holds a tab, a control character or a
-character that a reader takes for a line break (U+0085, U+2028, U+2029), a candidate with a tab in the padding
-around it, a key whose colon stands more than 1024 characters beyond its start, which is YAML's bound for a key on
-one line, a line that starts with `---` or `...` before a space, and a candidate that YAML itself refuses, such as
-`@type` or `%x`. A `name` and a typed key read as before, also where a YAML reader types them: `1_000: x` has the key `1_000`,
+direction, and no more of it than step 4.5 names: it admits no key that the integer, float and timestamp types of
+YAML 1.1, the YAML 1.2 core schema or the YAML readers that front matter tools use read as a number or a date. It
+does not promise to admit every key that a YAML reader reads as the string of its spelling. A candidate that starts
+as a number or a date does stays malformed: without its underscores and commas, and after any plus and minus signs,
+it starts with a digit or a point. `-1`, `1_0.5`, `-0x10`, `1:30.5` and `-01:30` start so, and one reader or another
+reads each as a number. `-,5`, `+-5` and `++5` start so too: one of these readers removes underscores and commas
+before it matches an integer, and others read a number after two signs. The test looks at nothing after that start,
+so `2 words`, `1.2.3`, `.v2` and `_1.5` stay malformed although every reader reads a string. Signs before any other
+character can start a key, as in `-a1`, `+version2` and `--x`. The merge key `<<` stays malformed too, and so does a
+candidate that holds a tab, a control character or a character that a reader takes for a line break (U+0085, U+2028,
+U+2029), a candidate with a tab in the padding around it, a key whose colon stands more than 1024 characters beyond
+its start, which is YAML's bound for a key on one line, a key at the start of a line that starts with `---`, which a
+reader can take for a document marker whatever follows, and a candidate that YAML itself refuses, such as `@type` or
+`%x`. A `name` and a typed key read as before, also where a YAML reader types them: `1_000: x` has the key `1_000`,
 and `0x10: x` the key `0x10` with its warning.
 
 The promise is about the key. Around it Lima's own rules hold as for every key, and a YAML reader may read the
@@ -169,9 +172,11 @@ folded body that no literal body reproduces, a quoted value whose lines would jo
 complete escape, the first key of a sequence item, where you choose between a mapping and a string, a float such as
 `+1.50` whose digits a number does not keep, a boolean or number whose
 spelling a reference inserts into text or could insert once a partial `$(name)` is supplied, a key that would be
-longer in quotes than the 1024 characters YAML allows a key on one line, and other forms in the table above, such as `007`, a number YAML
-reads differently, a duplicate key or a quoted value that YAML does not read over its lines. Choose the meaning of each
-yourself. `lima check --reader lima --fail-on-warnings` checks the resulting files with the same reader as the migration.
+longer in quotes, with the padding before its colon, than the 1024 characters YAML allows a key on one line, which
+the fix counts in UTF-16 code units, and other forms in the table above, such as `007`, a number YAML reads
+differently, a duplicate key or a quoted value that YAML does not read over its lines. Choose the meaning of each
+yourself. `lima check --reader lima --fail-on-warnings` checks the resulting files with the same reader as the
+migration.
 [CLI usage](../cli/README.md#preview-and-apply-fixes)
 
 ## Measured front matter

@@ -58,6 +58,21 @@ a warning. A reading with whitespace warnings only can still differ from YAML's,
 Set `LIMA_RECOVERY_DOCUMENTS_PER_SEED` for a longer run.
 [Test](test/recovery.test.ts) · [Diagnostics](../docs/lima-spec.md#10-diagnostics)
 
+A fourth test holds the test of a plain key candidate (§3 step 4.5) against YAML readers. It builds number and date
+spellings from their parts: one sign or two, digits, underscores, commas, points, exponents, base prefixes, groups
+of base sixty, and dates with fields of one and of two digits before a clock and a zone. Each is the key of a
+document of one entry, read by non-strict `parse`, by the `yaml` that the command-line checker bundles, as YAML 1.1
+and as the core schema with timestamps, and by js-yaml with its YAML 1.1 schema and with the reference schema. No
+spelling for which one of these readers returns a key other than the string of its spelling may be a plain key
+candidate, and none that one of them rejects. The two are counted apart: a rejected document has no typed key. A
+`name` and a typed key are keys by §3 step 3, also where a reader types them, and are not compared. One group of
+spellings is pinned as open: an exponent with no digit and no point before it, such as `-e5` or `e+5`, is a number
+for `yaml` as YAML 1.1 and a plain key candidate for Lima. Two readers that front matter tools use were run once
+against such spellings and are not part of the test: goccy/go-yaml 1.19.2, which Hugo uses, and SafeYAML 1.0.5,
+which Jekyll uses, read none of the candidates as anything other than the string of its spelling. Psych, called
+directly, reads a candidate that starts with `:`, such as `:x`, as a Ruby symbol; that is neither a number nor a
+date, so it is outside what the test promises. SafeYAML reads it as a string. [Test](test/plain-keys.test.ts)
+
 From `compat/` run `bun run test` or `bun run test:node`.
 
 ## Reports

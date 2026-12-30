@@ -3,14 +3,13 @@
   "specVersion": "2.4",
   "rules": [
     "3/step-4.5/the-candidate-must-be",
-    "6/yaml-typed-key",
     "3/step-2.8/on-recovery-a-malformed",
     "5.1/step-5.2/an-other-line-or",
     "4.2/step-5.10/with-a-separator-but",
     "5.2/step-3.4/if-the-candidate-key",
     "4.2/step-5.3/the-item-is-an"
   ],
-  "notes": "A candidate that matches yaml-typed-key is no key in any position: the nested block line and the flow member are skipped, and the sequence item and the item of a flow sequence stay strings.",
+  "notes": "A candidate that step 3 left and that a YAML processor reads as a number is no key in any position: the nested block line and the flow member are skipped, and the sequence item and the item of a flow sequence stay strings.",
   "input": "m:\n  -1: a\n  ok: 1\nf: {-1: a, 1:30.5: b, ok: 2}\ns:\n  - -1: a\n  - 1_0.5: b\np: [-1: a]",
   "expect": {
     "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "2"}},

@@ -685,9 +685,9 @@ test('a References error on the proposed date spelling also explains its refusal
 // quotes. The first key of a sequence item keeps its finding: the author chooses between a mapping and a string.
 test('--fix writes Lima\'s spelling of a scalar of YAML and quotes a plain key, but not the first key of an item', () => {
 	const before = page('draft: True', 'parent: Null', 'count: +3', 'mask: 0x10', 'ratio: +1.5', 'whole: 1.', 'octal: 007',
-		'long name: x', '/docs/a/: {seo.title: y}', 'steps:', '  - Step one: mix', '    Step two: bake', 'tiny: +0.0000001', '2 words: z')
+		'long name: x', '/docs/a/: {seo.title: y}', 'steps:', '  - Step one: mix', '    Step two: bake', 'tiny: +0.0000001', '-a1: z')
 	const after = page('draft: true', 'parent: null', 'count: 3', 'mask: 16', 'ratio: 1.5', 'whole: 1.0', 'octal: 007',
-		'"long name": x', '"/docs/a/": {"seo.title": y}', 'steps:', '  - Step one: mix', '    "Step two": bake', 'tiny: 0.0000001', '"2 words": z')
+		'"long name": x', '"/docs/a/": {"seo.title": y}', 'steps:', '  - Step one: mix', '    "Step two": bake', 'tiny: 0.0000001', '"-a1": z')
 	inTree({ 'page.md': before }, root => {
 		const file = join(root, 'page.md')
 		const diff = lima(root, 'check', '--diff')
@@ -707,6 +707,26 @@ test('--fix writes Lima\'s spelling of a scalar of YAML and quotes a plain key, 
 				'Quote the key for a mapping, or quote the whole item for a string'],
 			[7, 8, 'lint/float-spelling', '1.0 reads as the number 1', 'Quote the value if its spelling matters: "1.0"'],
 		])
+		assert.deepEqual(lima(root, 'check', '--diff'), { status: 0, stdout: '', stderr: '' })
+	})
+})
+
+// YAML 1.2.2 §7.4.2 bounds a key on one line and the padding before its colon at 1024 characters, which the `yaml` of
+// the syntax rule counts in UTF-16 code units and the reader in code points (§3 step 4.7). Each of these characters
+// is two code units, so the quotes fit the bound of `yaml` before 1016 spaces and pass it before 1018, where the
+// reader still counts 1024. The second key keeps its finding, and no fix writes what the syntax rule refuses.
+test('--fix quotes a plain key only where the quoted key fits the bound of a YAML reader in UTF-16 code units', () => {
+	const keyed = (padding: number) => page(`😀😀 a${' '.repeat(padding)}: 1`)
+	inTree({ 'fits.md': keyed(1016), 'page.md': keyed(1018) }, root => {
+		const finding = (file: string) => [file, 2, 1, 'UNSUPPORTED_YAML', 'plain YAML key: "😀😀 a"', 'Quote the key to keep its spelling']
+		const found = (run: ReturnType<typeof lima>) =>
+			findingsOf(run).map(({ file, line, column, ruleId, message, hint }) => [file, line, column, ruleId, message, hint])
+		assert.deepEqual(found(lima(root, 'check', '--format', 'json')), [finding('fits.md'), finding('page.md')])
+		const fix = fixAndCheck(root, '--format', 'json')
+		assert.deepEqual([fix.status, fix.stderr], [0, ''])
+		assert.deepEqual(found(fix), [finding('page.md')])
+		assert.equal(readFileSync(join(root, 'fits.md'), 'utf8'), keyed(1016).replace('😀😀 a', '"😀😀 a"'))
+		assert.equal(readFileSync(join(root, 'page.md'), 'utf8'), keyed(1018))
 		assert.deepEqual(lima(root, 'check', '--diff'), { status: 0, stdout: '', stderr: '' })
 	})
 })

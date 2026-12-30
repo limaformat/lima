@@ -14,7 +14,7 @@
       "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{}`"}
     }
   ],
-  "notes": "YAML reads the key \"\\u00a0-1\". For Lima the candidate without the whitespace is \"-1\", which YAML processors read as an integer (yaml-typed-key, §6), so it is no plain key candidate (§3 step 4). The line is skipped.",
+  "notes": "YAML reads the key \"\\u00a0-1\". For Lima the candidate without the whitespace is \"-1\", which YAML processors read as an integer, so it is no plain key candidate (§3 step 4.5). The line is skipped.",
   "input": "\u00a0-1: 2",
   "expect": {
     "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},

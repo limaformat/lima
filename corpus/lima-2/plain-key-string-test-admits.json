@@ -1,20 +1,24 @@
 {
   "id": "plain-key-string-test-admits",
   "specVersion": "2.4",
-  "rules": ["3/step-4.5/the-candidate-must-be", "3/step-3.2/for-an-unquoted-candidate", "3/step-4.1/yaml-1-2-2"],
-  "notes": "A sign or a point before a candidate without an ASCII digit, a digit after the first character, a digit that is not ASCII, and the equals sign: each is a string for YAML 1.1 and the YAML 1.2 core schema.",
-  "input": "-a: 1\n+x: 2\n.hidden: 3\n+: 4\n.: 5\n<<x: 6\n<: 7\n=: 8\na1.5: 9\n٣ a: 10",
+  "rules": [
+    "3/step-4.5/the-candidate-must-be",
+    "3/step-3.2/for-an-unquoted-candidate",
+    "3/step-4.1/yaml-1-2-2"
+  ],
+  "notes": "A sign before a character that is no ASCII digit, no point and no sign; a sign alone, also where only an underscore follows it; the two characters of the merge key before another character (<<x), one of them alone (<), and the two around a comma and an underscore (<,_<), which the test of the start passes over and the comparison with the merge key does not; a digit after the first character; and a digit that is not ASCII: each is a string for YAML 1.1 and the YAML 1.2 core schema. The equals sign has the type of a value in YAML 1.1, and the key that a processor constructs for it is the string of its spelling.",
+  "input": "-a: 1\n+x: 2\n+: 3\n-_: 4\n<<x: 5\n<: 6\n<,_<: 7\n=: 8\na1.5: 9\n٣ a: 10",
   "expect": {
     "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
     "nonStrict": {
       "result": {
         "-a": {"$type": "int", "value": "1"},
         "+x": {"$type": "int", "value": "2"},
-        ".hidden": {"$type": "int", "value": "3"},
-        "+": {"$type": "int", "value": "4"},
-        ".": {"$type": "int", "value": "5"},
-        "<<x": {"$type": "int", "value": "6"},
-        "<": {"$type": "int", "value": "7"},
+        "+": {"$type": "int", "value": "3"},
+        "-_": {"$type": "int", "value": "4"},
+        "<<x": {"$type": "int", "value": "5"},
+        "<": {"$type": "int", "value": "6"},
+        "<,_<": {"$type": "int", "value": "7"},
         "=": {"$type": "int", "value": "8"},
         "a1.5": {"$type": "int", "value": "9"},
         "٣ a": {"$type": "int", "value": "10"}

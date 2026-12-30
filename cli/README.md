@@ -122,8 +122,8 @@ It also includes a scalar that stays text, such as `007`, `.inf` or a number out
 `lint/float-spelling` warns that a number does not keep the digits and the author decides, a boolean or number whose
 spelling a reference inserts into text (`"is ${flag}"` would read `is true` where it read `is True`), and a key that
 is typed (`0x10: x`), has wide whitespace at an edge, or would be longer in quotes, with the padding before its
-colon, than the 1024 characters that YAML allows a key on one line. After `1.` is fixed, `lint/float-spelling` warns
-at the `1.0` as at every `1.0`.
+colon, than the 1024 characters that YAML allows a key on one line, counted in UTF-16 code units as the `yaml`
+parser counts them. After `1.` is fixed, `lint/float-spelling` warns at the `1.0` as at every `1.0`.
 A form under an earlier occurrence of a repeated key keeps its finding. If a References error blocks the check, the
 checker names that error and its line on standard error. A partial reference `$(name)` blocks in the same way,
 because the checker has no partials: no read-back shows what a reference would insert once the partial is supplied.

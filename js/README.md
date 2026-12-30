@@ -18,11 +18,11 @@ The front matter survey records agreement with the reference reader and counts e
 
 | Measurement | Lima | Comparison |
 | --- | ---: | ---: |
-| Reader code words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->8,751<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->12,201<!-- /facts --> |
+| Reader code words | Core <!-- facts:typescript_2.reader_words.lima_core.code -->8,734<!-- /facts --> | js-yaml `load` path <!-- facts:typescript_2.reader_words.js_yaml_load.code -->12,201<!-- /facts --> |
 | Writer code words | Core <!-- facts:typescript_2.writer_words.lima_core.code -->1,701<!-- /facts --> | js-yaml `dump` path <!-- facts:typescript_2.writer_words.js_yaml_dump.code -->9,081<!-- /facts --> |
-| Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->15,308<!-- /facts --> | |
-| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->78.4<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->401<!-- /facts --> |
-| Specification words | <!-- facts:word_counts.specifications.lima_2 -->29,105<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
+| Complete implementation code words | <!-- facts:typescript_2.implementation_words.code -->15,291<!-- /facts --> | |
+| Whole npm tarball, decimal kB | <!-- facts:typescript_2.package_sizes.lima_npm_tarball_kilobytes_decimal -->78.1<!-- /facts --> | js-yaml <!-- facts:typescript_2.package_sizes.js_yaml_npm_tarball_kilobytes_decimal -->401<!-- /facts --> |
+| Specification words | <!-- facts:word_counts.specifications.lima_2 -->28,981<!-- /facts --> | YAML 1.2.2 <!-- facts:word_counts.specifications.yaml_1_2_2 -->21,961<!-- /facts --> |
 
 The full TypeScript implementation includes References, the canonical Core writer, the editor outline, the front matter splitter, the Core inspection, the Bun loader and the gray-matter engine. [Measurement method](https://github.com/limaformat/lima/blob/main/js/scripts/wordcount.md)
 
@@ -121,9 +121,10 @@ returns. It also reads a folded block scalar (`>`) as YAML 1.2.2 defines it, a d
 `2024-01-01 10:00:00 +0100` as an instant, a `[key: value]` pair as a mapping, a quoted value that closes on a
 later line as YAML 1.2.2 folds it, a `yaml-shared-scalar` (§6) such as `True`, `+3` or `0x10` with the value that YAML
 readers give it, and a plain key candidate (§3 step 4) such as `long name`, each with a warning. A plain key
-candidate is an unquoted key that YAML reads as a plain scalar and no YAML reader as anything other than the string of
-its spelling. A key that a reader types, such as `-1`, stays malformed, and the test refuses more than it must, so
-`_1.5` does too. Some failures still throw. `onWarning` receives
+candidate is an unquoted key that YAML reads as a plain scalar and that does not start as a number or a date does
+(§3 step 4.5). A candidate, a key that §3 step 3 left, stays malformed where it starts so: `-1`, and also
+`2 words`, which YAML reads as a string.
+Some failures still throw. `onWarning` receives
 structured diagnostics as recovery happens, even if a later error ends the call. With no callback
 warnings are discarded. Exceptions thrown by the callback propagate. [Errors and recoveries](https://github.com/limaformat/lima/blob/main/docs/lima-spec.md#10-diagnostics)
 

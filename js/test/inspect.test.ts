@@ -536,6 +536,7 @@ describe('the hint of a diagnostic', () => {
 		['<<: x', 'UNRECOGNIZED_LINE', 'YAML merge keys are unsupported'],
 		['1_0.5: 1', 'UNRECOGNIZED_LINE', 'Write "1_0:" with "5:" indented below it'],
 		['@a b: 1', 'UNRECOGNIZED_LINE', 'Quote a key containing whitespace'],
+		['2 cups: 1', 'UNRECOGNIZED_LINE', 'Quote a key containing whitespace'],
 		['+1_000: x', 'UNRECOGNIZED_LINE', 'Quote a key containing "+"'],
 		['a🌱\u0001in: x', 'UNRECOGNIZED_LINE', 'Quote a key containing "🌱"'],
 		['a: 1\n  ...', 'INVALID_INDENTATION', 'YAML document marker. Strip surrounding front matter delimiters'],
@@ -548,7 +549,7 @@ describe('the hint of a diagnostic', () => {
 		['a: {b c: 1}', 'UNSUPPORTED_YAML', 'Quote the key to keep its spelling'],
 		['a.b: 1', 'UNSUPPORTED_YAML', 'Quote the key to keep its spelling, or write "a:" with "b:" indented below it'],
 		['a.01: 1', 'UNSUPPORTED_YAML', 'Quote the key to keep its spelling'],
-		['2 cups: 1', 'UNSUPPORTED_YAML', 'Quote the key to keep its spelling'],
+		['-a1: 1', 'UNSUPPORTED_YAML', 'Quote the key to keep its spelling'],
 		['a:\n  - b c: 1', 'UNSUPPORTED_YAML', 'Quote the key for a mapping, or quote the whole item for a string'],
 	]
 	for (const [input, code, hint] of hints) {

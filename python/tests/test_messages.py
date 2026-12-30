@@ -82,11 +82,20 @@ def test_a_quoted_value_over_several_lines_warns_in_its_own_words_and_strict_mod
     assert 'unclosed quoted value: "\\"half" at line 1. Close quoted values on the same line' in str(raised.value)
 
 
-# A malformed key: none that §3 step 4 reads as a plain key candidate. A YAML reader types it as a number, it starts
-# with an indicator of YAML or with a document marker, it holds a tab or a character that YAML does not print, or it
-# is the merge key.
+# A malformed key: none that §3 step 4 reads as a plain key candidate. It starts as a number does, with an indicator
+# of YAML or with a document marker, it holds a tab or a character that YAML does not print, or it is the merge key.
 @pytest.mark.parametrize('source, hint', [
     ('+1_000: x', 'Quote a key containing "+"'),
+    ('2 words: x', 'Quote a key containing whitespace'),
+    ('1,000: x', 'Quote a key containing ","'),
+    ('.v2: x', 'Quote a key containing "."'),
+    ('-.v2: x', 'Quote a key containing "."'),
+    ('-01:30: x', 'Quote a key starting with "-"'),
+    ('+-5: x', 'Quote a key containing "+"'),
+    ('---x: x', 'Quote a key starting with "-"'),
+    ('1.b: x', 'Write "1:" with "b:" indented below it'),
+    ('...: x', 'YAML document marker. Strip surrounding front matter delimiters'),
+    ('---: x', 'YAML document marker. Strip surrounding front matter delimiters'),
     ('a🌱\u0001in: x', 'Quote a key containing "🌱"'),
     ('*a+b: 1', 'Quote a key containing "+"'),
     ('-1: 1', 'Quote a key starting with "-"'),
@@ -154,10 +163,8 @@ NESTED = QUOTE_KEY + ', or write "a:" with "b:" indented below it'
     # Strict mode refuses the nested form of a component that it reads as a typed scalar, so the hint leaves it out.
     ('a.01: x', 'plain YAML key: "a.01"', QUOTE_KEY, {'a.01': 'x'}),
     ('a.1e3: x', 'plain YAML key: "a.1e3"', QUOTE_KEY, {'a.1e3': 'x'}),
-    ('1.b: x', 'plain YAML key: "1.b"', QUOTE_KEY + ', or write "1:" with "b:" indented below it', {'1.b': 'x'}),
-    ('2 words: x', 'plain YAML key: "2 words"', QUOTE_KEY, {'2 words': 'x'}),
     ('-a1: 1', 'plain YAML key: "-a1"', QUOTE_KEY, {'-a1': 1}),
-    ('...: x', 'plain YAML key: "..."', QUOTE_KEY, {'...': 'x'}),
+    ('+version2: 1', 'plain YAML key: "+version2"', QUOTE_KEY, {'+version2': 1}),
     ('m: {a.b: 1}', 'plain YAML key: "a.b"', NESTED, {'m': {'a.b': 1}}),
     ('l:\n  - k: 1\n    bad key: x', 'plain YAML key: "bad key"', QUOTE_KEY, {'l': [{'k': 1, 'bad key': 'x'}]}),
     ('steps:\n  - Step one: mix', 'plain YAML key in sequence item: "Step one"',

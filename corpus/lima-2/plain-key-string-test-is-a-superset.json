@@ -1,0 +1,40 @@
+{
+  "id": "plain-key-string-test-is-a-superset",
+  "specVersion": "2.4",
+  "rules": [
+    "3/step-4.5/the-candidate-must-be",
+    "3/step-2.8/on-recovery-a-malformed",
+    "5.1/step-5.2/an-other-line-or",
+    "4.2/step-5.3/the-item-is-an"
+  ],
+  "notes": "The test reads only how a candidate starts once its underscores and commas are removed, so it refuses candidates that every YAML processor reads as a string. An underscore that is removed first, also a second one, and one after a sign and before one (_1.5, __1.5, 1:3_0.5, 20_24-1-1 1:2:3, -_1 a, _-1 a); a prefix without digits (-0x, -0o); a sign before the prefix and one after it (-0b+1); a sign after an uppercase prefix (0B+1); a base-sixty digit above 59; a digit outside its base; a sign after an uppercase hexadecimal prefix (+0X-A); a hexadecimal float; a clock of two fields; and a date after a sign. Each line is skipped as in Lima 2.3, and the item of the flow sequence stays a string.",
+  "input": "_1.5: a\n__1.5: b\n1:3_0.5: c\n20_24-1-1 1:2:3: d\n-_1 a: e\n_-1 a: f\n-0x: g\n-0o: h\n-0b+1: i\n0B+1: j\n-1:60: k\n1:60.5: l\n-0b2: m\n-0o8: n\n+0xG: o\n+0X-A: p\n0x1.8p1: q\n2024-1-1 1:2: r\n-2024-01-01: s\ns: [_1.5: 1]\nok: 1",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
+    "nonStrict": {
+      "result": {"s": ["_1.5: 1"], "ok": {"$type": "int", "value": "1"}},
+      "warnings": [
+        {"code": "UNRECOGNIZED_LINE", "line": "1"},
+        {"code": "UNRECOGNIZED_LINE", "line": "2"},
+        {"code": "UNRECOGNIZED_LINE", "line": "3"},
+        {"code": "UNRECOGNIZED_LINE", "line": "4"},
+        {"code": "UNRECOGNIZED_LINE", "line": "5"},
+        {"code": "UNRECOGNIZED_LINE", "line": "6"},
+        {"code": "UNRECOGNIZED_LINE", "line": "7"},
+        {"code": "UNRECOGNIZED_LINE", "line": "8"},
+        {"code": "UNRECOGNIZED_LINE", "line": "9"},
+        {"code": "UNRECOGNIZED_LINE", "line": "10"},
+        {"code": "UNRECOGNIZED_LINE", "line": "11"},
+        {"code": "UNRECOGNIZED_LINE", "line": "12"},
+        {"code": "UNRECOGNIZED_LINE", "line": "13"},
+        {"code": "UNRECOGNIZED_LINE", "line": "14"},
+        {"code": "UNRECOGNIZED_LINE", "line": "15"},
+        {"code": "UNRECOGNIZED_LINE", "line": "16"},
+        {"code": "UNRECOGNIZED_LINE", "line": "17"},
+        {"code": "UNRECOGNIZED_LINE", "line": "18"},
+        {"code": "UNRECOGNIZED_LINE", "line": "19"},
+        {"code": "INVALID_FLOW_SYNTAX", "line": "20"}
+      ]
+    }
+  }
+}

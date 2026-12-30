@@ -13,6 +13,7 @@ import { FixVerification, MAX_FIX_READS } from "../../js/tooling/yaml-fixes.ts";
 import { quickFixes } from "./quick-fixes.js";
 import { check as checkDocument } from "./diagnostics.js";
 import { limaDocumentText } from "./document-text.js";
+import { findingRanges } from "./finding-range.js";
 import { floatDocuments, wholeDocument } from "./test-fixtures/float-spelling.js";
 import { foldedWithLaterRecovery, frontMatterPage, readerCases, standaloneLima } from "./test-fixtures/readers.js";
 import { acceptancePages, clientApplies, offered, yamlPages } from "./test-fixtures/yaml-fixes.js";
@@ -334,6 +335,43 @@ test("a scalar of YAML and a plain key have their place and their quick fix, and
   expect(fixesOf(['pair: ["a b": 1]'], false)).toEqual([[1, BRACES, "{", "}"]]);
   // A float of YAML whose digits the number does not keep offers the quotes of the float rule alone.
   expect(fixesOf(["price: +1.50"], false)).toEqual([[1, "Quote the value", '"+1.50"']]);
+});
+
+test.each(["yaml", "lima"] as const)("the %s reader offers the quotes of a plain key only where the quoted key fits a YAML reader's bound in UTF-16 code units", configuredReader => {
+  // YAML bounds a key on one line and the padding before its colon at 1024 characters (YAML 1.2.2 §7.4.2), which the
+  // `yaml` of the syntax rule counts in UTF-16 code units and the reader in code points (§3 step 4.7). Each of these
+  // characters is two code units, so the quotes fit the bound of `yaml` before 1016 spaces and pass it before 1018,
+  // where the reader still counts 1024. That key keeps its finding and has no action.
+  const requested = (padding: number) => {
+    const page = frontMatterPage(`😀😀 a${" ".repeat(padding)}: 1\n`);
+    const lines = page.split("\n");
+    const target = limaDocumentText("markdown", page, undefined, { strict: false, configuredReader });
+    if (target?.kind !== "lima") throw new Error("expected front matter");
+    return {
+      findings: checkDocument(target).map(({ code, line, column }) => [code, line, column]),
+      actions: quickFixes(target, wholeDocument(page), line => lines[line]).map(({ title, edits }) => [title, clientApplies(page, edits)]),
+      quoted: page.replace("😀😀 a", '"😀😀 a"'),
+    };
+  };
+  const fits = requested(1016);
+  expect(fits.findings).toEqual([["UNSUPPORTED_YAML", 1, 1]]);
+  expect(fits.actions).toEqual([["Quote the key", fits.quoted]]);
+  const beyond = requested(1018);
+  expect(beyond.findings).toEqual([["UNSUPPORTED_YAML", 1, 1]]);
+  expect(beyond.actions).toEqual([]);
+});
+
+test.each([true, false])("the place of a key that a later member replaced covers the whole character at its start, strict = %s", strict => {
+  // The inspection keeps the member that replaced the first one, so the first key has no span, and its finding covers
+  // the one character at its site: both UTF-16 code units of a character outside the Basic Multilingual Plane.
+  const page = frontMatterPage("x: {😀: a, 😀: b}\n");
+  const lines = page.split("\n");
+  const target = limaDocumentText("markdown", page, undefined, { strict, configuredReader: "lima" });
+  if (target?.kind !== "lima") throw new Error("expected front matter");
+  const findings = checkDocument(target);
+  expect(findings.slice(0, 1).map(({ code, line, column, length }) => [code, line, column, length])).toEqual([["UNSUPPORTED_YAML", 1, 5, 2]]);
+  expect(findingRanges(findings, target.lineOffset, line => lines[line])[0])
+    .toEqual({ start: { line: 1, character: 4 }, end: { line: 1, character: 6 } });
 });
 
 test("strict mode shows an implicit pair alone with its braces, and then the error of its key and that of its value", () => {

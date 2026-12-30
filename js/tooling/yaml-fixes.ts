@@ -2,7 +2,7 @@
 // (`YamlForm`, errors.ts), an occurrence without a safe edit included. All offsets are in the original document.
 import { isDeepStrictEqual } from 'node:util'
 import type { LimaDiagnostic } from '../src/errors.ts'
-import { fitsImplicitKey } from '../src/keys.ts'
+import { YAML_IMPLICIT_KEY } from '../src/keys.ts'
 import { literalBody, quoteString } from '../src/writer.ts'
 import { inspectForms, type CoreInspection, type FormedDiagnostic, type FormedInspection, type InspectedDiagnostic,
 	type InspectedScalar } from '../src/inspect.ts'
@@ -196,10 +196,12 @@ function candidates(text: string, inspection: FormedInspection, writers: typeof 
 			fixes.push([{ diagnostic, edits, title: "Use Lima's spelling" }])
 		} else if (form === 'key' && key) {
 			// The key of a member that the value holds, quoted as the canonical text quotes it (§13). The quotes and
-			// the escapes lengthen the key, and a YAML reader refuses one whose colon they move past its bound.
+			// the escapes lengthen the key, and a YAML reader refuses one whose colon they move past its bound. The
+			// `yaml` of the syntax rule (yaml-syntax.ts) counts that bound in UTF-16 code units, of which a text has
+			// no fewer than the characters that §3 step 4.7 counts: a quoted key that fits in code units fits both.
 			const replacement = quoteString(key.path.at(-1)!)
 			const padding = text.slice(key.span.end.offset, text.indexOf(':', key.span.end.offset))
-			if (!fitsImplicitKey(replacement + padding)) continue
+			if ((replacement + padding).length > YAML_IMPLICIT_KEY) continue
 			const edits = [{ start: position.offset, end: key.span.end.offset, replacement }]
 			fixes.push([{ diagnostic, edits, title: 'Quote the key' }])
 		} else if (form === 'pair') {

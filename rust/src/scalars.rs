@@ -89,24 +89,16 @@ fn is_date(text: &str) -> bool {
     shaped(text, "dddd-dd-dd") || shaped(text, "dddd-dd-ddTdd:dd:ddZ") || shaped(text, "dddd-dd-ddTdd:dd:ddsdd:dd")
 }
 
-/// The length of a `short-field`.
-fn one_or_two(count: usize) -> bool {
-    count == 1 || count == 2
-}
-
-/// A year and two instances of `short-field`, with a hyphen between them.
-fn short_date(lexer: &mut Lexer<'_>) -> bool {
-    lexer.digits() == 4
-        && lexer.one_of(b"-")
-        && one_or_two(lexer.digits())
-        && lexer.one_of(b"-")
-        && one_or_two(lexer.digits())
-}
-
 /// `timestamp-shape` (§6 step 5): the date-times YAML 1.2.2 reads that `date` does not.
 fn is_timestamp_shape(text: &str) -> bool {
     let mut lexer = Lexer::new(text);
-    if !short_date(&mut lexer) || !lexer.one_of(b"Tt") && lexer.run(b" \t") == 0 {
+    let one_or_two = |count: usize| count == 1 || count == 2;
+    let date = lexer.digits() == 4
+        && lexer.one_of(b"-")
+        && one_or_two(lexer.digits())
+        && lexer.one_of(b"-")
+        && one_or_two(lexer.digits());
+    if !date || !lexer.one_of(b"Tt") && lexer.run(b" \t") == 0 {
         return false;
     }
     if !(one_or_two(lexer.digits()) && lexer.one_of(b":") && lexer.digits() == 2) {
@@ -175,11 +167,10 @@ fn is_yaml_scalar(text: &str) -> bool {
         return !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_hexdigit());
     }
     let unsigned = text.strip_prefix(['+', '-']).unwrap_or(text);
-    matches!(unsigned, ".inf" | ".Inf" | ".INF") || is_yaml_decimal(unsigned)
-}
-
-/// A decimal number in YAML's wider grammar, after its sign: leading zeros, or a point without a fraction.
-fn is_yaml_decimal(unsigned: &str) -> bool {
+    if matches!(unsigned, ".inf" | ".Inf" | ".INF") {
+        return true;
+    }
+    // A decimal number in YAML's wider grammar: a sign, leading zeros, or a point without a fraction.
     let mut lexer = Lexer::new(unsigned);
     let integer = lexer.digits();
     let fraction = lexer.one_of(b".").then(|| lexer.digits());
@@ -187,88 +178,6 @@ fn is_yaml_decimal(unsigned: &str) -> bool {
         return false;
     }
     lexer.optional_exponent() && lexer.at_end()
-}
-
-/// A base prefix in either case and any digits of that base, after an optional sign where the base is two or eight.
-fn is_yaml_based(unsigned: &str) -> bool {
-    let (digits, signed): (&[u8], bool) = match unsigned.as_bytes() {
-        [b'0', b'b' | b'B', ..] => (b"01", true),
-        [b'0', b'o' | b'O', ..] => (b"01234567", true),
-        [b'0', b'x' | b'X', ..] => (b"0123456789abcdefABCDEF", false),
-        _ => return false,
-    };
-    let mut lexer = Lexer { bytes: unsigned.as_bytes(), at: 2 };
-    if signed {
-        lexer.one_of(b"+-");
-    }
-    lexer.run(digits);
-    lexer.at_end()
-}
-
-/// A number in base sixty: an integer without a leading zero, or a float that ends in a point and any digits.
-fn is_yaml_sexagesimal(unsigned: &str) -> bool {
-    let mut lexer = Lexer::new(unsigned);
-    if lexer.digits() == 0 {
-        return false;
-    }
-    let mut sixties = 0;
-    while lexer.one_of(b":") {
-        // `sixty`: one digit, or two of which the first is at most five.
-        let first = lexer.at;
-        match lexer.digits() {
-            1 => {}
-            2 if lexer.bytes[first] <= b'5' => {}
-            _ => return false,
-        }
-        sixties += 1;
-    }
-    if sixties == 0 {
-        return false;
-    }
-    if lexer.at_end() {
-        return !unsigned.starts_with('0');
-    }
-    lexer.one_of(b".") && {
-        lexer.digits();
-        lexer.at_end()
-    }
-}
-
-/// A date with a `short-clock`: after `T` with a zone, or after spaces without one.
-fn is_yaml_short_clock_date(text: &str) -> bool {
-    let mut lexer = Lexer::new(text);
-    if !short_date(&mut lexer) {
-        return false;
-    }
-    let zoned = lexer.one_of(b"Tt");
-    if !zoned && lexer.run(b" ") == 0 {
-        return false;
-    }
-    let clock = one_or_two(lexer.digits())
-        && lexer.one_of(b":")
-        && one_or_two(lexer.digits())
-        && lexer.one_of(b":")
-        && one_or_two(lexer.digits());
-    if !clock || lexer.one_of(b".,") && lexer.digits() == 0 {
-        return false;
-    }
-    let zone = &text[lexer.at..];
-    if zoned {
-        zone == "Z" || shaped(zone, "sdd:dd")
-    } else {
-        zone.is_empty()
-    }
-}
-
-/// `yaml-typed-key`, for a key candidate without its underscores: a superset of what a YAML reader types as a number
-/// or as a date and `key_requires_quotes` does not take. A number, also after a base prefix or in base sixty, and a
-/// date with a clock whose minutes or seconds have one digit.
-pub(crate) fn is_yaml_typed_key(text: &str) -> bool {
-    let unsigned = text.strip_prefix(['+', '-']).unwrap_or(text);
-    is_yaml_decimal(unsigned)
-        || is_yaml_based(unsigned)
-        || is_yaml_sexagesimal(unsigned)
-        || is_yaml_short_clock_date(text)
 }
 
 /// §6 step 1. An anchor, alias or tag, or a block scalar header Lima does not have: a folded header, a keep

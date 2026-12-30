@@ -45,9 +45,8 @@ const WORDS = ['red kite', 'lake', 'north-west', 'x#y', 'a:b', '樹と山', 'end
 const YAML_SCALARS = ['True', 'TRUE', 'False', 'FALSE', 'Null', 'NULL', '+3', '+0', '+10', '+1.5', '+0.5', '1.', '-1.', '+1.', '0.',
 	'10.', '0x10', '0x1F', '-0.', '+0.0000001', '1000000000000000000000.']
 const NAMES = ['k', 'name', '山', 'k_2', 'x-y', 'a/b']
-// §3 step 4. Plain key candidates, each one in a block and in a flow collection, also where a digit, a sign or a point
-// comes first.
-const PLAIN_KEYS = ['long name', '/docs/a', 'a.b', 'Autor+in', 'x@y', 'a#b', 'é!', '2 words', '1.2.', '-a', '.v', '+v', '0x+5']
+// §3 step 4. Plain key candidates, each one in a block and in a flow collection, also where a sign comes first.
+const PLAIN_KEYS = ['long name', '/docs/a', 'a.b', 'Autor+in', 'x@y', 'a#b', 'é!', '-a', '+v', '--x']
 const TYPED = ['1', '-18', '2.5', '4e-3', 'true', 'false', 'null', '~', '2032-02-29', '2032-08-03T08:45:14Z', '2032-08-03T08:45:14+02:30']
 const QUOTED = ['"quoted"', '"a #b"', "'single'", "'it''s'", '"a: b, c]"', '""', '"tab\\there"', '"\\u00e9 \\"q\\""']
 const BODY_LINES = ['red kite', 'over water', '# no comment', 'k: v', '- item', '"quoted" text', 'ends with spaces  ', 'tab\there', 'x']

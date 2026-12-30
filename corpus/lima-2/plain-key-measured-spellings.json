@@ -9,8 +9,8 @@
     "3/step-4.5/the-candidate-must-be",
     "10/core-38/unquoted-key-requiring-quotes"
   ],
-  "notes": "Each key that the YAML processors measured read alike as a string and that is no name. Non-strict mode reads the key of that spelling with one warning.",
-  "input": "/docs/a/: A\ncustom link!: x\nlong name: x\na b c: d\na.b: x\na+b: x\n$schema: x\n-a: x\n.hidden: x\na#b: x\na :b: x\n日本語 キー: x\n?x: y\na,b: x\n=: x\nx y z: 1\na/b c: 1\na.b.c: 1\na:b c: 1\na -b: 1\na - b: 1\na ? b: 1\na b: x",
+  "notes": "Each key that the YAML processors measured read alike as a string, that is no name and that the string test admits (§3 step 4.5). Non-strict mode reads the key of that spelling with one warning.",
+  "input": "/docs/a/: A\ncustom link!: x\nlong name: x\na b c: d\na.b: x\na+b: x\n$schema: x\n-a: x\na#b: x\na :b: x\n日本語 キー: x\n?x: y\na,b: x\n=: x\nx y z: 1\na/b c: 1\na.b.c: 1\na:b c: 1\na -b: 1\na - b: 1\na ? b: 1\na b: x",
   "expect": {
     "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
     "nonStrict": {
@@ -23,7 +23,6 @@
         "a+b": "x",
         "$schema": "x",
         "-a": "x",
-        ".hidden": "x",
         "a#b": "x",
         "a :b": "x",
         "日本語 キー": "x",
@@ -61,8 +60,7 @@
         {"code": "UNSUPPORTED_YAML", "line": "19"},
         {"code": "UNSUPPORTED_YAML", "line": "20"},
         {"code": "UNSUPPORTED_YAML", "line": "21"},
-        {"code": "UNSUPPORTED_YAML", "line": "22"},
-        {"code": "UNSUPPORTED_YAML", "line": "23"}
+        {"code": "UNSUPPORTED_YAML", "line": "22"}
       ]
     }
   }

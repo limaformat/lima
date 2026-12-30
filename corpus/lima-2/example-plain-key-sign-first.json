@@ -1,5 +1,5 @@
 {
-  "id": "example-plain-key-digit-first",
+  "id": "example-plain-key-sign-first",
   "specVersion": "2.4",
   "rules": [
     "3/step-4.5/the-candidate-must-be",
@@ -9,20 +9,16 @@
   "examples": [
     {
       "at": "12.5/example-26",
-      "change": "A key that starts with a digit, a sign or a point and passes the test of a plain key candidate (§3)",
+      "change": "A key that starts with a sign before a letter passes the test of a plain key candidate (§3)",
       "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{}`"}
     }
   ],
-  "input": "1.2.3: a\n-a1: b\n.v2: c",
+  "input": "-a1: a\n+version2: b",
   "expect": {
     "strict": {"error": {"code": "UNSUPPORTED_YAML", "line": "1"}},
     "nonStrict": {
-      "result": {"1.2.3": "a", "-a1": "b", ".v2": "c"},
-      "warnings": [
-        {"code": "UNSUPPORTED_YAML", "line": "1"},
-        {"code": "UNSUPPORTED_YAML", "line": "2"},
-        {"code": "UNSUPPORTED_YAML", "line": "3"}
-      ]
+      "result": {"-a1": "a", "+version2": "b"},
+      "warnings": [{"code": "UNSUPPORTED_YAML", "line": "1"}, {"code": "UNSUPPORTED_YAML", "line": "2"}]
     }
   }
 }

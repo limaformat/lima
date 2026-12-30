@@ -3,14 +3,11 @@
   "specVersion": "2.4",
   "rules": [
     "3/step-4.5/the-candidate-must-be",
-    "6/yaml-typed-key",
-    "6/sixty",
-    "6/short-clock",
     "3/step-2.8/on-recovery-a-malformed",
     "5.1/step-5.2/an-other-line-or"
   ],
-  "notes": "No plain key candidates: a candidate that matches yaml-typed-key once its underscores are removed, and the merge key. A YAML processor reads each as a number or a date, or fails on it, and another reads a string. A negative integer; a decimal, also before an exponent, and a fraction that an underscore hid from §3 step 3; a base prefix after a sign, in lowercase and in uppercase; a sign after the prefix of base two and of base eight; a prefix of base two and of base sixteen before an underscore alone; base sixty as an integer and as a float; and a date before a short clock: after a space, after t with a numeric zone, after T with a fraction and Z, and after two spaces with a comma before the fraction. Each line is skipped.",
-  "input": "-1: a\n1_0.5: b\n1_0.5e9: c\n+1_000: d\n.1_0: e\n-0b1: f\n-0o17: g\n+0x10: h\n+0B1: i\n-0O7: j\n+0XFF: k\n0b+1: l\n0o+7: m\n-0b_: n\n-0x_: o\n-1:30: p\n1:30.5: q\n2024-1-1 1:2:3: r\n2024-1-1t1:2:3+01:00: s\n2024-1-2T1:2:3.5Z: t\n2024-1-1  1:2:3,5: u\n<<: v\nok: 1",
+  "notes": "No plain key candidates: a candidate that starts as a number or a date does once its underscores and commas are removed, and the merge key. A YAML processor reads each as a number or a date, or fails on it, and another reads a string. A negative integer; a decimal, also before an exponent, and a fraction that an underscore hid from §3 step 3; a base prefix after a sign, in lowercase and in uppercase; a sign after the prefix of base two, of base eight and of base sixteen; a prefix of base two and of base sixteen before an underscore alone; base sixty as an integer and as a float; a date before a short clock: after a space, after t with a numeric zone, after T with a fraction and Z, and after two spaces with a comma before the fraction; base sixty after a leading zero and after a zero alone; a point alone, after a sign, before an exponent and before an underscore; a short clock before a space and Z, and one on a day that no calendar has; and what the YAML readers of Ruby take by their source: a comma in an integer, a minus before the year and a zone of three digits. Each line is skipped.",
+  "input": "-1: a\n1_0.5: b\n1_0.5e9: c\n+1_000: d\n.1_0: e\n-0b1: f\n-0o17: g\n+0x10: h\n+0B1: i\n-0O7: j\n+0XFF: k\n0b+1: l\n0o+7: m\n0x+5: n\n-0b_: o\n-0x_: p\n-1:30: q\n1:30.5: r\n2024-1-1 1:2:3: s\n2024-1-1t1:2:3+01:00: t\n2024-1-2T1:2:3.5Z: u\n2024-1-1  1:2:3,5: v\n-01:30: w\n+0:30: x\n.: y\n-.: z\n.e5: aa\n._1: ab\n2000-1-2 2:3:4 Z: ac\n2024-2-30 1:2:3: ad\n1,000: ae\n12,5: af\n-2000-1-2 2:03:04: ag\n2000-1-2 2:03:04 +053: ah\n<<: ai\nok: 1",
   "expect": {
     "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
     "nonStrict": {
@@ -37,7 +34,20 @@
         {"code": "UNRECOGNIZED_LINE", "line": "19"},
         {"code": "UNRECOGNIZED_LINE", "line": "20"},
         {"code": "UNRECOGNIZED_LINE", "line": "21"},
-        {"code": "UNRECOGNIZED_LINE", "line": "22"}
+        {"code": "UNRECOGNIZED_LINE", "line": "22"},
+        {"code": "UNRECOGNIZED_LINE", "line": "23"},
+        {"code": "UNRECOGNIZED_LINE", "line": "24"},
+        {"code": "UNRECOGNIZED_LINE", "line": "25"},
+        {"code": "UNRECOGNIZED_LINE", "line": "26"},
+        {"code": "UNRECOGNIZED_LINE", "line": "27"},
+        {"code": "UNRECOGNIZED_LINE", "line": "28"},
+        {"code": "UNRECOGNIZED_LINE", "line": "29"},
+        {"code": "UNRECOGNIZED_LINE", "line": "30"},
+        {"code": "UNRECOGNIZED_LINE", "line": "31"},
+        {"code": "UNRECOGNIZED_LINE", "line": "32"},
+        {"code": "UNRECOGNIZED_LINE", "line": "33"},
+        {"code": "UNRECOGNIZED_LINE", "line": "34"},
+        {"code": "UNRECOGNIZED_LINE", "line": "35"}
       ]
     }
   }

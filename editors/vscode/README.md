@@ -147,14 +147,13 @@ Diagnostics use non-strict mode for YAML and for Lima with `lima.diagnostics.str
   Lima's spelling, or quote the text. Non-strict mode reads YAML's value and
   warns. The grammar colours the spelling as plain text.
 - An unquoted key that YAML reads as a plain scalar, such as `long name`,
-  `seo.title`, `/docs/a/` or `2 words` (a plain key candidate, Lima §3
+  `seo.title`, `/docs/a/` or `-a1` (a plain key candidate, Lima §3
   step 4). Strict mode refuses it. Quote the key. Non-strict mode reads the
-  key with that spelling and warns. Its test admits no key
-  that a YAML reader reads as anything other than that string, so `-1`
-  stays malformed in both modes, and it refuses more than it must, so
-  `_1.5` does too. The grammar has no
-  scope for such a key, and a theme with semantic highlighting colours it
-  as a property where the parser reads it.
+  key with that spelling and warns. Its test admits no key that starts as a
+  number or a date does (Lima §3 step 4.5), so `-1` stays malformed in both
+  modes, and so does `2 words`, which YAML reads as a string. The grammar
+  has no scope for such a key, and a theme with semantic highlighting
+  colours it as a property where the parser reads it.
 
 ## Not part of Lima (and so not highlighted)
 

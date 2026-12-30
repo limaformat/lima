@@ -90,11 +90,8 @@ export function explicitKey(text: string, start: number, end: number, ctx: Conte
 
 // YAML 1.2.2 §5.3. No plain scalar starts with one of these, apart from the three that isPlainKey admits.
 export const yamlIndicators = '-?:,[]{}#&*!|>\'"%@`'
-// §6 `yaml-typed-key`, for a candidate without its underscores: a superset of what a YAML reader types as a number
-// or as a date and keyRequiresQuotes does not take. A number, also after a base prefix or in base sixty, and a date
-// with a clock whose minutes or seconds have one digit.
-const yamlTypedNumber = /^[+-]?(?:(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|0[bB][+-]?[01]*|0[oO][+-]?[0-7]*|0[xX][0-9a-fA-F]*|[1-9][0-9]*(?::[0-5]?[0-9])+|[0-9]+(?::[0-5]?[0-9])+\.[0-9]*)$/
-const yamlTypedDate = /^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[Tt][0-9]{1,2}:[0-9]{1,2}:[0-9]{1,2}(?:[.,][0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})| +[0-9]{1,2}:[0-9]{1,2}:[0-9]{1,2}(?:[.,][0-9]+)?)$/
+// §3 step 4.5. How a number or a date starts: with a digit or a point, after any signs, underscores and commas.
+const numberStart = /^[-+_,]*[0-9.]/
 
 // §3 step 4.3. Whether YAML prints every character from start to end and no YAML reader takes one for a line break:
 // none is a C0 control, the tab among them, U+007F, a C1 control, U+2028, U+2029, U+FFFE or U+FFFF.
@@ -107,17 +104,17 @@ function isPrintable(text: string, start: number, end: number): boolean {
 }
 
 // YAML 1.2.2 §7.4.2. The colon of an implicit key stands at most this many characters beyond the start of the key.
-const YAML_IMPLICIT_KEY = 1024
+export const YAML_IMPLICIT_KEY = 1024
 
 /** §3 step 4.7. Whether a YAML reader takes a key of this extent: the key with the padding before its colon. */
-export function fitsImplicitKey(extent: string): boolean {
+function fitsImplicitKey(extent: string): boolean {
 	return !tooLong(extent, YAML_IMPLICIT_KEY)
 }
 
 /**
  * §3 step 4. Whether the candidate from start to end of the line text is a plain key candidate: no name, but a plain
- * scalar on one line for YAML (YAML 1.2.2 §7.3.3) as a block key or, with flow, as a flow key, which the YAML
- * readers read as the string of that spelling. A hash after a space and a colon before one end the separator search
+ * scalar on one line for YAML (YAML 1.2.2 §7.3.3) as a block key or, with flow, as a flow key, which starts as no
+ * number and no date does (step 4.5). A hash after a space and a colon before one end the separator search
  * (§3 step 1), so neither stands in a candidate.
  */
 function isPlainKey(text: string, start: number, end: number, flow: boolean): boolean {
@@ -129,12 +126,11 @@ function isPlainKey(text: string, start: number, end: number, flow: boolean): bo
 	} else if (yamlIndicators.includes(first)) return false
 	// The YAML 1.1 readers end a plain scalar at a question mark in a flow collection.
 	if (flow && /[?,[\]{}]/.test(text.slice(start + 1, end))) return false
-	// A document marker stands at the start of a line, before white space.
-	if (start === 0 && (text.startsWith('---') || text.startsWith('...')) && padding(text, 3)) return false
+	// §3 step 4.6. A YAML reader takes three dashes at the start of a line for a document marker, whatever follows.
+	if (start === 0 && text.startsWith('---')) return false
 	const candidate = text.slice(start, end)
-	const digits = candidate.replaceAll('_', '')
-	// The merge key is no string for a YAML 1.1 reader.
-	return candidate !== '<<' && !yamlTypedNumber.test(digits) && !yamlTypedDate.test(digits)
+	// §3 step 4.5. Not the merge key, and no start of a number or a date.
+	return candidate !== '<<' && !numberStart.test(candidate)
 }
 
 export interface Key {

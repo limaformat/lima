@@ -123,8 +123,11 @@ function locateYamlFindings(text: string, inspection: FormedInspection, findings
     const span = spans.get(site.offset);
     finding.yamlDiagnostic = diagnostic;
     finding.column = site.column;
+    // Without a span that ends on its line, as where a later member of the same name replaced the key at the site,
+    // the finding covers the header `>-` of a folded scalar or the one character there. That character is whole: one
+    // outside the Basic Multilingual Plane has two UTF-16 code units.
     finding.length = span && span.end.line === site.line ? span.end.offset - site.offset
-      : text.startsWith(">-", site.offset) ? 2 : 1;
+      : text.startsWith(">-", site.offset) ? 2 : text.codePointAt(site.offset)! > 0xffff ? 2 : 1;
   };
   if (!stopped) {
     inspection.diagnostics.forEach((diagnostic, i) => {

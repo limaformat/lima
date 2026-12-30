@@ -1,0 +1,25 @@
+{
+  "id": "example-plain-key-number-start",
+  "specVersion": "2.4",
+  "rules": ["3/step-4.5/the-candidate-must-be", "3/step-2.8/on-recovery-a-malformed"],
+  "examples": [
+    {
+      "at": "12.5/example-27",
+      "change": "A candidate that step 3 left and that starts as a number does stays malformed, also where YAML reads a string (§3)",
+      "earlier": {"strict": "Error `{\"code\":\"UNRECOGNIZED_LINE\",\"line\":1}`", "nonStrict": "`{}`"}
+    }
+  ],
+  "input": "-1: a\n1:30.5: b\n2 words: c\n.v2: d",
+  "expect": {
+    "strict": {"error": {"code": "UNRECOGNIZED_LINE", "line": "1"}},
+    "nonStrict": {
+      "result": {},
+      "warnings": [
+        {"code": "UNRECOGNIZED_LINE", "line": "1"},
+        {"code": "UNRECOGNIZED_LINE", "line": "2"},
+        {"code": "UNRECOGNIZED_LINE", "line": "3"},
+        {"code": "UNRECOGNIZED_LINE", "line": "4"}
+      ]
+    }
+  }
+}

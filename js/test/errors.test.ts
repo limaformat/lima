@@ -152,11 +152,21 @@ describe('diagnostic messages', () => {
 		assert.throws(() => parse('v: "\\q"'), { message: /^Lima: invalid escape: .* at line 1$/ })
 	})
 
-	// A malformed key: none that §3 step 4 reads as a plain key candidate. A YAML reader types it as a number, it
-	// starts with an indicator of YAML or with a document marker, it holds a tab or a character that YAML does not
-	// print, or it is the merge key.
+	// A malformed key: none that §3 step 4 reads as a plain key candidate. It starts as a number does, with an
+	// indicator of YAML or with a document marker, it holds a tab or a character that YAML does not print, or it is
+	// the merge key.
 	const keyHints = [
 		['+1_000: x', 'Quote a key containing "+"'],
+		['2 words: x', 'Quote a key containing whitespace'],
+		['1,000: x', 'Quote a key containing ","'],
+		['.v2: x', 'Quote a key containing "."'],
+		['-.v2: x', 'Quote a key containing "."'],
+		['-01:30: x', 'Quote a key starting with "-"'],
+		['+-5: x', 'Quote a key containing "+"'],
+		['---x: x', 'Quote a key starting with "-"'],
+		['1.b: x', 'Write "1:" with "b:" indented below it'],
+		['...: x', 'YAML document marker. Strip surrounding front matter delimiters'],
+		['---: x', 'YAML document marker. Strip surrounding front matter delimiters'],
 		['a🌱\u0001in: x', 'Quote a key containing "🌱"'],
 		['*a+b: 1', 'Quote a key containing "+"'],
 		['-1: 1', 'Quote a key starting with "-"'],
@@ -227,10 +237,8 @@ describe('diagnostic messages', () => {
 		// Strict mode refuses the nested form of a component that it reads as a typed scalar, so the hint leaves it out.
 		['a.01: x', 'a.01', quoteKey, { 'a.01': 'x' }],
 		['a.1e3: x', 'a.1e3', quoteKey, { 'a.1e3': 'x' }],
-		['1.b: x', '1.b', `${quoteKey}, or write "1:" with "b:" indented below it`, { '1.b': 'x' }],
-		['2 words: x', '2 words', quoteKey, { '2 words': 'x' }],
 		['-a1: 1', '-a1', quoteKey, { '-a1': 1 }],
-		['...: x', '...', quoteKey, { '...': 'x' }],
+		['+version2: 1', '+version2', quoteKey, { '+version2': 1 }],
 		['m: {a.b: 1}', 'a.b', `${quoteKey}, or write "a:" with "b:" indented below it`, { m: { 'a.b': 1 } }],
 		['l:\n  - k: 1\n    bad key: x', 'bad key', quoteKey, { l: [{ k: 1, 'bad key': 'x' }] }],
 	]

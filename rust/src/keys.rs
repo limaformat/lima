@@ -8,7 +8,7 @@ use crate::errors::{check_padding, quote_preview, quote_text, recover, Extra, Li
 use crate::key_grammar::{is_key_character, is_key_initial, is_valid_unquoted_key};
 use crate::limits::{limit, too_long, KEY_LENGTH};
 use crate::reader::Reader;
-use crate::scalars::{is_yaml_typed_key, key_requires_quotes, typed_prefix};
+use crate::scalars::{key_requires_quotes, typed_prefix};
 use crate::value::{Entries, Text};
 
 pub(crate) fn quote(c: Option<u8>) -> bool {
@@ -178,9 +178,16 @@ fn fits_implicit_key(extent: &str) -> bool {
     !too_long(extent, YAML_IMPLICIT_KEY)
 }
 
+/// §3 step 4.5. Whether the candidate starts as a number or a date does: with a digit or a point, after any signs,
+/// underscores and commas.
+fn starts_like_number(candidate: &str) -> bool {
+    let first = candidate.bytes().find(|byte| !matches!(byte, b'+' | b'-' | b'_' | b','));
+    matches!(first, Some(b'0'..=b'9' | b'.'))
+}
+
 /// §3 step 4. Whether the candidate from `start` to `end` of the line `text` is a plain key candidate: no name, but
-/// a plain scalar on one line for YAML (YAML 1.2.2 §7.3.3) as a block key or, with `flow`, as a flow key, which the
-/// YAML readers read as the string of that spelling. A hash after a space and a colon before one end the separator
+/// a plain scalar on one line for YAML (YAML 1.2.2 §7.3.3) as a block key or, with `flow`, as a flow key, which
+/// starts as no number and no date does (step 4.5). A hash after a space and a colon before one end the separator
 /// search (§3 step 1), so neither stands in a candidate.
 fn is_plain_key(text: &str, start: usize, end: usize, flow: bool) -> bool {
     let candidate = &text[start..end];
@@ -199,12 +206,12 @@ fn is_plain_key(text: &str, start: usize, end: usize, flow: bool) -> bool {
     if flow && candidate.bytes().skip(1).any(|byte| b"?,[]{}".contains(&byte)) {
         return false;
     }
-    // A document marker stands at the start of a line, before white space.
-    if start == 0 && (text.starts_with("---") || text.starts_with("...")) && padding(text, 3) {
+    // §3 step 4.6. A YAML reader takes three dashes at the start of a line for a document marker, whatever follows.
+    if start == 0 && text.starts_with("---") {
         return false;
     }
-    // The merge key is no string for a YAML 1.1 reader.
-    candidate != "<<" && !is_yaml_typed_key(&candidate.replace('_', ""))
+    // §3 step 4.5. Not the merge key, and no start of a number or a date.
+    candidate != "<<" && !starts_like_number(candidate)
 }
 
 /// Why an unquoted key requires quotes (§3 step 3): it is a typed scalar, or a plain key candidate.

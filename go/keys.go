@@ -144,15 +144,8 @@ func explicitKey(text string, start, end int, ctx *reader, line int) bool {
 // YAML 1.2.2 §5.3. No plain scalar starts with one of these, apart from the three that isPlainKey admits.
 const yamlIndicators = "-?:,[]{}#&*!|>'\"%@`"
 
-// §6 `yaml-typed-key`, for a candidate without its underscores: a superset of what a YAML reader types as a number
-// or as a date and keyRequiresQuotes does not take. A number, also after a base prefix or in base sixty, and a date
-// with a clock whose minutes or seconds have one digit.
-var (
-	yamlTypedNumber = regexp.MustCompile(`^[+-]?(?:(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|0[bB][+-]?[01]*` +
-		`|0[oO][+-]?[0-7]*|0[xX][0-9a-fA-F]*|[1-9][0-9]*(?::[0-5]?[0-9])+|[0-9]+(?::[0-5]?[0-9])+\.[0-9]*)$`)
-	yamlTypedDate = regexp.MustCompile(`^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[Tt][0-9]{1,2}:[0-9]{1,2}:[0-9]{1,2}(?:[.,][0-9]+)?` +
-		`(?:Z|[+-][0-9]{2}:[0-9]{2})| +[0-9]{1,2}:[0-9]{1,2}:[0-9]{1,2}(?:[.,][0-9]+)?)$`)
-)
+// §3 step 4.5. How a number or a date starts: with a digit or a point, after any signs, underscores and commas.
+var numberStart = regexp.MustCompile(`^[-+_,]*[0-9.]`)
 
 // §3 step 4.3. Whether YAML prints every character of text and no YAML reader takes one for a line break: none is a
 // C0 control, the tab among them, U+007F, a C1 control, U+2028, U+2029, U+FFFE or U+FFFF.
@@ -174,8 +167,8 @@ func fitsImplicitKey(extent string) bool {
 }
 
 // §3 step 4. Whether the candidate from start to end of the line text is a plain key candidate: no name, but a plain
-// scalar on one line for YAML (YAML 1.2.2 §7.3.3) as a block key or, with flow, as a flow key, which the YAML
-// readers read as the string of that spelling. A hash after a space and a colon before one end the separator search
+// scalar on one line for YAML (YAML 1.2.2 §7.3.3) as a block key or, with flow, as a flow key, which starts as no
+// number and no date does (step 4.5). A hash after a space and a colon before one end the separator search
 // (§3 step 1), so neither stands in a candidate.
 func isPlainKey(text string, start, end int, flow bool) bool {
 	if start == end {
@@ -194,14 +187,13 @@ func isPlainKey(text string, start, end int, flow bool) bool {
 	if flow && strings.ContainsAny(text[start+1:end], "?,[]{}") {
 		return false
 	}
-	// A document marker stands at the start of a line, before white space.
-	if start == 0 && (strings.HasPrefix(text, "---") || strings.HasPrefix(text, "...")) && padding(text, 3) {
+	// §3 step 4.6. A YAML reader takes three dashes at the start of a line for a document marker, whatever follows.
+	if start == 0 && strings.HasPrefix(text, "---") {
 		return false
 	}
 	candidate := text[start:end]
-	digits := strings.ReplaceAll(candidate, "_", "")
-	// The merge key is no string for a YAML 1.1 reader.
-	return candidate != "<<" && !yamlTypedNumber.MatchString(digits) && !yamlTypedDate.MatchString(digits)
+	// §3 step 4.5. Not the merge key, and no start of a number or a date.
+	return candidate != "<<" && !numberStart.MatchString(candidate)
 }
 
 // Why an unquoted key requires quotes (§3 step 3).

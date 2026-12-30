@@ -403,10 +403,16 @@ test('a quoted key that a YAML reader would refuse for its length keeps its find
 	const verification = new FixVerification()
 	assert.deepEqual(yamlFixes(atBound.replace(' :', '  :'), { verification }).fixes, [])
 	assert.equal(verification.remaining, MAX_FIX_READS - 1)
-	// A character outside the Basic Multilingual Plane counts once.
-	const astral = '😀'.repeat(127) + ' ' + ' '.repeat(1024 - 130) + ': 1'
-	assert.equal(fixed(astral).indexOf(':'), 1024 + 127)
-	assert.deepEqual(yamlFixes(astral.replace(' :', '  :')).fixes, [])
+	// The bound of the fix is in UTF-16 code units, as the `yaml` of the syntax rule counts it: a character outside
+	// the Basic Multilingual Plane counts twice. The reader counts it once (§3 step 4.7), so the key that the quotes
+	// would move past the bound of `yaml` is read with its warning and keeps it.
+	const astral = (padding: number) => `😀😀 a${' '.repeat(padding)}: 1`
+	assert.equal(fixed(astral(1016)), `"😀😀 a"${' '.repeat(1016)}: 1`)
+	assert.equal(fixed(astral(1016)).indexOf(':'), 1024)
+	for (const padding of [1017, 1018]) {
+		assert.deepEqual(inspectCore(astral(padding)).diagnostics.map(({ detail }) => detail), ['plain YAML key: "😀😀 a"'])
+		assert.deepEqual(yamlFixes(astral(padding)).fixes, [])
+	}
 })
 
 test('a float member keeps its numeric kind and its spelling inside the braces', () => {
