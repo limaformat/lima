@@ -9,25 +9,25 @@
   without an earlier anchor of the same name. The same front matter can now fail `lima check` in CI where it previously passed.
 - `lima.diagnostics.reader` selects `yaml` (the default) or `lima` for Markdown and MDX front matter. The default adds
   `lint/yaml-refused-plain`, `lint/caret-join` and `lint/typed-key` and withholds fixes that insert `^^` in a folded
-  block or add a colon to a compact date-time offset. The YAML reader runs Lima in non-strict mode, as `lima check` does.
-  `lima.diagnostics.strict` applies to Lima. Standalone `.lima` files use Lima and `SKILL.md` files use YAML.
-  Hover and Go to Definition resolve document references in YAML-read front matter even when Core reports a
-  recoverable condition.
+  block or add a colon to a compact date-time offset, and their hints say how to keep the value YAML reads. The YAML
+  reader runs Lima in non-strict mode, as `lima check` does. `lima.diagnostics.strict` applies to Lima.
+  Standalone `.lima` files use Lima and `SKILL.md` files use YAML. Hover and Go to Definition resolve document
+  references in YAML-read front matter even when Core reports a recoverable condition.
 - Lima 2.4 interpolates source references in quoted values as text. `$$` gives a literal dollar and a dollar
   decoded from an escape stays literal.
-- Highlight and navigate quoted references. The quick fix uses a literal block for eligible multiline mapping values.
-  On one line it preserves double-quoted escapes and their warnings. Single quotes switch to double quotes
-  when a line break needs `\n`.
+- Highlight references as variables, quoted or not, and navigate quoted references. The quick fix uses a literal
+  block for eligible multiline mapping values. On one line it preserves double-quoted escapes and their warnings.
+  Single quotes switch to double quotes when a line break needs `\n`.
 - Diagnostics follow Lima 2.4's non-strict reading of two more YAML forms: a `yaml-shared-scalar` (Lima §6) such as
   `True`, `+3` or `0x10` has the value that YAML readers give it, and a plain key candidate (Lima §3 step 4), an
-  unquoted key that YAML reads as a plain scalar and no YAML reader as anything other than the string of its
-  spelling, such as `long name` or `2 words`, is that key. Strict mode reports such a key as `UNSUPPORTED_YAML`. Two
+  unquoted key that YAML reads as a plain scalar and that does not start as a number or a date does, such as
+  `long name` or `/docs/a/`, is that key. Strict mode reports such a key as `UNSUPPORTED_YAML`. Two
   quick fixes follow: **Use Lima's spelling**, which keeps the digits of a number, and **Quote the key**. Semantic
   tokens mark such a key as a property.
 - An implicit pair has its braces as its own quick fix, whatever its key and its value need. Strict mode offers them
   at the pair, and then the fix of the key and that of the value at their own errors. Non-strict mode offers each at
-  its own diagnostic. `[a: 1.]` becomes `[{a: 1.0}]`, and `[a: +1.50]` becomes `[{a: +1.50}]` with the diagnostics of
-  its value.
+  its own diagnostic. The braces turn `[a: 1.]` into `[{a: 1.}]`, and **Use Lima's spelling** then gives
+  `[{a: 1.0}]`. `[a: +1.50]` becomes `[{a: +1.50}]` with the diagnostics of its value.
 - Each of the six YAML migration quick fixes is read back by itself, as the editor applies it, and is offered only
   when the document with that one fix reads as before: the same value, and the same references at the same places
   of each text. **Quote the value** changes the value by intent, and is offered where the quoted spelling fits the
@@ -38,9 +38,13 @@
   another code or at another place. An error that tells only where strict mode stopped has none: in `[a: "]"]` and
   `[a: "}"]` it stops at the closer inside the quotes, and it can stop at a no-break space in the quotes of a pair,
   as in `[a: "␣#"]` with a no-break space for `␣`, or at one that ends the first line of a quoted value over several
-  lines. Non-strict mode offers the braces of such a pair. Strict mode shows its first error alone, so an error
-  without a quick fix, such as `007`, stays until its author has decided, and the six migration quick fixes of what
-  follows come then.
+  lines. Non-strict mode offers the braces of such a pair. Strict mode shows its first error of Core alone, so an
+  error without a quick fix, such as `007`, stays until its author has decided, and the six migration quick fixes of
+  what follows come then. Lint warnings and their quick fixes show beside it, as `lint/float-spelling` does at
+  `+1.50`.
+- `lint/float-spelling` reads the floats of YAML that Lima now converts, `+1.5` and `1.`, by its rule.
+- Repeated interpolation of an array reuses its shape check and rendered text, so a document with many such
+  references gets its diagnostics faster.
 
 [vscode-1.90]: https://code.visualstudio.com/updates/v1_90
 
